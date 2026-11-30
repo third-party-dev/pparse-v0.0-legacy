@@ -11,7 +11,7 @@ from typing import Any
 log = logging.getLogger(__name__)
 
 import thirdparty.pparse.lib as pparse
-from thirdparty.pparse.lazy.zip.meta import Zip
+from thirdparty.pparse.lazy.zip.meta import Zip, zip64_extra_values
 
 
 class ZipParsingState(pparse.State):
@@ -41,18 +41,18 @@ class ZipParsingDataDescFooter(ZipParsingState):
         ctx = node.ctx()
         # parser = ctx.parser()
 
-        data = ctx.peek_exact(Zip.FOOTER_LEN, "data desc footer")
+        meta = ctx.parent()._value
+        # A zip64 entry's descriptor carries 8-byte sizes.
+        footer_len, fmt = (Zip.FOOTER64_LEN, "<IIQQ") if meta.get("zip64") else (Zip.FOOTER_LEN, "<IIII")
+        data = ctx.peek_exact(footer_len, "data desc footer")
 
         desc = {}
-        (desc["sig"], desc["crc32"], desc["comp_size"], desc["uncomp_size"]) = struct.unpack(
-            "<IIII", data[: Zip.FOOTER_LEN]
-        )
-        meta = ctx.parent()._value
+        (desc["sig"], desc["crc32"], desc["comp_size"], desc["uncomp_size"]) = struct.unpack(fmt, data[:footer_len])
 
         if meta["crc32"] != 0 and meta["crc32"] != desc["crc32"]:
             return pparse.ASCEND
 
-        ctx.skip(Zip.FOOTER_LEN)
+        ctx.skip(footer_len)
         meta["zip_desc"] = desc
         # Since we moved the position, we update the parent before ASCEND.
         ctx.parent().ctx().seek(ctx.tell())
@@ -107,22 +107,21 @@ class ZipParsingContinueDecompress(ZipParsingState):
         ctx.skip(used)
         if eof:
             if meta["compression"] == 8:
-                dedata = self.decompressor.flush()
-                buffer.write(dedata)
-                # Update parent context with current context offset.
-                ctx.finish(node)
-                return pparse.ASCEND
+                buffer.write(self.decompressor.flush())
 
             # flags & 0x08 == true means we explicitly have a data desc
             # it is possible for a data desc to show up without the flags too
-            if self._has_desc or self._found_desc(ctx):
+            # (both for stored and deflated entries).
+            if self._has_desc or (ctx.left() >= 4 and self._found_desc(ctx)):
                 ctx.finish(node)
                 ctx._next_state(ZipParsingDataDescFooter)
-                # ctx.parent().ctx()._next_state(ZipParsingDataDescFooter)
                 log.debug(f"End Of File Compression via footer desc (length {node.length()})")
                 return pparse.AGAIN
-            else:
-                pparse.unexpected("stored zip entry without a data descriptor is not supported yet", node)
+
+            # No descriptor: the sizes came from the local header (or its zip64 extra field).
+            # Update parent context with current context offset.
+            ctx.finish(node)
+            return pparse.ASCEND
 
         return pparse.AGAIN
 
@@ -153,7 +152,8 @@ class ZipParsingContinueDecompress(ZipParsingState):
             if meta["fname"].endswith("/"):
                 return (0, 0, True)
 
-            if meta["uncomp_size"] != 0:
+            # Size 0 means "unknown, see the data descriptor" only with flag 0x08.
+            if meta["uncomp_size"] != 0 or not self._has_desc:
                 whats_left = meta["uncomp_size"] - buffer.tell()
                 if whats_left > 0:
                     if whats_left > len(compressed_data):
@@ -217,6 +217,31 @@ class ZipParsingStartDecompress(ZipParsingState):
         return pparse.AGAIN
 
 
+def _apply_zip64(node: pparse.Node) -> None:
+    """Replace 0xFFFFFFFF size placeholders with the zip64 extra field's 8-byte sizes.
+
+    Sets ``zip64`` on the entry when the extra field is present (its data
+    descriptor, if any, then has 8-byte sizes). The spec requires a local
+    header's zip64 field to hold both sizes; some writers include only the
+    ones marked, so both layouts are accepted.
+    """
+    meta = node._value
+    values = zip64_extra_values(meta["extra"])
+    if values is None:
+        if Zip.ZIP64_MARKER in (meta["comp_size"], meta["uncomp_size"]):
+            pparse.unexpected("zip64 size marker without a zip64 extra field", node)
+        return
+    meta["zip64"] = True
+    marked = [key for key in ("uncomp_size", "comp_size") if meta[key] == Zip.ZIP64_MARKER]
+    if len(values) >= 2:
+        sizes = {"uncomp_size": values[0], "comp_size": values[1]}
+        for key in marked:
+            meta[key] = sizes[key]
+    else:
+        for key, value in zip(marked, values):
+            meta[key] = value
+
+
 class ZipParsingEntryExtra(ZipParsingState):
 
 
@@ -229,6 +254,7 @@ class ZipParsingEntryExtra(ZipParsingState):
 
         ctx.skip(extra_len)
         node._value["extra"] = data[:extra_len]
+        _apply_zip64(node)
 
         log.debug(f"Done getting extra data for: {node._value['fname']}")
 
@@ -296,6 +322,11 @@ class ZipParsingMagic(ZipParsingState):
         ctx.skip(4)
         if data[0:4] == Zip.DIR_SIG:
             # TODO: Try to parse it?
+            ctx._next_state(ZipParsingComplete)
+            return pparse.ASCEND
+
+        if data[0:4] == Zip.ZIP64_EOCD_SIG:
+            # An empty zip64 archive starts with its zip64 end record.
             ctx._next_state(ZipParsingComplete)
             return pparse.ASCEND
 

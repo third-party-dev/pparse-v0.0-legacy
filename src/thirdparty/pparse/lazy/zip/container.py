@@ -5,9 +5,8 @@ directory; members are sampled with a bounded inflate and opened as child
 extractions with ``Slice`` (stored) or ``Derived`` (deflated) provenance, so
 no member is decompressed until something reads it.
 
-zip64 is supported for listing (zip64 end records, which torch.save always
-writes, and zip64 extra fields for large sizes and offsets); other zip64
-features (e.g. the zip parser's own entry decoding) are not.
+zip64 end records (which torch.save always writes) and zip64 extra fields
+(large sizes and offsets) are supported; multi-disk archives are not.
 """
 
 from __future__ import annotations
@@ -17,6 +16,7 @@ import zlib
 from typing import Any, Iterator, List, NamedTuple, Optional
 
 import thirdparty.pparse.lib as pparse
+from thirdparty.pparse.lazy.zip.meta import zip64_extra_values
 from thirdparty.pparse.lib.container import Container, EntryDesc
 from thirdparty.pparse.lib.identify import PROBE_HEAD, PROBE_TAIL, ProbeInput
 
@@ -86,22 +86,17 @@ def parse_central_directory(cd: bytes, expected: int) -> List[Member]:
 
 def _zip64_extra(extra: bytes, usize: int, csize: int, offset: int, name: str) -> tuple:
     """Take 64-bit values for fields set to 0xFFFFFFFF from the zip64 extra field (id 0x0001)."""
-    pos = 0
-    while pos + 4 <= len(extra):
-        tag, length = struct.unpack_from("<HH", extra, pos)
-        if tag == 0x0001:
-            body = extra[pos + 4 : pos + 4 + length]
-            values = [struct.unpack_from("<Q", body, i)[0] for i in range(0, len(body) - len(body) % 8, 8)]
-            out = []
-            for value in (usize, csize, offset):
-                if value == 0xFFFFFFFF:
-                    if not values:
-                        raise pparse.UnsupportedFormatException(f"truncated zip64 extra field for {name!r}")
-                    value = values.pop(0)
-                out.append(value)
-            return tuple(out)
-        pos += 4 + length
-    raise pparse.UnsupportedFormatException(f"zip64 member {name!r} has no zip64 extra field")
+    values = zip64_extra_values(extra)
+    if values is None:
+        raise pparse.UnsupportedFormatException(f"zip64 member {name!r} has no zip64 extra field")
+    out = []
+    for value in (usize, csize, offset):
+        if value == 0xFFFFFFFF:
+            if not values:
+                raise pparse.UnsupportedFormatException(f"truncated zip64 extra field for {name!r}")
+            value = values.pop(0)
+        out.append(value)
+    return tuple(out)
 
 
 def _cd_bytes(size: int, tail: bytes, read_at: Any) -> Optional[tuple]:

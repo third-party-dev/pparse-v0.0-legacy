@@ -68,7 +68,9 @@ def test_pytorch_extraction_tree(pt_path: Path) -> None:
     assert pkl_ex.results() == {"pkl": pt_root._value["pkl"]}
 
 
-@pytest.mark.parametrize("compression,recipe", [(zipfile.ZIP_STORED, "zip-stored"), (zipfile.ZIP_DEFLATED, "zip-inflate")])
+@pytest.mark.parametrize(
+    "compression,recipe", [(zipfile.ZIP_STORED, "zip-stored"), (zipfile.ZIP_DEFLATED, "zip-inflate")]
+)
 def test_zip_entry_provenance_rebuilds_bytes(compression: int, recipe: str) -> None:
     payload = b"pparse " * 200
     # Supported combos: stored+descriptors (torch layout) and deflated without descriptors.
@@ -153,19 +155,16 @@ def test_derived_rejects_unknown_recipe() -> None:
         pparse.Derived(bytes_extraction(b""), "gunzip", 0, 0)
 
 
-# ----- Known zip parser bugs (pre-existing; outside Plan 1). -----
+# ----- Formerly known zip parser bugs (fixed with zip64 support). -----
 
 
-@pytest.mark.xfail(
-    strict=True, raises=pparse.UnsupportedFormatException, reason="stored entry without data descriptor not supported"
-)
-def test_known_bug_zip_stored_without_descriptor() -> None:
+def test_zip_stored_without_descriptor() -> None:
     data = zip_bytes({"a": b"x" * 10}, zipfile.ZIP_STORED, data_descriptors=False)
-    parse_with("thirdparty.pparse.lazy.zip", bytes_extraction(data), "zip")
+    root = parse_with("thirdparty.pparse.lazy.zip", bytes_extraction(data), "zip")
+    assert root._value[0]._value["decomp_data"]._value.getvalue() == b"x" * 10
 
 
-@pytest.mark.xfail(strict=True, reason="deflated entries with data descriptors stop after the first entry")
-def test_known_bug_zip_deflated_with_descriptors() -> None:
+def test_zip_deflated_with_descriptors() -> None:
     data = zip_bytes({"a": b"x" * 10, "b": b"y" * 10}, zipfile.ZIP_DEFLATED, data_descriptors=True)
     root = parse_with("thirdparty.pparse.lazy.zip", bytes_extraction(data), "zip")
     assert len(root._value) == 2

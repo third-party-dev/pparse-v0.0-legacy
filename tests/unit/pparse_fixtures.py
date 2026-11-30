@@ -95,6 +95,30 @@ def zip_bytes(
     return stream.buf.getvalue() if data_descriptors else stream.getvalue()
 
 
+def zip64_end_records(blob: bytes) -> bytes:
+    """Rewrite a zip so every member uses zip64 extra fields and the archive has zip64 end records
+    (what torch.save writes, here with 0xFFFFFFFF placeholders in the classic records)."""
+    eocd = blob.rfind(b"PK\x05\x06")
+    count, cd_size, cd_offset = struct.unpack_from("<HII", blob, eocd + 10)
+    cd, pos = bytearray(), cd_offset
+    for _ in range(count):
+        csize, usize, nlen, xlen, clen = struct.unpack_from("<IIHHH", blob, pos + 20)
+        offset = struct.unpack_from("<I", blob, pos + 42)[0]
+        fixed = bytearray(blob[pos : pos + 46])
+        struct.pack_into("<II", fixed, 20, 0xFFFFFFFF, 0xFFFFFFFF)
+        struct.pack_into("<H", fixed, 30, xlen + 28)
+        struct.pack_into("<I", fixed, 42, 0xFFFFFFFF)
+        name_extra = blob[pos + 46 : pos + 46 + nlen + xlen]
+        z64 = struct.pack("<HHQQQ", 1, 24, usize, csize, offset)
+        cd += fixed + name_extra + z64 + blob[pos + 46 + nlen + xlen : pos + 46 + nlen + xlen + clen]
+        pos += 46 + nlen + xlen + clen
+    z64_pos = cd_offset + len(cd)
+    end = struct.pack("<4sQHHIIQQQQ", b"PK\x06\x06", 44, 45, 45, 0, 0, count, count, len(cd), cd_offset)
+    locator = struct.pack("<4sIQI", b"PK\x06\x07", 0, z64_pos, 1)
+    classic = struct.pack("<4sHHHHIIH", b"PK\x05\x06", 0, 0, 0xFFFF, 0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0)
+    return blob[:cd_offset] + bytes(cd) + end + locator + classic
+
+
 @contextlib.contextmanager
 def _fake_torch() -> Iterator[Tuple[Any, Any]]:
     """Install stand-in ``torch`` modules so pickle can name torch globals."""

@@ -23,6 +23,7 @@ from thirdparty.pparse.scan.governor import Unit
 
 import toy_parsers
 from pparse_fixtures import (
+    zip64_end_records,
     XML_DOC,
     bytes_extraction,
     deep,
@@ -154,38 +155,12 @@ def test_zip_container_duplicate_names() -> None:
     assert paths == ["d.zip/same.txt", "d.zip/same.txt#1"]
 
 
-def _as_zip64(blob: bytes) -> bytes:
-    """Rewrite a zip so every member uses zip64 extra fields and the archive has zip64 end records
-    (what torch.save writes, here with 0xFFFFFFFF placeholders in the classic records)."""
-    import struct
-
-    eocd = blob.rfind(b"PK\x05\x06")
-    count, cd_size, cd_offset = struct.unpack_from("<HII", blob, eocd + 10)
-    cd, pos = bytearray(), cd_offset
-    for _ in range(count):
-        csize, usize, nlen, xlen, clen = struct.unpack_from("<IIHHH", blob, pos + 20)
-        offset = struct.unpack_from("<I", blob, pos + 42)[0]
-        fixed = bytearray(blob[pos : pos + 46])
-        struct.pack_into("<II", fixed, 20, 0xFFFFFFFF, 0xFFFFFFFF)
-        struct.pack_into("<H", fixed, 30, xlen + 28)
-        struct.pack_into("<I", fixed, 42, 0xFFFFFFFF)
-        name_extra = blob[pos + 46 : pos + 46 + nlen + xlen]
-        z64 = struct.pack("<HHQQQ", 1, 24, usize, csize, offset)
-        cd += fixed + name_extra + z64 + blob[pos + 46 + nlen + xlen : pos + 46 + nlen + xlen + clen]
-        pos += 46 + nlen + xlen + clen
-    z64_pos = cd_offset + len(cd)
-    end = struct.pack("<4sQHHIIQQQQ", b"PK\x06\x06", 44, 45, 45, 0, 0, count, count, len(cd), cd_offset)
-    locator = struct.pack("<4sIQI", b"PK\x06\x07", 0, z64_pos, 1)
-    classic = struct.pack("<4sHHHHIIH", b"PK\x05\x06", 0, 0, 0xFFFF, 0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0)
-    return blob[:cd_offset] + bytes(cd) + end + locator + classic
-
-
 def test_zip_container_zip64_records() -> None:
     from thirdparty.pparse.lazy.zip.container import ZipContainer, central_directory_names
 
     files = {"archive/data.pkl": pickle.dumps({"w": 1}, 2), "archive/data/0": bytes(range(256)) * 40}
     for compression in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
-        blob = _as_zip64(zip_bytes(files, compression, data_descriptors=True))
+        blob = zip64_end_records(zip_bytes(files, compression, data_descriptors=True))
         assert sorted(zipfile.ZipFile(io.BytesIO(blob)).namelist()) == sorted(files)  # a valid zip64 archive
         for prefix in (b"", b"P" * 999):
             extraction = bytes_extraction(prefix + blob, "m.pt")
