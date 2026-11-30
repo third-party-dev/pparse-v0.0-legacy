@@ -6,6 +6,7 @@ from typing import Any, Optional, Type
 log = logging.getLogger(__name__)
 
 import thirdparty.pparse.lib as pparse
+from thirdparty.pparse.lib.identify import LoadPolicy, Match, ParserInfo, ProbeInput, Rank
 from thirdparty.pparse.lazy.safetensors.state import (
     SafetensorsParsingLength,
     SafetensorsParsingTensorNode,
@@ -87,7 +88,29 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
     return Parser
 
 
+def probe(sample: ProbeInput) -> Optional[Match]:
+    """safetensors: u64 header length that fits the size, followed by a JSON object (STRUCTURE)."""
+    head = sample.head
+    if len(head) >= 9:
+        header_length = int.from_bytes(head[:8], "little")
+        fits = sample.size is None or 8 + header_length <= sample.size
+        if 2 <= header_length and fits and head[8:9] == b"{":
+            return Match(Rank.STRUCTURE, "u64 header length + JSON header", "safetensors")
+    if sample.suffix == ".safetensors":
+        return Match(Rank.EXTENSION, "extension .safetensors", "safetensors")
+    return None
+
+
+INFO = ParserInfo(
+    "thirdparty.pparse.lazy.safetensors",
+    probe=probe,
+    label="safetensors",
+    default_load=LoadPolicy("full"),
+    partial_ok=True,
+)
+
+
 def register(registry: pparse.TypeRegistry) -> None:
     """Register the safetensors parser and its classes with ``registry``."""
-    registry.register_parser("thirdparty.pparse.lazy.safetensors", configure_pparser)
+    registry.register_parser("thirdparty.pparse.lazy.safetensors", configure_pparser, INFO)
     registry.register_type(SafetensorsParsingState)

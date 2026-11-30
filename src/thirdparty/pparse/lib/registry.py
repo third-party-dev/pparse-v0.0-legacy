@@ -50,6 +50,7 @@ class TypeRegistry:
 
     def __init__(self) -> None:
         self._parsers: Dict[str, Callable[..., Any]] = {}
+        self._infos: Dict[str, Any] = {}
         self._types: Dict[str, type] = {}
         self._names: Dict[type, str] = {}
 
@@ -58,26 +59,59 @@ class TypeRegistry:
         """Return an independent copy that can be extended or narrowed."""
         other = TypeRegistry()
         other._parsers = dict(self._parsers)
+        other._infos = dict(self._infos)
         other._types = dict(self._types)
         other._names = dict(self._names)
         return other
 
 
     # ----- parsers -----
-    def register_parser(self, module_name: str, factory: Callable[..., Any]) -> None:
+    def register_parser(self, module_name: str, factory: Callable[..., Any], info: Optional[Any] = None) -> None:
         """Register a parser package's ``configure_pparser`` factory.
 
         Args:
             module_name: The parser package name, e.g. ``"thirdparty.pparse.lazy.zip"``.
             factory: The ``configure_pparser`` callable.
+            info: Identification metadata (``thirdparty.pparse.lib.identify.ParserInfo``);
+                defaults to one with no probe (the parser never matches on its own).
 
         Raises:
             ValueError: If a different factory is already registered under the name.
         """
+        from .identify import ParserInfo
+
         existing = self._parsers.get(module_name)
         if existing is not None and existing is not factory:
             raise ValueError(f"parser {module_name!r} already registered with a different factory")
+        if info is not None and info.module != module_name:
+            raise ValueError(f"ParserInfo.module {info.module!r} != {module_name!r}")
         self._parsers[module_name] = factory
+        self._infos[module_name] = info if info is not None else ParserInfo(module_name)
+
+
+    def info(self, module_name: str) -> Any:
+        """Return the ``ParserInfo`` of a registered parser.
+
+        Raises:
+            RegistryError: If the parser is not registered.
+        """
+        self.parser(module_name)
+        return self._infos[module_name]
+
+
+    def subset(self, module_names: Any) -> TypeRegistry:
+        """Return a copy with only the given parsers (all types are kept).
+
+        Raises:
+            RegistryError: If a name is not registered.
+        """
+        names = list(module_names)
+        for name in names:
+            self.parser(name)
+        other = self.copy()
+        other._parsers = {n: self._parsers[n] for n in names}
+        other._infos = {n: self._infos[n] for n in names}
+        return other
 
 
     def has_parser(self, module_name: str) -> bool:
@@ -172,7 +206,8 @@ class TypeRegistry:
 
 
 def _register_core(registry: TypeRegistry) -> None:
-    from .data import BytesIoData, Data, FileData, FileMmapData, HttpCachedData
+    from .container import DirectoryExtraction, GroupExtraction
+    from .data import BytesIoData, Data, DerivedData, FileData, FileMmapData, HttpCachedData, LazyFileData
     from .extraction import BytesExtraction, Extraction
     from .node import Node
     from .node_context import NodeContext
@@ -189,6 +224,10 @@ def _register_core(registry: TypeRegistry) -> None:
         Range,
         Extraction,
         BytesExtraction,
+        DirectoryExtraction,
+        GroupExtraction,
+        LazyFileData,
+        DerivedData,
         Node,
         NodeContext,
     ):

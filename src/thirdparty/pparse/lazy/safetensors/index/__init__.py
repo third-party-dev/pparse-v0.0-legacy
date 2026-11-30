@@ -6,6 +6,9 @@ from typing import Any, Optional, Type
 log = logging.getLogger(__name__)
 
 import thirdparty.pparse.lib as pparse
+from thirdparty.pparse.lib.identify import LoadPolicy, Match, ParserInfo, ProbeInput, Rank
+from thirdparty.pparse.lib.identify import Claim, Listing
+from typing import Iterator
 from thirdparty.pparse.lazy.safetensors.index.state import SafetensorsIndexParsingIndex, SafetensorsIndexParsingState
 
 
@@ -48,7 +51,48 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
     return Parser
 
 
+def probe(sample: ProbeInput) -> Optional[Match]:
+    """safetensors index: a JSON object with a ``weight_map`` (STRUCTURE)."""
+    if sample.first_byte() == b"{" and b'"weight_map"' in sample.head:
+        return Match(Rank.STRUCTURE, "JSON with weight_map", "safetensors index")
+    if sample.name.endswith(".safetensors.index.json"):
+        return Match(Rank.EXTENSION, "name *.safetensors.index.json", "safetensors index")
+    return None
+
+
+def claim(listing: Listing) -> Iterator[Claim]:
+    """Claim the shards listed in an index's ``weight_map`` (all required)."""
+    import json
+
+    for entry in listing.entries:
+        match = entry.matches.get("thirdparty.pparse.lazy.safetensors.index")
+        if entry.is_group or match is None or match.rank < Rank.STRUCTURE:
+            continue
+        try:
+            index = json.loads(listing.read(entry.path))
+            shards = sorted(set(index["weight_map"].values()))
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+        members = {}
+        for shard in shards:
+            found = listing.get(shard)
+            if found is None:
+                break
+            members[shard] = found.path
+        else:
+            yield Claim("thirdparty.pparse.lazy.safetensors.index", entry.path, members, frozenset(members))
+
+
+INFO = ParserInfo(
+    "thirdparty.pparse.lazy.safetensors.index",
+    probe=probe,
+    label="safetensors index",
+    default_load=LoadPolicy("full"),
+    claim=claim,
+)
+
+
 def register(registry: pparse.TypeRegistry) -> None:
     """Register the safetensors index parser and its classes with ``registry``."""
-    registry.register_parser("thirdparty.pparse.lazy.safetensors.index", configure_pparser)
+    registry.register_parser("thirdparty.pparse.lazy.safetensors.index", configure_pparser, INFO)
     registry.register_type(SafetensorsIndexParsingState)

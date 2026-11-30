@@ -8,6 +8,7 @@ from typing import Any, Optional, Type
 log = logging.getLogger(__name__)
 
 import thirdparty.pparse.lib as pparse
+from thirdparty.pparse.lib.identify import LoadPolicy, Match, ParserInfo, ProbeInput, Rank
 from thirdparty.pparse.lazy.protobuf.meta import Protobuf, PbImport
 from thirdparty.pparse.lazy.protobuf.node import NodeContext
 from thirdparty.pparse.lazy.protobuf.state import ProtobufParsingTag, ProtobufParsingState
@@ -141,8 +142,34 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
     return Parser
 
 
+ONNX_OPTIONS = {
+    "ext_list": [".onnx"],
+    "init_msgtype": ".onnx.ModelProto",
+    "pkg_namespace": "thirdparty.pparse.data",
+    "relative_path": "proto/onnx.pb",
+}
+
+
+def probe(sample: ProbeInput) -> Optional[Match]:
+    """ONNX (protobuf has no magic): ``.onnx`` name, plus a plausible ``ModelProto`` start (field 1 varint)."""
+    if sample.suffix != ".onnx":
+        return None
+    if sample.head[:1] == b"\x08" and b"\x12" in sample.head[:16]:
+        return Match(Rank.MAGIC, "onnx name + ModelProto ir_version field", "ONNX model", ONNX_OPTIONS)
+    return Match(Rank.EXTENSION, "extension .onnx", "ONNX model", ONNX_OPTIONS)
+
+
+INFO = ParserInfo(
+    "thirdparty.pparse.lazy.protobuf",
+    probe=probe,
+    label="protobuf (ONNX)",
+    default_load=LoadPolicy("depth", max_depth=64),
+    partial_ok=True,
+)
+
+
 def register(registry: pparse.TypeRegistry) -> None:
     """Register the protobuf parser and its classes with ``registry``."""
-    registry.register_parser("thirdparty.pparse.lazy.protobuf", configure_pparser)
+    registry.register_parser("thirdparty.pparse.lazy.protobuf", configure_pparser, INFO)
     registry.register_type(NodeContext)
     registry.register_type(ProtobufParsingState)

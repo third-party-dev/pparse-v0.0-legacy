@@ -6,6 +6,7 @@ from typing import Any, Iterator, Optional, Type
 log = logging.getLogger(__name__)
 
 import thirdparty.pparse.lib as pparse
+from thirdparty.pparse.lib.identify import LoadPolicy, Match, ParserInfo, ProbeInput, Rank
 from thirdparty.pparse.lazy.pytorch.state import PyTorchParsingZip, PyTorchParsingState
 from thirdparty.pparse.lazy.pytorch.meta import PT
 
@@ -174,7 +175,28 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
     return Parser
 
 
+def probe(sample: ProbeInput) -> Optional[Match]:
+    """PyTorch checkpoint: a zip whose central directory lists ``.../data.pkl`` (STRUCTURE)."""
+    from thirdparty.pparse.lazy.zip.container import central_directory_names
+
+    names = central_directory_names(sample)
+    if names is not None and any(n == "data.pkl" or n.endswith("/data.pkl") for n in names):
+        return Match(Rank.STRUCTURE, "zip with data.pkl", "PyTorch checkpoint")
+    if names is None and sample.head[:4] == b"PK\x03\x04" and sample.suffix in (".pt", ".pth"):
+        return Match(Rank.MAGIC, f"zip with extension {sample.suffix}", "PyTorch checkpoint")
+    return None
+
+
+INFO = ParserInfo(
+    "thirdparty.pparse.lazy.pytorch",
+    probe=probe,
+    label="PyTorch checkpoint",
+    supersedes=("thirdparty.pparse.lazy.zip",),
+    default_load=LoadPolicy("full"),
+)
+
+
 def register(registry: pparse.TypeRegistry) -> None:
     """Register the PyTorch parser and its classes with ``registry``."""
-    registry.register_parser("thirdparty.pparse.lazy.pytorch", configure_pparser)
+    registry.register_parser("thirdparty.pparse.lazy.pytorch", configure_pparser, INFO)
     registry.register_type(PyTorchParsingState)

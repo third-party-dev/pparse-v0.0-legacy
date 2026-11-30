@@ -347,7 +347,9 @@ def _json_doc() -> str:
 
 def test_dtd_and_entities_are_refused() -> None:
     doc = _json_doc()
-    bomb = doc.replace('<?xml version="1.0" encoding="utf-8"?>', '<?xml version="1.0"?><!DOCTYPE p [<!ENTITY a "aaaa">]>')
+    bomb = doc.replace(
+        '<?xml version="1.0" encoding="utf-8"?>', '<?xml version="1.0"?><!DOCTYPE p [<!ENTITY a "aaaa">]>'
+    )
     with pytest.raises(pparse.XmlSecurityError):
         pparse.load_xml(bomb.encode())
 
@@ -367,7 +369,7 @@ def test_broken_refs_and_versions_are_refused() -> None:
     with pytest.raises(pparse.XmlImportError, match="broken reference"):
         pparse.load_xml(doc.replace('parser="p0"', 'parser="p9"').encode())
     with pytest.raises(pparse.XmlImportError, match="version"):
-        pparse.load_xml(doc.replace('<pparse version="1"', '<pparse version="2"').encode())
+        pparse.load_xml(doc.replace('<pparse version="1"', '<pparse version="3"').encode())
     with pytest.raises(pparse.XmlImportError, match="format_version"):
         pparse.load_xml(doc.replace('format_version="1"', 'format_version="7"').encode())
     with pytest.raises(pparse.XmlImportError):

@@ -44,6 +44,7 @@ def parser_factory(module_name: str, format_version: int = 1) -> Callable[[F], F
             cls = fn(**kwargs)
             cls._pparse_module = module_name
             cls._pparse_options = dict(kwargs)
+            cls._pparse_format_version = format_version
             return cls
 
         wrapper._pparse_module = module_name  # type: ignore[attr-defined]
@@ -179,6 +180,16 @@ class Parser:
             The ``@parser_factory`` module name, falling back to the class's module.
         """
         return self._pparse_module or type(self).__module__
+
+
+    def members(self) -> Dict[str, Any]:
+        """Return ``{role: extraction}`` handed to this parser as a group's companions.
+
+        Non-empty when the parser runs on a ``GroupExtraction`` (a scanner group):
+        group parsers use these instead of opening companion files themselves.
+        """
+        members = getattr(self._source, "members", None)
+        return dict(members()) if callable(members) else {}
 
 
     def options(self) -> Dict[str, Any]:

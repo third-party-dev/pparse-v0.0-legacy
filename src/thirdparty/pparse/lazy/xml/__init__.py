@@ -1,8 +1,10 @@
 import logging
+from typing import Optional
 
 log = logging.getLogger(__name__)
 
 import thirdparty.pparse.lib as pparse
+from thirdparty.pparse.lib.identify import LoadPolicy, Match, ParserInfo, ProbeInput, Rank
 from thirdparty.pparse.lazy.xml.node import NodeContext
 from thirdparty.pparse.lazy.xml.state import (
     XmlParsingBom,
@@ -95,8 +97,27 @@ def configure_pparser(**kwargs):
     return Parser
 
 
+def probe(sample: ProbeInput) -> Optional[Match]:
+    """XML: ``<?xml`` declaration or a document starting with ``<`` (MAGIC)."""
+    head = sample.head.lstrip(b" \t\r\n\xef\xbb\xbf")
+    if head.startswith(b"<?xml"):
+        return Match(Rank.MAGIC, "XML declaration", "XML document")
+    if head[:1] == b"<" and head[1:2].isalpha():
+        return Match(Rank.MAGIC, "starts with an element", "XML document")
+    return None
+
+
+INFO = ParserInfo(
+    "thirdparty.pparse.lazy.xml",
+    probe=probe,
+    label="XML document",
+    default_load=LoadPolicy("full", max_nodes=1_000_000),
+    expansion=50,
+)
+
+
 def register(registry: pparse.TypeRegistry) -> None:
     """Register the XML (file format) parser and its classes with ``registry``."""
-    registry.register_parser("thirdparty.pparse.lazy.xml", configure_pparser)
+    registry.register_parser("thirdparty.pparse.lazy.xml", configure_pparser, INFO)
     registry.register_type(NodeContext)
     registry.register_type(XmlParsingState)

@@ -6,6 +6,7 @@ from typing import Any, Dict, Optional, Type
 log = logging.getLogger(__name__)
 
 import thirdparty.pparse.lib as pparse
+from thirdparty.pparse.lib.identify import LoadPolicy, Match, ParserInfo, ProbeInput, Rank
 from thirdparty.pparse.lazy.json.node import NodeContext as JsonContext
 from thirdparty.pparse.lazy.json.state import JsonParsingStart, JsonParsingState
 
@@ -93,10 +94,28 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
     return Parser
 
 
+def probe(sample: ProbeInput) -> Optional[Match]:
+    """JSON: a document starting with ``{`` or ``[`` (MAGIC), or just a ``.json`` name (EXTENSION)."""
+    if sample.first_byte() in (b"{", b"["):
+        return Match(Rank.MAGIC, "starts with { or [", "JSON document")
+    if sample.suffix == ".json":
+        return Match(Rank.EXTENSION, "extension .json", "JSON document")
+    return None
+
+
+INFO = ParserInfo(
+    "thirdparty.pparse.lazy.json",
+    probe=probe,
+    label="JSON document",
+    default_load=LoadPolicy("depth", max_depth=16),
+    expansion=50,
+)
+
+
 def register(registry: pparse.TypeRegistry) -> None:
     """Register the JSON parser and its classes with ``registry``."""
     from thirdparty.pparse.lazy.json.node import NodeContext
 
-    registry.register_parser("thirdparty.pparse.lazy.json", configure_pparser)
+    registry.register_parser("thirdparty.pparse.lazy.json", configure_pparser, INFO)
     registry.register_type(NodeContext)
     registry.register_type(JsonParsingState)

@@ -6,6 +6,7 @@ from typing import Any, Optional, Type
 log = logging.getLogger(__name__)
 
 import thirdparty.pparse.lib as pparse
+from thirdparty.pparse.lib.identify import LoadPolicy, Match, ParserInfo, ProbeInput, Rank
 from thirdparty.pparse.lazy.om.state import OmParsingHeader, OmParsingState
 
 '''
@@ -84,7 +85,25 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
     return Parser
 
 
+def probe(sample: ProbeInput) -> Optional[Match]:
+    """Huawei OM: ``IMOD`` magic, or an ``.om`` name."""
+    if sample.head[:4] == b"IMOD":
+        return Match(Rank.MAGIC, "magic IMOD", "OM model")
+    if sample.suffix == ".om":
+        return Match(Rank.EXTENSION, "extension .om", "OM model")
+    return None
+
+
+INFO = ParserInfo(
+    "thirdparty.pparse.lazy.om",
+    probe=probe,
+    label="OM model",
+    default_load=LoadPolicy("depth", max_depth=32),
+    partial_ok=True,
+)
+
+
 def register(registry: pparse.TypeRegistry) -> None:
     """Register the OM parser and its classes with ``registry``."""
-    registry.register_parser("thirdparty.pparse.lazy.om", configure_pparser)
+    registry.register_parser("thirdparty.pparse.lazy.om", configure_pparser, INFO)
     registry.register_type(OmParsingState)

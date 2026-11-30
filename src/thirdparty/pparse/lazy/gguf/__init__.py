@@ -10,6 +10,7 @@ from typing import Any, Optional, Type
 log = logging.getLogger(__name__)
 
 import thirdparty.pparse.lib as pparse
+from thirdparty.pparse.lib.identify import LoadPolicy, Match, ParserInfo, ProbeInput, Rank
 from thirdparty.pparse.lazy.gguf.meta import Gguf
 from thirdparty.pparse.lazy.gguf.state import (
     GgufParsingHeader,
@@ -64,7 +65,23 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
         
     return Parser
 
+def probe(sample: ProbeInput) -> Optional[Match]:
+    """GGUF: ``GGUF`` magic."""
+    if sample.head[:4] == b"GGUF":
+        return Match(Rank.MAGIC, "magic GGUF", "GGUF model")
+    return None
+
+
+INFO = ParserInfo(
+    "thirdparty.pparse.lazy.gguf",
+    probe=probe,
+    label="GGUF model",
+    default_load=LoadPolicy("identify"),
+    partial_ok=True,
+)
+
+
 def register(registry: pparse.TypeRegistry) -> None:
     """Register the GGUF parser and its classes with ``registry``."""
-    registry.register_parser("thirdparty.pparse.lazy.gguf", configure_pparser)
+    registry.register_parser("thirdparty.pparse.lazy.gguf", configure_pparser, INFO)
     registry.register_type(GgufParsingState)

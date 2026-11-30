@@ -9,6 +9,7 @@ from typing import Any, Optional, Type
 log = logging.getLogger(__name__)
 
 import thirdparty.pparse.lib as pparse
+from thirdparty.pparse.lib.identify import LoadPolicy, Match, ParserInfo, ProbeInput, Rank
 from thirdparty.pparse.lazy.pickle.state import PickleParsingPickleStream, PickleParsingState
 from thirdparty.pparse.lazy.pickle.node import Node
 
@@ -89,6 +90,26 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
     return Parser
 
 
+def probe(sample: ProbeInput) -> Optional[Match]:
+    """pickle: protocol 2+ header (``\\x80`` + protocol, then an opcode) or a pickle extension."""
+    head = sample.head
+    if len(head) >= 3 and head[0] == 0x80 and 2 <= head[1] <= 5:
+        return Match(Rank.MAGIC, f"PROTO {head[1]}", "Python pickle")
+    if sample.suffix in (".pkl", ".pickle"):
+        return Match(Rank.EXTENSION, f"extension {sample.suffix}", "Python pickle")
+    return None
+
+
+INFO = ParserInfo(
+    "thirdparty.pparse.lazy.pickle",
+    probe=probe,
+    label="Python pickle",
+    default_load=LoadPolicy("full", max_nodes=2_000_000),
+    extensions=(".pkl", ".pickle"),
+    expansion=100,
+)
+
+
 def register(registry: pparse.TypeRegistry) -> None:
     """Register the pickle parser and its classes with ``registry``."""
     from thirdparty.pparse.lazy.pickle.node import (
@@ -101,7 +122,7 @@ def register(registry: pparse.TypeRegistry) -> None:
         ReduceNode,
     )
 
-    registry.register_parser("thirdparty.pparse.lazy.pickle", configure_pparser)
+    registry.register_parser("thirdparty.pparse.lazy.pickle", configure_pparser, INFO)
     for cls in (Node, PickleNode, OpNode, MarkNode, PersistentNode, ReduceNode, NewNode, NodeVmContext):
         registry.register_type(cls)
     registry.register_type(PickleParsingState)

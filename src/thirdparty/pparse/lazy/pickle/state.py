@@ -465,7 +465,8 @@ class PickleParsingPickleStream(PickleParsingState):
         ctx = node.ctx()
         parser = ctx.parser()
 
-        if ctx.tell() == node.length():
+        # End of the pickle data (offsets are absolute: the data may not start at 0).
+        if ctx.tell() >= node.tell() + node.length():
             # We're done.
             ctx._next_state(PickleParsingComplete)
             return pparse.ASCEND

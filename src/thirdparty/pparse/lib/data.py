@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import os
+from collections import OrderedDict
 import stat
 from typing import Any, Optional
 
@@ -599,6 +600,96 @@ class FileData(Data):
         return self._fobj.read(length)
 
 
+class LazyFileData(Data):
+    """``Data`` for a local file that is opened on first access (PLAN-scanner §5.2).
+
+    ``length`` comes from ``stat``; no file descriptor is held until bytes are
+    read. Open files are kept in a process-wide LRU of ``MAX_OPEN`` handles and
+    the least recently used is closed when the limit is reached, so a scan of
+    very many files never holds very many descriptors.
+
+    Args:
+        path: Path of an existing regular file.
+
+    Raises:
+        ValueError: If ``path`` does not name a regular file.
+    """
+
+    MAX_OPEN = 64
+    _open: "OrderedDict[int, LazyFileData]" = OrderedDict()
+
+
+    def __init__(self, path: str) -> None:
+        if not path or not os.path.isfile(path):
+            raise ValueError("path must be a string that points to a regular file")
+        self._path = path
+        self.length = os.stat(path).st_size
+        self._fobj: Optional[Any] = None
+
+
+    def path(self) -> str:
+        """Return the path this data reads from."""
+        return self._path
+
+
+    def is_open(self) -> bool:
+        return self._fobj is not None
+
+
+    def _file(self) -> Any:
+        lru = LazyFileData._open
+        if self._fobj is None:
+            while len(lru) >= max(1, LazyFileData.MAX_OPEN):
+                _, oldest = lru.popitem(last=False)
+                oldest._close()
+            self._fobj = open(self._path, "rb")
+            lru[id(self)] = self
+        else:
+            lru.move_to_end(id(self))
+        return self._fobj
+
+
+    def _close(self) -> None:
+        if self._fobj is not None:
+            self._fobj.close()
+            self._fobj = None
+
+
+    def close(self) -> None:
+        """Close the file (it reopens on the next read)."""
+        LazyFileData._open.pop(id(self), None)
+        self._close()
+
+
+    @classmethod
+    def close_all(cls) -> None:
+        """Close every open lazy file."""
+        while cls._open:
+            _, data = cls._open.popitem()
+            data._close()
+
+
+    def __del__(self) -> None:
+        try:
+            self.close()
+        except Exception:
+            pass
+
+
+    def peek(self, cursor: Cursor, length: int) -> bytes:
+        fobj = self._file()
+        fobj.seek(cursor.tell(), os.SEEK_SET)
+        return fobj.read(length)
+
+
+    def seek(self, cursor: Cursor) -> int:
+        return cursor.tell()
+
+
+    def read(self, cursor: Cursor, length: int) -> bytes:
+        return self.peek(cursor, length)
+
+
 # Data manages mmap and fobj. Cursor does not manage mmap or fobj.
 class FileMmapData(Data):
     """``Data`` backend that memory-maps a local file for zero-copy access.
@@ -800,8 +891,17 @@ class BytesIoData(Data):
 class DerivedData(Data):
     """``Data`` whose bytes are computed lazily from a window of another ``Data``.
 
-    Used when importing an extraction with ``Derived`` provenance (e.g. an
-    inflated zip entry): nothing is read or computed until the first access.
+    Used for extractions with ``Derived`` provenance (e.g. a zip member):
+    nothing is read or computed until the first access, and memory stays bounded.
+
+    - ``zip-stored``: reads go straight to the source (no copy).
+    - ``zip-inflate`` up to ``BUFFER_MAX`` bytes: inflated once into a buffer,
+      checked against ``crc32``.
+    - larger ``zip-inflate``: *windowed*. Output is inflated on demand into a
+      sliding window of about ``WINDOW`` bytes, with a decompressor checkpoint
+      every ``CHECKPOINT`` bytes of output so any offset can be reached again
+      without starting over. ``crc32`` is checked when the whole member is
+      inflated in one forward pass.
 
     Args:
         source: The ``Data`` holding the source bytes.
@@ -809,12 +909,17 @@ class DerivedData(Data):
         offset: Absolute offset of the source window in ``source``.
         source_length: Number of source bytes.
         length: Number of derived bytes.
-        crc32: Expected CRC32 of the derived bytes (checked on computation).
-        inline: The derived bytes, when the document embedded them.
+        crc32: Expected CRC32 of the derived bytes.
+        inline: The derived bytes, when an XML document embedded them.
 
     Raises:
         ValueError: If inline bytes do not match ``length``/``crc32``.
     """
+
+    BUFFER_MAX = 64 << 20
+    WINDOW = 16 << 20
+    CHECKPOINT = 8 << 20
+    IN_CHUNK = 1 << 20
 
 
     def __init__(
@@ -834,6 +939,7 @@ class DerivedData(Data):
         self.length = length
         self.crc32 = crc32
         self._buffer: Optional[io.BytesIO] = None
+        self._stream: Optional[_InflateWindow] = None
         if inline is not None:
             self._buffer = io.BytesIO(self._checked(inline))
 
@@ -849,23 +955,56 @@ class DerivedData(Data):
 
 
     def is_materialized(self) -> bool:
-        """Return whether the derived bytes have been computed."""
+        """Return whether the derived bytes are held in memory as one buffer."""
         return self._buffer is not None
 
 
+    @property
+    def windowed(self) -> bool:
+        """Whether reads use the bounded inflate window instead of a full buffer."""
+        from .provenance import RECIPE_ZIP_INFLATE
+
+        return self._buffer is None and self.recipe == RECIPE_ZIP_INFLATE and self.length > self.BUFFER_MAX
+
+
     def buffer(self) -> io.BytesIO:
-        """Return the derived bytes, computing (and verifying) them on first use."""
+        """Return all derived bytes as one buffer, computing (and verifying) them on first use."""
         if self._buffer is None:
+            from .memory import admit
             from .provenance import apply_recipe
 
+            admit(self.length + self.source_length, f"{self.recipe} buffer")
             raw = self.source.open(self.offset).peek(self.source_length)
             self._buffer = io.BytesIO(self._checked(apply_recipe(self.recipe, raw)))
         return self._buffer
 
 
+    def release(self) -> None:
+        """Drop computed bytes (they are recomputed on the next access)."""
+        self._buffer = None
+        self._stream = None
+
+
+    def _bytes_at(self, start: int, length: int) -> bytes:
+        from .provenance import RECIPE_ZIP_STORED
+
+        end = min(start + length, self.length)
+        if start >= end:
+            return b""
+        if self._buffer is None and self.recipe == RECIPE_ZIP_STORED:
+            return self.source.open(self.offset + start).peek(end - start)
+        if self.windowed:
+            if self._stream is None:
+                from .memory import admit
+
+                admit(self.WINDOW + self.IN_CHUNK, "zip inflate window")
+                self._stream = _InflateWindow(self)
+            return self._stream.get(start, end)
+        return bytes(self.buffer().getbuffer()[start:end])
+
+
     def peek(self, cursor: Cursor, length: int) -> bytes:
-        start = cursor.tell()
-        return bytes(self.buffer().getbuffer()[start : start + length])
+        return self._bytes_at(cursor.tell(), length)
 
 
     def seek(self, cursor: Cursor) -> int:
@@ -874,3 +1013,77 @@ class DerivedData(Data):
 
     def read(self, cursor: Cursor, length: int) -> bytes:
         return self.peek(cursor, length)
+
+
+class _InflateWindow:
+    """Bounded random access into a raw deflate stream (see ``DerivedData``)."""
+
+
+    def __init__(self, data: DerivedData) -> None:
+        self.data = data
+        self.checkpoints: list = []  # (out_pos, in_pos, decompressor copy, pending input)
+        self._reset_to(0, 0, None, b"")
+
+
+    def _reset_to(self, out_pos: int, in_pos: int, dec: Any, pending: bytes) -> None:
+        import zlib
+
+        self.dec = dec.copy() if dec is not None else zlib.decompressobj(-zlib.MAX_WBITS)
+        self.out_pos = out_pos
+        self.in_pos = in_pos
+        self.pending = pending
+        self.win = bytearray()
+        self.win_start = out_pos
+        self.crc: Optional[int] = 0 if out_pos == 0 else None
+        if out_pos == 0 and not self.checkpoints:
+            self.checkpoints.append((0, 0, self.dec.copy(), b""))
+        self.last_checkpoint = out_pos
+
+
+    def _restore(self, start: int) -> None:
+        best = max((cp for cp in self.checkpoints if cp[0] <= start), key=lambda cp: cp[0])
+        self._reset_to(*best)
+
+
+    def get(self, start: int, end: int) -> bytes:
+        import zlib
+
+        if start < self.win_start:
+            self._restore(start)
+        elif start > self.out_pos + DerivedData.CHECKPOINT:
+            later = [cp for cp in self.checkpoints if self.out_pos < cp[0] <= start]
+            if later:
+                self._reset_to(*max(later, key=lambda cp: cp[0]))
+        data = self.data
+        keep = max(DerivedData.WINDOW, end - start)
+        while self.out_pos < end:
+            if self.pending:
+                chunk, self.pending = self.pending, b""
+            else:
+                size = min(DerivedData.IN_CHUNK, data.source_length - self.in_pos)
+                chunk = data.source.open(data.offset + self.in_pos).peek(size) if size > 0 else b""
+                self.in_pos += len(chunk)
+                if not chunk:
+                    raise ValueError(f"deflate stream ended at {self.out_pos} of {data.length} bytes")
+            out = self.dec.decompress(chunk, DerivedData.IN_CHUNK)
+            self.pending = self.dec.unconsumed_tail
+            if self.crc is not None:
+                self.crc = zlib.crc32(out, self.crc)
+            self.win += out
+            self.out_pos += len(out)
+            if len(self.win) > keep and self.win_start < start:
+                drop = min(len(self.win) - keep, start - self.win_start)
+                del self.win[:drop]
+                self.win_start += drop
+            if self.out_pos - self.last_checkpoint >= DerivedData.CHECKPOINT:
+                if not any(cp[0] == self.out_pos for cp in self.checkpoints):
+                    self.checkpoints.append((self.out_pos, self.in_pos, self.dec.copy(), self.pending))
+                self.last_checkpoint = self.out_pos
+            if not out and not self.pending and self.in_pos >= data.source_length:
+                break
+        if self.out_pos >= data.length and self.crc is not None and data.crc32 is not None:
+            if self.crc & 0xFFFFFFFF != data.crc32:
+                raise ValueError(f"derived data crc32 {self.crc & 0xFFFFFFFF:#x} != {data.crc32:#x}")
+            self.crc = None  # verified
+        lo = start - self.win_start
+        return bytes(self.win[lo : lo + (min(end, self.out_pos) - start)])

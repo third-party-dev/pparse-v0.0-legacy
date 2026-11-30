@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Callable, Dict, Optional, Type
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Type
 from .reader import Reader, Range
 from .constants import AGAIN, NEXT
 from .exceptions import (
@@ -220,6 +220,43 @@ class Node:
         node._ctx = None
         node._value = value
         return node
+
+
+    def is_loaded(self) -> bool:
+        """Whether the node currently holds a value (not ``UNLOADED_VALUE``)."""
+        return self._value is not UNLOADED_VALUE
+
+
+    def can_reparse(self) -> bool:
+        """Whether ``unload()`` is safe: the node can rebuild its value from its initial snapshot."""
+        return self._ctx is not None and self._ctx._init_snapshot is not None
+
+
+    def is_complete(self) -> bool:
+        """Whether the node finished loading (complete, or has no context left to run)."""
+        return self._ctx is None or self._ctx._done
+
+
+    def child_nodes(self) -> List[Node]:
+        """The nodes referenced directly by this node's (loaded) value, in order, without duplicates."""
+        out: List[Node] = []
+        seen = set()
+        stack = [self._value]
+        while stack:
+            v = stack.pop()
+            if isinstance(v, Node):
+                if id(v) not in seen:
+                    seen.add(id(v))
+                    out.append(v)
+                continue
+            if id(v) in seen:
+                continue
+            seen.add(id(v))
+            if isinstance(v, dict):
+                stack.extend(reversed(list(v.values())))
+            elif isinstance(v, (list, tuple, set, frozenset)):
+                stack.extend(reversed(list(v)))
+        return out
 
 
     def is_synthetic(self) -> bool:

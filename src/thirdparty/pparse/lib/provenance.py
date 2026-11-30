@@ -17,7 +17,7 @@ reference to the parent ``Extraction`` (or a ``Data`` for roots).
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any, Mapping, Optional
 
 if TYPE_CHECKING:
     from .extraction import Extraction
@@ -142,6 +142,44 @@ class File(Provenance):
 
     def parent(self) -> Optional[Extraction]:
         return self._parent
+
+
+class DirectoryProvenance(Provenance):
+    """A directory on the local file system (no bytes of its own).
+
+    Args:
+        path: The directory path.
+    """
+
+    kind = "directory"
+
+
+    def __init__(self, path: str) -> None:
+        self.path = path
+
+
+class Group(Provenance):
+    """Several extractions that form one unit (PLAN-scanner §7).
+
+    The group's bytes are its anchor's bytes; the other members are referenced
+    by role.
+
+    Args:
+        anchor: The anchor extraction (e.g. the index or metadata file).
+        members: ``{role: extraction}`` of the companions (files or other groups).
+    """
+
+    kind = "group"
+
+
+    def __init__(self, anchor: Extraction, members: Mapping[str, Extraction]) -> None:
+        self.anchor = anchor
+        self.members = dict(members)
+
+
+    def __repr__(self) -> str:
+        names = {role: m.name() for role, m in self.members.items()}
+        return f"Group(anchor={self.anchor.name()!r}, members={names!r})"
 
 
 def apply_recipe(recipe: str, raw: bytes) -> bytes:

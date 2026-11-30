@@ -7,6 +7,7 @@ log = logging.getLogger(__name__)
 # logging.basicConfig(level=logging.DEBUG, format='%(levelname)s:%(message)s')
 
 import thirdparty.pparse.lib as pparse
+from thirdparty.pparse.lib.identify import LoadPolicy, Match, ParserInfo, ProbeInput, Rank
 
 # from thirdparty.pparse.lazy.flatbuffers.node import Node, NodeVector, NodeTable
 from thirdparty.pparse.lazy.flatbuffers.state import (
@@ -205,8 +206,38 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
     return Parser
 
 
+TFLITE_OPTIONS = {
+    "ext_list": [".tflite"],
+    "pkg_namespace": "thirdparty.pparse.data",
+    "relative_path": "fbs/tflite/schema.json",
+}
+MNN_OPTIONS = {"ext_list": [".mnn"], "pkg_namespace": "thirdparty.pparse.data", "relative_path": "fbs/mnn/MNN.json"}
+
+
+def probe(sample: ProbeInput) -> Optional[Match]:
+    """Flatbuffers needs a schema: TFLite (``TFL3`` file identifier) and MNN (``.mnn`` name) are known."""
+    if sample.head[4:8] == b"TFL3":
+        return Match(Rank.STRUCTURE, "file identifier TFL3", "TFLite model", TFLITE_OPTIONS)
+    if sample.suffix == ".tflite":
+        return Match(Rank.EXTENSION, "extension .tflite", "TFLite model", TFLITE_OPTIONS)
+    if sample.suffix == ".mnn" and len(sample.head) >= 8:
+        root = int.from_bytes(sample.head[:4], "little")
+        if sample.size is None or 8 <= root < sample.size:
+            return Match(Rank.MAGIC, "mnn name + plausible root table offset", "MNN model", MNN_OPTIONS)
+    return None
+
+
+INFO = ParserInfo(
+    "thirdparty.pparse.lazy.flatbuffers",
+    probe=probe,
+    label="flatbuffers (TFLite/MNN)",
+    default_load=LoadPolicy("depth", max_depth=64),
+    partial_ok=True,
+)
+
+
 def register(registry: pparse.TypeRegistry) -> None:
     """Register the flatbuffers parser and its classes with ``registry``."""
-    registry.register_parser("thirdparty.pparse.lazy.flatbuffers", configure_pparser)
+    registry.register_parser("thirdparty.pparse.lazy.flatbuffers", configure_pparser, INFO)
     registry.register_type(NodeContext)
     registry.register_type(FlatbuffersParsingState)

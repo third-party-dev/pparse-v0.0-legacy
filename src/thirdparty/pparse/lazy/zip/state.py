@@ -92,6 +92,8 @@ class ZipParsingContinueDecompress(ZipParsingState):
 
         meta = ctx.parent()._value
         if node._value == pparse.UNLOADED_VALUE:
+            # Ask for room for the whole decompressed entry up front (PLAN-scanner §9.3).
+            pparse.memory.admit(meta["uncomp_size"] or 0, "zip entry")
             node._value = io.BytesIO()
         buffer = node._value
 

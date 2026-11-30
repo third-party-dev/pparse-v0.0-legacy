@@ -52,7 +52,8 @@ from dataclasses import dataclass, field
 from typing import IO, Any, Callable, Dict, Iterator, List, Optional, Tuple, Union
 
 from . import constants
-from .data import BytesIoData, Data, DerivedData, FileData, FileMmapData, HttpCachedData
+from .container import DirectoryExtraction, GroupExtraction
+from .data import BytesIoData, Data, DerivedData, FileData, FileMmapData, HttpCachedData, LazyFileData
 from .extraction import BytesExtraction, Extraction
 from .node import UNLOADED_VALUE, Node
 from .node_context import InitSnapshot, NodeContext, state_is_resumable, state_xml_fields, state_xml_restore
@@ -63,7 +64,8 @@ from .registry import RegistryError, TypeRegistry, default_registry
 
 log = logging.getLogger(__name__)
 
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2  # highest version read; documents use 1 unless they need version-2 features
+V2_FEATURES = "DirectoryExtraction, GroupExtraction, LazyFileData data sources"
 
 # At index fidelity, strings/bytes/sequences longer than this are "expensive", and so is a
 # re-parseable node whose value costs more than INDEX_COST_BUDGET (roughly: leaves).
@@ -193,6 +195,13 @@ def _set_key(value: Any) -> Tuple[str, str]:
 Attrs = List[Tuple[str, Any]]
 
 
+def _needs_v2(extraction: Extraction) -> bool:
+    if isinstance(extraction, (DirectoryExtraction, GroupExtraction)):
+        return True
+    data = extraction.data() if isinstance(extraction, BytesExtraction) else None
+    return isinstance(data, LazyFileData)
+
+
 class _Emitter:
     """Streaming, indented XML writer (no mixed content)."""
 
@@ -306,7 +315,8 @@ class XmlWriter:
             stack.extend(reversed(extraction.children()))
 
         self.em.declaration()
-        self.em.start("pparse", [("version", FORMAT_VERSION), ("generator", "thirdparty.pparse")])
+        version = 2 if any(_needs_v2(e) for e in self._extractions) else 1
+        self.em.start("pparse", [("version", version), ("generator", "thirdparty.pparse")])
         self._write_extraction(root)
 
         self.em.start("results")
@@ -349,18 +359,35 @@ class XmlWriter:
 
     # ----- extractions, data, parsers -----
     def _write_extraction(self, extraction: Extraction) -> None:
-        if not isinstance(extraction, BytesExtraction):
+        if isinstance(extraction, DirectoryExtraction):
+            type_name = "DirectoryExtraction"
+        elif isinstance(extraction, GroupExtraction):
+            type_name = "GroupExtraction"
+        elif isinstance(extraction, BytesExtraction):
+            type_name = "BytesExtraction"
+        else:
             raise XmlExportError(f"cannot export extraction type {type(extraction).__name__}")
         self.em.start(
             "extraction",
             [
                 ("id", self.id_for(extraction, "e")),
-                ("type", "BytesExtraction"),
+                ("type", type_name),
                 ("name", extraction.name()),
             ],
         )
-        self._write_datasource(extraction)
-        self.em.leaf("reader", self._reader_attrs(extraction._reader, with_pos=True))
+        if isinstance(extraction, DirectoryExtraction):
+            self.em.start("datasource", [("type", "Directory")])
+            self._write_path(extraction.path(), self.base_dir)
+            self.em.end("datasource")
+        elif isinstance(extraction, GroupExtraction):
+            self.em.start("datasource", [("type", "Group"), ("anchor", self.id_for(extraction.anchor(), "e"))])
+            for role, member in extraction.members().items():
+                self.em.leaf("member", [("role", role), ("ref", self.id_for(member, "e"))])
+            self.em.end("datasource")
+            self.em.leaf("reader", self._reader_attrs(extraction._reader, with_pos=True))
+        else:
+            self._write_datasource(extraction)
+            self.em.leaf("reader", self._reader_attrs(extraction._reader, with_pos=True))
         for key, parser in extraction.parsers().items():
             if parser is not None:
                 self._write_parser(key, parser)
@@ -452,7 +479,7 @@ class XmlWriter:
         if isinstance(prov, File):
             parent = prov.parent()
             rel_dir = None
-            if parent is not None and hasattr(parent.data(), "path"):
+            if parent is not None and parent.data() is not None and hasattr(parent.data(), "path"):
                 rel_dir = os.path.dirname(os.path.abspath(parent.data().path()))
             self.em.start(
                 "datasource",
@@ -470,8 +497,10 @@ class XmlWriter:
         if not isinstance(prov, Root):
             raise XmlExportError(f"extraction {extraction.name()!r} has unknown provenance {prov!r}")
 
-        if isinstance(data, (FileData, FileMmapData)):
-            self.em.start("datasource", [("type", type(data).__name__)])
+        if isinstance(data, (FileData, FileMmapData, LazyFileData)):
+            self.em.start(
+                "datasource", [("type", "LazyFile" if isinstance(data, LazyFileData) else type(data).__name__)]
+            )
             self._write_path(data.path(), self.base_dir)
             self._write_verify(data)
             self.em.end("datasource")
@@ -528,7 +557,11 @@ class XmlWriter:
                 ("id", self.id_for(parser, "p")),
                 ("key", key),
                 ("module", module),
-                ("format_version", self.registry.parser_format_version(module)),
+                (
+                    "format_version",
+                    getattr(type(parser), "_pparse_format_version", None)
+                    or self.registry.parser_format_version(module),
+                ),
             ],
         )
         self._path = [f"<parser {module}>.options"]
@@ -1107,8 +1140,14 @@ class XmlReader:
 
 
     # ----- paths, verification -----
-    def _resolve_path(self, abs_path: str, rel: Optional[str], rel_dirs: List[Optional[str]]) -> Tuple[str, bool]:
-        """Find a recorded file on this machine. Returns ``(path, moved)``."""
+    def _resolve_path(
+        self,
+        abs_path: str,
+        rel: Optional[str],
+        rel_dirs: List[Optional[str]],
+        exists: Callable[[str], bool] = os.path.isfile,
+    ) -> Tuple[str, bool]:
+        """Find a recorded file (or directory, with ``exists=os.path.isdir``). Returns ``(path, moved)``."""
         tried = []
         candidates: List[str] = []
         for old, new in sorted(self.options.path_map.items(), key=lambda kv: -len(kv[0])):
@@ -1126,7 +1165,7 @@ class XmlReader:
             candidates.append(os.path.join(d, os.path.basename(abs_path)))
         for candidate in candidates:
             tried.append(candidate)
-            if os.path.isfile(candidate):
+            if exists(candidate):
                 return os.path.abspath(candidate), os.path.abspath(candidate) != abs_path
         raise XmlImportError(f"file {abs_path!r} not found; tried: {', '.join(tried)}")
 
@@ -1191,23 +1230,56 @@ class XmlReader:
         xml_id = _req(elem, "id")
         type_name = elem.get("type", "BytesExtraction")
         cls = self.registry.type(type_name, base=Extraction)
-        if not issubclass(cls, BytesExtraction):
+        if not issubclass(cls, (BytesExtraction, DirectoryExtraction)):
             raise XmlImportError(f"cannot import extraction type {type_name!r}")
         name = elem.get("name")
 
         ds_el = self.ev.child_or_end(elem)
         if ds_el is None or ds_el.tag != "datasource":
             raise XmlImportError(f"<extraction id={xml_id!r}> must start with <datasource>")
-        data, provenance = self._read_datasource(ds_el, parent)
 
-        rd_el = self.ev.child_or_end(elem)
-        if rd_el is None or rd_el.tag != "reader":
-            raise XmlImportError(f"<extraction id={xml_id!r}> is missing <reader>")
-        attrs = dict(rd_el.attrib)
-        self.ev.text(rd_el)
-        reader = self._reader(data, attrs, _int(rd_el, "pos"))
+        extraction: Extraction
+        if issubclass(cls, DirectoryExtraction):
+            if ds_el.get("type") != "Directory":
+                raise XmlImportError("a DirectoryExtraction needs a Directory datasource")
+            path_el = self.ev.child_or_end(ds_el)
+            if path_el is None or path_el.tag != "path":
+                raise XmlImportError("Directory datasource is missing <path>")
+            rel = path_el.get("rel")
+            recorded = self.ev.text(path_el)
+            if self.ev.child_or_end(ds_el) is not None:
+                raise XmlImportError("unexpected element in Directory datasource")
+            found, _moved = self._resolve_path(recorded, rel, [self.xml_dir], os.path.isdir)
+            extraction = cls(found, name=name)
+        elif issubclass(cls, GroupExtraction):
+            if ds_el.get("type") != "Group":
+                raise XmlImportError("a GroupExtraction needs a Group datasource")
+            anchor = self.resolve(_req(ds_el, "anchor"))
+            members: Dict[str, Extraction] = {}
+            while True:
+                m_el = self.ev.child_or_end(ds_el)
+                if m_el is None:
+                    break
+                if m_el.tag != "member":
+                    raise XmlImportError(f"unexpected <{m_el.tag}> in Group datasource")
+                members[_req(m_el, "role")] = self.resolve(_req(m_el, "ref"))
+                self.ev.text(m_el)
+            rd_el = self.ev.child_or_end(elem)
+            if rd_el is None or rd_el.tag != "reader":
+                raise XmlImportError(f"<extraction id={xml_id!r}> is missing <reader>")
+            self.ev.text(rd_el)
+            extraction = cls(anchor, members, name=name)
+        else:
+            data, provenance = self._read_datasource(ds_el, parent)
 
-        extraction = cls(name=name, reader=reader, provenance=provenance)
+            rd_el = self.ev.child_or_end(elem)
+            if rd_el is None or rd_el.tag != "reader":
+                raise XmlImportError(f"<extraction id={xml_id!r}> is missing <reader>")
+            attrs = dict(rd_el.attrib)
+            self.ev.text(rd_el)
+            reader = self._reader(data, attrs, _int(rd_el, "pos"))
+
+            extraction = cls(name=name, reader=reader, provenance=provenance)
         if parent is not None:
             parent.add_child(extraction)
         self.register(xml_id, extraction)
@@ -1240,7 +1312,7 @@ class XmlReader:
         found, moved = self._resolve_path(abs_path, rel, rel_dirs)
         if moved:
             log.info("%s: %s resolved to %s", label, abs_path, found)
-        cls = {"FileData": FileData, "FileMmapData": FileMmapData}.get(data_type)
+        cls = {"FileData": FileData, "FileMmapData": FileMmapData, "LazyFile": LazyFileData}.get(data_type)
         if cls is None:
             raise XmlImportError(f"{label}: unknown file data type {data_type!r}")
         data = cls(path=found)
@@ -1263,7 +1335,7 @@ class XmlReader:
         kind = _req(elem, "type")
         label = f"datasource {kind}"
 
-        if kind in ("FileData", "FileMmapData"):
+        if kind in ("FileData", "FileMmapData", "LazyFile"):
             data, _ = self._read_path_and_verify(elem, kind, [self.xml_dir], label)
             return data, Root(data)
 

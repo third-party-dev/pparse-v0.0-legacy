@@ -159,3 +159,6 @@ zip = "thirdparty.pparse.cli.pparse_zip:register_pparse_zip"
 # Register xmlstate (saved pparse XML state) as a pparse subcommand
 xmlstate = "thirdparty.pparse.cli.xmlstate:register_pparse_xmlstate"
 
+# Register scan (recursive identification and parsing) as a pparse subcommand
+scan = "thirdparty.pparse.scan.cli:register_pparse_scan"
+

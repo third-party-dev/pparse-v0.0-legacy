@@ -61,6 +61,7 @@ class Extraction:
         self._result: Dict[Any, Optional[Node]] = {}  # results by parser id
         self._extractions: List[Extraction] = []  # child extractions
         self._provenance: Optional[Provenance] = provenance
+        self._claimed_by: Optional[Extraction] = None  # group extraction that owns this one
 
 
     def name(self) -> Optional[str]:
@@ -93,6 +94,32 @@ class Extraction:
     def provenance(self) -> Optional[Provenance]:
         """Return the provenance record describing where this extraction's bytes come from."""
         return self._provenance
+
+
+    def claimed_by(self) -> Optional[Extraction]:
+        """Return the group extraction this extraction is an explicit member of, if any."""
+        return self._claimed_by
+
+
+    def set_claimed_by(self, group: Optional[Extraction]) -> None:
+        """Mark this extraction as a member of ``group`` (each extraction has at most one explicit group).
+
+        Raises:
+            ValueError: If it already belongs to a different group.
+        """
+        if group is not None and self._claimed_by is not None and self._claimed_by is not group:
+            raise ValueError(f"extraction {self.name()!r} is already claimed by {self._claimed_by.name()!r}")
+        self._claimed_by = group
+
+
+    def groups(self) -> List[Extraction]:
+        """Return the explicit group and every group it is (transitively) a member of."""
+        out: List[Extraction] = []
+        group = self._claimed_by
+        while group is not None and group not in out:
+            out.append(group)
+            group = group._claimed_by
+        return out
 
 
     def children(self) -> List[Extraction]:

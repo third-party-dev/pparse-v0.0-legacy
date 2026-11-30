@@ -132,6 +132,64 @@ from .parser import Parser, parser_factory
 __all__ += ['Parser', 'parser_factory']
 
 
+from .data import LazyFileData
+
+__all__ += ['LazyFileData']
+
+
+from .provenance import DirectoryProvenance, Group
+
+__all__ += ['DirectoryProvenance', 'Group']
+
+
+from . import memory
+from .memory import MemoryBudgetExceeded, MemoryHook, use_memory_hook
+
+__all__ += ['memory', 'MemoryBudgetExceeded', 'MemoryHook', 'use_memory_hook']
+
+
+from . import identify
+from .identify import (
+    PROBE_HEAD,
+    PROBE_TAIL,
+    Claim,
+    Listing,
+    ListingEntry,
+    LoadPolicy,
+    Match,
+    ParserInfo,
+    ProbeInput,
+    Rank,
+    best_matches,
+)
+
+__all__ += [
+    'identify',
+    'PROBE_HEAD',
+    'PROBE_TAIL',
+    'Claim',
+    'Listing',
+    'ListingEntry',
+    'LoadPolicy',
+    'Match',
+    'ParserInfo',
+    'ProbeInput',
+    'Rank',
+    'best_matches',
+]
+
+
+from . import container
+from .container import Container, DirectoryContainer, DirectoryExtraction, EntryDesc, GroupExtraction
+
+__all__ += ['container', 'Container', 'DirectoryContainer', 'DirectoryExtraction', 'EntryDesc', 'GroupExtraction']
+
+
+from . import provenance
+
+__all__ += ['provenance']
+
+
 from .registry import TypeRegistry, RegistryError, default_registry
 
 __all__ += ['TypeRegistry', 'RegistryError', 'default_registry']

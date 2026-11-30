@@ -6,6 +6,7 @@ import struct
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Type
 
 from .exceptions import EndOfDataException, UnsupportedFormatException
+from .memory import LARGE_READ, admit
 from .reader import (
     Reader,
     Range,
@@ -579,6 +580,8 @@ class NodeContext:
         Returns:
             Bytes read by the underlying ``Reader.peek``.
         """
+        if args and isinstance(args[0], int) and args[0] >= LARGE_READ:
+            admit(args[0], "peek")
         return self._reader.peek(*args, **kwargs)
 
 
@@ -592,6 +595,8 @@ class NodeContext:
         Returns:
             Bytes read by the underlying ``Reader.read``.
         """
+        if args and isinstance(args[0], int) and args[0] >= LARGE_READ:
+            admit(args[0], "read")
         return self._reader.read(*args, **kwargs)
 
 
@@ -653,6 +658,7 @@ class NodeContext:
         Raises:
             EndOfDataException: If fewer than ``n`` bytes are available.
         """
+        admit(n, what or "read")
         data = self._reader.peek(n)
         if len(data) < n:
             raise self.not_enough(n, len(data), what)

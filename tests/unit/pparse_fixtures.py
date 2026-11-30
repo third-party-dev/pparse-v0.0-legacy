@@ -199,13 +199,7 @@ def safetensors_bytes(tensors: Dict[str, Tuple[int, ...]], metadata: Optional[Di
 def om_bytes() -> bytes:
     """A minimal OM file: one ModelDef partition holding protobuf ``{name: 'm', version: 5}``."""
     pb = b"\x0a\x01m" + b"\x10\x05"
-    return (
-        bytes(0x100)
-        + struct.pack("<Q", 1)
-        + struct.pack("<QQQ", 0, 8 + 24, 0x80 + len(pb))
-        + bytes(0x80)
-        + pb
-    )
+    return bytes(0x100) + struct.pack("<Q", 1) + struct.pack("<QQQ", 0, 8 + 24, 0x80 + len(pb)) + bytes(0x80) + pb
 
 
 FLATBUFFERS_SCHEMA: Dict[str, Any] = {
@@ -291,3 +285,34 @@ def roundtrip(extraction: Any, **options: Any) -> Tuple[str, Any, str]:
     imported = pparse.load_xml(first.encode())
     second = pparse.save_xml_string(imported, **options)
     return first, imported, second
+
+
+def make_repo(root: Path) -> Path:
+    """A synthetic repository for scanner tests (see test_scan.py)."""
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "src").mkdir()
+    (root / "models").mkdir()
+    (root / ".git" / "objects").mkdir(parents=True)
+    (root / "README.md").write_text("# repo\n")
+    (root / "src" / "train.py").write_text("import torch\n")
+    (root / "src" / "logo.png").write_bytes(b"\x89PNG\r\n\x1a\n" + bytes(64))
+    (root / ".git" / "objects" / "ab").write_bytes(b"x" * 10)
+    (root / "broken.json").write_bytes(b'{"a": [1, 2')
+    models = root / "models"
+    (models / "config.json").write_text(json.dumps({"model_type": "toy"}))
+    (models / "model-00001.safetensors").write_bytes(safetensors_bytes({"a": (2,), "b": (3,)}))
+    (models / "model-00002.safetensors").write_bytes(safetensors_bytes({"c": (2, 2)}))
+    weight_map = {"a": "model-00001.safetensors", "b": "model-00001.safetensors", "c": "model-00002.safetensors"}
+    (models / "model.safetensors.index.json").write_text(json.dumps({"metadata": {}, "weight_map": weight_map}))
+    (models / "net.xml").write_text('<?xml version="1.0"?>\n<net name="toy"><layers/></net>\n')
+    (models / "net.bin").write_bytes(bytes(range(256)) * 4)
+    (models / "weights.pt").write_bytes(pytorch_zip_bytes())
+    inner = zip_bytes({"deep/data.json": b'{"deep": [1, 2, 3]}', "deep/note.txt": b"hi"}, data_descriptors=False)
+    members = {
+        "bundle/inner.zip": inner,
+        "bundle/model.pt": pytorch_zip_bytes(),
+        "bundle/doc.xml": XML_DOC,
+        "bundle/p.pkl": pickle.dumps({"k": [1, 2]}, protocol=2),
+    }
+    (root / "bundle.zip").write_bytes(zip_bytes(members, zipfile.ZIP_STORED, data_descriptors=True))
+    return root

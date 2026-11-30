@@ -6,6 +6,8 @@ from typing import Any, Optional, Type
 log = logging.getLogger(__name__)
 
 import thirdparty.pparse.lib as pparse
+from thirdparty.pparse.lib.identify import LoadPolicy, Match, ParserInfo, ProbeInput, Rank
+from thirdparty.pparse.lazy.zip.container import ZipContainer, find_eocd
 from thirdparty.pparse.lazy.zip.meta import Zip
 from thirdparty.pparse.lazy.zip.state import ZipParsingMagic
 
@@ -95,7 +97,25 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
     return Parser
 
 
+def probe(sample: ProbeInput) -> Optional[Match]:
+    """zip: end-of-central-directory in the tail (STRUCTURE) or a local header at the start (MAGIC)."""
+    if find_eocd(sample.tail if sample.tail else sample.head) is not None:
+        return Match(Rank.STRUCTURE, "end of central directory found", "zip archive")
+    if sample.head[:4] == Zip.SIGNATURE:
+        return Match(Rank.MAGIC, "local file header magic", "zip archive")
+    return None
+
+
+INFO = ParserInfo(
+    "thirdparty.pparse.lazy.zip",
+    probe=probe,
+    label="zip archive",
+    default_load=LoadPolicy("identify"),
+    container=ZipContainer(),
+)
+
+
 def register(registry: pparse.TypeRegistry) -> None:
     """Register the zip parser and its classes with ``registry``."""
-    registry.register_parser("thirdparty.pparse.lazy.zip", configure_pparser)
+    registry.register_parser("thirdparty.pparse.lazy.zip", configure_pparser, INFO)
     registry.register_type(ZipParsingState)

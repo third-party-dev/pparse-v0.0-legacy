@@ -50,16 +50,27 @@ class SafetensorsIndexParsingShards(SafetensorsIndexParsingState):
 
         from pathlib import Path
 
-        # Shard paths in the weight_map are relative to the index file.
-        prefix = Path(node.ctx().parser().source().data().path()).parent
+        # In a scan group the shards are handed in as members (role = weight_map file name);
+        # otherwise they are opened relative to the index file.
+        members = node.ctx().parser().members()
+        prefix = None if members else Path(node.ctx().parser().source().data().path()).parent
 
         weight_map = node.value['index'].value.value['weight_map'].value
         for tname in weight_map:
-            st_fpath = str(prefix / weight_map[tname])
+            shard = weight_map[tname]
+            if members:
+                member = members[shard]
+                data = member.data()
+                st_fpath = data.path() if hasattr(data, "path") else member.name()
+            else:
+                st_fpath = str(prefix / shard)
             if st_fpath in node._value.get('stfiles', {}):
                 # weight_map lists every tensor; open and parse each shard only once.
                 continue
-            st_parser = configure_pparser().from_fpath(st_fpath, parent=node)
+            if members:
+                st_parser = configure_pparser()(member, "safetensors")
+            else:
+                st_parser = configure_pparser().from_fpath(st_fpath, parent=node)
 
             node._value.setdefault('stfiles', {})[st_fpath] = st_parser.new_result_root(parent=node)
             ctx._descendants.append(node._value['stfiles'][st_fpath])
