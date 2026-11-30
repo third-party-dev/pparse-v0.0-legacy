@@ -9,9 +9,8 @@ import pytest
 
 import thirdparty.pparse.lib as pparse
 from thirdparty.pparse._xml import XmlEntry, XmlNode
-from thirdparty.pparse.lib import PparseXml
 
-from pparse_fixtures import bytes_extraction, om_bytes, quiet, unwrap
+from pparse_fixtures import bytes_extraction, om_bytes, quiet
 
 
 # ----- B1: BytesExtraction(source=...) kept a None reader -----
@@ -45,81 +44,9 @@ def test_b1_requires_exactly_one_of_source_or_reader() -> None:
         pparse.BytesExtraction(name="x", source=parent, reader=parent.open())
 
 
-# ----- B2/B3/B4/B8: PparseXml / BytesExtraction / Node import stub -----
-
-
-def _pparse_doc(path: Path, length: int, node_xml: str) -> str:
-    return f"""
-<pparse>
-  <extraction type="BytesExtraction" name="{path.name}">
-    <datasource type="FileData">
-      <extra>
-        <entry type="str" name="posix_path">{path}</entry>
-        <entry type="int" name="length">{length}</entry>
-      </extra>
-    </datasource>
-    <results><result id="0" /></results>
-  </extraction>
-  <results>
-    <result id="0">{node_xml}</result>
-  </results>
-</pparse>
-"""
-
-
-JSON_PARSER_CONTEXT = '<context><parser type="thirdparty.pparse.lazy.json" name="json" /></context>'
-
-
-def test_b2_b4_import_resolves_types_and_returns_unloaded_node(tmp_path: Path) -> None:
-    path = tmp_path / "doc.json"
-    path.write_bytes(b'   {"k": [1, 2]}')
-    doc = _pparse_doc(path, 16, f'<node offset="3">{JSON_PARSER_CONTEXT}</node>')
-
-    pparse_xml = PparseXml.from_xml(doc)
-
-    extraction = pparse_xml.xml.extraction.get_obj_inst()
-    assert isinstance(extraction, pparse.BytesExtraction)
-    node = pparse_xml.xml.results.result.node.get_obj_inst()
-    # B4: a node without <value /> is returned (not None) and left unloaded.
-    assert isinstance(node, pparse.Node)
-    assert node._value is pparse.UNLOADED_VALUE
-    # B4: offset is absolute (node and context both start at 3).
-    assert node.tell() == 3
-    assert node.ctx().tell() == 3
-    assert unwrap(node) == {"k": [1, 2]}
-
-
-def test_b3_unregistered_names_are_rejected(tmp_path: Path) -> None:
-    path = tmp_path / "doc.json"
-    path.write_bytes(b"{}")
-    doc = _pparse_doc(path, 2, '<node><context><parser type="os.system" name="x" /></context></node>')
-    with pytest.raises(pparse.RegistryError):
-        PparseXml.from_xml(doc)
-
-    bad_type = _pparse_doc(path, 2, "<node />").replace('type="FileData"', 'type="subprocess.Popen"')
-    with pytest.raises(pparse.RegistryError):
-        PparseXml.from_xml(bad_type)
-
-
-def test_b8_child_extractions_import_without_breakpoint(tmp_path: Path) -> None:
-    path = tmp_path / "a.bin"
-    path.write_bytes(b"0123456789")
-    datasource = f"""
-    <datasource type="FileData">
-      <extra>
-        <entry type="str" name="posix_path">{path}</entry>
-        <entry type="int" name="length">10</entry>
-      </extra>
-    </datasource>"""
-    doc = f"""
-<extraction type="BytesExtraction" name="root">{datasource}
-  <child_extractions>
-    <extraction type="BytesExtraction" name="kid">{datasource}</extraction>
-  </child_extractions>
-</extraction>"""
-    root = pparse.BytesExtraction.from_xml(doc)
-    assert [c.name() for c in root.children()] == ["kid"]
-    assert root.children()[0].source() is root
+# ----- B2/B3/B4/B8: the stub importer was replaced by lib.xmlio (Plan 2); its
+# behaviours (registry-only name resolution, unloaded nodes returned, absolute
+# offsets, child extractions) are covered by tests/unit/test_xmlio.py.
 
 
 # ----- B5/B6: XmlEntry <entry type="node" /> in maps and lists -----

@@ -131,6 +131,38 @@ from .tensor import Tensor
 __all__ += ['Tensor']
 
 
+from .data import DerivedData
+
+__all__ += ['DerivedData']
+
+
+from .xmlio import (
+    ExportOptions,
+    ImportOptions,
+    XmlError,
+    XmlExportError,
+    XmlImportError,
+    XmlVerifyError,
+    XmlSecurityError,
+    save_xml,
+    save_xml_string,
+    load_xml,
+)
+
+__all__ += [
+    'ExportOptions',
+    'ImportOptions',
+    'XmlError',
+    'XmlExportError',
+    'XmlImportError',
+    'XmlVerifyError',
+    'XmlSecurityError',
+    'save_xml',
+    'save_xml_string',
+    'load_xml',
+]
+
+
 from .pparsexml import PparseXml
 
 __all__ += ['PparseXml']

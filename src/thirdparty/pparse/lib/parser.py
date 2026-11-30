@@ -11,7 +11,7 @@ from .plain import check_options
 F = TypeVar("F", bound=Callable[..., Any])
 
 
-def parser_factory(module_name: str) -> Callable[[F], F]:
+def parser_factory(module_name: str, format_version: int = 1) -> Callable[[F], F]:
     """Decorate a parser package's ``configure_pparser`` so the result remembers its options.
 
     The generated ``Parser`` class gets two class attributes:
@@ -24,6 +24,9 @@ def parser_factory(module_name: str) -> Callable[[F], F]:
 
     Args:
         module_name: The parser package name, e.g. ``"thirdparty.pparse.lazy.zip"``.
+        format_version: Version of the parser's saved state (context and state
+            fields). Bump it when those change incompatibly; XML import rejects
+            documents written by a newer version.
 
     Returns:
         A decorator for ``configure_pparser``.
@@ -42,6 +45,7 @@ def parser_factory(module_name: str) -> Callable[[F], F]:
             return cls
 
         wrapper._pparse_module = module_name  # type: ignore[attr-defined]
+        wrapper._pparse_format_version = format_version  # type: ignore[attr-defined]
         return wrapper  # type: ignore[return-value]
 
     return deco

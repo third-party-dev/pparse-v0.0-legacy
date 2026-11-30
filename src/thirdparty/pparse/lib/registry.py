@@ -101,6 +101,11 @@ class TypeRegistry:
         return sorted(self._parsers)
 
 
+    def parser_format_version(self, module_name: str) -> int:
+        """Return the saved-state format version of a registered parser (default 1)."""
+        return int(getattr(self.parser(module_name), "_pparse_format_version", 1))
+
+
     # ----- types -----
     def register_type(self, cls: type, *aliases: str) -> type:
         """Register ``cls`` under its canonical name and any ``aliases``.

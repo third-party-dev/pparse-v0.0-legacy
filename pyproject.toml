@@ -44,6 +44,7 @@ namespaces = true
     "data/fbs/tflite/*.json",
     "data/fbs/mnn/*.fbs",
     "data/fbs/mnn/*.json",
+    "data/*.xsd",
 ]
 
 [tool.ruff]
@@ -154,4 +155,7 @@ xml = "thirdparty.pparse.cli.pparse_xml:register_pparse_xml"
 
 # Register zip as a pparse subcommand
 zip = "thirdparty.pparse.cli.pparse_zip:register_pparse_zip"
+
+# Register xmlstate (saved pparse XML state) as a pparse subcommand
+xmlstate = "thirdparty.pparse.cli.xmlstate:register_pparse_xmlstate"
 

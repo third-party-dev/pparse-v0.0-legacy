@@ -340,11 +340,22 @@ class HttpCachedData(Data):
         # ** the space we need in cache!                                     **
 
         # Detect the above scenario by fetching length and first chunk.
+        if session is None:
+            import requests
+
+            session = requests.Session()
         self._session = session
         response = self._session.head(url)
         response.raise_for_status()
         self.length = int(response.headers["Content-Length"])
         self._supports_ranges = response.headers.get("Accept-Ranges", "none").lower() == "bytes"
+
+        # Kept for XML export (Plan 2 §5): enough to re-open and verify the resource.
+        self.url = url
+        self.chunk_size = chunk_size
+        self.chunk_max_count = chunk_max_count
+        self.etag: Optional[str] = response.headers.get("ETag")
+        self.last_modified: Optional[str] = response.headers.get("Last-Modified")
 
         if not self._supports_ranges and self.length > chunk_size * chunk_max_count:
             raise Exception("CAUTION: No ranged queries on server and target to large for cache.")
@@ -588,56 +599,6 @@ class FileData(Data):
         return self._fobj.read(length)
 
 
-    # extraction = Extraction.from_xml("<job />")
-    @classmethod
-    def from_xml(cls, xml_src: Any) -> FileData:  # -> cls:
-        """Deserialize a ``FileData`` from a ``<datasource />`` XML element.
-
-        Reads the ``posix_path`` (or ``windows_path``) from the element's
-        ``<extra />`` child and attempts to validate the file is unchanges by
-        comparing the on-disk file length to the XML recorded length.
-
-        Args:
-            xml_src: An XML element or string for the ``<datasource />`` node.
-
-        Returns:
-            A ``FileData`` instance opened on the described file.
-
-        Raises:
-            Exception: If the element tag is wrong, a path key is missing, or
-                the recorded length does not match the file on disk.
-        """
-        from thirdparty.pparse._xml import XmlNode, XmlEntry
-
-        xml = XmlNode.as_node(xml_src)
-
-        # Do we have the correct node?
-        if not xml.has_tag('datasource'):
-            raise Exception(f"Expected datasource node. Got: {xml.get_el().tag}")
-
-        extra = XmlEntry.as_map(xml.extra)
-        # TODO: Handle non-posix paths
-        if not ('posix_path' in extra or 'windows_path' in extra):
-            raise Exception("FileData expected to have one of: posix_path, windows_path")
-        path = extra['posix_path']
-
-        data = cls(path)
-        if data.length != extra['length']:
-            raise Exception(
-                f"Mismatch of length on import of {path}: xml length {extra['length']} real length {data.length}."
-            )
-
-        # Let the XML tree hold the reference
-        xml.set_obj_inst(data)
-
-        return data
-
-
-    # extraction.to_xml() -> "<job />"
-    def to_xml(self) -> str:
-        raise NotImplementedError("to_xml not implemented")
-
-
 # Data manages mmap and fobj. Cursor does not manage mmap or fobj.
 class FileMmapData(Data):
     """``Data`` backend that memory-maps a local file for zero-copy access.
@@ -834,3 +795,82 @@ class BytesIoData(Data):
         """
         self.seek(cursor)
         return self._bytes_io.read(length)
+
+
+class DerivedData(Data):
+    """``Data`` whose bytes are computed lazily from a window of another ``Data``.
+
+    Used when importing an extraction with ``Derived`` provenance (e.g. an
+    inflated zip entry): nothing is read or computed until the first access.
+
+    Args:
+        source: The ``Data`` holding the source bytes.
+        recipe: A provenance recipe (``"zip-inflate"``, ``"zip-stored"``).
+        offset: Absolute offset of the source window in ``source``.
+        source_length: Number of source bytes.
+        length: Number of derived bytes.
+        crc32: Expected CRC32 of the derived bytes (checked on computation).
+        inline: The derived bytes, when the document embedded them.
+
+    Raises:
+        ValueError: If inline bytes do not match ``length``/``crc32``.
+    """
+
+
+    def __init__(
+        self,
+        source: Data,
+        recipe: str,
+        offset: int,
+        source_length: int,
+        length: int,
+        crc32: Optional[int] = None,
+        inline: Optional[bytes] = None,
+    ) -> None:
+        self.source = source
+        self.recipe = recipe
+        self.offset = offset
+        self.source_length = source_length
+        self.length = length
+        self.crc32 = crc32
+        self._buffer: Optional[io.BytesIO] = None
+        if inline is not None:
+            self._buffer = io.BytesIO(self._checked(inline))
+
+
+    def _checked(self, data: bytes) -> bytes:
+        import zlib
+
+        if len(data) != self.length:
+            raise ValueError(f"derived data is {len(data)} bytes; expected {self.length}")
+        if self.crc32 is not None and zlib.crc32(data) & 0xFFFFFFFF != self.crc32:
+            raise ValueError(f"derived data crc32 {zlib.crc32(data) & 0xFFFFFFFF:#x} != {self.crc32:#x}")
+        return data
+
+
+    def is_materialized(self) -> bool:
+        """Return whether the derived bytes have been computed."""
+        return self._buffer is not None
+
+
+    def buffer(self) -> io.BytesIO:
+        """Return the derived bytes, computing (and verifying) them on first use."""
+        if self._buffer is None:
+            from .provenance import apply_recipe
+
+            raw = self.source.open(self.offset).peek(self.source_length)
+            self._buffer = io.BytesIO(self._checked(apply_recipe(self.recipe, raw)))
+        return self._buffer
+
+
+    def peek(self, cursor: Cursor, length: int) -> bytes:
+        start = cursor.tell()
+        return bytes(self.buffer().getbuffer()[start : start + length])
+
+
+    def seek(self, cursor: Cursor) -> int:
+        return cursor.tell()
+
+
+    def read(self, cursor: Cursor, length: int) -> bytes:
+        return self.peek(cursor, length)

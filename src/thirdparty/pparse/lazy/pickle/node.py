@@ -378,7 +378,7 @@ class NewNode(CallNode):
 class PickleDumper(Dumper):
 
 
-    def __init__(self, dumpers: Optional[list[Any]] = None, cb: Any = _print_cb, dst: Any = sys.stdout) -> None:
+    def __init__(self, dumpers: Optional[list[Any]] = None, cb: Any = _print_cb, dst: Any = None) -> None:
         import numbers
         from thirdparty.pparse.lib import Node
         from collections.abc import Iterable

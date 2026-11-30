@@ -36,7 +36,7 @@ def test_context_free_unloaded_node_raises() -> None:
     root = parse_with("thirdparty.pparse.lazy.json", bytes_extraction(b"[1]"), "json")
     root.clear_ctx()
     root.unload()
-    with pytest.raises(NotImplementedError, match="nearest ancestor"):
+    with pytest.raises(NotImplementedError, match="no ancestor can re-parse it"):
         root.value
 
 

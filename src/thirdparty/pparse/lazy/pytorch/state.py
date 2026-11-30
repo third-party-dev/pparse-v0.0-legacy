@@ -40,7 +40,8 @@ class PyTorchParsingTensorsMeta(PyTorchParsingState):
         node._value['tensors'] = {}
 
         # Auto-detect if this is a weights only model or not.
-        pkl = node._value['pkl']._value[0]._value[0]
+        # .value (not ._value): imported nodes may be unloaded until accessed.
+        pkl = node._value['pkl'].value[0].value[0]
 
         # node._value - root pytorch node
         # node._value['pkl']._value - root pickle node (list).
@@ -91,12 +92,12 @@ class PyTorchParsingPickle(PyTorchParsingState):
 
         from thirdparty.pparse.lazy.pickle import configure_pparser
 
-        bytes_io = data_pkl_obj._value['decomp_data']._value
+        bytes_io = data_pkl_obj.value['decomp_data'].value
         # The pickle bytes are the inflated zip entry: record how to rebuild them.
         zip_parser = node._value['zip'].ctx().parser()
         provenance = zip_parser.entry_provenance(data_pkl_obj)
         pkl_parser = configure_pparser().from_bytesio(
-            bytes_io, parent=zip_parser.source(), provenance=provenance, name=data_pkl_obj._value['fname']
+            bytes_io, parent=zip_parser.source(), provenance=provenance, name=data_pkl_obj.value['fname']
         )
         node._value['pkl'] = pkl_parser.new_result_root(parent=node)
         ctx._descendants.append(node._value['pkl'])
@@ -114,8 +115,8 @@ class PyTorchParsingZipPostProcess(PyTorchParsingState):
         # parser = ctx.parser()
 
         node._value['by_fname'] = {}
-        for elem in node._value['zip']._value:
-            node._value['by_fname'][elem._value['fname']] = elem
+        for elem in node._value['zip'].value:
+            node._value['by_fname'][elem.value['fname']] = elem
 
         ctx._next_state(PyTorchParsingPickle)
         return pparse.AGAIN

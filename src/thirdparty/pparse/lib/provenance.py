@@ -142,3 +142,26 @@ class File(Provenance):
 
     def parent(self) -> Optional[Extraction]:
         return self._parent
+
+
+def apply_recipe(recipe: str, raw: bytes) -> bytes:
+    """Compute derived bytes from the source window ``raw``.
+
+    Args:
+        recipe: One of ``RECIPES``.
+        raw: The source bytes (e.g. a zip entry's compressed data).
+
+    Returns:
+        The derived bytes.
+
+    Raises:
+        ValueError: If ``recipe`` is unknown.
+    """
+    if recipe == RECIPE_ZIP_STORED:
+        return bytes(raw)
+    if recipe == RECIPE_ZIP_INFLATE:
+        import zlib
+
+        decompressor = zlib.decompressobj(-zlib.MAX_WBITS)
+        return decompressor.decompress(raw) + decompressor.flush()
+    raise ValueError(f"Unknown derived recipe {recipe!r}; expected one of {RECIPES}")

@@ -6,6 +6,8 @@ log = logging.getLogger(__name__)
 
 from typing import Any
 
+from thirdparty.pparse.cli.xmlstate import add_save_xml_args, save_xml_from_args
+
 
 def register_pparse_protobuf(subparsers: Any) -> None:
     protobuf_parser = subparsers.add_parser("protobuf", help="protobuf command")
@@ -17,6 +19,7 @@ def register_pparse_protobuf(subparsers: Any) -> None:
     protobuf_view_parser.add_argument("pbpath")
     protobuf_view_parser.add_argument("msgtype")
     protobuf_view_parser.add_argument("path")
+    add_save_xml_args(protobuf_view_parser)
     protobuf_view_parser.set_defaults(func=protobuf_view)
 
 
@@ -31,6 +34,7 @@ def protobuf_view(args: Any) -> None:
 
     try:
         obj = LazyProtobufParser().open_fpath(args.path, args.pbpath, args.msgtype)
+        save_xml_from_args(args, obj)
         root = obj._extraction._result['protobuf']
 
         if args.print:

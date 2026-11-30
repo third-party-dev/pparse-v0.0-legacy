@@ -26,9 +26,9 @@ from thirdparty.pparse.utils import ListType
 '''
 
 
-def _print_cb(dst: Any = sys.stdout, value: str = '') -> None:
+def _print_cb(dst: Any = None, value: str = '') -> None:
     try:
-        print(value, file=dst)
+        print(value, file=sys.stdout if dst is None else dst)
     except BrokenPipeError:
         # Thrown when truncating output (e.g. head).
         return
@@ -50,7 +50,7 @@ class Dumper:
         self,
         dumpers: Optional[list[Any]] = None,
         cb: Any = _print_cb,
-        dst: Any = sys.stdout,
+        dst: Any = None,
         max_array: int = MAX_DEPTH,
         max_depth: int = MAX_DEPTH,
     ) -> None:
@@ -82,6 +82,8 @@ class Dumper:
             ]
 
         self.cb = cb
+        # None means "sys.stdout at write time" (see _print_cb), so a replaced or
+        # redirected stdout is honoured even by the cached Dumper.default().
         self.dst = dst
 
 

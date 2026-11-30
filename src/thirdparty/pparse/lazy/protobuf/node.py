@@ -15,6 +15,7 @@ from thirdparty.pparse.lib import NodeContext as BaseNodeContext
 class NodeContext(BaseNodeContext):
     # _key / _type_desc / _field hold schema objects; they are stored as schema refs.
     XML_FIELDS = ("_key", "_type_desc", "_field")
+    SCHEMA_FIELDS = ("_key", "_type_desc", "_field")
 
 
     def __init__(self, parent: Optional[pparse.Node], reader: pparse.Range, parser: pparse.Parser) -> None:

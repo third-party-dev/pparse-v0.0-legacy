@@ -21,6 +21,7 @@
 
 CHAPTERS="
 0-docs.md
+1-xml-serialization.md
 "
 
 # --number-sections

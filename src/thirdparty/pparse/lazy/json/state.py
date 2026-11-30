@@ -59,14 +59,23 @@ class JsonParsingNumber(JsonParsingState):
             offset += 1
         ctx.read(offset)
 
-        if done:
-            try:
-                parser.apply_node_value(node, json.loads(b"".join(self.num_bytes)))
-            except Exception as e:
-                breakpoint()
-                raise UnsupportedFormatException(f"Invalid number format in {self.num_bytes}: {e}")
-            finally:
-                self.num_bytes = []
+        if not done:
+            if len(data) == 0x400:
+                # The number continues past this window; keep accumulating.
+                return pparse.AGAIN
+            if not ctx.json_top:
+                # Truncated inside a container: keep the digits read so far (num_bytes)
+                # so the parse can resume when more data is available.
+                raise EndOfDataException("Not enough data to finish JSON number")
+            # A bare top-level number ends at the end of the data.
+
+        try:
+            parser.apply_node_value(node, json.loads(b"".join(self.num_bytes)))
+        except Exception as e:
+            breakpoint()
+            raise UnsupportedFormatException(f"Invalid number format in {self.num_bytes}: {e}")
+        finally:
+            self.num_bytes = []
 
         ctx._next_state(JsonParsingMeta)
 

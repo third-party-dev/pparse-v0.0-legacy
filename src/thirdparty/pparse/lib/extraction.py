@@ -13,7 +13,6 @@ from .reader import (
 if TYPE_CHECKING:
     from .node import Node
     from .parser import Parser
-    from .registry import TypeRegistry
 
 
 def _reader_window(reader: Reader) -> tuple:
@@ -242,37 +241,6 @@ class Extraction:
         return self
 
 
-    # extraction = Extraction.from_xml("<job />")
-    @classmethod
-    def from_xml(cls, xml_src: Any, pparse_xml: Any = None, **kwargs: Any) -> Extraction:
-        """Load and resume ``Extraction`` from state in XML.
-
-        Args:
-            xml_src: An XML element or string describing the extraction.
-            pparse_xml: The root XML resolver used to resolve references.
-
-        Returns:
-            A populated ``Extraction`` instance.
-
-        Raises:
-            NotImplementedError: Must be implemented by subclasses.
-        """
-        raise NotImplementedError("from_xml not implemented")
-
-
-    # extraction.to_xml() -> "<job />"
-    def to_xml(self) -> str:
-        """Stop and save the current state of ``Extraction`` to XML.
-
-        Returns:
-            An XML string representation of this extraction.
-
-        Raises:
-            NotImplementedError: Must be implemented by subclasses.
-        """
-        raise NotImplementedError("to_xml not implemented")
-
-
 # Generic artifact that ties parsers to cursor-ed data.
 class BytesExtraction(Extraction):
     """An ``Extraction`` backed by a ``Reader`` over a ``Data`` source.
@@ -410,91 +378,3 @@ class BytesExtraction(Extraction):
     def data(self) -> Any:
         """Return the ``Data`` backend this extraction reads from."""
         return self._reader.data()
-
-
-    # extraction = Extraction.from_xml("<job />")
-    @classmethod
-    def from_xml(
-        cls,
-        xml_src: Any,
-        pparse_xml: Optional[Any] = None,
-        registry: Optional[TypeRegistry] = None,
-        parent: Optional[Extraction] = None,
-    ) -> BytesExtraction:
-        """Load and resume a ``BytesExtraction`` from an XML element.
-
-        Reads the ``<datasource />`` child element to create the underlying
-        data object, wraps it in a ``Range``, and recursively processes any
-        child extractions and result references.
-
-        Args:
-            xml_src: An XML element or string describing the extraction.
-            pparse_xml: The parent ``PparseXml`` resolver, required when
-                result references (``<result />``) are present.
-            registry: The ``TypeRegistry`` used to resolve type names.
-                Defaults to ``default_registry()``.
-            parent: The parent extraction, for nested ``<child_extractions />``.
-
-        Returns:
-            A populated ``BytesExtraction`` with its reader set up.
-
-        Raises:
-            Exception: If required attributes or elements are missing, or if
-                result references are present but no resolver is provided.
-        """
-
-        from thirdparty.pparse._xml import XmlNode
-
-        from .data import Data
-        from .registry import default_registry
-
-        if registry is None:
-            registry = default_registry()
-
-        xml = XmlNode.as_node(xml_src)
-
-        if not xml.has_attr("name"):
-            raise Exception("extraction must have a name")
-        name = xml['name']
-
-        datasource_xml = xml.get('datasource')
-        if datasource_xml is None or not datasource_xml.has_attr('type'):
-            raise Exception(f"extraction {name!r} must have a <datasource type=... />")
-        data_cls = registry.type(datasource_xml['type'], base=Data)
-        data_source = data_cls.from_xml(datasource_xml)
-
-        # TODO: Assuming Range for now.
-        reader = Range(data_source.open(), data_source.length)
-
-        # Note: Each <extraction> in this (stub) format names its own <datasource>,
-        # so even children are Root provenance; Plan 2 adds Slice/Derived/File.
-        extraction = cls(name=name, reader=reader)
-        if parent is not None:
-            parent.add_child(extraction)
-        xml.set_obj_inst(extraction)
-
-        # <results><result id="0" /> ...</results>
-        result_refs = [r for container in xml.get_all('results') for r in container.get_all('result')]
-        if result_refs and pparse_xml is None:
-            raise Exception("Result references found, but missing reference resolver.")
-
-        for result_ref in result_refs:
-            if not result_ref.has_attr('id'):
-                raise Exception("All result references must have id attribute.")
-            pparse_xml.add_result_ref(int(result_ref['id']), extraction)
-
-        # Recurse into child extractions
-        for container in xml.get_all('child_extractions'):
-            for child_xml in container.get_all('extraction'):
-                if not child_xml.has_attr("type"):
-                    raise Exception("extraction must have a type attribute.")
-                extraction_cls = registry.type(child_xml['type'], base=Extraction)
-                child = extraction_cls.from_xml(child_xml, pparse_xml, registry=registry, parent=extraction)
-                child_xml.set_obj_inst(child)
-
-        return extraction
-
-
-    # extraction.to_xml() -> "<job />"
-    def to_xml(self) -> str:
-        raise NotImplementedError("to_xml not implemented")

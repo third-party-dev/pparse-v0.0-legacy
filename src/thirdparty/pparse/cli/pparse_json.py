@@ -6,6 +6,8 @@ log = logging.getLogger(__name__)
 
 from typing import Any
 
+from thirdparty.pparse.cli.xmlstate import add_save_xml_args, save_xml_from_args
+
 
 def register_pparse_json(subparsers: Any) -> None:
     json_parser = subparsers.add_parser("json", help="json command")
@@ -14,6 +16,7 @@ def register_pparse_json(subparsers: Any) -> None:
     json_view_parser = json_subparser.add_parser("view", help="json view command")
     json_view_parser.add_argument("--print", action="store_true", help="print to stdout")
     json_view_parser.add_argument("path")
+    add_save_xml_args(json_view_parser)
     json_view_parser.set_defaults(func=json_view)
 
 
@@ -28,6 +31,7 @@ def json_view(args: Any) -> None:
 
     try:
         obj = Json().open_fpath(args.path)
+        save_xml_from_args(args, obj)
         root = obj._extraction._result['json']
 
         if args.print:

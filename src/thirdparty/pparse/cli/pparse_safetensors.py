@@ -8,6 +8,8 @@ import traceback
 from pprint import pprint
 from typing import Any
 
+from thirdparty.pparse.cli.xmlstate import add_save_xml_args, save_xml_from_args
+
 
 def register_pparse_safetensors(subparsers: Any) -> None:
     safetensors_parser = subparsers.add_parser("safetensors", help="safetensors command")
@@ -16,11 +18,13 @@ def register_pparse_safetensors(subparsers: Any) -> None:
     safetensors_view_parser = safetensors_subparser.add_parser("view", help="safetensors view command")
     safetensors_view_parser.add_argument("--print", action="store_true", help="print to stdout")
     safetensors_view_parser.add_argument("path")
+    add_save_xml_args(safetensors_view_parser)
     safetensors_view_parser.set_defaults(func=safetensors_view)
 
     safetensors_index_parser = safetensors_subparser.add_parser("index", help="safetensors index view command")
     safetensors_index_parser.add_argument("--print", action="store_true", help="print to stdout")
     safetensors_index_parser.add_argument("path")
+    add_save_xml_args(safetensors_index_parser)
     safetensors_index_parser.set_defaults(func=safetensors_index_view)
 
     safetensors_header_parser = safetensors_subparser.add_parser("header", help="safetensors header command")
@@ -51,6 +55,8 @@ def safetensors_index_view(args: Any) -> None:
 
     obj = SafeTensorsIndex().open_fpath(args.path)
 
+    save_xml_from_args(args, obj)
+
     if args.print:
         obj.root_node().dump()
 
@@ -69,6 +75,8 @@ def safetensors_view(args: Any) -> None:
     log.info(f"Viewing: {args.path}")
 
     obj = SafeTensors().open_fpath(args.path)
+
+    save_xml_from_args(args, obj)
 
     if args.print:
         obj.root_node().dump()

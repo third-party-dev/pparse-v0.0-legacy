@@ -56,7 +56,7 @@ class ZipParsingDataDescFooter(ZipParsingState):
 
         data = ctx.peek(Zip.FOOTER_LEN)
         if len(data) < Zip.FOOTER_LEN:
-            return pparse.EndOfDataException("Not enough data to parse data desc footer")
+            raise pparse.EndOfDataException("Not enough data to parse data desc footer")
 
         desc = {}
         (desc["sig"], desc["crc32"], desc["comp_size"], desc["uncomp_size"]) = struct.unpack(

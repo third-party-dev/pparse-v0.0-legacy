@@ -28,7 +28,7 @@ class NodeContext(pparse.NodeContext):
         "_enum",
         "_enum_desc",
     )
-    # Fields holding schema descriptors (stored as schema refs).
+    # Fields holding schema descriptors (kept by reference; stored as schema refs).
     SCHEMA_FIELDS = ("_type_desc", "_utype_desc", "_enum", "_enum_desc")
 
 

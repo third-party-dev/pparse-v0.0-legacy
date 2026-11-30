@@ -6,6 +6,8 @@ log = logging.getLogger(__name__)
 
 from typing import Any
 
+from thirdparty.pparse.cli.xmlstate import add_save_xml_args, save_xml_from_args
+
 
 def register_pparse_xml(subparsers: Any) -> None:
     xml_parser = subparsers.add_parser("xml", help="xml command")
@@ -14,6 +16,7 @@ def register_pparse_xml(subparsers: Any) -> None:
     xml_view_parser = xml_subparser.add_parser("view", help="xml view command")
     xml_view_parser.add_argument("--print", action="store_true", help="print to stdout")
     xml_view_parser.add_argument("path")
+    add_save_xml_args(xml_view_parser)
     xml_view_parser.set_defaults(func=xml_view)
 
 
@@ -28,6 +31,7 @@ def xml_view(args: Any) -> None:
 
     try:
         obj = Xml().open_fpath(args.path)
+        save_xml_from_args(args, obj)
         root = obj.root_node()
         et = obj.as_etree()
 

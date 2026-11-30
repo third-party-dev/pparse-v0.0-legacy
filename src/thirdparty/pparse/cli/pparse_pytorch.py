@@ -6,6 +6,8 @@ log = logging.getLogger(__name__)
 
 from typing import Any
 
+from thirdparty.pparse.cli.xmlstate import add_save_xml_args, save_xml_from_args
+
 
 def register_pparse_pytorch(subparsers: Any) -> None:
     pytorch_parser = subparsers.add_parser("pytorch", help="pytorch command")
@@ -15,6 +17,7 @@ def register_pparse_pytorch(subparsers: Any) -> None:
     pytorch_view_parser.add_argument("--force_traverse", action="store_true", default=False)
     pytorch_view_parser.add_argument("--print", action="store_true", help="print to stdout")
     pytorch_view_parser.add_argument("path")
+    add_save_xml_args(pytorch_view_parser)
     pytorch_view_parser.set_defaults(func=pytorch_view)
 
     pytorch_unpickle_parser = pytorch_subparser.add_parser("unpickle", help="pytorch unpickle command")
@@ -130,6 +133,7 @@ def pytorch_view(args: Any) -> None:
 
     try:
         obj = PyTorch(force_traverse=args.force_traverse).open_fpath(args.path)
+        save_xml_from_args(args, obj)
         # obj.tensor('lm_head.weight').get_data_bytes()
         pt = obj._extraction._result['pt']._value
         zip = obj._extraction._result['pt']._value['zip']._value

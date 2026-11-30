@@ -6,6 +6,8 @@ log = logging.getLogger(__name__)
 
 from typing import Any
 
+from thirdparty.pparse.cli.xmlstate import add_save_xml_args, save_xml_from_args
+
 
 def register_pparse_om(subparsers: Any) -> None:
     om_parser = subparsers.add_parser("om", help="om command")
@@ -18,6 +20,7 @@ def register_pparse_om(subparsers: Any) -> None:
     om_parse_parser = om_subparser.add_parser("view", help="om view command")
     om_parse_parser.add_argument("--print", action="store_true", help="print to stdout")
     om_parse_parser.add_argument("path")
+    add_save_xml_args(om_parse_parser)
     om_parse_parser.set_defaults(func=om_parse)
 
     # om_view_parser = om_subparser.add_parser("view", help="om parse command")
@@ -100,6 +103,7 @@ def om_parse(args: Any) -> None:
     try:
         recursion = pparse.RecursionControl()
         obj = Om().open_fpath(args.path, recursion=recursion)
+        save_xml_from_args(args, obj)
         # print(f"DEEPEST_DEPTH: {recursion.deepest_depth()}")
 
         # protobuf = obj.root_node()._value['partition_table']._value[1]._value['protobuf']._value

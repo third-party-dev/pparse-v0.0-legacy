@@ -6,6 +6,8 @@ log = logging.getLogger(__name__)
 
 from typing import Any
 
+from thirdparty.pparse.cli.xmlstate import add_save_xml_args, save_xml_from_args
+
 
 def register_pparse_onnx(subparsers: Any) -> None:
     onnx_parser = subparsers.add_parser("onnx", help="onnx command")
@@ -14,6 +16,7 @@ def register_pparse_onnx(subparsers: Any) -> None:
     onnx_view_parser = onnx_subparser.add_parser("view", help="onnx parse command")
     onnx_view_parser.add_argument("--print", action="store_true", default=False, help="print to stdout")
     onnx_view_parser.add_argument("path")
+    add_save_xml_args(onnx_view_parser)
     onnx_view_parser.set_defaults(func=onnx_view)
 
     # Generic "hash" command that implicitly does the "arc hash"
@@ -62,6 +65,7 @@ def onnx_view(args: Any) -> None:
 
     try:
         obj = Onnx().open_fpath(args.path)
+        save_xml_from_args(args, obj)
         root = obj._extraction._result['protobuf']
         # obj.tensor('lm_head.weight').get_data_bytes()
 

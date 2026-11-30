@@ -6,6 +6,8 @@ log = logging.getLogger(__name__)
 
 from typing import Any
 
+from thirdparty.pparse.cli.xmlstate import add_save_xml_args, save_xml_from_args
+
 
 def register_pparse_flatbuffers(subparsers: Any) -> None:
     flatbuffers_parser = subparsers.add_parser("flatbuffers", help="flatbuffers command")
@@ -16,6 +18,7 @@ def register_pparse_flatbuffers(subparsers: Any) -> None:
     flatbuffers_view_parser.add_argument("--offset", type=int, default=0)
     flatbuffers_view_parser.add_argument("json_schema_path")
     flatbuffers_view_parser.add_argument("path")
+    add_save_xml_args(flatbuffers_view_parser)
     flatbuffers_view_parser.set_defaults(func=flatbuffers_view)
 
 
@@ -30,6 +33,7 @@ def flatbuffers_view(args: Any) -> None:
 
     try:
         obj = Flatbuffers().open_fpath(args.path, json_schema_path=args.json_schema_path)
+        save_xml_from_args(args, obj)
         root = obj._extraction._result['flatbuffers'].value
 
         if args.print:

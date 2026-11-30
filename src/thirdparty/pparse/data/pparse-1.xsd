@@ -1,0 +1,296 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  pparse XML document format, version 1.
+
+  Written by thirdparty.pparse.lib.xmlio.save_xml and read by load_xml.
+  See docs/manual/xml-serialization.md for the meaning of each element.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+
+  <!-- ===== document ===== -->
+
+  <xs:element name="pparse">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="extraction" type="extractionType"/>
+        <xs:element name="results" type="resultsType"/>
+        <xs:element name="detached" type="detachedType" minOccurs="0"/>
+      </xs:sequence>
+      <xs:attribute name="version" type="xs:positiveInteger" use="required"/>
+      <xs:attribute name="generator" type="xs:string"/>
+    </xs:complexType>
+  </xs:element>
+
+  <!-- ===== extractions ===== -->
+
+  <xs:complexType name="extractionType">
+    <xs:sequence>
+      <xs:element name="datasource" type="datasourceType"/>
+      <xs:element name="reader" type="readerType"/>
+      <xs:element name="parser" type="parserType" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="children" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="extraction" type="extractionType" maxOccurs="unbounded"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+    <xs:attribute name="id" type="xs:ID" use="required"/>
+    <xs:attribute name="type" type="xs:string" use="required"/>
+    <xs:attribute name="name" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:simpleType name="datasourceKind">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="FileData"/>
+      <xs:enumeration value="FileMmapData"/>
+      <xs:enumeration value="HttpCachedData"/>
+      <xs:enumeration value="BytesIoData"/>
+      <xs:enumeration value="Slice"/>
+      <xs:enumeration value="Derived"/>
+      <xs:enumeration value="File"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:complexType name="datasourceType">
+    <xs:sequence>
+      <xs:element name="path" minOccurs="0">
+        <xs:complexType>
+          <xs:simpleContent>
+            <xs:extension base="xs:string">
+              <xs:attribute name="kind" use="required">
+                <xs:simpleType>
+                  <xs:restriction base="xs:string">
+                    <xs:enumeration value="posix"/>
+                    <xs:enumeration value="windows"/>
+                  </xs:restriction>
+                </xs:simpleType>
+              </xs:attribute>
+              <xs:attribute name="rel" type="xs:string"/>
+            </xs:extension>
+          </xs:simpleContent>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="verify" minOccurs="0">
+        <xs:complexType>
+          <xs:simpleContent>
+            <xs:extension base="xs:hexBinary">
+              <xs:attribute name="length" type="xs:nonNegativeInteger" use="required"/>
+              <xs:attribute name="algo" use="required">
+                <xs:simpleType>
+                  <xs:restriction base="xs:string">
+                    <xs:enumeration value="sha256-sampled"/>
+                    <xs:enumeration value="sha256"/>
+                  </xs:restriction>
+                </xs:simpleType>
+              </xs:attribute>
+              <xs:attribute name="chunk" type="xs:positiveInteger"/>
+              <xs:attribute name="samples" type="xs:nonNegativeInteger"/>
+            </xs:extension>
+          </xs:simpleContent>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="inline" minOccurs="0">
+        <xs:complexType>
+          <xs:simpleContent>
+            <xs:extension base="xs:base64Binary">
+              <xs:attribute name="encoding" type="xs:string" fixed="base64"/>
+            </xs:extension>
+          </xs:simpleContent>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+    <xs:attribute name="type" type="datasourceKind" use="required"/>
+    <!-- Slice / Derived -->
+    <xs:attribute name="of" type="xs:IDREF"/>
+    <xs:attribute name="offset" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="length" type="xs:nonNegativeInteger"/>
+    <!-- Derived -->
+    <xs:attribute name="recipe" type="xs:string"/>
+    <xs:attribute name="size" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="crc32" type="xs:nonNegativeInteger"/>
+    <!-- File -->
+    <xs:attribute name="data" type="xs:string"/>
+    <xs:attribute name="relative_to" type="xs:IDREF"/>
+    <!-- HttpCachedData -->
+    <xs:attribute name="url" type="xs:string"/>
+    <xs:attribute name="chunk_size" type="xs:positiveInteger"/>
+    <xs:attribute name="chunk_max_count" type="xs:positiveInteger"/>
+    <xs:attribute name="etag" type="xs:string"/>
+    <xs:attribute name="last_modified" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:complexType name="readerType">
+    <xs:attribute name="kind" use="required">
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="range"/>
+          <xs:enumeration value="cursor"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="start" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="length" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="pos" type="xs:nonNegativeInteger"/>
+  </xs:complexType>
+
+  <xs:complexType name="parserType">
+    <xs:sequence>
+      <xs:element name="options" type="valueType" minOccurs="0"/>
+    </xs:sequence>
+    <xs:attribute name="id" type="xs:ID" use="required"/>
+    <xs:attribute name="key" type="xs:string" use="required"/>
+    <xs:attribute name="module" type="xs:string" use="required"/>
+    <xs:attribute name="format_version" type="xs:positiveInteger"/>
+  </xs:complexType>
+
+  <!-- ===== results and nodes ===== -->
+
+  <xs:complexType name="resultsType">
+    <xs:sequence>
+      <xs:element name="result" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="node" type="nodeType" minOccurs="0"/>
+          </xs:sequence>
+          <xs:attribute name="extraction" type="xs:IDREF" use="required"/>
+          <xs:attribute name="key" type="xs:string" use="required"/>
+          <xs:attribute name="parser" type="xs:IDREF"/>
+          <xs:attribute name="root" type="xs:IDREF"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="detachedType">
+    <xs:sequence>
+      <xs:element name="node" type="nodeType" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="nodeType">
+    <xs:sequence>
+      <xs:element name="value" type="valueType" minOccurs="0"/>
+      <xs:element name="init" type="initType" minOccurs="0"/>
+      <xs:element name="context" type="contextType" minOccurs="0"/>
+    </xs:sequence>
+    <xs:attribute name="id" type="xs:ID" use="required"/>
+    <xs:attribute name="class" type="xs:string"/>
+    <xs:attribute name="ctx" type="xs:string"/>
+    <xs:attribute name="parser" type="xs:IDREF"/>
+    <xs:attribute name="ex" type="xs:IDREF"/>
+    <!-- empty = no parent; absent = the enclosing node -->
+    <xs:attribute name="parent" type="xs:string"/>
+    <xs:attribute name="synthetic" type="xs:string" fixed="1"/>
+    <xs:attribute name="offset" type="xs:nonNegativeInteger" use="required"/>
+    <xs:attribute name="start" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="length" type="xs:nonNegativeInteger"/>
+  </xs:complexType>
+
+  <xs:complexType name="statesType">
+    <xs:sequence>
+      <xs:element name="state" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="fields" type="valueType" minOccurs="0"/>
+          </xs:sequence>
+          <xs:attribute name="name" type="xs:string" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:simpleType name="readerKind">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="range"/>
+      <xs:enumeration value="cursor"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:complexType name="initType">
+    <xs:sequence>
+      <xs:element name="states" type="statesType"/>
+      <xs:element name="fields" type="valueType"/>
+      <xs:element name="value" type="valueType" minOccurs="0"/>
+    </xs:sequence>
+    <xs:attribute name="pos" type="xs:nonNegativeInteger" use="required"/>
+    <xs:attribute name="start" type="xs:nonNegativeInteger" use="required"/>
+    <xs:attribute name="end" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="field_start" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="rkind" type="readerKind"/>
+    <xs:attribute name="rstart" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="rlength" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="nrkind" type="readerKind"/>
+    <xs:attribute name="nrstart" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="nrlength" type="xs:nonNegativeInteger"/>
+  </xs:complexType>
+
+  <xs:complexType name="contextType">
+    <xs:sequence>
+      <xs:element name="reader" type="readerType"/>
+      <xs:element name="states" type="statesType"/>
+      <xs:element name="fields" type="valueType"/>
+      <xs:element name="descendants" type="valueType"/>
+    </xs:sequence>
+    <xs:attribute name="pos" type="xs:nonNegativeInteger" use="required"/>
+    <xs:attribute name="start" type="xs:nonNegativeInteger" use="required"/>
+    <xs:attribute name="end" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="field_start" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="done" type="xs:string" fixed="1"/>
+  </xs:complexType>
+
+  <!-- ===== value codec ===== -->
+
+  <xs:simpleType name="valueKind">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="none"/>
+      <xs:enumeration value="bool"/>
+      <xs:enumeration value="int"/>
+      <xs:enumeration value="float"/>
+      <xs:enumeration value="str"/>
+      <xs:enumeration value="bytes"/>
+      <xs:enumeration value="range"/>
+      <xs:enumeration value="buffer"/>
+      <xs:enumeration value="list"/>
+      <xs:enumeration value="tuple"/>
+      <xs:enumeration value="set"/>
+      <xs:enumeration value="frozenset"/>
+      <xs:enumeration value="map"/>
+      <xs:enumeration value="odict"/>
+      <xs:enumeration value="node"/>
+      <xs:enumeration value="ref"/>
+      <xs:enumeration value="unloaded"/>
+      <xs:enumeration value="json"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- <value>, <entry>, <options>, <fields>, <descendants>: a typed value. Scalars use
+       text content; containers hold <entry>/<item> children; type="node" holds a <node>. -->
+  <xs:complexType name="valueType" mixed="true">
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="entry" type="valueType"/>
+      <xs:element name="item">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="entry" type="valueType" minOccurs="2" maxOccurs="2"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="node" type="nodeType"/>
+    </xs:choice>
+    <xs:attribute name="type" type="valueKind"/>
+    <xs:attribute name="name" type="xs:string"/>
+    <xs:attribute name="id" type="xs:ID"/>
+    <xs:attribute name="ref" type="xs:IDREF"/>
+    <xs:attribute name="encoding" type="xs:string"/>
+    <xs:attribute name="hex" type="xs:string"/>
+    <xs:attribute name="class" type="xs:string"/>
+    <xs:attribute name="hint" type="xs:integer"/>
+    <xs:attribute name="pos" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="ex" type="xs:IDREF"/>
+    <xs:attribute name="offset" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="length" type="xs:nonNegativeInteger"/>
+  </xs:complexType>
+
+</xs:schema>

@@ -345,14 +345,21 @@ class Node:
                 format.
         """
 
-        # Rule R2: A node without context is complete (synthetic, or its context was cleared).
-        if self._ctx is None:
+        ctx = self._ctx
+
+        # Rule R2: a node with no context, or whose context has nothing to run and no
+        # initial snapshot, is complete when it has a value. Without a value it can only
+        # be rebuilt by re-parsing an ancestor.
+        if ctx is None or (not ctx._state_stack and ctx._init_snapshot is None):
             if self._value is not UNLOADED_VALUE:
                 return self
-            raise NotImplementedError(
-                f"Node at offset {self.tell()} has no context and no value; re-parsing from the "
-                "nearest ancestor with a context is not implemented yet."
-            )
+            return self._replay_from_ancestor()
+
+        # Loaded, with nothing left to run: finished earlier, or imported without a context.
+        # (Re-running a finished node's last state is not safe: e.g. a pickle stream's last
+        # state reads the next opcode.)
+        if self._value is not UNLOADED_VALUE and (ctx._done or not ctx._state_stack):
+            return self
 
         # Increment the depth on entrance to load().
         # NOTE: Checking for recursion here because we don't want to mess with reentrant
@@ -362,38 +369,38 @@ class Node:
         # - states can iterate multiple times in a single "depth level"
         if recursion is not None:
             if recursion.stopped(self):
-                return
+                return None
             recursion.increase_depth()
-            # print(f"INCREASE {recursion.cur_depth}")
+
+        # Unloaded after it finished (unload()) or imported unloaded: start over.
+        if self._value is UNLOADED_VALUE and (ctx._done or not ctx._state_stack):
+            ctx._restart(self)
+
+        # Remember how this node started so it can be re-parsed later.
+        if ctx._init_snapshot is None:
+            ctx._capture_init(self)
 
         # Maybe a naughty pattern, but for now we retry until
         # Retry until state returns UnsupportedFormatException or EndOfNodeException
-        # ! When EndOfDataException raised, we need a way to retry. For now, fail.
         try:
             # RULE: AGAIN is a Parser return. Not a Node is complete status!
             res = AGAIN
             while res in (AGAIN, NEXT):
-                if res == NEXT and len(self.ctx()._state_stack) > 1:
+                # Finish descendants queued earlier first. (On a fresh load the queue is
+                # empty; on a resumed load it holds the child that was interrupted.)
+                self._load_descendants(recursion)
+
+                if res == NEXT and len(ctx._state_stack) > 1:
                     # Throw it away.
-                    self.ctx()._pop_state()
+                    ctx._pop_state()
 
-                res = self.ctx().state().parse_data(self)
+                res = ctx.state().parse_data(self)
 
-                '''
-                    - The parser is responsible for populating _decendents.
-                    - Whenever Node.load() sees elements in _decendents, it immediately
-                    calls the load() method on those elements.
-                '''
-                while self.ctx()._descendants:
-                    # ! Here, we're making Node responsible for _descendants cleanup.
-                    child = self.ctx()._descendants.pop(0)
-
-                    # TODO: use try/except to push forward, even on failure.
-                    # TODO: we should be able to track failures for retry later.
-                    child.load(recursion=recursion)
+            self._load_descendants(recursion)
+            ctx._done = True
 
         except EndOfNodeException:
-            pass
+            ctx._done = True
         except EndOfDataException:
             raise
         except UnsupportedFormatException:
@@ -403,9 +410,81 @@ class Node:
             # Decrement the depth on exit from load() (exceptions included).
             if recursion is not None:
                 recursion.decrease_depth()
-                # print(f"DECREASE {recursion.cur_depth}")
 
         return self
+
+
+    def _load_descendants(self, recursion: Optional[RecursionControl]) -> None:
+        """Load the descendants the parser queued, in order.
+
+        - The parser is responsible for populating ``_descendants``.
+        - A child stays queued until its ``load()`` returns, so a parse interrupted
+          by ``EndOfDataException`` can resume with that child.
+        """
+        descendants = self.ctx()._descendants
+        while descendants:
+            child = descendants[0]
+            # TODO: use try/except to push forward, even on failure.
+            child.load(recursion=recursion)
+            if descendants and descendants[0] is child:
+                descendants.pop(0)
+
+
+    # ----- R2 replay -----
+    def _replay_parent(self) -> Optional[Node]:
+        """Return the parent used for replay (context parent, or the parent recorded on import)."""
+        if self._ctx is not None and self._ctx._parent is not None:
+            return self._ctx._parent
+        return getattr(self, "_xml_parent", None)
+
+
+    def _replay_from_ancestor(self) -> Node:
+        """Rebuild this node's value by re-parsing the nearest restartable ancestor.
+
+        A replica of the ancestor is re-parsed from its initial snapshot, and the
+        node at the same offset with the same class in the replica's tree supplies
+        the value.
+
+        Raises:
+            NotImplementedError: If no ancestor can be re-parsed, or the replica
+                has no matching node.
+        """
+        ancestor = self._replay_parent()
+        while ancestor is not None and (ancestor._ctx is None or ancestor._ctx._init_snapshot is None):
+            ancestor = ancestor._replay_parent()
+        if ancestor is None:
+            raise NotImplementedError(
+                f"Node at offset {self.tell()} has no context and no value, and no ancestor can re-parse it."
+            )
+
+        replica = ancestor._replica()
+        replica.load()
+        match = _find_node(replica._value, self.tell(), type(self))
+        if match is None:
+            raise NotImplementedError(
+                f"Re-parsing the ancestor at offset {ancestor.tell()} did not produce a "
+                f"{type(self).__name__} at offset {self.tell()}."
+            )
+        self._value = match._value
+        return self
+
+
+    def _replica(self) -> Node:
+        """Return a fresh, unloaded copy of this node that restarts from its initial snapshot."""
+        ctx = self._ctx
+        assert ctx is not None and ctx._init_snapshot is not None
+        replica = type(self).__new__(type(self))
+        Node.__init__(
+            replica,
+            self._reader,
+            ctx.parser(),
+            default_value=UNLOADED_VALUE,
+            parent=ctx._parent,
+            ctx_class=type(ctx),
+        )
+        replica._ctx._init_snapshot = ctx._init_snapshot
+        replica._ctx._restart(replica)
+        return replica
 
 
     def unload(self) -> None:
@@ -430,134 +509,21 @@ class Node:
         dumper.dump("Node", self._value, ' '.join(node_attrs), depth=depth, step=step)
 
 
-    @classmethod
-    def from_xml(cls, src_xml: Any, ctx_ref: Any, registry: Any = None) -> Node:
-        """Reconstruct a ``Node`` from a ``<node />`` XML element.
-
-        Reads parser, context, and value information from the XML, resolves
-        the parser through the ``TypeRegistry`` allow-list, and recursively
-        deserializes any nested ``<node />`` values.
-
-        Args:
-            src_xml: A ``<node />`` XML element or string.
-            ctx_ref: A ``ContextRef`` carrying the parent result reference,
-                optional context XML, and resolved parser.
-            registry: The ``TypeRegistry`` used to resolve names. Defaults to
-                ``default_registry()``.
-
-        Returns:
-            The reconstructed ``Node``. Its value is ``UNLOADED_VALUE`` when the
-            element has no ``<value />``.
-
-        Raises:
-            Exception: If the element is not a ``<node />`` or required
-                attributes are missing.
-            RegistryError: If a parser or node type is not registered.
-        """
-        from thirdparty.pparse._xml import XmlNode, XmlEntry
-        from thirdparty.pparse.lib.pparsexml import ContextRef
-        from thirdparty.pparse.lib.registry import default_registry
-
-        if registry is None:
-            registry = default_registry()
-
-        node_xml = XmlNode.as_node(src_xml)
-
-        if not node_xml.has_tag('node'):
-            raise Exception(f"Expected <node />, got: {node_xml}")
-
-        # If we were provided a parser reference, use it.
-        parser_ref = ctx_ref.parser
-
-        context_xml = node_xml.get("context")
-        if context_xml is not None:
-            if context_xml.has_attr('type'):
-                raise Exception("custom context types not implemented for import yet")
-
-            parser_xml = context_xml.get('parser')
-            # If we were given a parser descriptor in XML, use it instead.
-            if parser_xml is not None:
-                if not parser_xml.has_attr('type'):
-                    raise Exception(f"<parser /> must have a type: {parser_xml}")
-                if not parser_xml.has_attr('name'):
-                    raise Exception(f"<parser /> must have a name: {parser_xml}")
-
-                parser_factory = registry.parser(parser_xml['type'])
-                parser_args = XmlEntry.as_map(parser_xml) if len(parser_xml) >= 1 else {}
-
-                extraction = ctx_ref.result_ref.extraction
-                parser_ref = extraction.parsers().get(parser_xml['name'])
-                if parser_ref is None:
-                    parser_ref = parser_factory(**parser_args)(extraction, parser_xml['name'])
-
-        if parser_ref is None:
-            raise Exception(f"No parser for <node />: {node_xml}")
-
-        # Using make_root_node() to create the node, ignorant of parent, state, or context type.
-        # TODO: Ensure all parsers support ctx_class and ctx_args if we want to create node with them.
-        node = parser_ref.make_root_node()
-        node_xml.set_obj_inst(node)
-
-        # Offsets in XML are absolute within the extraction's data.
-        if node_xml.has_attr('offset'):
-            offset = int(node_xml['offset'])
-            node._reader.seek(offset)
-            node.ctx().seek(offset)
-            node.ctx()._start = offset
-        if node_xml.has_attr('length'):
-            node.set_length(int(node_xml['length']))
-
-        ctx_ref = ContextRef(ctx_ref.result_ref, ctx_ref.context_xml, parser_ref)
-
-        value_xml = node_xml.get("value")
-        if value_xml is None:
-            node._value = UNLOADED_VALUE
-            return node
-
-
-        # Note: We pass a node_cb so that _xml.py doesn't get caught up in import races.
-        def node_cb(entry: Any) -> Node:
-            child_xml = entry.get("node")
-            if len(entry) != 1 or child_xml is None:
-                raise Exception('Expecting only <node /> in <entry type="node" />.')
-            node_cls = Node
-            if child_xml.has_attr("type"):
-                node_cls = registry.type(child_xml['type'], base=Node)
-            return node_cls.from_xml(child_xml, ctx_ref, registry)
-
-        node._value = XmlEntry.using(value_xml, node_cb)
-
-        return node
-        # Example document:
-        '''
-        <node offset="0" length="164892">
-            <!-- (optional) for context parse replay (i.e. context initialization) -->
-            <!-- when we don't know how to replay parsing, we go further up the tree until we do. -->
-            <!-- if we reach root without seeing context init args, we let the parser decide. -->
-            <!-- TODO: determine what this looks like in python -->
-            <context parser="zip" state="complete" />
-            <!-- every node has a value or `<unloaded_value />` -->
-            <value type="node">
-                <node offset="10" length="164882">
-                    <value type="map">
-                        <entry type="int" name="int_key">42</entry>
-                        <entry type="float" name="float_key">3.14</entry>
-                        <entry type="str" name="str_key">dance</entry>
-                        <!-- entry is inherently json friendly, therefore type="json" -->
-                        <!--   assumes the return should use json.loads -->
-                        <entry type="json" name="json_key">
-                            [1, 8, 16, 16]
-                        </entry>
-                        <!-- "normal" entry of type="list" has more entries -->
-                        <entry type="list" name="list_key">
-                            <entry type="int">1</entry>
-                            <entry type="int">8</entry>
-                            <entry type="int">16</entry>
-                            <entry type="int">16</entry>
-                        </entry>
-                    </value>
-                    <value type="node|map|list|str|int|float">value_here</value>
-                </node>
-            </value>
-        </node>
-        '''
+def _find_node(value: Any, offset: int, cls: type) -> Optional[Node]:
+    """Depth-first search of a value tree for a node of class ``cls`` at ``offset``."""
+    stack = [value]
+    seen = set()
+    while stack:
+        v = stack.pop()
+        if id(v) in seen:
+            continue
+        seen.add(id(v))
+        if isinstance(v, Node):
+            if type(v) is cls and v.tell() == offset:
+                return v
+            stack.append(v._value)
+        elif isinstance(v, dict):
+            stack.extend(v.values())
+        elif isinstance(v, (list, tuple, set, frozenset)):
+            stack.extend(v)
+    return None

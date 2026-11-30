@@ -6,6 +6,8 @@ log = logging.getLogger(__name__)
 
 from typing import Any
 
+from thirdparty.pparse.cli.xmlstate import add_save_xml_args, save_xml_from_args
+
 
 def register_pparse_pickle(subparsers: Any) -> None:
     pickle_parser = subparsers.add_parser("pickle", help="pickle command")
@@ -14,6 +16,7 @@ def register_pparse_pickle(subparsers: Any) -> None:
     pickle_parse_parser = pickle_subparser.add_parser("view", help="pickle parse command")
     pickle_parse_parser.add_argument("--print", action="store_true", help="print to stdout")
     pickle_parse_parser.add_argument("path")
+    add_save_xml_args(pickle_parse_parser)
     pickle_parse_parser.set_defaults(func=pickle_view)
 
 
@@ -28,6 +31,7 @@ def pickle_view(args: Any) -> None:
 
     try:
         obj = Pickle().open_fpath(args.path)
+        save_xml_from_args(args, obj)
         pkl = obj.root_node()
         history = pkl.value[0].ctx().history
 

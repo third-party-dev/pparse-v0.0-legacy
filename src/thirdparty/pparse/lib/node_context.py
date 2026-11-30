@@ -25,7 +25,83 @@ BASE_CONTEXT_ATTRS: Tuple[str, ...] = (
     "_parser",
     "_descendants",
     "_field_start",
+    "_init_snapshot",
+    "_done",
 )
+
+
+def _shallow_copy(value: Any) -> Any:
+    """Copy mutable containers one level deep so a snapshot is not changed by later parsing."""
+    import io
+    from collections import OrderedDict
+
+    t = type(value)
+    if t in (list, dict, set, OrderedDict, bytearray):
+        return t(value)
+    if t is io.BytesIO:
+        return io.BytesIO(value.getvalue())
+    return value
+
+
+class InitSnapshot:
+    """The state a node's context had when the node first started loading.
+
+    Restoring it (``NodeContext._restart``) re-parses the node from scratch:
+    after ``Node.unload()``, or after an XML import that left the node unloaded.
+
+    Attributes:
+        pos: Context reader position.
+        start, end, field_start: Context bookkeeping offsets.
+        states: State stack (bottom to top) as ``(state_class, fields)``.
+        fields: Declared parser-specific context fields (raw, not ref-encoded).
+        value: The node's initial value (``UNLOADED_VALUE`` or an empty container).
+    """
+
+    __slots__ = ("pos", "start", "end", "field_start", "states", "fields", "value", "reader", "node_reader")
+
+
+    def __init__(
+        self,
+        pos: int,
+        start: int,
+        end: Optional[int],
+        field_start: Optional[int],
+        states: List[Tuple[type, Dict[str, Any]]],
+        fields: Dict[str, Any],
+        value: Any,
+        reader: Optional[Tuple[str, int, int]] = None,
+        node_reader: Optional[Tuple[str, int, int]] = None,
+    ) -> None:
+        self.pos = pos
+        self.start = start
+        self.end = end
+        self.field_start = field_start
+        self.states = states
+        self.fields = fields
+        self.value = value
+        # Reader bounds at load start, as (kind, start, length): the context's reader
+        # and the node's reader (parsers may narrow the node reader with set_length()).
+        self.reader = reader
+        self.node_reader = node_reader
+
+
+def reader_bounds(reader: Reader) -> Tuple[str, int, int]:
+    """Return ``(kind, start, length)`` describing a reader's window (cursor: ``start``/``length`` unused)."""
+    if isinstance(reader, Range):
+        return ("range", reader.start(), reader.length())
+    return ("cursor", reader.tell(), -1)
+
+
+def make_reader(data: Any, bounds: Tuple[str, int, int], pos: int) -> Reader:
+    """Rebuild a reader over ``data`` from ``reader_bounds`` output, positioned at ``pos``."""
+    from .reader import Cursor
+
+    kind, start, length = bounds
+    if kind == "range":
+        reader: Reader = Range(data.open(start), length)
+        reader.seek(pos)
+        return reader
+    return Cursor(data, pos)
 
 
 def _collect_xml_fields(cls: type, attr: str = "XML_FIELDS") -> Tuple[str, ...]:
@@ -99,6 +175,8 @@ class NodeContext:
     # Parser-specific attributes a subclass keeps, by name. Every attribute set on a
     # context (outside BASE_CONTEXT_ATTRS) must be listed here; see _xml_undeclared().
     XML_FIELDS: Tuple[str, ...] = ()
+    # Declared fields holding shared schema objects: kept by reference (never copied).
+    SCHEMA_FIELDS: Tuple[str, ...] = ()
 
 
     def __init__(self, parent: Optional[Node], reader: Reader, parser: Parser) -> None:
@@ -112,6 +190,76 @@ class NodeContext:
         # When doing a recursive parse, list of descendent references.
         self._descendants: List[Node] = []
         self._field_start: Optional[int] = None
+        # Set on the first Node.load() (see _capture_init) and by XML import.
+        self._init_snapshot: Optional[InitSnapshot] = None
+        # True once the node finished loading (cleared on restart).
+        self._done: bool = False
+
+
+    # ----- Initial snapshot / restart (Plan 2 §7) -----
+    def _capture_init(self, node: Node) -> None:
+        """Record the current (initial) state so the node can be re-parsed later."""
+        self._init_snapshot = InitSnapshot(
+            pos=self.tell(),
+            start=self._start,
+            end=self._end,
+            field_start=self._field_start,
+            states=[
+                (type(s), {k: _shallow_copy(v) for k, v in state_xml_fields(s).items()}) for s in self._state_stack
+            ],
+            fields={
+                name: self._copy_field(name, getattr(self, name))
+                for name in self.xml_field_names()
+                if hasattr(self, name)
+            },
+            value=_shallow_copy(node._value),
+            reader=reader_bounds(self._reader),
+            node_reader=reader_bounds(node._reader),
+        )
+
+
+    def _copy_field(self, name: str, value: Any) -> Any:
+        return value if name in self.SCHEMA_FIELDS else _shallow_copy(value)
+
+
+    def _current_as_init(self, node: Node) -> InitSnapshot:
+        """Return a snapshot of the current state (used for nodes that never started loading)."""
+        saved = self._init_snapshot
+        self._capture_init(node)
+        snap, self._init_snapshot = self._init_snapshot, saved
+        assert snap is not None
+        return snap
+
+
+    def _restart(self, node: Node) -> None:
+        """Reset this context (and ``node``'s value) to the initial snapshot.
+
+        Raises:
+            ValueError: If there is no snapshot.
+        """
+        snap = self._init_snapshot
+        if snap is None:
+            raise ValueError("no initial snapshot to restart from")
+        data = self._reader.data()
+        if snap.reader is not None:
+            self._reader = make_reader(data, snap.reader, snap.pos)
+        else:
+            self._reader.seek(snap.pos)
+        if snap.node_reader is not None:
+            node._reader = make_reader(data, snap.node_reader, snap.start)
+        self._start = snap.start
+        self._end = snap.end
+        self._field_start = snap.field_start
+        self._state_stack = []
+        for cls, fields in snap.states:
+            state = cls()
+            state_xml_restore(state, {k: _shallow_copy(v) for k, v in fields.items()})
+            self._state_stack.append(state)
+        for name, value in snap.fields.items():
+            setattr(self, name, self._copy_field(name, value))
+        self._descendants = []
+        self._done = False
+        node._value = _shallow_copy(snap.value)
 
 
     # ----- Declared state (Plan 1 §6.1) -----

@@ -252,3 +252,42 @@ def unwrap(value: Any) -> Any:
     if isinstance(value, tuple):
         return tuple(unwrap(v) for v in value)
     return value
+
+
+def deep(value: Any, _memo: Optional[Dict[int, Any]] = None) -> Any:
+    """Structural snapshot for equivalence checks (Plan 2 §12 invariant 2).
+
+    Nodes compare by class and (loaded) value, buffers by content, tuples by
+    value; mutable containers are visited once (shared/cyclic ones become a marker).
+    """
+    import thirdparty.pparse.lib as pparse
+
+    memo = {} if _memo is None else _memo
+    if isinstance(value, pparse.Node):
+        return ("node", type(value).__name__, deep(value.value, memo))
+    if isinstance(value, io.BytesIO):
+        return ("buffer", value.getvalue())
+    if isinstance(value, tuple):
+        return ("tuple", type(value).__name__, [deep(v, memo) for v in value])
+    if isinstance(value, (list, dict, set)):
+        if id(value) in memo:
+            return ("seen",)
+        memo[id(value)] = True
+        if isinstance(value, dict):
+            return ("dict", [(deep(k, memo), deep(v, memo)) for k, v in value.items()])
+        if isinstance(value, set):
+            return ("set", sorted(repr(v) for v in value))
+        return ("list", [deep(v, memo) for v in value])
+    if isinstance(value, bytes):
+        return (type(value).__name__, bytes(value))
+    return value
+
+
+def roundtrip(extraction: Any, **options: Any) -> Tuple[str, Any, str]:
+    """save -> load -> save; returns ``(first_xml, imported_root_extraction, second_xml)``."""
+    import thirdparty.pparse.lib as pparse
+
+    first = pparse.save_xml_string(extraction, **options)
+    imported = pparse.load_xml(first.encode())
+    second = pparse.save_xml_string(imported, **options)
+    return first, imported, second
