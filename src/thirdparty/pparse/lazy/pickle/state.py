@@ -31,11 +31,8 @@ def _record(ctx: pparse.NodeContext, op: pparse.Node) -> None:
 # from thirdparty.pparse.lazy.pickle.node import NodePickle, NodePickleArray
 
 
-class PickleParsingState:
-
-
-    def parse_data(self, node: pparse.Node) -> int:
-        raise NotImplementedError()
+class PickleParsingState(pparse.State):
+    """Base class of pickle parser states."""
 
 
 class PickleParsingReadlineParam(PickleParsingState):
@@ -46,24 +43,15 @@ class PickleParsingReadlineParam(PickleParsingState):
         # parser = ctx.parser()
 
         op = ctx.current_op
-        data = ctx.peek(0x4000)
-        if not data or len(data) < 1:
-            raise pparse.EndOfDataException("Not enough data to parse readline delimited pickle opcode")
-
-        # Do we have a newline?
-        # TODO: We *should* be more tolerant of very large parameters here.
-        offset = data.find(b"\n")
-        if offset == -1:
-            raise pparse.EndOfDataException("Not enough data to find end of readline delimited pickle opcode")
+        # The parameter is a newline-terminated line (newline included).
+        line = ctx.read_until(b"\n", max_len=0x4000)
 
         if op.opcode == PklOp.GLOBAL and op.param is not None:
-            op.param2 = data[0 : offset + 1]
-            ctx.skip(offset + 1)
+            op.param2 = line
             ctx._next_state(PickleInterpreter)
             return pparse.AGAIN
 
-        op.param = data[0 : offset + 1]
-        ctx.skip(offset + 1)
+        op.param = line
         if op.opcode == PklOp.GLOBAL:
             # Keep going.
             return pparse.AGAIN
@@ -79,9 +67,7 @@ class PickleParsingSimpleParam(PickleParsingState):
         # parser = ctx.parser()
 
         op = ctx.current_op
-        data = ctx.peek(op.pbytes)
-        if not data or len(data) < op.pbytes:
-            raise pparse.EndOfDataException("Not enough data to parse simple pickle opcode")
+        data = ctx.peek_exact(op.pbytes, "simple pickle opcode")
 
         op.param = struct.unpack(op.fmt, data)[0]
         ctx.skip(op.pbytes)
@@ -98,9 +84,7 @@ class PickleParsingLengthParam(PickleParsingState):
         # parser = ctx.parser()
 
         op = ctx.current_op
-        data = ctx.peek(op.byte_len)
-        if op.byte_len > 0 and (not data or len(data) < op.byte_len):
-            raise pparse.EndOfDataException("Not enough data to parse simple pickle opcode")
+        data = ctx.peek_exact(op.byte_len, "pickle opcode parameter")
 
         # Cast to correct primitive type.
         if op.opcode in [PklOp.LONG1, PklOp.LONG4]:
@@ -129,9 +113,7 @@ class PickleParsingLengthPrefix(PickleParsingState):
         # parser = ctx.parser()
 
         op = ctx.current_op
-        data = ctx.peek(op.lbytes)
-        if len(data) < op.lbytes:
-            raise pparse.EndOfDataException("Not enough data to parse simple pickle opcode")
+        data = ctx.peek_exact(op.lbytes, "simple pickle opcode")
 
         op.byte_len = struct.unpack(op.fmt, data[0 : op.lbytes])[0]
         ctx.skip(op.lbytes)
@@ -234,8 +216,7 @@ class PickleInterpreter(PickleParsingState):
 
         if op.opcode == PklOp.TUPLE3:
             if len(ctx.stack) < 3:
-                breakpoint()
-                raise Exception("Missing TUPLE3 arguments.")
+                pparse.unexpected("TUPLE3 with fewer than 3 stack items", node)
             value = (ctx.stack.pop(), ctx.stack.pop(), ctx.stack.pop())
             ctx.stack.append(value)
             _record(ctx, op)
@@ -324,8 +305,9 @@ class PickleInterpreter(PickleParsingState):
             # Note: Top of stack should be an object (or dict).
             # Assuming always ReduceNode/NewNode for now.
             if not isinstance(ctx.stack[-1], CallNode):
-                print("Unexpected BUILD stack state. (e.g. [..., object, state])")
-                breakpoint()
+                pparse.unexpected(
+                    f"BUILD on a {type(ctx.stack[-1]).__name__} (only REDUCE/NEWOBJ objects are supported)", node
+                )
 
             # Reference object and store reference to state
             obj = ctx.stack[-1]
@@ -354,8 +336,7 @@ class PickleInterpreter(PickleParsingState):
                 ... for now I'm only doing `dict`.
             """
             if not isinstance(dict_obj, (dict, CallNode)):
-                print("Likely a non-opaque and non-dict REDUCE_CALL being made.")
-                breakpoint()
+                pparse.unexpected(f"SETITEMS on a {type(dict_obj).__name__} is not supported yet", node)
 
             # Roll up stack into dictionary up to MARK
             while len(ctx.stack) > mark_index + 1:
@@ -394,8 +375,7 @@ class PickleInterpreter(PickleParsingState):
                 ... for now I'm only doing `dict`.
             """
             if not isinstance(arr_obj, list):
-                print("Likely a non-opaque and non-dict REDUCE_CALL being made.")
-                breakpoint()
+                pparse.unexpected(f"APPENDS on a {type(arr_obj).__name__} is not supported yet", node)
 
             # Move after MARK to end of array slice into array
             arr_obj.extend(ctx.stack[mark_index + 1 :])
@@ -432,8 +412,7 @@ class PickleInterpreter(PickleParsingState):
             _record(ctx, op)
             return pparse.AGAIN
 
-        log.debug(f"Unhandled Opcode: {op}")
-        breakpoint()
+        pparse.unexpected(f"pickle opcode {op.alias} is not supported yet", node)
 
 
 class PickleParsingOpCode(PickleParsingState):
@@ -441,12 +420,8 @@ class PickleParsingOpCode(PickleParsingState):
 
     def parse_data(self, node: pparse.Node) -> int:
         ctx = node.ctx()
-        parser = ctx.parser()
 
-        data = ctx.read(1)
-        if not data or len(data) < 1:
-            breakpoint()
-            raise pparse.EndOfDataException("Not enough data to parse pickle opcode")
+        data = ctx.read_exact(1, "pickle opcode")
 
         op = OpNode.create(ctx, data[0], ctx.tell() - 1)
         # if ctx.tell() > 16674:
@@ -459,7 +434,7 @@ class PickleParsingOpCode(PickleParsingState):
                 op.set_length(1)
                 # End of the Pickle stream, pop it.
                 node._value = ctx.stack
-                parser._end_container_node(node)
+                ctx.finish(node)
                 _record(ctx, op)
                 return pparse.ASCEND
 
@@ -479,14 +454,10 @@ class PickleParsingOpCode(PickleParsingState):
             raise pparse.UnsupportedFormatException(f"Invalid pickle opcode: {hex(data[0])}")
 
 
-class PickleParsingComplete(PickleParsingState):
+class PickleParsingComplete(PickleParsingState, pparse.CompleteState):
+    """Terminal state: the node is complete."""
 
 
-    def parse_data(self, node: pparse.Node) -> int:
-        return pparse.ASCEND
-
-
-# State where we switch pickle streams, delimited by STOP.
 class PickleParsingPickleStream(PickleParsingState):
 
 
@@ -499,16 +470,14 @@ class PickleParsingPickleStream(PickleParsingState):
             ctx._next_state(PickleParsingComplete)
             return pparse.ASCEND
 
-        data = ctx.peek(1)
-        if not data or len(data) < 1:
-            raise pparse.EndOfDataException("Not enough data to parse pickle opcode")
+        ctx.peek_exact(1, "pickle opcode")  # at least one opcode must follow
 
         # ! TODO: Consider handling PROTO as part of the stream.
-        pkl_stream = Node(ctx.reader(), parser, default_value=None, parent=node, ctx_class=NodeVmContext)
+        # Let Node.load() drive (queue=True).
+        pkl_stream = parser.new_node(
+            node, value=None, node_class=Node, ctx_class=NodeVmContext, state=PickleParsingOpCode, queue=True
+        )
         node._value.append(pkl_stream)
-        pkl_stream.ctx()._next_state(PickleParsingOpCode)
-        # Let Node.load() drive.
-        ctx._descendants.append(pkl_stream)
 
         # parent = parser.current
         # newpkl = NodePickle(parent, ctx.reader())

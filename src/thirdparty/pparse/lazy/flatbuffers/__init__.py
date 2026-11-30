@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import struct
 from typing import Any, Optional, Type
 
 log = logging.getLogger(__name__)
@@ -48,6 +47,7 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
             json_schema = json.load(fobj)
 
     class Parser(pparse.Parser):
+        CONTEXT_CLASS = NodeContext
 
 
         @staticmethod
@@ -93,24 +93,18 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
         # Note: Expecting ctx.reader() to be at start of new node table.
         def new_node_table(self, node: pparse.Node, table_name: str) -> pparse.Node:
-            node_table = pparse.Node(node.ctx().reader(), self, parent=node, ctx_class=NodeContext)
-            node_table.ctx()._type_desc = self.schema.objects[table_name]
-            node_table.ctx()._next_state(FlatbuffersParsingVTable)
-            return node_table
+            return self.new_node(node, state=FlatbuffersParsingVTable, _type_desc=self.schema.objects[table_name])
 
 
         # Note: Expecting ctx.reader() to be at start of new node table.
         def new_node_string(self, node: pparse.Node) -> pparse.Node:
-            node_str = pparse.Node(node.ctx().reader(), self, parent=node, ctx_class=NodeContext)
-            node_str.ctx()._next_state(FlatbuffersParsingString)
-            return node_str
+            return self.new_node(node, state=FlatbuffersParsingString)
 
 
         def new_node_table_idx(self, node: pparse.Node, table_idx: int) -> pparse.Node:
-            node_table = pparse.Node(node.ctx().reader(), self, parent=node, ctx_class=NodeContext)
-            node_table.ctx()._type_desc = self.schema.objects_by_index[table_idx]
-            node_table.ctx()._next_state(FlatbuffersParsingVTable)
-            return node_table
+            return self.new_node(
+                node, state=FlatbuffersParsingVTable, _type_desc=self.schema.objects_by_index[table_idx]
+            )
 
 
         def is_simple(self, type_desc: dict[str, Any]) -> bool:
@@ -122,8 +116,7 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
                 if type_desc['type']['base_type'].lower() in ['vector', 'utype', 'union', 'obj']:
                     return False
 
-            breakpoint()
-            return False
+            pparse.unexpected(f"unsupported flatbuffers field type {type_desc.get('type')!r}")
 
 
         def peek_simple(self, ctx: pparse.NodeContext) -> Any:
@@ -135,71 +128,59 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
                 tmp.skip(self.peek_u32(tmp))
                 return self.read_string(tmp)
             if type_desc['type']['base_type'].lower() == 'bool':
-                return struct.unpack('?', ctx.peek(1))
+                return ctx.peek_unpack('?', 'flatbuffers bool')
             if type_desc['type']['base_type'].lower() == 'int':
                 return self.peek_i32(ctx)
             if type_desc['type']['base_type'].lower() == 'float':
-                return struct.unpack('<f', ctx.peek(4))[0]
+                return ctx.peek_unpack('<f', 'flatbuffers float')[0]
             if type_desc['type']['base_type'].lower() == 'byte':
-                return ctx.peek(1)
-            breakpoint()
+                return ctx.peek_exact(1, 'flatbuffers byte')
+            pparse.unexpected(
+                f"unsupported flatbuffers scalar type {type_desc['type']['base_type']!r}", data=ctx.peek(16)
+            )
 
 
         # TODO: parse_table, parse_vtable, parse_field,
         #       parse_scalar, parse_vector, parse_union
+        # Thin wrappers over the NodeContext read helpers (kept for existing callers).
         def read_u32(self, ctx: pparse.NodeContext, peek: bool = False) -> int:
-            data = ctx.peek(4) if peek else ctx.read(4)
-            if len(data) < 4:
-                raise pparse.EndOfDataException("Not enough data in parse_u32()")
-            return struct.unpack('<I', data)[0]
+            return ctx.peek_int("u32") if peek else ctx.read_u32()
 
 
         def read_i32(self, ctx: pparse.NodeContext, peek: bool = False) -> int:
-            # Get 32bit signed int (mostly for vtable offsets)
-            data = ctx.peek(4) if peek else ctx.read(4)
-            if len(data) < 4:
-                raise pparse.EndOfDataException("Not enough data in parse_i32()")
-            return struct.unpack('<i', data)[0]
+            # 32bit signed int (mostly for vtable offsets)
+            return ctx.peek_int("i32") if peek else ctx.read_i32()
 
 
         def peek_u32(self, ctx: pparse.NodeContext) -> int:
-            return self.read_u32(ctx, peek=True)
+            return ctx.peek_int("u32")
 
 
         def peek_i32(self, ctx: pparse.NodeContext) -> int:
-            return self.read_i32(ctx, peek=True)
+            return ctx.peek_int("i32")
 
 
         def read_u16(self, ctx: pparse.NodeContext, peek: bool = False) -> int:
-            data = ctx.peek(2) if peek else ctx.read(2)
-            if len(data) < 2:
-                raise pparse.EndOfDataException("Not enough data in parse_u16()")
-            return struct.unpack('<H', data)[0]
+            return ctx.peek_int("u16") if peek else ctx.read_u16()
 
 
         def peek_u16(self, ctx: pparse.NodeContext) -> int:
-            return self.read_u16(ctx, peek=True)
+            return ctx.peek_int("u16")
 
 
         def read_string(self, ctx: pparse.NodeContext) -> str:
-            length = self.read_u32(ctx)
-            data = ctx.read(length)
+            # Length prefix and body are read together, so a short read moves nothing.
+            length = ctx.peek_int("u32")
+            data = ctx.read_exact(4 + length, "flatbuffers string")[4:]
             log.debug(f"read_string(): len {length} data {data[:16]}")
-            if len(data) < length:
-                breakpoint()
-                raise pparse.EndOfDataException("Not enough data in read_string()")
             return data.decode('utf-8')
 
 
         def read_scalar(self, ctx: pparse.NodeContext, base_type: str) -> Any:
             if base_type not in self.schema.TYPE_FORMATS:
                 raise ValueError(f"Unsupported scalar type: {base_type}")
-            size = self.schema.TYPE_SIZES[base_type]
             fmt = self.schema.TYPE_FORMATS[base_type]
-            data = ctx.peek(size)
-            if len(data) < size:
-                raise pparse.EndOfDataException("Not enough data in read_scalar()")
-            return struct.unpack(fmt, data)[0]
+            return ctx.peek_unpack(fmt, f"flatbuffers {base_type}")[0]
 
 
         def _parse_thing(self, ctx: pparse.NodeContext, peek: bool = False) -> tuple[int, int]:

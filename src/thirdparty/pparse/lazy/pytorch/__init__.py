@@ -140,8 +140,7 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
 
         def get_tensor_node(self, node: pparse.Node, name: str, reduce_call: Any) -> pparse.Node:
-            ctx = node.ctx()
-            tensor = pparse.Node(ctx.reader(), self, default_value={}, parent=node)
+            tensor = self.new_node(node, value={})
             tensor._value['reduce_call'] = reduce_call
             tensor._value['name'] = name
             tensor._value['type'] = self.get_type(tensor)

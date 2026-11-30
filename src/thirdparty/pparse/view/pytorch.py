@@ -12,7 +12,7 @@ import numpy
 log = logging.getLogger(__name__)
 
 import thirdparty.pparse.lib as pparse
-from thirdparty.pparse.lazy.pytorch import configure_pparser
+from thirdparty.pparse.view.base import View
 
 
 class Tensor(pparse.Tensor):
@@ -60,54 +60,20 @@ class Tensor(pparse.Tensor):
         return arr.reshape(self.get_shape())
 
 
-class PyTorch:
+class PyTorch(View):
+    """PyTorch zip checkpoints (torch.save)."""
+
+    PARSER_MODULE = "thirdparty.pparse.lazy.pytorch"
+    RESULT_KEY = "pt"
+    DEFAULT_NAME = "unnamed.pt"
 
 
-    def __init__(self, extraction: Optional[pparse.BytesExtraction] = None, force_traverse: bool = False) -> None:
-        self._extraction = extraction
-
+    def __init__(
+        self, extraction: Optional[pparse.BytesExtraction] = None, force_traverse: bool = False, tolerant: bool = True
+    ) -> None:
+        super().__init__(extraction, tolerant=tolerant)
         self._tensor_meta: dict[str, Tensor] = {}
         self._forced_traversal: bool = force_traverse
-
-
-    def _parse(
-        self, data_source: Any, fname: str = "unnamed.pt", recursion: Optional[pparse.RecursionControl] = None
-    ) -> PyTorch:
-        try:
-            data_range = pparse.Range(data_source.open(), data_source.length)
-            self._extraction = pparse.BytesExtraction(name=fname, reader=data_range)
-            parser = configure_pparser()(self._extraction, 'pt')
-
-            self._extraction.add_result('pt', parser.make_root_node())
-            self._extraction._result['pt'].load(recursion=recursion)
-
-            # self._extraction.add_parser('pt', parser)
-            # self._extraction.discover_parsers({"pt": LazyPyTorchParser})
-            # self._extraction._parser['pt']._root.load(recursion=recursion)
-        except pparse.EndOfDataException as e:
-            print(e)
-            pass
-        except Exception as e:
-            print(e)
-            import traceback
-
-            traceback.print_exc()
-
-        return self
-
-
-    def root_node(self) -> pparse.Node:
-        return self._extraction._result['pt']
-
-
-    def open_fpath(self, fpath: str, recursion: Optional[pparse.RecursionControl] = None) -> PyTorch:
-        return self._parse(pparse.FileData(path=fpath), fname=fpath, recursion=recursion)
-
-
-    def from_bytesio(
-        self, bytes_io: Any, fname: str = "unnamed.pt", recursion: Optional[pparse.RecursionControl] = None
-    ) -> PyTorch:
-        return self._parse(pparse.BytesIoData(bytes_io=bytes_io), fname=fname, recursion=recursion)
 
 
     # ! UNTESTED

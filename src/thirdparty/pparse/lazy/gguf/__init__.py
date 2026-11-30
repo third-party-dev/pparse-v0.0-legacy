@@ -60,10 +60,7 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
         def tensor_node_from(self, node: pparse.Node, abs_offset: int, nbytes: int) -> pparse.Node:
             reader = self._source.open()
             reader.seek(abs_offset)
-            tensor_range = pparse.Range(reader, nbytes)
-            tensor_node = pparse.Node(tensor_range, self, parent=node)
-            tensor_node.ctx()._next_state(GgufParsingTensorNode)
-            return tensor_node
+            return self.new_node(node, reader=reader, length=nbytes, state=GgufParsingTensorNode)
         
     return Parser
 

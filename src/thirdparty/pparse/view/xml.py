@@ -8,53 +8,15 @@ import logging
 
 log = logging.getLogger(__name__)
 
-import thirdparty.pparse.lib as pparse
-from thirdparty.pparse.lazy.xml import configure_pparser
+from thirdparty.pparse.view.base import View
 
 
-class Xml:
+class Xml(View):
+    """XML documents."""
 
-
-    def __init__(self) -> None:
-        self._extraction: Optional[pparse.BytesExtraction] = None
-
-
-    def _parse(
-        self, data_source: Any, fname: str = "unnamed.xml", recursion: Optional[pparse.RecursionControl] = None
-    ) -> Xml:
-
-        try:
-            data_range = pparse.Range(data_source.open(), data_source.length)
-            self._extraction = pparse.BytesExtraction(name=fname, reader=data_range)
-            parser = configure_pparser()(self._extraction, 'xml')
-
-            self._extraction.add_result('xml', parser.make_root_node())
-            self._extraction._result['xml'].load(recursion=recursion)
-
-        except pparse.EndOfDataException as e:
-            print(e)
-            pass
-        except Exception as e:
-            print(e)
-            import traceback
-
-            traceback.print_exc()
-
-        return self
-
-
-    def root_node(self) -> pparse.Node:
-        return self._extraction._result['xml']
-
-
-    def open_fpath(self, fpath: str, recursion: Optional[pparse.RecursionControl] = None) -> Xml:
-        return self._parse(pparse.FileData(path=fpath), fname=fpath, recursion=recursion)
-
-
-    def from_bytesio(
-        self, bytes_io: Any, fname: str = "unnamed.xml", recursion: Optional[pparse.RecursionControl] = None
-    ) -> Xml:
-        return self._parse(pparse.BytesIoData(bytes_io=bytes_io), fname=fname, recursion=recursion)
+    PARSER_MODULE = "thirdparty.pparse.lazy.xml"
+    RESULT_KEY = "xml"
+    DEFAULT_NAME = "unnamed.xml"
 
 
     def as_etree(self) -> ElementTree:
@@ -104,15 +66,11 @@ class Element:
         if node.ctx() and node.ctx().parent() and node.ctx().parent():
             parent = node.ctx().parent()
             if 'content' in parent.value:
-                try:
-                    index = parent.value['content'].value.find(node)
-
-                    if len(parent.value['content'].value) > index + 1 and isinstance(
-                        parent.value['content'].value[index + 1].value, str
-                    ):
-                        self.tail = parent.value['content'].value[index + 1].value
-                except Exception:
-                    breakpoint()
+                content = parent.value['content'].value
+                # Find this node by identity (Node has no value equality).
+                index = next((i for i, item in enumerate(content) if item is node), None)
+                if index is not None and index + 1 < len(content) and isinstance(content[index + 1].value, str):
+                    self.tail = content[index + 1].value
 
         # Get attribute dictionary
         self.attrib = node.value['attrib']

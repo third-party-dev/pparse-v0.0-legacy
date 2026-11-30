@@ -75,7 +75,7 @@ def test_known_bug_setitems_order() -> None:
     assert list(value) == ["a", "b"]
 
 
-@pytest.mark.xfail(strict=True, reason="SHORT_BINBYTES (protocol >= 3 bytes) is not implemented")
+@pytest.mark.xfail(strict=True, raises=pparse.UnsupportedFormatException, reason="SHORT_BINBYTES (protocol >= 3 bytes) is not implemented")
 def test_known_bug_short_binbytes() -> None:
     assert unwrap(top(parse_pickle(pickle.dumps(b"\x00", protocol=3)))) == b"\x00"
 

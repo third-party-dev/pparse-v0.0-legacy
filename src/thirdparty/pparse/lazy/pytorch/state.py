@@ -9,19 +9,12 @@ log = logging.getLogger(__name__)
 import thirdparty.pparse.lib as pparse
 
 
-class PyTorchParsingState(object):
+class PyTorchParsingState(pparse.State):
+    """Base class of PyTorch parser states."""
 
 
-    def parse_data(self, node: pparse.Node) -> int:
-        raise NotImplementedError()
-
-
-class PyTorchParsingComplete(PyTorchParsingState):
-
-
-    def parse_data(self, node: pparse.Node) -> int:
-        breakpoint()
-        return pparse.ASCEND
+class PyTorchParsingComplete(PyTorchParsingState, pparse.CompleteState):
+    """Terminal state: the node is complete."""
 
 
 class PyTorchParsingTensorsMeta(PyTorchParsingState):

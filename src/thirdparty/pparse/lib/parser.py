@@ -6,7 +6,9 @@ import functools
 from typing import Any, Callable, Dict, Optional, Type, TypeVar, Union
 
 from .extraction import Extraction
+from .node import UNLOADED_VALUE, Node
 from .plain import check_options
+from .reader import Range, Reader
 
 F = TypeVar("F", bound=Callable[..., Any])
 
@@ -143,10 +145,6 @@ class Parser:
         # parent source
         self._source = source
 
-        # TODO: Store root node.
-        # Current "Default" Node
-        self.current = None
-
         # _all_states allows us to get a state class via a string name (in the context of a parser name)
         self._all_states = {}
         self._base_state_cls = None
@@ -201,6 +199,72 @@ class Parser:
             NotImplementedError: Must be implemented by each concrete parser.
         """
         raise NotImplementedError()
+
+    # Context class for nodes created with new_node() (None: the base NodeContext).
+    CONTEXT_CLASS: Optional[Type[Any]] = None
+
+
+    def new_node(
+        self,
+        parent: Optional[Node],
+        *,
+        value: Any = UNLOADED_VALUE,
+        state: Optional[Union[str, Type[Any]]] = None,
+        ctx_class: Optional[Type[Any]] = None,
+        reader: Optional[Reader] = None,
+        length: Optional[int] = None,
+        queue: bool = False,
+        node_class: Optional[Type[Node]] = None,
+        **ctx_fields: Any,
+    ) -> Node:
+        """Create a child node (the one way to make nodes inside a parser).
+
+        Args:
+            parent: The parent node (``None`` for a root; then ``reader`` is required).
+            value: Initial value: ``UNLOADED_VALUE`` (default), or an empty
+                container (``{}``/``[]``) the states fill in.
+            state: Initial state class (or its name); validated against this
+                parser's states.
+            ctx_class: Context class (default: ``self.CONTEXT_CLASS``, else ``NodeContext``).
+            reader: Where the node starts (default: the parent context's current position).
+            length: If given, the node's reader is limited to ``length`` bytes.
+            queue: Append the node to the parent's descendants, so ``Node.load``
+                loads it after the parent's current state returns.
+            node_class: ``Node`` subclass to instantiate.
+            **ctx_fields: Context attributes to set; each must be a declared
+                ``XML_FIELDS`` name of the context class.
+
+        Returns:
+            The new node.
+
+        Raises:
+            TypeError: If a ``ctx_fields`` name is not declared by the context class.
+        """
+        if reader is None:
+            if parent is None:
+                raise ValueError("new_node() needs a parent or a reader")
+            reader = parent.ctx().reader()
+        if length is not None:
+            reader = Range(reader, length)
+
+        node = (node_class or Node)(
+            reader, self, default_value=value, parent=parent, ctx_class=ctx_class or self.CONTEXT_CLASS
+        )
+        ctx = node.ctx()
+        if ctx_fields:
+            declared = ctx.xml_field_names()
+            undeclared = sorted(set(ctx_fields) - set(declared))
+            if undeclared:
+                raise TypeError(f"{type(ctx).__name__} does not declare field(s) {undeclared} in XML_FIELDS")
+            for name, field_value in ctx_fields.items():
+                setattr(ctx, name, field_value)
+        if state is not None:
+            ctx._next_state(self._init_state_as_cls(state))
+        if queue:
+            if parent is None:
+                raise ValueError("new_node(queue=True) needs a parent")
+            parent.ctx()._descendants.append(node)
+        return node
 
 
     def new_result_root(self, parent: Optional[Any] = None, **kwargs: Any) -> Any:
@@ -265,19 +329,6 @@ class Parser:
             The parent ``Extraction`` instance.
         """
         return self._source
-
-
-    # This processes all data at once.
-    # TODO: What is the interface that only parses what we need to?
-    def scan_data(self) -> None:
-        """Parse the entire data source eagerly, populating the node tree.
-
-        Note: Legacy / Unused
-
-        Raises:
-            NotImplementedError: Must be implemented by each concrete subclass.
-        """
-        raise NotImplementedError()
 
 
     @staticmethod

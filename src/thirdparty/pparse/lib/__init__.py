@@ -29,6 +29,9 @@ from .exceptions import (
     EndOfNodeException,
     UnsupportedFormatException,
     BufferFullException,
+    unexpected,
+    set_debug,
+    debug_enabled,
 )
 
 __all__ += [
@@ -36,12 +39,20 @@ __all__ += [
     'EndOfNodeException',
     'UnsupportedFormatException',
     'BufferFullException',
+    'unexpected',
+    'set_debug',
+    'debug_enabled',
 ]
 
 
 from .node_context import NodeContext
 
 __all__ += ['NodeContext']
+
+
+from .state import State, CompleteState
+
+__all__ += ['State', 'CompleteState']
 
 
 from .node import (

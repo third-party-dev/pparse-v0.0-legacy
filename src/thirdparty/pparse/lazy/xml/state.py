@@ -6,11 +6,6 @@ import thirdparty.pparse.lib as pparse
 
 log = logging.getLogger(__name__)
 
-from thirdparty.pparse.lib import (
-    EndOfDataException,
-    # EndOfNodeException,
-    # UnsupportedFormatException,
-)
 
 from thirdparty.pparse.utils import decode_utf8_partial
 
@@ -18,21 +13,17 @@ from thirdparty.pparse.utils import decode_utf8_partial
 # ---- Generic ----
 
 
-class XmlParsingState(object):
+class XmlParsingState(pparse.State):
+    """Base class of XML parser states."""
 
 
-    def parse_data(self, node: pparse.Node):
-        raise NotImplementedError()
-
-
-class XmlParsingComplete(XmlParsingState):
+class XmlParsingComplete(XmlParsingState, pparse.CompleteState):
 
 
     def parse_data(self, node: pparse.Node):
         ctx = node.ctx()
-        parser = ctx.parser()
 
-        parser._end_container_node(node)
+        ctx.finish(node)
         return pparse.ASCEND
 
 
@@ -55,8 +46,6 @@ class XmlParsingMetaWhitespace(XmlParsingState):
             # and we have document, return NEXT
             # TODO: Determine if we're root node and if we have 'document'.
             return pparse.NEXT
-        if len(data) < 1:
-            raise EndOfDataException("Not enough data to parse XML meta whitespace.")
 
         log.debug(f"XmlParsingWhitespace({id(node):x}) off {ctx.tell()} data {data[:10]}")
 
@@ -79,16 +68,13 @@ class XmlParsingEqualSeparator(XmlParsingState):
         ctx = node.ctx()
         parser = ctx.parser()
 
-        data, bytes_len = parser.decoded_peek(ctx, 1)
-        if len(data) < 1:
-            raise EndOfDataException("Not enough data to parse XML attr equal separator.")
+        data, bytes_len = parser.decoded_peek(ctx, 1, minimum=1, what="XML attr equal separator")
 
         if data[0] == '=':
             parser.encoded_skip(ctx, data[0])
             return pparse.NEXT
 
-        breakpoint()
-        raise Exception(f"In XmlParsingEqualSeparator, expected '\"', got {data}")
+        pparse.unexpected(f"expected '\"' after '=' in an XML attribute, got {data[:16]!r}", node)
 
 
 class XmlParsingElementAttrValue(XmlParsingState):
@@ -100,9 +86,9 @@ class XmlParsingElementAttrValue(XmlParsingState):
         ctx = node.ctx()
         parser = ctx.parser()
 
-        data, bytes_len = parser.decoded_peek(ctx, XmlParsingElementAttrValue.CHUNK_SIZE)
-        if len(data) < 2:
-            raise EndOfDataException("Not enough data to parse XML element attr value.")
+        data, bytes_len = parser.decoded_peek(
+            ctx, XmlParsingElementAttrValue.CHUNK_SIZE, minimum=2, what="XML element attr value"
+        )
 
         if data[0] == '"' and ctx._cur_attr_name not in node._value['attrib']:
             # Start of the value here.
@@ -151,9 +137,9 @@ class XmlParsingElementAttrName(XmlParsingState):
         ctx = node.ctx()
         parser = ctx.parser()
 
-        data, bytes_len = parser.decoded_peek(ctx, XmlParsingElementAttrName.CHUNK_SIZE)
-        if len(data) < 2:
-            raise EndOfDataException("Not enough data to parse XML element attribute name.")
+        data, bytes_len = parser.decoded_peek(
+            ctx, XmlParsingElementAttrName.CHUNK_SIZE, minimum=2, what="XML element attribute name"
+        )
 
         if not hasattr(ctx, '_cur_attr_name'):
             ctx._cur_attr_name = ''
@@ -178,14 +164,12 @@ class XmlParsingElementClosingTagEnd(XmlParsingState):
         ctx = node.ctx()
         parser = ctx.parser()
 
-        data, bytes_len = parser.decoded_peek(ctx, 1)
-        if len(data) < 1:
-            raise EndOfDataException("Not enough data to parse XML element closing tag.")
+        data, bytes_len = parser.decoded_peek(ctx, 1, minimum=1, what="XML element closing tag")
 
         if data[:1] != '>':
             raise Exception(f"Expected >, got {data[:1]}")
         parser.encoded_skip(ctx, data[:1])
-        parser._end_container_node(node)
+        ctx.finish(node)
         return pparse.ASCEND
 
 
@@ -198,9 +182,9 @@ class XmlParsingElementClosingTag(XmlParsingState):
         ctx = node.ctx()
         parser = ctx.parser()
 
-        data, bytes_len = parser.decoded_peek(ctx, XmlParsingElementClosingTag.CHUNK_SIZE)
-        if len(data) < 2:
-            raise EndOfDataException("Not enough data to parse XML element closing tag.")
+        data, bytes_len = parser.decoded_peek(
+            ctx, XmlParsingElementClosingTag.CHUNK_SIZE, minimum=2, what="XML element closing tag"
+        )
 
         tag_end = next((i for i, c in enumerate(data) if c in XmlParsingElementClosingTag.WHITESPACE), -1)
         if tag_end < 0:
@@ -220,9 +204,7 @@ class XmlParsingTextNode(XmlParsingState):
         ctx = node.ctx()
         parser = ctx.parser()
 
-        data, bytes_len = parser.decoded_peek(ctx, XmlParsingTextNode.CHUNK_SIZE)
-        if len(data) < 1:
-            raise EndOfDataException("Not enough data to parse XML text node.")
+        data, bytes_len = parser.decoded_peek(ctx, XmlParsingTextNode.CHUNK_SIZE, minimum=1, what="XML text node")
 
         if not hasattr(ctx, '_cur_text_node'):
             ctx._cur_text_node = ''
@@ -237,7 +219,7 @@ class XmlParsingTextNode(XmlParsingState):
             ctx._cur_text_node += data[:text_end]
             parser.encoded_skip(ctx, data[:text_end])
             node._value = ctx._cur_text_node
-            parser._end_container_node(node)
+            ctx.finish(node)
             return pparse.ASCEND
 
 
@@ -248,14 +230,12 @@ class XmlParsingElement(XmlParsingState):
         ctx = node.ctx()
         parser = ctx.parser()
 
-        data, bytes_len = parser.decoded_peek(ctx, 16)
-        if len(data) < 2:
-            raise EndOfDataException("Not enough data to parse XML element open symbol.")
+        data, bytes_len = parser.decoded_peek(ctx, 16, minimum=2, what="XML element open symbol")
 
         if data[:2] == '/>':
             # We're done.
             parser.encoded_skip(ctx, data[:2])
-            parser._end_container_node(node)
+            ctx.finish(node)
             return pparse.ASCEND
 
         if data[:1] == '>':
@@ -294,9 +274,7 @@ class XmlParsingElementTag(XmlParsingState):
         ctx = node.ctx()
         parser = ctx.parser()
 
-        data, bytes_len = parser.decoded_peek(ctx, XmlParsingElementTag.CHUNK_SIZE)
-        if len(data) < 2:
-            raise EndOfDataException("Not enough data to parse XML element tag.")
+        data, bytes_len = parser.decoded_peek(ctx, XmlParsingElementTag.CHUNK_SIZE, minimum=2, what="XML element tag")
 
         tag_end = next((i for i, c in enumerate(data) if c in XmlParsingElementTag.WHITESPACE), -1)
         if tag_end < 0:
@@ -318,9 +296,7 @@ class XmlParsingElementStart(XmlParsingState):
         ctx = node.ctx()
         parser = ctx.parser()
 
-        data, bytes_len = parser.decoded_peek(ctx, 16)
-        if len(data) < 2:
-            raise EndOfDataException("Not enough data to parse XML element open symbol.")
+        data, bytes_len = parser.decoded_peek(ctx, 16, minimum=2, what="XML element open symbol")
 
         if data[:1] != '<':
             raise Exception(f"Expected <, got {data[:1]}")
@@ -345,9 +321,7 @@ class XmlParsingCDataStart(XmlParsingState):
         ctx = node.ctx()
         parser = ctx.parser()
 
-        data, bytes_len = parser.decoded_peek(ctx, 9)
-        if len(data) < 9:
-            raise EndOfDataException("Not enough data to parse XML element comment start.")
+        data, bytes_len = parser.decoded_peek(ctx, 9, minimum=9, what="XML element comment start")
 
         if data[:9] == '<![CDATA[':
             parser.encoded_skip(ctx, data[:9])
@@ -375,9 +349,7 @@ class XmlParsingCData(XmlParsingState):
         ctx = node.ctx()
         parser = ctx.parser()
 
-        data, bytes_len = parser.decoded_peek(ctx, XmlParsingCData.CHUNK_SIZE)
-        if len(data) < 3:
-            raise EndOfDataException("Not enough data to parse XML comment.")
+        data, bytes_len = parser.decoded_peek(ctx, XmlParsingCData.CHUNK_SIZE, minimum=3, what="XML comment")
 
         if node._value == pparse.UNLOADED_VALUE:
             node._value = ''
@@ -391,7 +363,7 @@ class XmlParsingCData(XmlParsingState):
 
         node._value += data[:cdata_end]
         parser.encoded_skip(ctx, data[: cdata_end + 3])
-        parser._end_container_node(node)
+        ctx.finish(node)
         return pparse.ASCEND
 
 
@@ -403,9 +375,7 @@ class XmlParsingCommentStart(XmlParsingState):
         ctx = node.ctx()
         parser = ctx.parser()
 
-        data, bytes_len = parser.decoded_peek(ctx, 4)
-        if len(data) < 4:
-            raise EndOfDataException("Not enough data to parse XML element comment start.")
+        data, bytes_len = parser.decoded_peek(ctx, 4, minimum=4, what="XML element comment start")
 
         if data[:4] == '<!--':
             parser.encoded_skip(ctx, data[:4])
@@ -433,9 +403,7 @@ class XmlParsingComment(XmlParsingState):
         ctx = node.ctx()
         parser = ctx.parser()
 
-        data, bytes_len = parser.decoded_peek(ctx, XmlParsingComment.CHUNK_SIZE)
-        if len(data) < 3:
-            raise EndOfDataException("Not enough data to parse XML comment.")
+        data, bytes_len = parser.decoded_peek(ctx, XmlParsingComment.CHUNK_SIZE, minimum=3, what="XML comment")
 
         if node._value == pparse.UNLOADED_VALUE:
             node._value = ''
@@ -449,7 +417,7 @@ class XmlParsingComment(XmlParsingState):
 
         node._value += data[:comment_end]
         parser.encoded_skip(ctx, data[: comment_end + 3])
-        parser._end_container_node(node)
+        ctx.finish(node)
 
         return pparse.ASCEND
 
@@ -462,9 +430,7 @@ class XmlParsingProcessorInstructionStart(XmlParsingState):
         ctx = node.ctx()
         parser = ctx.parser()
 
-        data, bytes_len = parser.decoded_peek(ctx, 2)
-        if len(data) < 2:
-            raise EndOfDataException("Not enough data to parse XML element comment start.")
+        data, bytes_len = parser.decoded_peek(ctx, 2, minimum=2, what="XML element comment start")
 
         if data[:2] == '<?':
             parser.encoded_skip(ctx, data[:2])
@@ -494,9 +460,9 @@ class XmlParsingProcessorInstructionTarget(XmlParsingState):
         ctx = node.ctx()
         parser = ctx.parser()
 
-        data, bytes_len = parser.decoded_peek(ctx, XmlParsingProcessorInstructionTarget.CHUNK_SIZE)
-        if len(data) < 2:
-            raise EndOfDataException("Not enough data to parse XML processor instruction.")
+        data, bytes_len = parser.decoded_peek(
+            ctx, XmlParsingProcessorInstructionTarget.CHUNK_SIZE, minimum=2, what="XML processor instruction"
+        )
 
         tag_end = next((i for i, c in enumerate(data) if c in XmlParsingProcessorInstructionTarget.WHITESPACE), -1)
         if tag_end < 0:
@@ -519,9 +485,9 @@ class XmlParsingProcessorInstruction(XmlParsingState):
         ctx = node.ctx()
         parser = ctx.parser()
 
-        data, bytes_len = parser.decoded_peek(ctx, XmlParsingProcessorInstruction.CHUNK_SIZE)
-        if len(data) < 2:
-            raise EndOfDataException("Not enough data to parse XML processor instruction.")
+        data, bytes_len = parser.decoded_peek(
+            ctx, XmlParsingProcessorInstruction.CHUNK_SIZE, minimum=2, what="XML processor instruction"
+        )
 
         instruction_end = data.find('?>')
         if instruction_end < 0:
@@ -532,7 +498,7 @@ class XmlParsingProcessorInstruction(XmlParsingState):
 
         node._value['data'] += data[:instruction_end]
         parser.encoded_skip(ctx, data[: instruction_end + 2])
-        parser._end_container_node(node)
+        ctx.finish(node)
 
         return pparse.ASCEND
 
@@ -553,10 +519,10 @@ class XmlParsingContent(XmlParsingState):
                 if isinstance(node.ctx().parent()._value, dict):
                     if 'document' in node.ctx().parent()._value:
                         if node.ctx().parent()._value['document'] == node:
-                            parser._end_container_node(node)
+                            ctx.finish(node)
                             return pparse.ASCEND
 
-            raise EndOfDataException("Not enough data to parse XML element content.")
+            raise ctx.not_enough(2, len(data), "XML element content", unit="characters")
 
         if data[:2] == '<!':
             if len(data) >= 4 and data[:4] == '<!--':
@@ -567,7 +533,7 @@ class XmlParsingContent(XmlParsingState):
                 ctx._next_state(XmlParsingCDataStart)
                 return pparse.AGAIN
 
-            raise EndOfDataException("Not enough data to parse XML markup declaration.")
+            raise ctx.not_enough(9, len(data), "XML markup declaration", unit="characters")
 
         if data[:2] == '<?':
             ctx._next_states([XmlParsingProcessorInstructionStart, XmlParsingContent])
@@ -622,11 +588,7 @@ class XmlParsingDoctype(XmlParsingState):
 
     # TODO: Implement me!
     def parse_data(self, node: pparse.Node):
-        ctx = node.ctx()
-        parser = ctx.parser()
-        breakpoint()
-        parser._end_container_node(node)
-        return pparse.ASCEND
+        pparse.unexpected("XML DOCTYPE is not supported yet", node)
 
 
 # ---- Prolog / Epilog / Encoding ----
@@ -660,7 +622,7 @@ class XmlParsingEpilog(XmlParsingState):
             if len(data) >= 9 and data[:4] == '<![CDATA[':
                 raise Exception("CDATA not allowed in epilog.")
 
-            raise EndOfDataException("Not enough data to parse XML markup declaration.")
+            raise ctx.not_enough(9, len(data), "XML markup declaration", unit="characters")
 
         if data[:2] == '<?':
             ctx._next_states([XmlParsingProcessorInstructionStart, XmlParsingEpilog])
@@ -683,7 +645,7 @@ class XmlParsingEpilogStart(XmlParsingState):
     # def parse_data(self, node: pparse.Node):
     #     breakpoint()
     #     print("In epilog")
-    #     parser._end_container_node(node)
+    #     ctx.finish(node)
     #     return pparse.ASCEND
     def parse_data(self, node: pparse.Node):
         ctx = node.ctx()
@@ -707,11 +669,10 @@ class XmlParsingPrologFinish(XmlParsingState):
 
     def parse_data(self, node: pparse.Node):
         ctx = node.ctx()
-        parser = ctx.parser()
 
         # TODO: Do validation and setup for content processing.
 
-        parser._end_container_node(node)
+        ctx.finish(node)
         return pparse.ASCEND
 
 
@@ -724,9 +685,7 @@ class XmlParsingProlog(XmlParsingState):
         ctx = node.ctx()
         parser = ctx.parser()
 
-        data, bytes_len = parser.decoded_peek(ctx, XmlParsingProlog.CHUNK_SIZE)
-        if len(data) < 2:
-            raise EndOfDataException("Not enough data to parse XML element content.")
+        data, bytes_len = parser.decoded_peek(ctx, XmlParsingProlog.CHUNK_SIZE, minimum=2, what="XML element content")
 
         if data[:2] == '<!':
             if len(data) >= 4 and data[:4] == '<!--':
@@ -739,7 +698,7 @@ class XmlParsingProlog(XmlParsingState):
             if len(data) >= 9 and data[:4] == '<![CDATA[':
                 raise Exception("Invalid CDATA found in prolog.")
 
-            raise EndOfDataException("Not enough data to parse XML markup declaration.")
+            raise ctx.not_enough(9, len(data), "XML markup declaration", unit="characters")
 
         if data[:2] == '<?':
             ctx._next_states([XmlParsingProcessorInstructionStart, XmlParsingProlog])
@@ -790,9 +749,9 @@ class XmlParsingDeclAttributeName(XmlParsingState):
         ctx = node.ctx()
         parser = ctx.parser()
 
-        data, bytes_len = parser.decoded_peek(ctx, XmlParsingDeclAttributeName.CHUNK_SIZE)
-        if len(data) < 2:
-            raise EndOfDataException("Not enough data to parse XML attr name.")
+        data, bytes_len = parser.decoded_peek(
+            ctx, XmlParsingDeclAttributeName.CHUNK_SIZE, minimum=2, what="XML attr name"
+        )
 
         if not hasattr(ctx, '_attr_name_builder'):
             ctx._attr_name_builder = ''
@@ -828,9 +787,7 @@ class XmlParsingDeclAttributeValue(XmlParsingState):
         # TODO: Verify _cur_attr_name is set.
         attr_name = getattr(ctx, '_cur_attr_name', None)
 
-        data, bytes_len = parser.decoded_peek(ctx, 0x100)
-        if len(data) < 2:
-            raise EndOfDataException("Not enough data to parse XML attr value.")
+        data, bytes_len = parser.decoded_peek(ctx, 0x100, minimum=2, what="XML attr value")
 
         if data[0] == '"' and attr_name not in node._value:
             # Start of the value here.
@@ -878,15 +835,13 @@ class XmlParsingXmlDeclaration(XmlParsingState):
         parser = ctx.parser()
 
         # 6 characters of utf32 is 24 bytes.
-        data, bytes_len = parser.decoded_peek(ctx, 6)
-        if len(data) < 2:
-            raise EndOfDataException("Not enough data to parse XML Declaration meta.")
+        data, bytes_len = parser.decoded_peek(ctx, 6, minimum=2, what="XML Declaration meta")
 
         # Assuming we're at the end or we're at start of an attribute name.
 
         if data[:2] == '?>':
             parser.encoded_skip(ctx, data[:2])
-            parser._end_container_node(node)
+            ctx.finish(node)
             return pparse.ASCEND
 
         # Iterate through all attributes.
@@ -915,9 +870,7 @@ class XmlParsingXmlDeclarationStart(XmlParsingState):
         parser = ctx.parser()
 
         # 6 characters of utf32 is 24 bytes.
-        data, bytes_len = parser.decoded_peek(ctx, 6)
-        if len(data) < 6:
-            raise EndOfDataException("Not enough data to parse XML Declaration.")
+        data, bytes_len = parser.decoded_peek(ctx, 6, minimum=6, what="XML Declaration")
 
         if data[:5] == '<?xml' and data[5] in XmlParsingXmlDeclarationStart.WHITESPACE:
             parser.encoded_skip(ctx, data[:5])
@@ -942,8 +895,7 @@ class XmlParsingUtf32LittleEndian(XmlParsingState):
         ctx = node.ctx()
         # parser = ctx.parser()
 
-        breakpoint()
-        raise Exception("UTF32LE not yet supported.")
+        pparse.unexpected("UTF-32LE XML is not supported yet", node)
 
         ctx._next_state(XmlParsingXmlDeclaration)
         return pparse.AGAIN
@@ -956,8 +908,7 @@ class XmlParsingUtf32BigEndian(XmlParsingState):
         ctx = node.ctx()
         # parser = ctx.parser()
 
-        breakpoint()
-        raise Exception("UTF32BE not yet supported.")
+        pparse.unexpected("UTF-32BE XML is not supported yet", node)
 
         ctx._next_state(XmlParsingXmlDeclaration)
         return pparse.AGAIN
@@ -970,8 +921,7 @@ class XmlParsingUtf16LittleEndian(XmlParsingState):
         ctx = node.ctx()
         # parser = ctx.parser()
 
-        breakpoint()
-        raise Exception("UTF16LE not yet supported.")
+        pparse.unexpected("UTF-16LE XML is not supported yet", node)
 
         ctx._next_state(XmlParsingXmlDeclaration)
         return pparse.AGAIN
@@ -984,8 +934,7 @@ class XmlParsingUtf16BigEndian(XmlParsingState):
         ctx = node.ctx()
         # parser = ctx.parser()
 
-        breakpoint()
-        raise Exception("UTF16BE not yet supported.")
+        pparse.unexpected("UTF-16BE XML is not supported yet", node)
 
         ctx._next_state(XmlParsingXmlDeclaration)
         return pparse.AGAIN
@@ -1019,9 +968,7 @@ class XmlParsingBom(XmlParsingState):
         ctx = node.ctx()
         # parser = ctx.parser()
 
-        data = ctx.peek(6)
-        if len(data) < 4:
-            raise EndOfDataException("Not enough data to parse XML BOM.")
+        data = ctx.peek_at_least(4, 6, "XML BOM")
 
         if data[:4] == XmlParsingBom.UTF32LE:
             node._value['bom_encoding'] = "utf-32-le"

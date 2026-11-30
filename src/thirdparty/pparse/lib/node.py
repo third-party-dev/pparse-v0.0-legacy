@@ -11,6 +11,7 @@ from .exceptions import (
     UnsupportedFormatException,
 )
 from .node_context import NodeContext
+from .state import VALID_RESULTS
 
 # TODO: Dumper should not be using thirdparty.pparse.lib if called here.
 from thirdparty.pparse.dump import Dumper
@@ -394,7 +395,13 @@ class Node:
                     # Throw it away.
                     ctx._pop_state()
 
-                res = ctx.state().parse_data(self)
+                state = ctx.state()
+                res = state.parse_data(self)
+                if res not in VALID_RESULTS:
+                    raise UnsupportedFormatException(
+                        f"{type(state).__name__}.parse_data returned {res!r} at offset {ctx.tell()} "
+                        "(states must return AGAIN, NEXT or ASCEND, or raise)"
+                    )
 
             self._load_descendants(recursion)
             ctx._done = True

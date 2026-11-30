@@ -22,7 +22,6 @@ from typing import Any, Dict, Iterator, Optional
 log = logging.getLogger(__name__)
 
 import io
-import sys
 import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.lazy.pickle.meta import PklOp
 from thirdparty.pparse.dump import Dumper, _print_cb

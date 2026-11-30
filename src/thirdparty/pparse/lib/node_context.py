@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import struct
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Type
 
+from .exceptions import EndOfDataException, UnsupportedFormatException
 from .reader import (
     Reader,
     Range,
@@ -488,6 +490,27 @@ class NodeContext:
         node.set_length(self._end - self._start)
 
 
+    def finish(self, node: Node, advance_parent: bool = True) -> None:
+        """Finish a child node: mark its end here and move the parent past it.
+
+        Sets the node's length to the bytes consumed (``mark_end``) and, when
+        ``advance_parent``, seeks the parent's context to this node's end so the
+        parent continues after it. A root node (no parent) is left unchanged:
+        its window stays the extraction's. Parsers needing more (e.g. zip data
+        descriptors) call this and then do their extra work.
+
+        Args:
+            node: The node this context belongs to.
+            advance_parent: Whether to move the parent's position.
+        """
+        parent = self._parent
+        if parent is None:
+            return
+        self.mark_end(node)
+        if advance_parent and parent._ctx is not None:
+            parent._ctx.seek(self._end)
+
+
     def mark_field_start(self) -> None:
         """Record the current read position as the start of the next field."""
         self._field_start = self.tell()
@@ -586,3 +609,204 @@ class NodeContext:
         if not isinstance(self._reader, Range):
             raise Exception("Reader must be range to use left()")
         return self._reader.left()
+
+    # ----- Binary read helpers (consistency plan phase 1 §1) -----
+    #
+    # Every helper raises EndOfDataException *before* moving the position, so a
+    # state that hits the end of the available data can simply run again later
+    # (resume-safe). Multi-byte integers default to little-endian ("<").
+
+    _INT_FORMATS = {
+        "u8": "B",
+        "i8": "b",
+        "u16": "H",
+        "i16": "h",
+        "u32": "I",
+        "i32": "i",
+        "u64": "Q",
+        "i64": "q",
+    }
+
+
+    def not_enough(self, needed: int, available: int, what: str = "", unit: str = "bytes") -> EndOfDataException:
+        """Build the standard ``EndOfDataException`` for a short read at the current position.
+
+        Use it as ``raise ctx.not_enough(...)`` for checks the helpers below can't express
+        (e.g. a token that turns out to need more bytes than the window peeked).
+        """
+        subject = what or "data"
+        return EndOfDataException(
+            f"Not enough data to parse {subject} (need {needed} {unit} at offset {self.tell()}, have {available})",
+            offset=self.tell(),
+            needed=needed,
+            available=available,
+        )
+
+
+    def peek_exact(self, n: int, what: str = "") -> bytes:
+        """Return exactly ``n`` bytes at the current position without moving.
+
+        Args:
+            n: Number of bytes.
+            what: Optional description used in the error message.
+
+        Raises:
+            EndOfDataException: If fewer than ``n`` bytes are available.
+        """
+        data = self._reader.peek(n)
+        if len(data) < n:
+            raise self.not_enough(n, len(data), what)
+        return data
+
+
+    def peek_at_least(self, minimum: int, window: int, what: str = "") -> bytes:
+        """Peek up to ``window`` bytes, requiring at least ``minimum`` of them.
+
+        For scanners that look at a window of data (text formats, varints, delimiters).
+
+        Raises:
+            EndOfDataException: If fewer than ``minimum`` bytes are available.
+        """
+        data = self._reader.peek(window)
+        if len(data) < minimum:
+            raise self.not_enough(minimum, len(data), what)
+        return data
+
+
+    def read_exact(self, n: int, what: str = "") -> bytes:
+        """Return exactly ``n`` bytes and move past them (nothing moves on a short read)."""
+        data = self.peek_exact(n, what)
+        self._reader.skip(n)
+        return data
+
+
+    def peek_unpack(self, fmt: str, what: str = "") -> Tuple[Any, ...]:
+        """``struct.unpack(fmt, ...)`` at the current position without moving."""
+        return struct.unpack(fmt, self.peek_exact(struct.calcsize(fmt), what or fmt))
+
+
+    def unpack(self, fmt: str, what: str = "") -> Tuple[Any, ...]:
+        """``struct.unpack(fmt, ...)`` at the current position, then move past the bytes read."""
+        return struct.unpack(fmt, self.read_exact(struct.calcsize(fmt), what or fmt))
+
+
+    def _int_fmt(self, kind: str, byteorder: str) -> str:
+        if byteorder not in ("<", ">"):
+            raise ValueError("byteorder must be '<' or '>'")
+        return byteorder + self._INT_FORMATS[kind]
+
+
+    def read_int(self, kind: str, byteorder: str = "<") -> int:
+        """Read an integer: ``kind`` is one of u8/i8/u16/i16/u32/i32/u64/i64."""
+        return self.unpack(self._int_fmt(kind, byteorder), kind)[0]
+
+
+    def peek_int(self, kind: str, byteorder: str = "<") -> int:
+        """Peek an integer (see ``read_int``)."""
+        return self.peek_unpack(self._int_fmt(kind, byteorder), kind)[0]
+
+
+    def read_u8(self) -> int:
+        return self.read_int("u8")
+
+
+    def read_u16(self, byteorder: str = "<") -> int:
+        return self.read_int("u16", byteorder)
+
+
+    def read_u32(self, byteorder: str = "<") -> int:
+        return self.read_int("u32", byteorder)
+
+
+    def read_u64(self, byteorder: str = "<") -> int:
+        return self.read_int("u64", byteorder)
+
+
+    def read_i8(self) -> int:
+        return self.read_int("i8")
+
+
+    def read_i16(self, byteorder: str = "<") -> int:
+        return self.read_int("i16", byteorder)
+
+
+    def read_i32(self, byteorder: str = "<") -> int:
+        return self.read_int("i32", byteorder)
+
+
+    def read_i64(self, byteorder: str = "<") -> int:
+        return self.read_int("i64", byteorder)
+
+
+    def peek_varint(self, max_bytes: int = 10) -> Tuple[int, int]:
+        """Peek an unsigned LEB128 varint (protobuf style).
+
+        Returns:
+            ``(value, size_in_bytes)``.
+
+        Raises:
+            EndOfDataException: If the data ends before the varint does.
+            UnsupportedFormatException: If no terminating byte is found within ``max_bytes``.
+        """
+        data = self._reader.peek(max_bytes)
+        value = 0
+        for i, byte in enumerate(data):
+            value |= (byte & 0x7F) << (7 * i)
+            if not byte & 0x80:
+                return value, i + 1
+        if len(data) < max_bytes:
+            raise self.not_enough(len(data) + 1, len(data), "varint")
+        raise UnsupportedFormatException(f"Varint longer than {max_bytes} bytes at offset {self.tell()}")
+
+
+    def read_varint(self, max_bytes: int = 10) -> int:
+        """Read an unsigned LEB128 varint and move past it (see ``peek_varint``)."""
+        value, size = self.peek_varint(max_bytes)
+        self._reader.skip(size)
+        return value
+
+
+    def _find(self, delim: bytes, max_len: Optional[int], what: str) -> int:
+        """Return the length of the data up to (not including) ``delim``."""
+        limit = max_len
+        if limit is None and isinstance(self._reader, Range):
+            limit = self._reader.left()
+        window = 256
+        while True:
+            want = window if limit is None else min(window, limit + len(delim))
+            data = self._reader.peek(want)
+            idx = data.find(delim)
+            if idx != -1 and (limit is None or idx <= limit):
+                return idx
+            if limit is not None and len(data) >= limit + len(delim):
+                raise UnsupportedFormatException(
+                    f"No {delim!r} within {limit} bytes for {what} at offset {self.tell()}"
+                )
+            if len(data) < want:
+                raise self.not_enough(len(data) + len(delim), len(data), what)
+            window *= 4
+
+
+    def read_until(self, delim: bytes, max_len: Optional[int] = None, include: bool = True) -> bytes:
+        """Read up to and including ``delim`` and move past it.
+
+        Args:
+            delim: Delimiter bytes (e.g. ``b"\\n"``).
+            max_len: Maximum number of bytes before the delimiter (default: the
+                end of the context's range, or unbounded for a cursor).
+            include: Whether the returned bytes include the delimiter.
+
+        Raises:
+            EndOfDataException: If the data ends before ``delim``.
+            UnsupportedFormatException: If ``delim`` is not found within ``max_len``.
+        """
+        idx = self._find(delim, max_len, f"{delim!r}-terminated data")
+        data = self._reader.peek(idx + len(delim))
+        self._reader.skip(idx + len(delim))
+        return data if include else data[:idx]
+
+
+    def read_cstring(self, max_len: Optional[int] = None, encoding: Optional[str] = None) -> Any:
+        """Read a NUL-terminated string (NUL consumed, not returned); decode when ``encoding`` is given."""
+        raw = self.read_until(b"\0", max_len=max_len, include=False)
+        return raw.decode(encoding) if encoding else raw

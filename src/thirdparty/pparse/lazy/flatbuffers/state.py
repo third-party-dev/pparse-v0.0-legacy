@@ -10,22 +10,15 @@ log = logging.getLogger(__name__)
 
 import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.utils import ListType, TypedBytes, TypedTuple
-from thirdparty.pparse.lazy.flatbuffers.node import NodeContext
 # from thirdparty.pparse.lazy.flatbuffers.node import Node, NodeTable, NodeVector, NodeVTable, NodeField
 
 
-class FlatbuffersParsingState(object):
+class FlatbuffersParsingState(pparse.State):
+    """Base class of flatbuffers parser states."""
 
 
-    def parse_data(self, node: pparse.Node) -> int:
-        raise NotImplementedError()
-
-
-class FlatBuffersParsingComplete(FlatbuffersParsingState):
-
-
-    def parse_data(self, node: pparse.Node) -> int:
-        return pparse.ASCEND
+class FlatBuffersParsingComplete(FlatbuffersParsingState, pparse.CompleteState):
+    """Terminal state: the node is complete."""
 
 
 class FlatbuffersParsingVectorOfTables(FlatbuffersParsingState):
@@ -99,7 +92,7 @@ class FlatbuffersParsingVectorOfScalars(FlatbuffersParsingState):
             ctx._next_state(FlatBuffersParsingComplete)
             return pparse.ASCEND
 
-        breakpoint()
+        pparse.unexpected(f"flatbuffers vector of {type_desc['type']['element']!r} is not supported yet", node)
 
 
 class FlatbuffersParsingString(FlatbuffersParsingState):
@@ -159,15 +152,16 @@ class FlatbuffersParsingUnion(FlatbuffersParsingState):
         ctx._enum_desc = ctx._enum['values'][ctx._utype]
 
         if ctx._enum_desc['union_type']['base_type'].lower() == 'obj':
-            breakpoint()
-            # Convert node to a table node.
+            # Convert node to a table node. (Not exercised by the test models yet.)
             ctx.skip(parser.peek_u32(ctx))
             ctx._utype_desc = type_desc
             ctx._type_desc = parser.schema.objects_by_index[ctx._enum_desc['union_type']['index']]
             ctx._next_state(FlatbuffersParsingVTable)
             return pparse.AGAIN
 
-        breakpoint()
+        pparse.unexpected(
+            f"flatbuffers union of {ctx._enum_desc['union_type']['base_type']!r} is not supported yet", node
+        )
 
 
 class FlatbuffersParsingTableField(FlatbuffersParsingState):
@@ -217,7 +211,7 @@ class FlatbuffersParsingTableField(FlatbuffersParsingState):
             ctx._next_state(FlatbuffersParsingUnion)
             return pparse.AGAIN
 
-        breakpoint()
+        pparse.unexpected(f"unsupported flatbuffers field type {type_desc.get('type')!r}", node)
 
 
 class FlatbuffersParsingTable(FlatbuffersParsingState):
@@ -238,7 +232,9 @@ class FlatbuffersParsingTable(FlatbuffersParsingState):
                 # ! Weirdness here.
                 # Field 0 has no id. Not sure if this is normal or expected.
                 if 0 in field_descs:
-                    breakpoint()
+                    pparse.unexpected(
+                        f"schema object {ctx.type_desc()['name']!r} has several fields without an id", node
+                    )
                 field_descs[0] = field
 
         # We store all fields here, and only schema defined ones in node._value
@@ -257,16 +253,15 @@ class FlatbuffersParsingTable(FlatbuffersParsingState):
             if len(field_descs) <= field_idx:
                 # Field not in schema. We'll generate node and forget for now.
                 # TODO: Consider generating a name and decoding as a number of value types for discovery?
-                ctx._fields[field_idx] = pparse.Node(ctx.reader(), parser, parent=node, ctx_class=NodeContext)
-                ctx._fields[field_idx].ctx()._next_state(FlatbuffersParsingTableField)
+                ctx._fields[field_idx] = parser.new_node(node, state=FlatbuffersParsingTableField)
                 continue
 
             log.debug(f"{ctx.type_desc()['name']}.{field_descs[field_idx]['name']} field at {ctx.tell():x}")
 
             if parser.is_simple(field_descs[field_idx]):
-                ctx._fields[field_idx] = pparse.Node(ctx.reader(), parser, parent=node, ctx_class=NodeContext)
-                ctx._fields[field_idx].ctx()._type_desc = field_descs[field_idx]
-                ctx._fields[field_idx].ctx()._next_state(FlatbuffersParsingTableField)
+                ctx._fields[field_idx] = parser.new_node(
+                    node, state=FlatbuffersParsingTableField, _type_desc=field_descs[field_idx]
+                )
                 fields_by_name[field_descs[field_idx]['name']] = parser.peek_simple(ctx._fields[field_idx].ctx())
                 continue
 
@@ -285,25 +280,26 @@ class FlatbuffersParsingTable(FlatbuffersParsingState):
 
                 if enum_desc['union_type']['base_type'].lower() == 'obj':
                     ctx.skip(parser.peek_u32(ctx))
-                    ctx._fields[field_idx] = pparse.Node(ctx.reader(), parser, parent=node, ctx_class=NodeContext)
-                    fctx = ctx._fields[field_idx].ctx()
-                    fctx._type_desc = parser.schema.objects_by_index[enum_desc['union_type']['index']]
-                    fctx._next_state(FlatbuffersParsingVTable)
+                    ctx._fields[field_idx] = parser.new_node(
+                        node,
+                        state=FlatbuffersParsingVTable,
+                        _type_desc=parser.schema.objects_by_index[enum_desc['union_type']['index']],
+                    )
                     fields_by_name[field_descs[field_idx]['name']] = ctx._fields[field_idx]
                     continue
                 else:
-                    breakpoint()
-
-                continue
+                    pparse.unexpected(
+                        f"flatbuffers union of {enum_desc['union_type']['base_type']!r} is not supported yet", node
+                    )
 
             if field_descs[field_idx]['type']['base_type'].lower() == 'union':
                 # Skipping union in favor of handling from utype
                 continue
 
             ctx.skip(parser.peek_u32(ctx))
-            ctx._fields[field_idx] = pparse.Node(ctx.reader(), parser, parent=node, ctx_class=NodeContext)
-            ctx._fields[field_idx].ctx()._type_desc = field_descs[field_idx]
-            ctx._fields[field_idx].ctx()._next_state(FlatbuffersParsingTableField)
+            ctx._fields[field_idx] = parser.new_node(
+                node, state=FlatbuffersParsingTableField, _type_desc=field_descs[field_idx]
+            )
             fields_by_name[field_descs[field_idx]['name']] = ctx._fields[field_idx]
 
         node._value = fields_by_name
@@ -339,8 +335,7 @@ class FlatbuffersParsingVTable(FlatbuffersParsingState):
         if ctx._vtable_size % 2 != 0:
             raise pparse.UnsupportedFormatException("Invalid vtable: Not evenly sized.")
         if ctx.left() < ctx._vtable_size:
-            msg = f"Not enough data to parse vtable at {(ctx.abs_off() - ctx._vtable_offset):x}"
-            raise pparse.EndOfDataException(msg)
+            raise ctx.not_enough(ctx._vtable_size, ctx.left(), "flatbuffers vtable")
 
         ctx._table_size = parser.read_u16(ctx)
         ctx._field_count = (ctx._vtable_size // 2) - 2

@@ -9,18 +9,12 @@ log = logging.getLogger(__name__)
 import thirdparty.pparse.lib as pparse
 
 
-class SafetensorsIndexParsingState(object):
+class SafetensorsIndexParsingState(pparse.State):
+    """Base class of safetensors index parser states."""
 
 
-    def parse_data(self, node: pparse.Node) -> int:
-        raise NotImplementedError()
-
-
-class SafetensorsIndexParsingComplete(SafetensorsIndexParsingState):
-
-
-    def parse_data(self, node: pparse.Node) -> int:
-        return pparse.ASCEND
+class SafetensorsIndexParsingComplete(SafetensorsIndexParsingState, pparse.CompleteState):
+    """Terminal state: the node is complete."""
 
 
 class SafetensorsIndexParsingTensors(SafetensorsIndexParsingState):

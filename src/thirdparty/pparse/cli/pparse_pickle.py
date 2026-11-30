@@ -6,44 +6,13 @@ log = logging.getLogger(__name__)
 
 from typing import Any
 
-from thirdparty.pparse.cli.xmlstate import add_save_xml_args, save_xml_from_args
+from thirdparty.pparse.cli.formats import register_format, run_view, view_command
 
 
 def register_pparse_pickle(subparsers: Any) -> None:
-    pickle_parser = subparsers.add_parser("pickle", help="pickle command")
-    pickle_subparser = pickle_parser.add_subparsers(dest="pickle_command", required=True)
-
-    pickle_parse_parser = pickle_subparser.add_parser("view", help="pickle parse command")
-    pickle_parse_parser.add_argument("--print", action="store_true", help="print to stdout")
-    pickle_parse_parser.add_argument("path")
-    add_save_xml_args(pickle_parse_parser)
-    pickle_parse_parser.set_defaults(func=pickle_view)
+    register_format(subparsers, "pickle")
 
 
 def pickle_view(args: Any) -> None:
-    from thirdparty.pparse.utils import activate_logging
-
-    activate_logging(args)
-
-    from thirdparty.pparse.view.pickle import Pickle
-
-    print(f"Parsing pickle from: {args.path}")
-
-    try:
-        obj = Pickle().open_fpath(args.path)
-        save_xml_from_args(args, obj)
-        pkl = obj.root_node()
-        history = pkl.value[0].ctx().history
-
-    except Exception as e:
-        print(e)
-        import traceback
-
-        traceback.print_exc()
-
-    if args.print:
-        obj.root_node().dump()
-
-    if hasattr(args, "breakpoint") and args.breakpoint:
-        print(f"Locals: {list(locals().keys())}")
-        breakpoint()
+    """`pparse pickle view` (generated; see thirdparty.pparse.cli.formats)."""
+    run_view(view_command("pickle", "view"), args)

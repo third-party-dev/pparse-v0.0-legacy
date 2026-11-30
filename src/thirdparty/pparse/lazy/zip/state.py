@@ -14,24 +14,12 @@ import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.lazy.zip.meta import Zip
 
 
-class ZipParsingState(object):
+class ZipParsingState(pparse.State):
+    """Base class of zip parser states."""
 
 
-    def parse_data(self, node: pparse.Node) -> int:
-        raise NotImplementedError()
-
-
-class ZipParsingComplete(ZipParsingState):
-
-
-    def parse_data(self, node: pparse.Node) -> int:
-        # ctx = node.ctx()
-        # parser = ctx.parser()
-
-        return pparse.ASCEND
-        # TODO: Do we spin?
-        # context._next_state(ZipParsingComplete)
-        raise pparse.EndOfDataException("No more data to process in zip.")
+class ZipParsingComplete(ZipParsingState, pparse.CompleteState):
+    """Terminal state: the node is complete."""
 
 
 class ZipParsingFinishDecompress(ZipParsingState):
@@ -40,8 +28,7 @@ class ZipParsingFinishDecompress(ZipParsingState):
     def parse_data(self, node: pparse.Node) -> int:
         # breakpoint()
         ctx = node.ctx()
-        parser = ctx.parser()
-        parser._end_container_node(node)
+        ctx.finish(node)
 
         return pparse.ASCEND
 
@@ -54,9 +41,7 @@ class ZipParsingDataDescFooter(ZipParsingState):
         ctx = node.ctx()
         # parser = ctx.parser()
 
-        data = ctx.peek(Zip.FOOTER_LEN)
-        if len(data) < Zip.FOOTER_LEN:
-            raise pparse.EndOfDataException("Not enough data to parse data desc footer")
+        data = ctx.peek_exact(Zip.FOOTER_LEN, "data desc footer")
 
         desc = {}
         (desc["sig"], desc["crc32"], desc["comp_size"], desc["uncomp_size"]) = struct.unpack(
@@ -99,11 +84,8 @@ class ZipParsingContinueDecompress(ZipParsingState):
 
     def parse_data(self, node: pparse.Node) -> int:
         ctx = node.ctx()
-        parser = ctx.parser()
 
-        data = ctx.peek(4)
-        if not data or len(data) < 4:
-            raise pparse.EndOfDataException("Not enough data to continue decompression")
+        data = ctx.peek_exact(4, "continue decompression")
 
         # TODO: This should be able to handle anything between 4-N bytes, but
         # TODO: we should consider how we will chunk out very large buffers.
@@ -126,22 +108,19 @@ class ZipParsingContinueDecompress(ZipParsingState):
                 dedata = self.decompressor.flush()
                 buffer.write(dedata)
                 # Update parent context with current context offset.
-                parser._end_container_node(node)
+                ctx.finish(node)
                 return pparse.ASCEND
 
             # flags & 0x08 == true means we explicitly have a data desc
             # it is possible for a data desc to show up without the flags too
             if self._has_desc or self._found_desc(ctx):
-                parser._end_container_node(node)
+                ctx.finish(node)
                 ctx._next_state(ZipParsingDataDescFooter)
                 # ctx.parent().ctx()._next_state(ZipParsingDataDescFooter)
                 log.debug(f"End Of File Compression via footer desc (length {node.length()})")
                 return pparse.AGAIN
             else:
-                breakpoint()
-                parser._end_container_node(ctx)
-                log.debug(f"End Of File Compression via EOF marker (length {node.length()})")
-                return pparse.ASCEND
+                pparse.unexpected("stored zip entry without a data descriptor is not supported yet", node)
 
         return pparse.AGAIN
 
@@ -187,7 +166,7 @@ class ZipParsingContinueDecompress(ZipParsingState):
             else:
                 # Dumb search for DATA_DESC_SIG
                 if len(compressed_data) - 3 < 1:
-                    raise pparse.EndOfDataException("Not enough data for data copy with desc.")
+                    raise ctx.not_enough(4, len(compressed_data), "zip stored data with descriptor")
                 desc_off = compressed_data.find(Zip.DATA_DESC_SIG)
                 if desc_off <= -1:
                     # Not found, consume everything but last 3 bytes.
@@ -244,9 +223,7 @@ class ZipParsingEntryExtra(ZipParsingState):
         # parser = ctx.parser()
 
         extra_len = node._value["extra_len"]
-        data = ctx.peek(extra_len)
-        if (extra_len != 0 and not data) or len(data) < extra_len:
-            raise pparse.EndOfDataException("Not enough data to parse entry extra.")
+        data = ctx.peek_exact(extra_len, "entry extra")
 
         ctx.skip(extra_len)
         node._value["extra"] = data[:extra_len]
@@ -267,9 +244,7 @@ class ZipParsingEntryFilename(ZipParsingState):
         # parser = ctx.parser()
 
         fname_len = node._value["fname_len"]
-        data = ctx.peek(fname_len)
-        if not data or len(data) < fname_len:
-            raise pparse.EndOfDataException("Not enough data to parse file name")
+        data = ctx.peek_exact(fname_len, "file name")
 
         ctx.skip(fname_len)
         node._value["fname"] = data[:fname_len].decode("utf-8")
@@ -286,9 +261,7 @@ class ZipParsingEntryHeader(ZipParsingState):
         ctx = node.ctx()
         # parser = ctx.parser()
 
-        data = ctx.peek(Zip.HEADER_LEN)
-        if not data or len(data) < Zip.HEADER_LEN:
-            raise pparse.EndOfDataException("Not enough data to parse zip entry header.")
+        data = ctx.peek_exact(Zip.HEADER_LEN, "zip entry header")
 
         ctx.skip(Zip.HEADER_LEN)
         (
@@ -316,9 +289,7 @@ class ZipParsingMagic(ZipParsingState):
         ctx = node.ctx()
         parser = ctx.parser()
 
-        data = ctx.peek(4)
-        if not data or len(data) < 4:
-            raise pparse.EndOfDataException("Not enough data to detect zip magic")
+        data = ctx.peek_exact(4, "detect zip magic")
 
         ctx.skip(4)
         if data[0:4] == Zip.DIR_SIG:
@@ -340,6 +311,4 @@ class ZipParsingMagic(ZipParsingState):
             # Note: this ctx state remains ZipParsingMagic
             return pparse.AGAIN
 
-        breakpoint()
-        # pprint(parser.source()._result['zip'].value[0].value)
-        raise pparse.UnsupportedFormatException(f"Invalid Zip Magic Bytes: {data}")
+        pparse.unexpected("invalid zip record signature", node, data)

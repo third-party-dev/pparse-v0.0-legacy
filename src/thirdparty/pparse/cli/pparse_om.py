@@ -6,22 +6,15 @@ log = logging.getLogger(__name__)
 
 from typing import Any
 
-from thirdparty.pparse.cli.xmlstate import add_save_xml_args, save_xml_from_args
+from thirdparty.pparse.cli.formats import register_format, run_view, view_command
 
 
 def register_pparse_om(subparsers: Any) -> None:
-    om_parser = subparsers.add_parser("om", help="om command")
-    om_subparser = om_parser.add_subparsers(dest="om_command", required=True)
+    om_subparser = register_format(subparsers, "om")
 
     om_header_parser = om_subparser.add_parser("header", help="om parse command")
     om_header_parser.add_argument("path")
     om_header_parser.set_defaults(func=om_header)
-
-    om_parse_parser = om_subparser.add_parser("view", help="om view command")
-    om_parse_parser.add_argument("--print", action="store_true", help="print to stdout")
-    om_parse_parser.add_argument("path")
-    add_save_xml_args(om_parse_parser)
-    om_parse_parser.set_defaults(func=om_parse)
 
     # om_view_parser = om_subparser.add_parser("view", help="om parse command")
     # om_view_parser.add_argument("path")
@@ -76,6 +69,7 @@ def om_header(args: Any) -> None:
 
     try:
         obj = Om().open_fpath(args.path, header_only=True)
+        obj.print_errors()
         om = obj._extraction._result['om']
         print(om.dumps())
 
@@ -91,41 +85,8 @@ def om_header(args: Any) -> None:
 
 
 def om_parse(args: Any) -> None:
-    from thirdparty.pparse.utils import activate_logging
-
-    activate_logging(args)
-
-    import thirdparty.pparse.lib as pparse
-    from thirdparty.pparse.view.om import Om
-
-    print(f"Parsing om header from: {args.path}")
-
-    try:
-        recursion = pparse.RecursionControl()
-        obj = Om().open_fpath(args.path, recursion=recursion)
-        save_xml_from_args(args, obj)
-        # print(f"DEEPEST_DEPTH: {recursion.deepest_depth()}")
-
-        # protobuf = obj.root_node()._value['partition_table']._value[1]._value['protobuf']._value
-
-        if args.print:
-            obj.root_node().dump()
-
-        header = obj._extraction._result['om']
-        # modeldef = obj._extraction._extractions[0]._result['protobuf']
-
-    except Exception as e:
-        print(e)
-        import traceback
-
-        traceback.print_exc()
-
-    if hasattr(args, "breakpoint") and args.breakpoint:
-        print(f"Locals: {list(locals().keys())}")
-        print("Example:")
-        print("  print(header.dumps())")
-        print("  print(modeldef.dumps())")
-        breakpoint()
+    """`pparse om view` (generated; see thirdparty.pparse.cli.formats)."""
+    run_view(view_command("om", "view"), args)
 
 
 '''

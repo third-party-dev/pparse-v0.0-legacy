@@ -12,7 +12,7 @@ import struct
 import numpy
 
 import thirdparty.pparse.lib as pparse
-from thirdparty.pparse.lazy.flatbuffers import configure_pparser
+from thirdparty.pparse.view.base import View
 
 
 class Tensor(pparse.Tensor):
@@ -84,73 +84,36 @@ class Tensor(pparse.Tensor):
         return res
 
 
-class TFLite:
+class TFLite(View):
+    """TFLite models (flatbuffers with the tflite schema)."""
+
+    PARSER_MODULE = "thirdparty.pparse.lazy.flatbuffers"
+    RESULT_KEY = "flatbuffers"
+    DEFAULT_NAME = "unnamed.tflite"
 
 
-    def __init__(self) -> None:
-        self._extraction: Optional[pparse.BytesExtraction] = None
+    def __init__(self, extraction: Optional[pparse.BytesExtraction] = None, tolerant: bool = True) -> None:
+        super().__init__(extraction, tolerant=tolerant)
         self._tensors: dict[str, Tensor] = {}
 
 
-    def _parse(
-        self, data_source: Any, fname: str = "unnamed.tflite", recursion: Optional[pparse.RecursionControl] = None
-    ) -> TFLite:
-
+    def parser_options(self, fname: str) -> dict:
         from pathlib import Path
 
-        try:
-            data_range = pparse.Range(data_source.open(), data_source.length)
-            self._extraction = pparse.BytesExtraction(name=fname, reader=data_range)
-            parser_class = configure_pparser(
-                ext_list=[Path(fname).suffix],
-                pkg_namespace="thirdparty.pparse.data",
-                relative_path="fbs/tflite/schema.json",
-            )
-            parser = parser_class(self._extraction, 'flatbuffers')
-
-            self._extraction.add_result('flatbuffers', parser.make_root_node())
-            self._extraction._result['flatbuffers'].load(recursion=recursion)
-
-            # self._extraction.add_parser('flatbuffers', parser)
-            # self._extraction.discover_parsers({"flatbuffers": parser})
-            # self._extraction._parser['flatbuffers']._root.load(recursion=recursion)
-
-            root_table = self.root_node().value['root_table'].value
-            buffers = root_table['buffers'].value
-            for _entry in root_table['subgraphs'].value[0].value['tensors'].value:
-                entry = _entry.value
-                buffer = buffers[entry['buffer']].value
-                self._tensors[entry['name']] = Tensor(entry, buffer)
-
-        except pparse.EndOfDataException as e:
-            print(e)
-            pass
-        except Exception as e:
-            print(e)
-            import traceback
-
-            traceback.print_exc()
-
-        return self
+        return {
+            "ext_list": [Path(fname).suffix],
+            "pkg_namespace": "thirdparty.pparse.data",
+            "relative_path": "fbs/tflite/schema.json",
+        }
 
 
-    def root_node(self) -> pparse.Node:
-        return self._extraction._result['flatbuffers']
-
-
-    # TEST: curl http://host.containers.internal:44444/yolov5su_float32.tflite
-    def open_url(self, url: str, recursion: Optional[pparse.RecursionControl] = None) -> TFLite:
-        return self._parse(pparse.HttpCachedData(url=url), fname=url, recursion=recursion)
-
-
-    def open_fpath(self, fpath: str, recursion: Optional[pparse.RecursionControl] = None) -> TFLite:
-        return self._parse(pparse.FileData(path=fpath), fname=fpath, recursion=recursion)
-
-
-    def from_bytesio(
-        self, bytes_io: Any, fname: str = "unnamed.tflite", recursion: Optional[pparse.RecursionControl] = None
-    ) -> TFLite:
-        return self._parse(pparse.BytesIoData(bytes_io=bytes_io), fname=fname, recursion=recursion)
+    def _after_load(self) -> None:
+        root_table = self.root_node().value['root_table'].value
+        buffers = root_table['buffers'].value
+        for _entry in root_table['subgraphs'].value[0].value['tensors'].value:
+            entry = _entry.value
+            buffer = buffers[entry['buffer']].value
+            self._tensors[entry['name']] = Tensor(entry, buffer)
 
 
     def tensor_names(self) -> list[str]:

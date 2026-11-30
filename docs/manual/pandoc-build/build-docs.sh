@@ -22,6 +22,7 @@
 CHAPTERS="
 0-docs.md
 1-xml-serialization.md
+2-writing-a-parser.md
 "
 
 # --number-sections

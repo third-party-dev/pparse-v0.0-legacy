@@ -225,22 +225,6 @@ class Extraction:
         raise NotImplementedError()
 
 
-    # Process all data at once.
-    # TODO: Parse data lazily.
-    # TODO: What is the interface that only parses what we need to?
-    def scan_data(self) -> Extraction:
-        """Trigger all registered parsers to scan the full data source.
-
-        Note: Legacy/Unused
-
-        Returns:
-            ``self``, to allow chaining.
-        """
-        for parser in self._parser.values():
-            parser.scan_data()
-        return self
-
-
 # Generic artifact that ties parsers to cursor-ed data.
 class BytesExtraction(Extraction):
     """An ``Extraction`` backed by a ``Reader`` over a ``Data`` source.

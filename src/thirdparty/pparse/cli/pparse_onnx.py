@@ -6,18 +6,11 @@ log = logging.getLogger(__name__)
 
 from typing import Any
 
-from thirdparty.pparse.cli.xmlstate import add_save_xml_args, save_xml_from_args
+from thirdparty.pparse.cli.formats import register_format, run_view, view_command
 
 
 def register_pparse_onnx(subparsers: Any) -> None:
-    onnx_parser = subparsers.add_parser("onnx", help="onnx command")
-    onnx_subparser = onnx_parser.add_subparsers(dest="onnx_command", required=True)
-
-    onnx_view_parser = onnx_subparser.add_parser("view", help="onnx parse command")
-    onnx_view_parser.add_argument("--print", action="store_true", default=False, help="print to stdout")
-    onnx_view_parser.add_argument("path")
-    add_save_xml_args(onnx_view_parser)
-    onnx_view_parser.set_defaults(func=onnx_view)
+    onnx_subparser = register_format(subparsers, "onnx")
 
     # Generic "hash" command that implicitly does the "arc hash"
     onnx_hash_parser = onnx_subparser.add_parser("hash", help="onnx hash command")
@@ -54,33 +47,8 @@ def register_pparse_onnx(subparsers: Any) -> None:
 
 
 def onnx_view(args: Any) -> None:
-    from thirdparty.pparse.utils import activate_logging
-
-    activate_logging(args)
-
-    # from thirdparty.pparse.utils import pparse_repr
-    from thirdparty.pparse.view.onnx import Onnx
-
-    print(f"Parsing onnx from: {args.path}")
-
-    try:
-        obj = Onnx().open_fpath(args.path)
-        save_xml_from_args(args, obj)
-        root = obj._extraction._result['protobuf']
-        # obj.tensor('lm_head.weight').get_data_bytes()
-
-        if args.print:
-            obj.root_node().dump()
-
-    except Exception as e:
-        print(e)
-        import traceback
-
-        traceback.print_exc()
-
-    if hasattr(args, "breakpoint") and args.breakpoint:
-        print(f"Locals: {list(locals().keys())}")
-        breakpoint()
+    """`pparse onnx view` (generated; see thirdparty.pparse.cli.formats)."""
+    run_view(view_command("onnx", "view"), args)
 
 
 def onnx_hash(args: Any) -> None:

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import struct
 from typing import Any, Optional, Type
 
 log = logging.getLogger(__name__)
@@ -40,6 +39,7 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
         proto = PbImport(kwargs['pb_path'])
 
     class Parser(pparse.Parser):
+        CONTEXT_CLASS = NodeContext
 
 
         @staticmethod
@@ -93,25 +93,11 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
 
         def _parse_varint(self, ctx: pparse.NodeContext, peek: bool = False) -> tuple[int, int]:
-            value = 0
-            shift = 0
-            start = ctx.tell()
-
-            while True:
-                u8 = ctx.read(1)
-                if not u8 or len(u8) < 1:
-                    msg = f"Not enough data to parse Protobuf varint. Offset: {ctx.tell()}"
-                    raise pparse.EndOfDataException(msg)
-                u8 = ord(u8)
-                value |= (u8 & 0x7F) << shift
-                if not (u8 & 0x80):
-                    break
-                shift += 7
-
-            end = ctx.tell()
-            if peek:
-                ctx.seek(start)
-            return value, end - start
+            # Nothing moves unless the whole varint is available (resume-safe).
+            value, size = ctx.peek_varint()
+            if not peek:
+                ctx.skip(size)
+            return value, size
 
 
         def parse_varint(self, ctx: pparse.NodeContext) -> int:
@@ -125,16 +111,17 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
         def peek_varint_key(self, ctx: pparse.NodeContext) -> tuple[int, int, int, Optional[int]]:
             # Note: Key varints (by spec) ar always 32 bits (fields are 29 bits)
             current_pos = ctx.tell()
-            value, key_length = self._parse_varint(ctx)
-            wire_type = value & 0x7
-            field_num = value >> 3
-            value_length = None
-            value_length_length = 0
-            if wire_type == Protobuf.LEN:
-                value_length, value_length_length = self._parse_varint(ctx)
-            meta_length = key_length + value_length_length
-
-            ctx.seek(current_pos)
+            try:
+                value, key_length = self._parse_varint(ctx)
+                wire_type = value & 0x7
+                field_num = value >> 3
+                value_length = None
+                value_length_length = 0
+                if wire_type == Protobuf.LEN:
+                    value_length, value_length_length = self._parse_varint(ctx)
+                meta_length = key_length + value_length_length
+            finally:
+                ctx.seek(current_pos)
 
             return wire_type, field_num, meta_length, value_length
 
@@ -145,104 +132,11 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
 
         def parse_i32(self, ctx: pparse.NodeContext, peek: bool = False) -> int:
-            data = None
-            if peek:
-                data = ctx.peek(4)
-            else:
-                data = ctx.read(4)
-            if not data or len(data) < 4:
-                msg = f"Not enough data to parse Protobuf I32 data. Offset: {ctx.tell()}"
-                raise pparse.EndOfDataException(msg)
-            return struct.unpack("<I", data)[0]
+            return ctx.peek_int("u32") if peek else ctx.read_u32()
 
 
         def parse_i64(self, ctx: pparse.NodeContext, peek: bool = False) -> int:
-            data = None
-            if peek:
-                data = ctx.peek(8)
-            else:
-                data = ctx.read(8)
-            if not data or len(data) < 8:
-                msg = f"Not enough data to parse Protobuf I64 data. Offset: {ctx.tell()}"
-                raise pparse.EndOfDataException(msg)
-            return struct.unpack("<Q", data)[0]
-
-
-        # def _apply_value(self, ctx: pparse.NodeContext, field: Any, value: Any) -> None:
-        #     if isinstance(self.current, NodeArray):
-        #         log.debug(
-        #             f"apply_value (off:{ctx.tell()}): Inside {self.current}. Append value."
-        #         )
-        #         self.current.value.append(value)
-        #         return
-        #     elif isinstance(self.current, NodeMap):
-        #         # TODO: Is this a good place to determine if we Node-ify a value?
-        #         log.debug(
-        #             f"apply_value (off:{ctx.tell()}): Inside {self.current}. Set value to key {field.name}."
-        #         )
-        #         ctx.just_set_node = isinstance(value, pparse.Node)
-        #         ctx.just_set_field = field
-        #         self.current.value[field.name] = value
-        #         return
-        #     log.debug(
-        #         f"UNLIKELY!! apply_value (off:{ctx.tell()}): Create arr as top level object."
-        #     )
-        #     breakpoint()
-        # def _start_map_node(self, ctx: pparse.NodeContext, field: Any) -> None:
-        #     ctx.mark_field_start()
-        #     parent = self.current
-        #     newmap = NodeMap(parent, ctx.reader(), proto.by_type_name(field.type_name))
-        #     if isinstance(self.current, NodeArray):
-        #         log.debug(
-        #             f"start_map (off:{ctx.tell()}): Inside Array. Append new map to current array."
-        #         )
-        #         self.current.value.append(newmap)
-        #         self.current = newmap
-        #     elif isinstance(self.current, NodeMap):
-        #         log.debug(
-        #             f"start_map (off:{ctx.tell()}): Inside Map. Add new map to current map as {field.name}."
-        #         )
-        #         parent.value[field.name] = newmap
-        #         self.current = parent.value[field.name]
-        #     else:
-        #         log.debug(
-        #             f"start_map (off:{ctx.tell()}): Create map as top level object."
-        #         )
-        #         parent.value = newmap
-        #         self.current = newmap
-        def _end_container_node(self, ctx: pparse.NodeContext) -> None:
-            parent = ctx._parent
-            if parent:
-                log.debug(f"end_container (off:{ctx.tell()}): Backtracking to parent {parent}.")
-
-                # Set the end pointer to advance parent past field.
-                ctx.mark_end()
-
-                # In parent, fast forward past the bit we just parsed.
-                parent.ctx().seek(ctx._end)
-
-                # Kill ctx (hopefully reclaiming memory).
-                ctx.node().clear_ctx()
-
-                # Set current node to parent.
-                self.current = parent
-
-
-        def scan_data(self) -> pparse.Parser:
-            try:
-                while True:
-                    # While not end of data, keep parsing via states.
-                    self.current.ctx().state().parse_data(self, self.current.ctx())
-            except pparse.EndOfNodeException:
-                pass
-            except pparse.EndOfDataException:
-                pass
-            except pparse.UnsupportedFormatException:
-                raise
-
-            # TODO: Do all the children.
-
-            return self
+            return ctx.peek_int("u64") if peek else ctx.read_u64()
 
     return Parser
 

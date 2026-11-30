@@ -11,18 +11,12 @@ import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.lazy.om.meta import Partition
 
 
-class OmParsingState(object):
+class OmParsingState(pparse.State):
+    """Base class of OM parser states."""
 
 
-    def parse_data(self, node: pparse.Node) -> int:
-        raise NotImplementedError()
-
-
-class OmParsingComplete(OmParsingState):
-
-
-    def parse_data(self, node: pparse.Node) -> int:
-        return pparse.ASCEND
+class OmParsingComplete(OmParsingState, pparse.CompleteState):
+    """Terminal state: the node is complete."""
 
 
 class OmParsingPartitionModelDef(OmParsingState):
@@ -64,9 +58,7 @@ class OmParsingPartitionEntry(OmParsingState):
         ctx = node.ctx()
         # parser = ctx.parser()
 
-        data = ctx.peek(24)
-        if len(data) < 24:
-            raise pparse.EndOfDataException("Not enough data to parse partition table entry")
+        data = ctx.peek_exact(24, "partition table entry")
 
         # entry = parser._new_nodemap(parser.current, ctx.reader())
         edict = node._value
@@ -96,9 +88,7 @@ class OmParsingPartitionTable(OmParsingState):
         ctx = node.ctx()
         parser = ctx.parser()
 
-        data = ctx.peek(8)
-        if len(data) < 8:
-            raise pparse.EndOfDataException("Not enough data to parse partition table count")
+        data = ctx.peek_exact(8, "partition table count")
 
         partition_count = struct.unpack('<Q', data[:8])[0]
         node._value['partition_count'] = partition_count
@@ -139,9 +129,7 @@ class OmParsingHeader(OmParsingState):
         ctx = node.ctx()
         # parser = ctx.parser()
 
-        data = ctx.peek(0x100)
-        if len(data) < 0x100:
-            raise pparse.EndOfDataException("Not enough data to parse om header")
+        data = ctx.peek_exact(0x100, "om header")
 
         node._value['file_header'] = data
         ctx.skip(0x100)

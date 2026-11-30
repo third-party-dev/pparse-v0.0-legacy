@@ -6,43 +6,13 @@ log = logging.getLogger(__name__)
 
 from typing import Any
 
-from thirdparty.pparse.cli.xmlstate import add_save_xml_args, save_xml_from_args
+from thirdparty.pparse.cli.formats import register_format, run_view, view_command
 
 
 def register_pparse_json(subparsers: Any) -> None:
-    json_parser = subparsers.add_parser("json", help="json command")
-    json_subparser = json_parser.add_subparsers(dest="json_command", required=True)
-
-    json_view_parser = json_subparser.add_parser("view", help="json view command")
-    json_view_parser.add_argument("--print", action="store_true", help="print to stdout")
-    json_view_parser.add_argument("path")
-    add_save_xml_args(json_view_parser)
-    json_view_parser.set_defaults(func=json_view)
+    register_format(subparsers, "json")
 
 
 def json_view(args: Any) -> None:
-    from thirdparty.pparse.utils import activate_logging
-
-    activate_logging(args)
-
-    from thirdparty.pparse.view.json import Json
-
-    log.info(f"Parsing json from: {args.path}")
-
-    try:
-        obj = Json().open_fpath(args.path)
-        save_xml_from_args(args, obj)
-        root = obj._extraction._result['json']
-
-        if args.print:
-            obj.root_node().dump()
-
-    except Exception as e:
-        print(e)
-        import traceback
-
-        traceback.print_exc()
-
-    if hasattr(args, "breakpoint") and args.breakpoint:
-        print(f"Locals: {list(locals().keys())}")
-        breakpoint()
+    """`pparse json view` (generated; see thirdparty.pparse.cli.formats)."""
+    run_view(view_command("json", "view"), args)

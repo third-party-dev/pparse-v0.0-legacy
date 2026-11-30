@@ -26,7 +26,6 @@ layout:
 from __future__ import annotations
 
 import logging
-import struct
 
 log = logging.getLogger(__name__)
 
@@ -35,39 +34,20 @@ from thirdparty.pparse.lazy.gguf.meta import Gguf, GgmlType
 
 def _read_count(ctx: pparse.NodeContext, version: int) -> int:
     "Read a count/length field"
-    if version < 2:
-        data = ctx.read(4)
-        if len(data) <  4:
-            raise pparse.EndOfDataException("Truncated GGUF count")
-        return struct.unpack("<I", data)[0]
-    data = ctx.read(8)
-    if len(data) < 8:
-        raise pparse.EndOfDataException("Truncated GGUF count")
-    return struct.unpack("<Q", data)[0]
+    return ctx.read_u32() if version < 2 else ctx.read_u64()
 
 def _read_string(ctx: pparse.NodeContext, version: int) -> str:
     n = _read_count(ctx, version)
-    data = ctx.read(n)
-    if len(data) < n:
-        raise pparse.EndOfDataException("Truncated GGUF string data")
-    return data.decode("utf-8", errors="replace")
+    return ctx.read_exact(n, "GGUF string data").decode("utf-8", errors="replace")
 
 def _read_scalar(ctx: pparse.NodeContext, vtype: int):
-    fmt = Gguf.VT_STRUCT[vtype]
-    size = struct/calcsize(fmt)
-    data = ctx.read(size)
-    if len(data) < size:
-        raise pparse.EndOfDataException("Truncated GGUF scalar")
-    return struct.unpack(fmt, data)[0]
+    return ctx.unpack(Gguf.VT_STRUCT[vtype], "GGUF scalar")[0]
 
 def _read_value(ctx: pparse.NodeContext, vtype: int, version: int):
     if vtype == Gguf.VT_STRING:
         return _read_string(ctx, version)
     if vtype == Gguf.VT_ARRAY:
-        elem_type_raw = ctx.read(4)
-        if len(elem_type_raw) < 4:
-            raise pparse.EndOfDataException("Truncated GGUF array element type")
-        elem_type = struct.unpack("<I", elem_type_raw)[0]
+        elem_type = ctx.read_u32()
         n = _read_count(ctx, version)
         return [_read_value(ctx, elem_type, version) for _ in range(n)]
     if vtype in Ggug.VT_STRUCT:
@@ -76,15 +56,12 @@ def _read_value(ctx: pparse.NodeContext, vtype: int, version: int):
 
 # --- states ---
 
-class GgufParsingState(object):
+class GgufParsingState(pparse.State):
+    """Base class of GGUF parser states."""
 
-    def parse_data(self, node: pparse.Node) -> int:
-        raise NotImplementedError()
+class GgufParsingComplete(GgufParsingState, pparse.CompleteState):
+    """Terminal state: the node is complete."""
 
-class GgufParsingComplete(GgufParsingState):
-
-    def parse_data(self, node: pparse.Node) -> int:
-        return pparse.ASCEND
 
 class GgufParsingTensorNode(GgufParsingState):
 
@@ -108,21 +85,11 @@ class GgufParsingTensorInfos(GgufParsingState):
         # ! DevNote: LLM failed to see each iteration here should be a state!
         for _ in range(tensor_count):
             name = _read_string(ctx, version)
-            n_dims_raw = ctx.read(4)
-            if len(n_dims_raw) < 4:
-                raise pparse.EndOfDataException("Truncated GGUF tensor n_dims")
-            n_dims = struct.unpack("<I", n_dims_raw)[0]
+            n_dims = ctx.read_u32()
             dims = [_read_count(ctx, version) for _ in range(n_dims)]
 
-            ggml_type_raw = ctx.read(4)
-            if len(ggml_type_raw) < 4:
-                raise pparse.EndOfDataException("Truncated GGUF tensor ggml_type")
-            ggml_type = struct.unpack("<Q", offset_raw)[0]
-
-            offset_raw = ctx.read(8)
-            if len(offset_raw) < 8:
-                raise pparse.EndOfDataException("Truncated GGUF tensor offset")
-            offset = struct.unpack("<Q", offset_raw)[0]
+            ggml_type = ctx.read_u32()
+            offset = ctx.read_u64()
 
             node._value['tensor_info'][name] = {
                 'name': name,
@@ -187,10 +154,7 @@ class GgufParsingMetadata(GgufParsingState):
         node._value['metadata'] = {}
         for _ in range(node._value['metadata_count']):
             key = _read_string(ctx, version)
-            vtype_raw = ctx.read(4)
-            if len(vtype_raw) < 4:
-                raise pparse.EndOfDataException("Truncated GGUF metadata vtype")
-            vtype = struct.unpack("<I", vtype_raw)[0]
+            vtype = ctx.read_u32()
             node._value['metadata'][key] = _read_value(ctx, vtype, version)
         
         ctx._next_state(GgufParsingTensorInfos)
@@ -201,18 +165,13 @@ class GgufParsingHeader(GgufParsingState):
     def parse_data(self, node: pparse.Node) -> int:
         ctx = node.ctx()
 
-        magic = ctx.peek(4)
-        if len(magic) < 4:
-            raise pparse.EndOfDataException("Not enough data for GGUF magic")
+        magic = ctx.peek_exact(4, "GGUF magic")
         if magic != Gguf.MAGIC:
             raise pparse.UnsupportedFormatException(f"Bad GGUF magic: {magic!r}")
         ctx.skip(4)
         node._value['magic'] = magic
 
-        vers_raw = ctx.read(4)
-        if len(vers_raw) < 4:
-            raise pparse.EndOfDataException("Truncated GGUF version")
-        version = struct.unpack("<I", vers_raw)[0]
+        version = ctx.read_u32()
         node._value['version'] = version
 
         node._value['tensor_count'] = _read_count(ctx, version)

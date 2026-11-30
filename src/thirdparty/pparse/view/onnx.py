@@ -10,7 +10,7 @@ import numpy
 log = logging.getLogger(__name__)
 
 import thirdparty.pparse.lib as pparse
-from thirdparty.pparse.lazy.protobuf import configure_pparser
+from thirdparty.pparse.view.base import View
 from thirdparty.pparse.lazy.onnx.meta import OnnxDataType
 
 """
@@ -69,77 +69,38 @@ class Tensor(pparse.Tensor):
         return arr.reshape(())
 
 
-class Onnx:
+class Onnx(View):
+    """ONNX models (protobuf with the onnx.pb schema)."""
+
+    PARSER_MODULE = "thirdparty.pparse.lazy.protobuf"
+    RESULT_KEY = "protobuf"
+    DEFAULT_NAME = "unnamed.onnx"
+    PARSER_OPTIONS = {
+        "ext_list": [".onnx"],
+        "init_msgtype": ".onnx.ModelProto",
+        "pkg_namespace": "thirdparty.pparse.data",
+        "relative_path": "proto/onnx.pb",
+    }
 
 
-    def __init__(self) -> None:
-        self._extraction: Optional[pparse.BytesExtraction] = None
+    def __init__(self, extraction: Optional[pparse.BytesExtraction] = None, tolerant: bool = True) -> None:
+        super().__init__(extraction, tolerant=tolerant)
         self._tensor_meta: dict[str, Tensor] = {}
 
 
-    def _parse(
-        self, data_source: Any, fname: str = "unnamed.onnx", recursion: Optional[pparse.RecursionControl] = None
-    ) -> Onnx:
-        # from importlib import resources
-        # data_path = resources.files("thirdparty.pparse.data")
-        # proto = PbImport(data_path / "proto" / "onnx.pb")
+    def _after_load(self) -> None:
+        # Some light post processing.
+        self.root = self.root_node()
+        self.model = self.root.value
+        self.graph = self.model["graph"].value
+        self.nodes = self.graph["node"]
+        self.initializers = self.graph["initializer"]
 
-        try:
-            data_range = pparse.Range(data_source.open(), data_source.length)
-            self._extraction = pparse.BytesExtraction(name=fname, reader=data_range)
-            parser_class = configure_pparser(
-                ext_list=[".onnx"],
-                init_msgtype=".onnx.ModelProto",
-                pkg_namespace="thirdparty.pparse.data",
-                relative_path="proto/onnx.pb",
-                # proto=proto
-            )
-            parser = parser_class(self._extraction, 'protobuf')
-
-            self._extraction.add_result('protobuf', parser.make_root_node())
-            self._extraction._result['protobuf'].load(recursion=recursion)
-
-            # self._extraction.add_parser('protobuf', parser)
-            # self._extraction.discover_parsers({"protobuf": parser})
-            # self._extraction._parser['protobuf']._root.load(recursion=recursion)
-
-            # Some light post processing.
-            self.root = self._extraction._result["protobuf"]
-            self.model = self.root.value
-            self.graph = self.model["graph"].value
-            self.nodes = self.graph["node"]
-            self.initializers = self.graph["initializer"]
-
-            for tnode in self.graph['initializer']:
-                self._tensor_meta[tnode.value['name']] = Tensor(self, tnode, tnode.value['name'])
-
-        except pparse.EndOfDataException as e:
-            print(e)
-            pass
-        except Exception as e:
-            print(e)
-            import traceback
-
-            traceback.print_exc()
+        for tnode in self.graph['initializer']:
+            self._tensor_meta[tnode.value['name']] = Tensor(self, tnode, tnode.value['name'])
 
         # ** New Development Of Graph Interface
         self.idx_nodes, self.idx_to_name = self.graph_nodes()
-
-        return self
-
-
-    def root_node(self) -> pparse.Node:
-        return self._extraction._result['protobuf']
-
-
-    def open_fpath(self, fpath: str, recursion: Optional[pparse.RecursionControl] = None) -> Onnx:
-        return self._parse(pparse.FileData(path=fpath), fname=fpath, recursion=recursion)
-
-
-    def from_bytesio(
-        self, bytes_io: Any, fname: str = "unnamed.onnx", recursion: Optional[pparse.RecursionControl] = None
-    ) -> Onnx:
-        return self._parse(pparse.BytesIoData(bytes_io=bytes_io), fname=fname, recursion=recursion)
 
 
     def tensor_names(self) -> list[str]:

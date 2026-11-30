@@ -14,6 +14,7 @@ from thirdparty.pparse.lazy.xml.state import (
 def configure_pparser(**kwargs):
 
     class Parser(pparse.Parser):
+        CONTEXT_CLASS = NodeContext
 
 
         @staticmethod
@@ -52,8 +53,16 @@ def configure_pparser(**kwargs):
             return char_count * self._max_char_size
 
 
-        def decoded_peek(self, reader, char_count):
-            return self.partial_decode(reader.peek(self.max_char_bytes(char_count)))
+        def decoded_peek(self, reader, char_count, minimum=0, what=""):
+            """Peek and decode up to ``char_count`` characters; require at least ``minimum``.
+
+            Returns ``(text, byte_length)``. Raises the standard ``EndOfDataException``
+            (via ``NodeContext.not_enough``) when fewer than ``minimum`` characters are available.
+            """
+            text, bytes_len = self.partial_decode(reader.peek(self.max_char_bytes(char_count)))
+            if len(text) < minimum:
+                raise reader.not_enough(minimum, len(text), what, unit="characters")
+            return text, bytes_len
 
 
         @staticmethod
@@ -73,28 +82,15 @@ def configure_pparser(**kwargs):
 
 
         def new_list_node(self, parent):
-            return pparse.Node(parent.ctx().reader(), self, default_value=[], parent=parent, ctx_class=NodeContext)
+            return self.new_node(parent, value=[])
 
 
         def new_map_node(self, parent):
-            return pparse.Node(parent.ctx().reader(), self, default_value={}, parent=parent, ctx_class=NodeContext)
+            return self.new_node(parent, value={})
 
 
         def new_data_node(self, parent):
-            return pparse.Node(parent.ctx().reader(), self, parent=parent, ctx_class=NodeContext)
-
-
-        def _end_container_node(self, node: pparse.Node):
-            ctx = node.ctx()
-            parent = ctx.parent()
-            if parent:
-                log.debug(f"end_container (off:{ctx.tell()}): Backtracking to parent.")
-
-                # Set the end pointer to advance parent past field.
-                ctx.mark_end(node)
-
-                # Fast forward past the bit we just parsed.
-                parent.ctx().seek(ctx._end)
+            return self.new_node(parent)
 
     return Parser
 

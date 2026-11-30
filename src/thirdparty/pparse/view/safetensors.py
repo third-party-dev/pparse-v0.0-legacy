@@ -12,8 +12,7 @@ import numpy
 log = logging.getLogger(__name__)
 
 import thirdparty.pparse.lib as pparse
-from thirdparty.pparse.lazy.safetensors import configure_pparser as configure_safetensors_pparser
-from thirdparty.pparse.lazy.safetensors.index import configure_pparser as configure_safetensors_index_pparser
+from thirdparty.pparse.view.base import View
 
 
 class Tensor:
@@ -93,11 +92,12 @@ class Tensor:
         return numpy.frombuffer(self._data, dtype=numpy.dtype(f"<{struct_type}")).reshape(shape)
 
 
-class SafeTensors:
+class SafeTensors(View):
+    """A safetensors file."""
 
-
-    def __init__(self, extraction: Optional[pparse.BytesExtraction] = None) -> None:
-        self._extraction = extraction
+    PARSER_MODULE = "thirdparty.pparse.lazy.safetensors"
+    RESULT_KEY = "safetensors"
+    DEFAULT_NAME = "unnamed.safetensors"
 
 
     def header_length(self) -> int:
@@ -167,47 +167,6 @@ class SafeTensors:
         return hashlib.sha256(sane_json.encode("utf-8")).hexdigest()
 
 
-    def _parse(
-        self, data_source: Any, fname: str = "unnamed.safetensors", recursion: Optional[pparse.RecursionControl] = None
-    ) -> SafeTensors:
-        try:
-            data_range = pparse.Range(data_source.open(), data_source.length)
-            self._extraction = pparse.BytesExtraction(name=fname, reader=data_range)
-            parser = configure_safetensors_pparser()(self._extraction, 'safetensors')
-
-            self._extraction.add_result('safetensors', parser.make_root_node())
-            self._extraction._result['safetensors'].load(recursion=recursion)
-
-            # self._extraction.add_parser('safetensors', parser)
-            # self._extraction.discover_parsers({"safetensors": LazySafetensorsParser})
-            # self._extraction._parser['safetensors']._root.load(recursion=recursion)
-
-        except pparse.EndOfDataException:
-            pass
-        except Exception as e:
-            print(e)
-            import traceback
-
-            traceback.print_exc()
-
-        return self
-
-
-    def root_node(self) -> pparse.Node:
-        return self._extraction._result['safetensors']
-
-
-    def open_fpath(self, fpath: str, recursion: Optional[pparse.RecursionControl] = None) -> SafeTensors:
-        return self._parse(pparse.FileData(path=fpath), fname=fpath, recursion=recursion)
-
-
-    def from_bytesio(
-        self, bytes_io: Any, fname: str = "unnamed.safetensors", recursion: Optional[pparse.RecursionControl] = None
-    ) -> SafeTensors:
-        return self._parse(pparse.BytesIoData(bytes_io=bytes_io), fname=fname, recursion=recursion)
-
-
-# ! UNTESTED
 class SafeTensorsIndexTensor(pparse.Tensor):
     STTYPE_STRUCT: dict[str, str] = {
         "I8": "b",
@@ -269,12 +228,12 @@ class SafeTensorsIndexTensor(pparse.Tensor):
 
 
 # ! UNTESTED
-class SafeTensorsIndex:
+class SafeTensorsIndex(View):
+    """A sharded safetensors model (index JSON plus shard files)."""
 
-
-    def __init__(self) -> None:
-        self._extraction: Optional[pparse.BytesExtraction] = None
-        self._safetensors_files: dict[str, Any] = {}
+    PARSER_MODULE = "thirdparty.pparse.lazy.safetensors.index"
+    RESULT_KEY = "safetensors_index"
+    DEFAULT_NAME = "unnamed.index.json"
 
 
     # def safetensors_names(self):
@@ -292,47 +251,3 @@ class SafeTensorsIndex:
 
     def tensor_names(self) -> list[str]:
         return list(self._extraction._result['safetensors_index'].value['tensors'].keys())
-
-
-    # fpath - Index file.
-    def _parse(
-        self, idx_data: Any, fname: str = "unnamed.index.json", recursion: Optional[pparse.RecursionControl] = None
-    ) -> SafeTensorsIndex:
-        try:
-            # Process the index file.
-            idx_range = pparse.Range(idx_data.open(), idx_data.length)
-            self._extraction = pparse.BytesExtraction(name=fname, reader=idx_range)
-
-            # ! BUSTED
-            parser = configure_safetensors_index_pparser()(self._extraction, 'safetensors_index')
-
-            self._extraction.add_result('safetensors_index', parser.make_root_node())
-            self._extraction._result['safetensors_index'].load(recursion=recursion)
-
-            # self._extraction.discover_parsers({"safetensors_index": LazySafetensorsIndexParser})
-            # self._root = self._extraction._result['safetensors_index']
-            # self._root.load(recursion=recursion)
-
-        except pparse.EndOfDataException:
-            pass
-        except Exception as e:
-            print(e)
-            import traceback
-
-            traceback.print_exc()
-
-        return self
-
-
-    def root_node(self) -> pparse.Node:
-        return self._extraction._result['safetensors_index']
-
-
-    def open_fpath(self, fpath: str, recursion: Optional[pparse.RecursionControl] = None) -> SafeTensorsIndex:
-        return self._parse(pparse.FileData(path=fpath), fname=fpath, recursion=recursion)
-
-
-    def from_bytesio(
-        self, bytes_io: Any, fname: str = "unnamed.index.json", recursion: Optional[pparse.RecursionControl] = None
-    ) -> SafeTensorsIndex:
-        return self._parse(pparse.BytesIoData(bytes_io=bytes_io), fname=fname, recursion=recursion)

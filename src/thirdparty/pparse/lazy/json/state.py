@@ -11,23 +11,16 @@ import thirdparty.pparse.lib as pparse
 log = logging.getLogger(__name__)
 
 from thirdparty.pparse.lib import (
-    EndOfDataException,
     UnsupportedFormatException,
 )
 
 
-class JsonParsingState(object):
+class JsonParsingState(pparse.State):
+    """Base class of JSON parser states."""
 
 
-    def parse_data(self, node: pparse.Node) -> int:
-        raise NotImplementedError()
-
-
-class JsonParsingComplete(JsonParsingState):
-
-
-    def parse_data(self, node: pparse.Node) -> int:
-        return pparse.ASCEND
+class JsonParsingComplete(JsonParsingState, pparse.CompleteState):
+    """Terminal state: the node is complete."""
 
 
 class JsonParsingNumber(JsonParsingState):
@@ -41,9 +34,7 @@ class JsonParsingNumber(JsonParsingState):
     def parse_data(self, node: pparse.Node) -> int:
         ctx = node.ctx()
         parser = ctx.parser()
-        data = ctx.peek(0x400)
-        if len(data) < 1:
-            raise EndOfDataException("Not enough data to parse JSON whitespace")
+        data = ctx.peek_at_least(1, 0x400, "JSON whitespace")
 
         log.debug(f"JsonParsingNumber({id(node):x}) off {ctx.tell()} data {data[:10]}")
 
@@ -66,14 +57,13 @@ class JsonParsingNumber(JsonParsingState):
             if not ctx.json_top:
                 # Truncated inside a container: keep the digits read so far (num_bytes)
                 # so the parse can resume when more data is available.
-                raise EndOfDataException("Not enough data to finish JSON number")
+                raise ctx.not_enough(1, 0, "JSON number")
             # A bare top-level number ends at the end of the data.
 
         try:
             parser.apply_node_value(node, json.loads(b"".join(self.num_bytes)))
         except Exception as e:
-            breakpoint()
-            raise UnsupportedFormatException(f"Invalid number format in {self.num_bytes}: {e}")
+            raise UnsupportedFormatException(f"Invalid number format in {self.num_bytes}: {e}", offset=ctx.tell())
         finally:
             self.num_bytes = []
 
@@ -93,9 +83,7 @@ class JsonParsingString(JsonParsingState):
     def parse_data(self, node: pparse.Node) -> int:
         ctx = node.ctx()
         parser = ctx.parser()
-        data = ctx.peek(0x400)
-        if len(data) < 2:
-            raise EndOfDataException("Not enough data to parse JSON string.")
+        data = ctx.peek_at_least(2, 0x400, "JSON string")
 
         log.debug(f"JsonParsingString({id(node):x}) off {ctx.tell()} data {data[:10]}")
 
@@ -121,7 +109,7 @@ class JsonParsingString(JsonParsingState):
             elif data[offset : offset + 1] == b"\x5c":
                 if data[offset + 1 : offset + 2] == b"\x75":
                     if len(data) < 6:
-                        raise EndOfDataException("Not enough bytes to parse JSON enicode char in string.")
+                        raise ctx.not_enough(6, len(data), "JSON enicode char in string")
                     self.str_bytes.append(data[offset : offset + 6])
                     offset += 6
                     continue
@@ -146,9 +134,7 @@ class JsonParsingWhitespace(JsonParsingState):
         ctx = node.ctx()
         # parser = ctx.parser()
 
-        data = ctx.peek(0x400)
-        if len(data) < 1:
-            raise EndOfDataException("Not enough data to parse JSON whitespace.")
+        data = ctx.peek_at_least(1, 0x400, "JSON whitespace")
 
         log.debug(f"JsonParsingWhitespace({id(node):x}) off {ctx.tell()} data {data[:10]}")
 
@@ -171,15 +157,13 @@ class JsonParsingConstant(JsonParsingState):
         ctx = node.ctx()
         parser = ctx.parser()
 
-        data = ctx.peek(5)
-        if len(data) < 4:
-            raise EndOfDataException("Not enough data to parse JSON encoding.")
+        data = ctx.peek_at_least(4, 5, "JSON encoding")
 
         log.debug(f"JsonParsingConstant({id(node):x}) off {ctx.tell()} data {data}")
 
         if data[:1] == b"\x66":
             if len(data) < 5:
-                raise EndOfDataException("Not enough data to parse JSON false.")
+                raise ctx.not_enough(5, len(data), "JSON false")
             if data[1:5] == b"\x61\x6c\x73\x65":
                 parser.apply_node_value(node, False)
                 ctx.skip(5)
@@ -187,7 +171,7 @@ class JsonParsingConstant(JsonParsingState):
                 return pparse.AGAIN
         elif data[:1] == b"\x6e":
             if len(data) < 4:
-                raise EndOfDataException("Not enough data to parse JSON null.")
+                raise ctx.not_enough(4, len(data), "JSON null")
             if data[1:4] == b"\x75\x6c\x6c":
                 parser.apply_node_value(node, None)
                 ctx.skip(4)
@@ -195,7 +179,7 @@ class JsonParsingConstant(JsonParsingState):
                 return pparse.AGAIN
         elif data[:1] == b"\x74":
             if len(data) < 4:
-                raise EndOfDataException("Not enough data to parse JSON true.")
+                raise ctx.not_enough(4, len(data), "JSON true")
             if data[1:4] == b"\x72\x75\x65":
                 parser.apply_node_value(node, True)
                 ctx.skip(4)
@@ -227,7 +211,7 @@ class JsonParsingMeta(JsonParsingState):
             if ctx.json_top:
                 ctx._next_state(JsonParsingComplete)
                 return pparse.ASCEND
-            raise EndOfDataException(f"Not enough data to parse JSON meta. Offset: {ctx.tell()}")
+            raise ctx.not_enough(1, 0, "JSON meta")
 
         log.debug(f"JsonParsingMeta({id(node):x}) off {ctx.tell()} data {data}")
 
@@ -301,7 +285,7 @@ class JsonParsingMeta(JsonParsingState):
             ctx.mark_field_start()  # TODO: relevant?
 
             ctx.skip(1)
-            parser._end_container_node(node)
+            ctx.finish(node)
 
             log.debug("  Ascending to parent node.")
 
@@ -322,10 +306,9 @@ class JsonParsingStart(JsonParsingState):
         ctx = node.ctx()
         # parser = ctx.parser()
 
-        data = ctx.peek(2)
-        if len(data) < 1:
-            raise EndOfDataException("Not enough data to parse JSON encoding.")
-        if data[:1] not in JsonParsingStart.VALID_BYTES or data[1] == b"\x00":
+        data = ctx.peek_at_least(1, 2, "JSON encoding")
+        # (A NUL second byte means UTF-16/32, which this parser does not handle.)
+        if data[:1] not in JsonParsingStart.VALID_BYTES or data[1:2] == b"\x00":
             raise UnsupportedFormatException("Not a valid UTF-8 Encoded JSON")
 
         # Marking the top allows us to not throw EndOfDataException when we return

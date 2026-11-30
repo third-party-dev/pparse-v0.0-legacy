@@ -86,43 +86,6 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
             extraction = pparse.BytesExtraction.for_reader(name, data_range, parent=parent, provenance=provenance)
             return Parser(extraction)
 
-
-        def _end_container_node(self, node: pparse.Node) -> None:
-            ctx = node.ctx()
-            parent = ctx._parent
-            if parent:
-                log.debug(f"end_container (off:{ctx.tell()}): Backtracking to parent {parent}.")
-
-                # Set the end pointer to advance parent past field.
-                ctx.mark_end(node)
-
-                # In parent, fast forward past the bit we just parsed.
-                parent.ctx().seek(ctx._end)
-
-                # # Kill ctx (hopefully reclaiming memory).
-                # node.clear_ctx()
-
-                # # Set current node to parent.
-                # self.current = parent
-
-
-        def scan_data(self) -> pparse.Parser:
-            # Do the opcodes first.
-            try:
-                while True:
-                    # While not end of data, keep parsing via states.
-                    self.current.ctx().state().parse_data(self, self.current.ctx())
-            except pparse.EndOfNodeException:
-                pass
-            except pparse.EndOfDataException:
-                pass
-            except pparse.UnsupportedFormatException:
-                raise
-
-            # TODO: Do all the children.
-
-            return self
-
     return Parser
 
 

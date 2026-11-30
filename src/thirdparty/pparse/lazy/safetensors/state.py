@@ -27,18 +27,12 @@ import thirdparty.pparse.lib as pparse
 '''
 
 
-class SafetensorsParsingState(object):
+class SafetensorsParsingState(pparse.State):
+    """Base class of safetensors parser states."""
 
 
-    def parse_data(self, node: pparse.Node) -> int:
-        raise NotImplementedError()
-
-
-class SafetensorsParsingComplete(SafetensorsParsingState):
-
-
-    def parse_data(self, node: pparse.Node) -> int:
-        return pparse.ASCEND
+class SafetensorsParsingComplete(SafetensorsParsingState, pparse.CompleteState):
+    """Terminal state: the node is complete."""
 
 
 class SafetensorsParsingTensorNode(SafetensorsParsingState):
@@ -75,12 +69,6 @@ class SafetensorsParsingTensorsMeta(SafetensorsParsingState):
         # breakpoint()
         return pparse.ASCEND
 
-        # # Keep it going forward.
-        # data = ctx.read(4096 * 4096)
-        # if not data or len(data) < 1:
-        #     ctx.node().tensor_data_end = ctx.tell()
-        #     raise pparse.EndOfDataException("No more Safetensors tensor data.")
-
 
 class SafetensorsParsingHeaderSetup(SafetensorsParsingState):
 
@@ -111,9 +99,7 @@ class SafetensorsParsingLength(SafetensorsParsingState):
         ctx = node.ctx()
         # parser = ctx.parser()
 
-        data = ctx.peek(8)
-        if len(data) < 8:
-            raise pparse.EndOfDataException("Not enough data to parse Safetensors Header Length")
+        data = ctx.peek_exact(8, "Safetensors Header Length")
 
         header_length = struct.unpack("<Q", data)[0]
         node._value['header_length'] = header_length

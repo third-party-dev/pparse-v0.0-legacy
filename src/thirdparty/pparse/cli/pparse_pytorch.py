@@ -6,19 +6,11 @@ log = logging.getLogger(__name__)
 
 from typing import Any
 
-from thirdparty.pparse.cli.xmlstate import add_save_xml_args, save_xml_from_args
+from thirdparty.pparse.cli.formats import register_format, run_view, view_command
 
 
 def register_pparse_pytorch(subparsers: Any) -> None:
-    pytorch_parser = subparsers.add_parser("pytorch", help="pytorch command")
-    pytorch_subparser = pytorch_parser.add_subparsers(dest="pytorch_command", required=True)
-
-    pytorch_view_parser = pytorch_subparser.add_parser("view", help="pytorch parse command")
-    pytorch_view_parser.add_argument("--force_traverse", action="store_true", default=False)
-    pytorch_view_parser.add_argument("--print", action="store_true", help="print to stdout")
-    pytorch_view_parser.add_argument("path")
-    add_save_xml_args(pytorch_view_parser)
-    pytorch_view_parser.set_defaults(func=pytorch_view)
+    pytorch_subparser = register_format(subparsers, "pytorch")
 
     pytorch_unpickle_parser = pytorch_subparser.add_parser("unpickle", help="pytorch unpickle command")
     pytorch_unpickle_parser.add_argument("--print", action="store_true", help="print to stdout")
@@ -77,6 +69,7 @@ def pytorch_nn_calls(args: Any) -> None:
 
     try:
         obj = PyTorch().open_fpath(args.path)
+        obj.print_errors()
         pkl_root = obj.root_node()._value['pkl']
         for pkl_stream in pkl_root._value:
             for nc in iter_new_calls(pkl_stream._value):
@@ -104,6 +97,7 @@ def pytorch_unpickle(args: Any) -> None:
 
     try:
         obj = PyTorch().open_fpath(args.path)
+        obj.print_errors()
         pkl = obj.root_node().value['pkl']
         # history = obj.root_node().value['pkl'].value[0].ctx().history
 
@@ -122,34 +116,8 @@ def pytorch_unpickle(args: Any) -> None:
 
 
 def pytorch_view(args: Any) -> None:
-    from thirdparty.pparse.utils import activate_logging
-
-    activate_logging(args)
-
-    # from thirdparty.pparse.utils import pparse_repr
-    from thirdparty.pparse.view.pytorch import PyTorch
-
-    print(f"Parsing pytorch from: {args.path}")
-
-    try:
-        obj = PyTorch(force_traverse=args.force_traverse).open_fpath(args.path)
-        save_xml_from_args(args, obj)
-        # obj.tensor('lm_head.weight').get_data_bytes()
-        pt = obj._extraction._result['pt']._value
-        zip = obj._extraction._result['pt']._value['zip']._value
-
-        if args.print:
-            obj.root_node().dump()
-
-    except Exception as e:
-        print(e)
-        import traceback
-
-        traceback.print_exc()
-
-    if hasattr(args, "breakpoint") and args.breakpoint:
-        print(f"Locals: {list(locals().keys())}")
-        breakpoint()
+    """`pparse pytorch view` (generated; see thirdparty.pparse.cli.formats)."""
+    run_view(view_command("pytorch", "view"), args)
 
 
 '''
@@ -186,6 +154,7 @@ def pytorch_hash(args: Any) -> None:
 
     try:
         obj = PyTorch().open_fpath(args.path)
+        obj.print_errors()
         print(obj.as_arc_hash(hashed_data_path=args.hashed_data_path, keep_lm_head=args.keep_lm_head))
 
     except Exception as e:
@@ -211,6 +180,7 @@ def pytorch_transform(args: Any) -> None:
 
     try:
         obj = PyTorch().open_fpath(args.path)
+        obj.print_errors()
         obj.as_safetensors(args.outpath, keep_lm_head=args.keep_lm_head)
 
     except Exception as e:

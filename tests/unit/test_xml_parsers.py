@@ -116,17 +116,8 @@ def _parse_file(path: Path, module: str, key: str) -> Any:
 
 @pytest.mark.parametrize("module,key,doc", _resume_cases(), ids=lambda v: v if isinstance(v, str) else "")
 def test_resume_truncated_against_completed_file(
-    module: str, key: str, doc: bytes, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    module: str, key: str, doc: bytes, tmp_path: Path
 ) -> None:
-    # Some parsers reach breakpoint() on truncated input (pre-existing); that ends the parse early,
-    # which is still a valid state to save and resume from.
-    import sys
-
-    def stop(*args: Any, **kwargs: Any) -> None:
-        raise pparse.EndOfDataException("breakpoint() on truncated input")
-
-    monkeypatch.setattr(sys, "breakpointhook", stop)
-
     full = tmp_path / "full" / "data.bin"
     full.parent.mkdir()
     full.write_bytes(doc)
@@ -134,8 +125,7 @@ def test_resume_truncated_against_completed_file(
     expected_root.load()
     expected = deep(expected_root)
 
-    # (cut 1 of a JSON document hits a pre-existing IndexError in JsonParsingStart)
-    cuts = sorted(set(range(2, len(doc), max(1, len(doc) // 25))))
+    cuts = sorted(set(range(1, len(doc), max(1, len(doc) // 25))))
     for cut in cuts:
         part = tmp_path / f"part{cut}" / "data.bin"
         part.parent.mkdir()

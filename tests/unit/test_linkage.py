@@ -156,7 +156,9 @@ def test_derived_rejects_unknown_recipe() -> None:
 # ----- Known zip parser bugs (pre-existing; outside Plan 1). -----
 
 
-@pytest.mark.xfail(strict=True, reason="stored entry without data descriptor reaches breakpoint()")
+@pytest.mark.xfail(
+    strict=True, raises=pparse.UnsupportedFormatException, reason="stored entry without data descriptor not supported"
+)
 def test_known_bug_zip_stored_without_descriptor() -> None:
     data = zip_bytes({"a": b"x" * 10}, zipfile.ZIP_STORED, data_descriptors=False)
     parse_with("thirdparty.pparse.lazy.zip", bytes_extraction(data), "zip")

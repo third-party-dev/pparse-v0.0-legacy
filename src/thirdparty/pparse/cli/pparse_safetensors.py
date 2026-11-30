@@ -8,24 +8,11 @@ import traceback
 from pprint import pprint
 from typing import Any
 
-from thirdparty.pparse.cli.xmlstate import add_save_xml_args, save_xml_from_args
+from thirdparty.pparse.cli.formats import register_format, run_view, view_command
 
 
 def register_pparse_safetensors(subparsers: Any) -> None:
-    safetensors_parser = subparsers.add_parser("safetensors", help="safetensors command")
-    safetensors_subparser = safetensors_parser.add_subparsers(dest="safetensors_command", required=True)
-
-    safetensors_view_parser = safetensors_subparser.add_parser("view", help="safetensors view command")
-    safetensors_view_parser.add_argument("--print", action="store_true", help="print to stdout")
-    safetensors_view_parser.add_argument("path")
-    add_save_xml_args(safetensors_view_parser)
-    safetensors_view_parser.set_defaults(func=safetensors_view)
-
-    safetensors_index_parser = safetensors_subparser.add_parser("index", help="safetensors index view command")
-    safetensors_index_parser.add_argument("--print", action="store_true", help="print to stdout")
-    safetensors_index_parser.add_argument("path")
-    add_save_xml_args(safetensors_index_parser)
-    safetensors_index_parser.set_defaults(func=safetensors_index_view)
+    safetensors_subparser = register_format(subparsers, "safetensors")
 
     safetensors_header_parser = safetensors_subparser.add_parser("header", help="safetensors header command")
     safetensors_header_parser.add_argument("path")
@@ -45,45 +32,13 @@ def register_pparse_safetensors(subparsers: Any) -> None:
 
 
 def safetensors_index_view(args: Any) -> None:
-    from thirdparty.pparse.utils import activate_logging
-
-    activate_logging(args)
-
-    from thirdparty.pparse.view.safetensors import SafeTensorsIndex
-
-    log.info(f"Viewing: {args.path}")
-
-    obj = SafeTensorsIndex().open_fpath(args.path)
-
-    save_xml_from_args(args, obj)
-
-    if args.print:
-        obj.root_node().dump()
-
-    if hasattr(args, "breakpoint") and args.breakpoint:
-        print(f"Locals: {list(locals().keys())}")
-        breakpoint()
+    """`pparse safetensors index` (generated; see thirdparty.pparse.cli.formats)."""
+    run_view(view_command("safetensors", "index"), args)
 
 
 def safetensors_view(args: Any) -> None:
-    from thirdparty.pparse.utils import activate_logging
-
-    activate_logging(args)
-
-    from thirdparty.pparse.view.safetensors import SafeTensors
-
-    log.info(f"Viewing: {args.path}")
-
-    obj = SafeTensors().open_fpath(args.path)
-
-    save_xml_from_args(args, obj)
-
-    if args.print:
-        obj.root_node().dump()
-
-    if hasattr(args, "breakpoint") and args.breakpoint:
-        print(f"Locals: {list(locals().keys())}")
-        breakpoint()
+    """`pparse safetensors view` (generated; see thirdparty.pparse.cli.formats)."""
+    run_view(view_command("safetensors", "view"), args)
 
 
 def raw_header(args: Any) -> None:
@@ -117,6 +72,8 @@ def pparse_pheader(args: Any) -> None:
     log.info(f"Parsing header from: {args.path}")
 
     obj = SafeTensors().open_fpath(args.path)
+
+    obj.print_errors()
     pprint(obj.header())
 
     if hasattr(args, "breakpoint") and args.breakpoint:
@@ -135,6 +92,7 @@ def safetensors_hash(args: Any) -> None:
 
     try:
         obj = SafeTensors().open_fpath(args.path)
+        obj.print_errors()
         print(obj.as_arc_hash(hashed_data_path=args.hashed_data_path))
 
     except Exception as e:

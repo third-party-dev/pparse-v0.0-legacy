@@ -81,50 +81,8 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
             (start, end) = header_node._value['data_offsets']._value
             # Seek to the start offset of tensor data
             tensor_reader.seek(8 + header_length + start)
-            # Create range from current position of tensor_reader
-            tensor_range = pparse.Range(tensor_reader, end - start)
-            # Create node with new range
-            tensor_node = pparse.Node(tensor_range, node.ctx().parser(), parent=node)
-            # Set the handling state.
-            # tensor_node.ctx().header_key = header_key
-            tensor_node.ctx()._next_state(SafetensorsParsingTensorNode)
-
-            return tensor_node
-
-        # def _scan_children(self):
-        #     try:
-        #         for extraction in self.source()._extractions:
-        #             extraction.discover_parsers(Parser.PARSER_REGISTRY).scan_data()
-        #     except pparse.EndOfDataException:
-        #         log.debug("END OF DATA")
-        #         pass
-        #     except Exception as e:
-        #         log.debug(e)
-        #         import traceback
-
-        #         traceback.print_exc()
-
-        # def scan_data(self):
-        #     # While not end of data, keep parsing via states.
-        #     try:
-        #         while True:
-        #             self.current.ctx().state().parse_data(self, self.current.ctx())
-        #     except pparse.EndOfNodeException as e:
-        #         pass
-        #     except pparse.EndOfDataException as e:
-        #         pass
-        #     except pparse.UnsupportedFormatException:
-        #         raise
-
-        #     # Scan all the extractions.
-        #     self._scan_children()
-
-        #     log.debug("DONE SCANNING CHILDREN")
-
-        #     # TODO: Consider traversing all tensors in safetensors and creating
-        #     # nodes that point to tensor data in the original Data
-
-        #     return self
+            # The node covers exactly the tensor's bytes; SafetensorsParsingTensorNode reads them on demand.
+            return self.new_node(node, reader=tensor_reader, length=end - start, state=SafetensorsParsingTensorNode)
 
     return Parser
 

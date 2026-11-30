@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 import pytest
 
@@ -17,13 +17,18 @@ from pparse_fixtures import YOLO_DIR, pytorch_zip_bytes, safetensors_bytes
 
 
 def _breakpoint_fails(*args: Any, **kwargs: Any) -> None:
-    raise AssertionError("parser reached a breakpoint() (unexpected path)")
+    raise AssertionError("breakpoint() reached (parsers must use pparse.unexpected())")
 
 
 @pytest.fixture(autouse=True)
-def no_breakpoints(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Parsers call breakpoint() on unexpected input; make that a test failure."""
+def no_breakpoints(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Force debug mode off (PPARSE_DEBUG in the environment must not stop tests) and fail on any stray breakpoint()."""
+    import thirdparty.pparse.lib as pparse
+
+    pparse.set_debug(False)
     monkeypatch.setattr(sys, "breakpointhook", _breakpoint_fails)
+    yield
+    pparse.set_debug(None)
 
 
 # ----- fixtures -----

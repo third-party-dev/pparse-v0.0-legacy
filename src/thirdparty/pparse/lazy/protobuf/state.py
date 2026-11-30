@@ -10,10 +10,8 @@ log = logging.getLogger(__name__)
 import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.lazy.protobuf.meta import Field, Protobuf
 
+
 # from thirdparty.pparse.lazy.protobuf.node import Node, NodeArray, NodeContext, NodeMap
-from thirdparty.pparse.lazy.protobuf.node import NodeContext
-
-
 def unzigzag(v: int) -> int:
     return (v >> 1) ^ -(v & 1)
 
@@ -26,33 +24,12 @@ def zigzag_i64(n: int) -> int:
     return (n << 1) ^ (n >> 63)
 
 
-class ProtobufParsingState(object):
+class ProtobufParsingState(pparse.State):
+    """Base class of protobuf parser states."""
 
 
-    def parse_data(self, node: pparse.Node) -> int:
-        raise NotImplementedError()
-
-
-class ProtobufParsingComplete(ProtobufParsingState):
-
-
-    def parse_data(self, node: pparse.Node) -> int:
-        return pparse.ASCEND
-
-
-'''
-Each field is tagged: `tag = (field_number << 3) | wire_type`
-The wire type VARINT, I64, and I32 are "simple" inline values.
-The wire type LEN includes strings, bytes, messages, packed repeated fields.
-- These are where new nodes should come from.
-SGROUP/EGROUP are theoretically unused, but likely would trigger additional nodes as well.
-
-VARINT: [tag varint (VARINT)] [value varint]
-LEN: [tag varint (LEN)] [byte_length varint] [bytes]
-Packed: [tag varint (LEN)] [byte_length varint] [varint0] [varint1] [varintN]
-
-parser._root._value['graph']._value['node'][0]._value['attribute'][0]._value['t']
-'''
+class ProtobufParsingComplete(ProtobufParsingState, pparse.CompleteState):
+    """Terminal state: the node is complete."""
 
 
 class ProtobufParsingSimplePacked(ProtobufParsingState):
@@ -62,8 +39,7 @@ class ProtobufParsingSimplePacked(ProtobufParsingState):
         ctx = node.ctx()
         parser = ctx.parser()
 
-        breakpoint()
-
+        # Not reached by the current states; kept for packed repeated fields (see ProtobufParsingWireTypeLen).
         while ctx.tell() < ctx._length:
             node._value.append(parser.parse_varint(ctx))
 
@@ -93,26 +69,12 @@ class ProtobufParsingWireTypeLen(ProtobufParsingState):
                 node._value.append(parser.parse_varint(ctx))
 
         if ctx._field.type not in [Field.TYPE_BOOL, Field.TYPE_MESSAGE, Field.TYPE_INT64]:
-            breakpoint()
+            pparse.unexpected(
+                f"packed protobuf field type {Field.types.get(ctx._field.type)} is not supported yet", node
+            )
 
         ctx._next_state(ProtobufParsingComplete)
         return pparse.ASCEND
-
-        # if ctx._field.type in Protobuf.inline_types:
-        #     breakpoint()
-        #     length = parser.parse_varint(ctx)
-        #     pkd_node = pparse.Node(ctx.reader(), parser, default_value=[], parent=node, ctx_class=NodeContext)
-        #     pkd_node.ctx()._type_desc = ctx._field
-        #     # TODO: With the length, we could parse fields out breadth first.
-        #     pkd_node.ctx()._length = length
-        #     pkd_node.ctx()._next_state(ProtobufParsingSimplePacked)
-
-        #     if field.is_repeated():
-        #         breakpoint()
-
-        #     node._value[field.name] = pkd_node
-        #     node.ctx()._descendants.append(pkd_node)
-        #     return pparse.AGAIN
 
 
 class ProtobufParsingBytes(ProtobufParsingState):
@@ -131,9 +93,7 @@ class ProtobufParsingWireTypeI32(ProtobufParsingState):
 
     # TODO: Split based on wire_type
     def parse_data(self, node: pparse.Node) -> int:
-        # ctx = node.ctx()
-        # parser = ctx.parser()
-        breakpoint()
+        pparse.unexpected("protobuf I32 wire type in this position is not supported yet", node)
 
 
 class ProtobufParsingTag(ProtobufParsingState):
@@ -185,8 +145,7 @@ class ProtobufParsingTag(ProtobufParsingState):
                 return pparse.AGAIN
 
             # TODO: Add support for sint32/sint64 with zigzag here.
-            breakpoint()
-            return pparse.AGAIN
+            pparse.unexpected(f"protobuf varint field type {Field.types.get(field.type)} is not supported yet", node)
 
         if wire_type == Protobuf.LEN:
             length = parser.parse_varint(ctx)
@@ -198,9 +157,8 @@ class ProtobufParsingTag(ProtobufParsingState):
             ctx.skip(length)
 
             # ! UNLOADED_VALUEs in output may be coming from here.
-            len_node = pparse.Node(reader, parser, parent=node, ctx_class=NodeContext)
+            len_node = parser.new_node(node, reader=reader, _field=field)
             lctx = len_node.ctx()
-            lctx._field = field
 
             if field.type == Field.TYPE_STRING:
                 # Special case for strings
@@ -237,7 +195,7 @@ class ProtobufParsingTag(ProtobufParsingState):
 
             return pparse.AGAIN
 
-        breakpoint()
+        pparse.unexpected(f"unsupported protobuf wire type {wire_type}", node)
 
 
 # Example protobuf/onnx parse of GPT2.onnx

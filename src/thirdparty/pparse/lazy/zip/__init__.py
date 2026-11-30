@@ -86,24 +86,11 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
 
         def new_map_node(self, parent: pparse.Node) -> pparse.Node:
-            return pparse.Node(parent.ctx().reader(), self, default_value={}, parent=parent)
+            return self.new_node(parent, value={})
 
 
         def new_data_node(self, parent: pparse.Node) -> pparse.Node:
-            return pparse.Node(parent.ctx().reader(), self, parent=parent)
-
-
-        def _end_container_node(self, node: pparse.Node) -> None:
-            ctx = node.ctx()
-            parent = ctx.parent()
-            if parent:
-                log.debug(f"end_container (off:{ctx.tell()}): Backtracking to parent.")
-
-                # Set the end pointer to advance parent past field.
-                ctx.mark_end(node)
-
-                # Fast forward past the bit we just parsed.
-                parent.ctx().seek(ctx._end)
+            return self.new_node(parent)
 
     return Parser
 
