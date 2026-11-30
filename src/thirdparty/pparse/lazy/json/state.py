@@ -31,6 +31,7 @@ class JsonParsingComplete(JsonParsingState):
 
 
 class JsonParsingNumber(JsonParsingState):
+    XML_FIELDS = ("num_bytes",)
 
 
     def __init__(self) -> None:
@@ -73,6 +74,7 @@ class JsonParsingNumber(JsonParsingState):
 
 
 class JsonParsingString(JsonParsingState):
+    XML_FIELDS = ("str_bytes",)
 
 
     def __init__(self) -> None:

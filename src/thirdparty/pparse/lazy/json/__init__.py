@@ -83,6 +83,7 @@ from thirdparty.pparse.lazy.json.state import JsonParsingStart, JsonParsingState
 #     class Parser(pparse.Parser):
 #         ...
 #     return Parser
+@pparse.parser_factory("thirdparty.pparse.lazy.json")
 def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
     class Parser(pparse.Parser):
@@ -125,8 +126,9 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
 
         @staticmethod
-        def from_reader(reader: pparse.Reader) -> pparse.Parser:
-            extraction = pparse.BytesExtraction(name="data.json", reader=reader.dup())
+        def from_reader(reader: pparse.Reader, parent: Optional[Any] = None, name: str = "data.json") -> pparse.Parser:
+            """Create a parser over ``reader``; with ``parent`` the extraction is linked as a child."""
+            extraction = pparse.BytesExtraction.for_reader(name, reader, parent=parent)
             return Parser(extraction)
 
 
@@ -228,3 +230,12 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
         #     return self
 
     return Parser
+
+
+def register(registry: pparse.TypeRegistry) -> None:
+    """Register the JSON parser and its classes with ``registry``."""
+    from thirdparty.pparse.lazy.json.node import NodeContext
+
+    registry.register_parser("thirdparty.pparse.lazy.json", configure_pparser)
+    registry.register_type(NodeContext)
+    registry.register_type(JsonParsingState)

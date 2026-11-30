@@ -75,6 +75,13 @@ class ZipParsingDataDescFooter(ZipParsingState):
 
 
 class ZipParsingContinueDecompress(ZipParsingState):
+    # The live zlib decompressor cannot be serialized. When saved mid-way, this
+    # state restarts from the start of the entry's compressed data (the node's
+    # start offset) with the partially decompressed value discarded.
+    xml_resumable = False
+    xml_restart_state = "ZipParsingContinueDecompress"
+    XML_FIELDS = ("_has_desc",)
+    XML_TRANSIENT = ("decompressor",)
 
 
     def __init__(self) -> None:

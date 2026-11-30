@@ -97,7 +97,7 @@ class GgufParsingTensorNode(GgufParsingState):
 class GgufParsingTensorInfos(GgufParsingState):
 
     def parse_data(self, node: pparse.Node) -> int:
-        ctx = node.ctx90
+        ctx = node.ctx()
         parser = ctx.parser()
 
         # ! DevNote: LLM failed to see this header info should be a state

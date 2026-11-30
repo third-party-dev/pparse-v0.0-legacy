@@ -96,18 +96,16 @@ class TFLite:
         self, data_source: Any, fname: str = "unnamed.tflite", recursion: Optional[pparse.RecursionControl] = None
     ) -> TFLite:
 
-        import json
-        from importlib import resources
         from pathlib import Path
-
-        data_path = resources.files("thirdparty.pparse.data")
-        with open(data_path / "fbs" / "tflite" / "schema.json", "r") as fobj:
-            json_schema = json.loads(fobj.read())
 
         try:
             data_range = pparse.Range(data_source.open(), data_source.length)
             self._extraction = pparse.BytesExtraction(name=fname, reader=data_range)
-            parser_class = configure_pparser(ext_list=[Path(fname).suffix], json_schema=json_schema)
+            parser_class = configure_pparser(
+                ext_list=[Path(fname).suffix],
+                pkg_namespace="thirdparty.pparse.data",
+                relative_path="fbs/tflite/schema.json",
+            )
             parser = parser_class(self._extraction, 'flatbuffers')
 
             self._extraction.add_result('flatbuffers', parser.make_root_node())

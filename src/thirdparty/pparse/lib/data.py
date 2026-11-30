@@ -48,6 +48,98 @@ class Data:
         """
         return Cursor(self, offset)
 
+    DIGEST_ALGOS = ("sha256-sampled", "sha256")
+
+
+    @staticmethod
+    def sample_offsets(length: int, chunk: int = 1 << 20, samples: int = 16) -> list:
+        """Return the deterministic ``(offset, size)`` windows a sampled digest reads.
+
+        The windows are the first chunk, the last chunk and ``samples`` evenly
+        spaced chunks in between. They depend only on ``length``, ``chunk`` and
+        ``samples``, so an importer can reproduce them. When the windows would
+        cover (nearly) everything, a single window over the whole range is used.
+
+        Args:
+            length: Number of bytes covered by the digest.
+            chunk: Window size in bytes.
+            samples: Number of interior windows.
+
+        Returns:
+            A sorted list of ``(offset, size)`` tuples.
+        """
+        if length <= chunk * (samples + 2):
+            return [(0, length)]
+        span = length - chunk
+        offsets = {0, span}
+        for i in range(samples):
+            offsets.add(span * (i + 1) // (samples + 1))
+        return [(off, chunk) for off in sorted(offsets)]
+
+
+    def digest(
+        self, algo: str = "sha256-sampled", chunk: int = 1 << 20, samples: int = 16, length: Optional[int] = None
+    ) -> str:
+        """Return a hex digest binding an export to this data's bytes.
+
+        - ``"sha256-sampled"``: sha256 over the length plus the windows from
+          ``sample_offsets`` (about ``(samples + 2) * chunk`` bytes read
+          regardless of total size).
+        - ``"sha256"``: sha256 over every byte.
+
+        Reads go through ``peek`` so every backend (file, mmap, HTTP, buffer) works.
+        Results are cached on the instance per parameter set.
+
+        Args:
+            algo: One of ``DIGEST_ALGOS``.
+            chunk: Window/read size in bytes.
+            samples: Number of interior windows (sampled only).
+            length: Hash only the first ``length`` bytes (defaults to all data).
+                Used to verify a prefix of data that has grown since export.
+
+        Returns:
+            The digest as a lowercase hex string.
+
+        Raises:
+            ValueError: If ``algo`` is unknown, or the length is unknown or too large.
+        """
+        import hashlib
+
+        if algo not in self.DIGEST_ALGOS:
+            raise ValueError(f"unknown digest algo {algo!r}; expected one of {self.DIGEST_ALGOS}")
+        total = getattr(self, "length", None)
+        if length is None:
+            length = total
+        if length is None:
+            raise ValueError("cannot digest data of unknown length")
+        if total is not None and length > total:
+            raise ValueError(f"digest length {length} exceeds data length {total}")
+
+        cache = self.__dict__.setdefault("_digest_cache", {})
+        key = (algo, chunk, samples if algo == "sha256-sampled" else None, length)
+        if key in cache:
+            return cache[key]
+
+        h = hashlib.sha256()
+        if algo == "sha256-sampled":
+            h.update(f"pparse-sampled-v1:{length}:{chunk}:{samples}".encode("ascii"))
+            windows = self.sample_offsets(length, chunk, samples)
+        else:
+            windows = [(off, min(chunk, length - off)) for off in range(0, length, chunk)]
+
+        for offset, size in windows:
+            pos = offset
+            end = offset + size
+            while pos < end:
+                data = self.open(pos).peek(min(chunk, end - pos))
+                if not data:
+                    raise ValueError(f"data ended at {pos} while digesting {length} bytes")
+                h.update(data)
+                pos += len(data)
+
+        cache[key] = h.hexdigest()
+        return cache[key]
+
 
     def peek(self, cursor: Cursor, length: int) -> bytes:
         """Read ``length`` bytes at the cursor's position without advancing offset.
@@ -447,6 +539,11 @@ class FileData(Data):
             self.length = st.st_size
 
 
+    def path(self) -> str:
+        """Return the path this data was opened from."""
+        return self._path
+
+
     # Read data ahead without progressing cursor.
     def peek(self, cursor: Cursor, length: int) -> bytes:
         """Seek the file to the cursor's position and read ``length`` bytes.
@@ -579,6 +676,11 @@ class FileMmapData(Data):
         self._mem = memoryview(self._mmap)
 
 
+    def path(self) -> str:
+        """Return the path this data was opened from."""
+        return self._path
+
+
     def _load_length(self) -> None:
         """Populate ``self.length`` from the file's ``stat`` size.
 
@@ -665,6 +767,11 @@ class BytesIoData(Data):
 
         self._bytes_io = bytes_io
         self.length = len(self._bytes_io.getbuffer())
+
+
+    def buffer(self) -> io.BytesIO:
+        """Return the ``BytesIO`` buffer backing this data."""
+        return self._bytes_io
 
 
     def _load_length(self) -> None:

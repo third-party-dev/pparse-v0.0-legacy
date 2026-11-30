@@ -17,6 +17,16 @@ dependencies = [
 # Requires PEP 621 (setuptools>=61)
 dynamic = ["version"]
 
+[project.optional-dependencies]
+dev = [
+    "pytest",
+]
+
+[tool.pytest.ini_options]
+# Unit tests only; tests/labs holds exploratory scripts, not tests.
+testpaths = ["tests/unit"]
+pythonpath = ["src"]
+
 [tool.setuptools.dynamic]
 version = {file = "VERSION"}
 

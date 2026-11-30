@@ -92,9 +92,9 @@ class SafetensorsParsingHeaderSetup(SafetensorsParsingState):
         # breakpoint()
         from thirdparty.pparse.lazy.json import configure_pparser
 
-        json_parser = configure_pparser().from_reader(node.ctx().reader())
+        json_parser = configure_pparser().from_reader(node.ctx().reader(), parent=node, name="header.json")
 
-        node._value['header'] = json_parser.make_root_node(parent=node)
+        node._value['header'] = json_parser.new_result_root(parent=node)
         # Let Node.load() handle it.
         node.ctx()._descendants.append(node._value['header'])
 

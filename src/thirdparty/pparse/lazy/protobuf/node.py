@@ -13,6 +13,8 @@ from thirdparty.pparse.lib import NodeContext as BaseNodeContext
 
 
 class NodeContext(BaseNodeContext):
+    # _key / _type_desc / _field hold schema objects; they are stored as schema refs.
+    XML_FIELDS = ("_key", "_type_desc", "_field")
 
 
     def __init__(self, parent: Optional[pparse.Node], reader: pparse.Range, parser: pparse.Parser) -> None:
@@ -21,6 +23,19 @@ class NodeContext(BaseNodeContext):
         super().__init__(parent, reader, parser)
         self._key: Any = None
         self._type_desc: Any = None
+        self._field: Any = None
+
+
+    def _xml_encode_field(self, name: str, value: Any) -> Any:
+        if value is None:
+            return None
+        return self.parser().schema.ref(value)
+
+
+    def _xml_decode_field(self, name: str, value: Any) -> Any:
+        if value is None:
+            return None
+        return self.parser().schema.resolve(value)
 
 
     def type_desc(self) -> Any:

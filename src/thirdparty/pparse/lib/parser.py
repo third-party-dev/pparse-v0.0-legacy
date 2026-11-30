@@ -2,9 +2,50 @@
 
 from __future__ import annotations
 
-from typing import Any, Optional, Type, Union
+import functools
+from typing import Any, Callable, Dict, Optional, Type, TypeVar, Union
 
 from .extraction import Extraction
+from .plain import check_options
+
+F = TypeVar("F", bound=Callable[..., Any])
+
+
+def parser_factory(module_name: str) -> Callable[[F], F]:
+    """Decorate a parser package's ``configure_pparser`` so the result remembers its options.
+
+    The generated ``Parser`` class gets two class attributes:
+
+    - ``_pparse_module``: ``module_name`` (the registry key of the package).
+    - ``_pparse_options``: the keyword arguments ``configure_pparser`` was called with.
+
+    Options are validated as plain values (rule R1) so they can be serialized
+    and passed back to ``configure_pparser`` to rebuild an equivalent parser.
+
+    Args:
+        module_name: The parser package name, e.g. ``"thirdparty.pparse.lazy.zip"``.
+
+    Returns:
+        A decorator for ``configure_pparser``.
+    """
+
+
+    def deco(fn: F) -> F:
+
+
+        @functools.wraps(fn)
+        def wrapper(**kwargs: Any) -> Any:
+            check_options(kwargs)
+            cls = fn(**kwargs)
+            cls._pparse_module = module_name
+            cls._pparse_options = dict(kwargs)
+            return cls
+
+        wrapper._pparse_module = module_name  # type: ignore[attr-defined]
+        return wrapper  # type: ignore[return-value]
+
+    return deco
+
 
 """
     Parser Considerations:
@@ -115,6 +156,66 @@ class Parser:
             state_classes = all_subclasses(base_state_cls)
             for state in state_classes:
                 self._all_states[state.__name__] = state
+
+        # Make the parser reachable from its extraction.
+        source.add_parser(id, self)
+
+    # Set by @parser_factory on the generated class.
+    _pparse_module: Optional[str] = None
+    _pparse_options: Dict[str, Any] = {}
+
+
+    def id(self) -> str:
+        """Return this parser's identifier within its extraction."""
+        return self._id
+
+
+    def module(self) -> str:
+        """Return the registry name of this parser's package.
+
+        Returns:
+            The ``@parser_factory`` module name, falling back to the class's module.
+        """
+        return self._pparse_module or type(self).__module__
+
+
+    def options(self) -> Dict[str, Any]:
+        """Return the ``configure_pparser`` keyword arguments that built this parser's class.
+
+        ``registry.parser(p.module())(**p.options())`` rebuilds an equivalent class.
+
+        Returns:
+            A copy of the options mapping.
+        """
+        return dict(self._pparse_options)
+
+
+    def make_root_node(self, parent: Optional[Any] = None, **kwargs: Any) -> Any:
+        """Create the root ``Node`` of this parser's result tree.
+
+        Raises:
+            NotImplementedError: Must be implemented by each concrete parser.
+        """
+        raise NotImplementedError()
+
+
+    def new_result_root(self, parent: Optional[Any] = None, **kwargs: Any) -> Any:
+        """Create the root node and register it as this parser's result in its extraction.
+
+        Nested parsers should use this instead of ``make_root_node`` so the
+        root is reachable both from ``parent``'s value and from the child
+        extraction's results.
+
+        Args:
+            parent: The parent ``Node`` in the enclosing parser's tree, if any.
+            **kwargs: Forwarded to ``make_root_node``.
+
+        Returns:
+            The new root ``Node``.
+        """
+        root = self.make_root_node(parent=parent, **kwargs)
+        self._source.add_result(self._id, root)
+        return root
 
 
     def _init_state_as_cls(self, init_state: Union[str, Type[Any]]) -> Type[Any]:

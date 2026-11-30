@@ -10,7 +10,24 @@ import struct
 
 import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.lazy.pickle.meta import PklOp
-from thirdparty.pparse.lazy.pickle.node import NodeVmContext, Node
+from thirdparty.pparse.lazy.pickle.node import (
+    CallNode,
+    MarkNode,
+    NewNode,
+    Node,
+    NodeVmContext,
+    OpNode,
+    PersistentNode,
+    ReduceNode,
+)
+
+
+def _record(ctx: pparse.NodeContext, op: pparse.Node) -> None:
+    """Append ``op`` to the VM history unless the parser was configured with keep_history=False."""
+    if ctx.parser().keep_history:
+        ctx.history.append(op)
+
+
 # from thirdparty.pparse.lazy.pickle.node import NodePickle, NodePickleArray
 
 
@@ -136,11 +153,12 @@ class PickleInterpreter(PickleParsingState):
 
 
     def parse_data(self, node: pparse.Node) -> int:
-        from thirdparty.pparse.lazy.pickle.calls import ReduceCall, StackMark, PersistentCall, NewCall
-
         ctx = node.ctx()
         # parser = ctx.parser()
         op = ctx.current_op
+        # All parameters have been consumed: the opcode's byte range is now known.
+        if not op.has_length():
+            op.set_length(ctx.tell() - op.tell())
 
         # Setup for next opcode before we handle current op.
         ctx._next_state(PickleParsingOpCode)
@@ -149,69 +167,69 @@ class PickleInterpreter(PickleParsingState):
             if ctx.proto is not None:
                 raise pparse.UnsupportedFormatException("PROTO defined twice in single stream?!")
             ctx.proto = op.param
-            ctx.history.append(op)
+            _record(ctx, op)
             return pparse.AGAIN
 
         if op.opcode == PklOp.EMPTY_DICT:
             ctx.stack.append({})
-            ctx.history.append(op)
+            _record(ctx, op)
             return pparse.AGAIN
 
         if op.opcode == PklOp.EMPTY_LIST:
             ctx.stack.append([])
-            ctx.history.append(op)
+            _record(ctx, op)
             return pparse.AGAIN
 
         if op.opcode == PklOp.EMPTY_SET:
             ctx.stack.append(set())
-            ctx.history.append(op)
+            _record(ctx, op)
             return pparse.AGAIN
 
         if op.opcode == PklOp.EMPTY_TUPLE:
             ctx.stack.append(tuple())
-            ctx.history.append(op)
+            _record(ctx, op)
             return pparse.AGAIN
 
         if op.opcode in [PklOp.BINPUT, PklOp.LONG_BINPUT]:
             ctx.memo[op.param] = ctx.stack[-1]
-            ctx.history.append(op)
+            _record(ctx, op)
             return pparse.AGAIN
 
         if op.opcode == PklOp.MARK:
             # Note: Not sure if we need to be more explicit.
-            ctx.stack.append(StackMark(op))
-            ctx.history.append(op)
+            ctx.stack.append(MarkNode.derive(op, None))
+            _record(ctx, op)
             return pparse.AGAIN
 
         if op.opcode in PickleInterpreter.scalar_append_ops:
             ctx.stack.append(op.param)
-            ctx.history.append(op)
+            _record(ctx, op)
             return pparse.AGAIN
 
         if op.opcode == PklOp.GLOBAL:
             ctx.stack.append((op.param, op.param2))
-            ctx.history.append(op)
+            _record(ctx, op)
             return pparse.AGAIN
 
         if op.opcode == PklOp.TUPLE:
             # Build Tuple
             value = tuple()
             entry = ctx.stack.pop()
-            while not isinstance(entry, StackMark):
+            while not isinstance(entry, MarkNode):
                 value = (entry, *value)
                 entry = ctx.stack.pop()
 
-            # Remove StackMark and push tuple.
+            # Remove MarkNode and push tuple.
             ctx.stack.append(value)
-            ctx.history.append(op)
+            _record(ctx, op)
 
             # TODO: Record instructions that involve tuple.
             return pparse.AGAIN
 
         if op.opcode == PklOp.BINPERSID:
             arg = ctx.stack.pop()
-            ctx.stack.append(PersistentCall(op.param, arg, op))
-            ctx.history.append(op)
+            ctx.stack.append(PersistentNode.derive(op, {'id': op.param, 'arg': arg}))
+            _record(ctx, op)
             return pparse.AGAIN
 
         if op.opcode == PklOp.TUPLE3:
@@ -220,7 +238,7 @@ class PickleInterpreter(PickleParsingState):
                 raise Exception("Missing TUPLE3 arguments.")
             value = (ctx.stack.pop(), ctx.stack.pop(), ctx.stack.pop())
             ctx.stack.append(value)
-            ctx.history.append(op)
+            _record(ctx, op)
             return pparse.AGAIN
 
         if op.opcode == PklOp.TUPLE2:
@@ -228,7 +246,7 @@ class PickleInterpreter(PickleParsingState):
                 raise Exception("Missing TUPLE2 arguments.")
             value = (ctx.stack.pop(), ctx.stack.pop())
             ctx.stack.append(value)
-            ctx.history.append(op)
+            _record(ctx, op)
             return pparse.AGAIN
 
         if op.opcode == PklOp.TUPLE1:
@@ -236,35 +254,35 @@ class PickleInterpreter(PickleParsingState):
                 raise Exception("Missing TUPLE1 arguments.")
             value = tuple([ctx.stack.pop()])
             ctx.stack.append(value)
-            ctx.history.append(op)
+            _record(ctx, op)
             return pparse.AGAIN
 
         if op.opcode == PklOp.NEWFALSE:
             ctx.stack.append(False)
-            ctx.history.append(op)
+            _record(ctx, op)
             return pparse.AGAIN
 
         if op.opcode == PklOp.NEWTRUE:
             ctx.stack.append(True)
-            ctx.history.append(op)
+            _record(ctx, op)
             return pparse.AGAIN
 
         if op.opcode == PklOp.NONE:
             ctx.stack.append(None)
-            ctx.history.append(op)
+            _record(ctx, op)
             return pparse.AGAIN
 
         if op.opcode == PklOp.REDUCE:
             arg = ctx.stack.pop()
             module_call = ctx.stack.pop()
-            newop = ReduceCall(module_call, arg, op)
+            newop = ReduceNode.derive_call(op, module_call, arg)
             ctx.stack.append(newop)
-            ctx.history.append(newop)
+            _record(ctx, newop)
             return pparse.AGAIN
 
         if op.opcode in [PklOp.BINGET, PklOp.LONG_BINGET]:
             ctx.stack.append(ctx.memo[op.param])
-            ctx.history.append(op)
+            _record(ctx, op)
             return pparse.AGAIN
 
         if op.opcode == PklOp.SETITEM:
@@ -272,22 +290,22 @@ class PickleInterpreter(PickleParsingState):
             key = ctx.stack.pop()
             dict_obj = ctx.stack[-1]
             dict_obj[key] = value
-            ctx.history.append(op)
+            _record(ctx, op)
             return pparse.AGAIN
 
         if op.opcode == PklOp.APPEND:
             value = ctx.stack.pop()
             arr_obj = ctx.stack[-1]
             arr_obj.append(value)
-            ctx.history.append(op)
+            _record(ctx, op)
             return pparse.AGAIN
 
         if op.opcode == PklOp.NEWOBJ:
             class_args = ctx.stack.pop()
             class_name = ctx.stack.pop()
-            newop = NewCall(class_name, class_args, op)
+            newop = NewNode.derive_call(op, class_name, class_args)
             ctx.stack.append(newop)
-            ctx.history.append(newop)
+            _record(ctx, newop)
             return pparse.AGAIN
 
         if op.opcode == PklOp.BUILD:
@@ -304,8 +322,8 @@ class PickleInterpreter(PickleParsingState):
             state = ctx.stack.pop()
 
             # Note: Top of stack should be an object (or dict).
-            # Assuming always ReduceCall for now.
-            if not isinstance(ctx.stack[-1], ReduceCall) and not isinstance(ctx.stack[-1], NewCall):
+            # Assuming always ReduceNode/NewNode for now.
+            if not isinstance(ctx.stack[-1], CallNode):
                 print("Unexpected BUILD stack state. (e.g. [..., object, state])")
                 breakpoint()
 
@@ -313,14 +331,14 @@ class PickleInterpreter(PickleParsingState):
             obj = ctx.stack[-1]
             obj.state = state
 
-            ctx.history.append(op)
+            _record(ctx, op)
             return pparse.AGAIN
 
         if op.opcode == PklOp.SETITEMS:
             # Expect dict before mark.
             mark_index = None
             for i in range(len(ctx.stack) - 1, -1, -1):
-                if isinstance(ctx.stack[i], StackMark):
+                if isinstance(ctx.stack[i], MarkNode):
                     mark_index = i
                     break
             if mark_index is None:
@@ -335,7 +353,7 @@ class PickleInterpreter(PickleParsingState):
                 type REDUCE_CALL represents relative to the SET* subtype.
                 ... for now I'm only doing `dict`.
             """
-            if not isinstance(dict_obj, dict):
+            if not isinstance(dict_obj, (dict, CallNode)):
                 print("Likely a non-opaque and non-dict REDUCE_CALL being made.")
                 breakpoint()
 
@@ -345,13 +363,13 @@ class PickleInterpreter(PickleParsingState):
                 key = ctx.stack.pop()
                 dict_obj[key] = value
 
-            # if isinstance(dict_obj, ReduceCall):
+            # if isinstance(dict_obj, ReduceNode):
             #     breakpoint()
 
             # Consume the MARK
             ctx.stack.pop()
 
-            ctx.history.append(op)
+            _record(ctx, op)
 
             # TODO: Record instructions that involve tuple.
             return pparse.AGAIN
@@ -360,7 +378,7 @@ class PickleInterpreter(PickleParsingState):
             # Expect dict before mark.
             mark_index = None
             for i in range(len(ctx.stack) - 1, -1, -1):
-                if isinstance(ctx.stack[i], StackMark):
+                if isinstance(ctx.stack[i], MarkNode):
                     mark_index = i
                     break
             if mark_index is None:
@@ -385,20 +403,20 @@ class PickleInterpreter(PickleParsingState):
             # Truncate from MARK to end of stack inclusive
             ctx.stack = ctx.stack[:mark_index]
 
-            ctx.history.append(op)
+            _record(ctx, op)
 
             # TODO: Record instructions that involve tuple.
             return pparse.AGAIN
 
         if op.opcode == PklOp.SHORT_BINUNICODE:
             ctx.stack.append(op.param)
-            ctx.history.append(op)
+            _record(ctx, op)
             return pparse.AGAIN
 
         if op.opcode == PklOp.MEMOIZE:
             ctx.memo[ctx.next_memo] = ctx.stack[-1]
             ctx.next_memo += 1
-            ctx.history.append(op)
+            _record(ctx, op)
             return pparse.AGAIN
 
         if op.opcode == PklOp.STACK_GLOBAL:
@@ -406,12 +424,12 @@ class PickleInterpreter(PickleParsingState):
             name = ctx.stack.pop()
             # TODO: Track this import better?
             ctx.stack.append((mod, name))
-            ctx.history.append(op)
+            _record(ctx, op)
             return pparse.AGAIN
 
         if op.opcode == PklOp.FRAME:
             # Skipping Frame. Supposedly only a chunk wrapper.
-            ctx.history.append(op)
+            _record(ctx, op)
             return pparse.AGAIN
 
         log.debug(f"Unhandled Opcode: {op}")
@@ -430,7 +448,7 @@ class PickleParsingOpCode(PickleParsingState):
             breakpoint()
             raise pparse.EndOfDataException("Not enough data to parse pickle opcode")
 
-        op = PklOp(data[0], byte_offset=(ctx.tell() - 1))
+        op = OpNode.create(ctx, data[0], ctx.tell() - 1)
         # if ctx.tell() > 16674:
         #    breakpoint()
         ctx.current_op = op
@@ -438,10 +456,11 @@ class PickleParsingOpCode(PickleParsingState):
         # Get the next opcode.
         if PklOp.no_params(data[0]):
             if op.opcode == PklOp.STOP:
+                op.set_length(1)
                 # End of the Pickle stream, pop it.
                 node._value = ctx.stack
                 parser._end_container_node(node)
-                ctx.history.append(op)
+                _record(ctx, op)
                 return pparse.ASCEND
 
             # Do interpreter with new code.

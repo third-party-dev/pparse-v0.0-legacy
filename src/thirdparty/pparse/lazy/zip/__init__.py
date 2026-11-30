@@ -12,6 +12,7 @@ from thirdparty.pparse.lazy.zip.state import ZipParsingMagic
 from thirdparty.pparse.lazy.zip.state import ZipParsingState
 
 
+@pparse.parser_factory("thirdparty.pparse.lazy.zip")
 def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
     class Parser(pparse.Parser):
@@ -50,9 +51,38 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
 
         @staticmethod
-        def from_reader(reader: pparse.Reader) -> pparse.Parser:
-            extraction = pparse.BytesExtraction(name="data.zip", reader=reader.dup())
+        def from_reader(reader: pparse.Reader, parent: Optional[Any] = None, name: str = "data.zip") -> pparse.Parser:
+            """Create a parser over ``reader``; with ``parent`` the extraction is linked as a child."""
+            extraction = pparse.BytesExtraction.for_reader(name, reader, parent=parent)
             return Parser(extraction)
+
+
+        def entry_provenance(self, entry_node: pparse.Node) -> pparse.Derived:
+            """Return ``Derived`` provenance describing how to rebuild an entry's decompressed bytes.
+
+            Args:
+                entry_node: A zip entry node (a map with ``compression``, ``crc32`` and
+                    a ``decomp_data`` node covering the entry's compressed bytes).
+
+            Returns:
+                ``Derived`` provenance relative to this parser's extraction.
+
+            Raises:
+                pparse.UnsupportedFormatException: If the entry's compression has no recipe.
+            """
+            meta = entry_node._value
+            decomp = meta['decomp_data']
+            if meta['compression'] == 8:
+                recipe = pparse.provenance.RECIPE_ZIP_INFLATE
+            elif meta['compression'] == 0:
+                recipe = pparse.provenance.RECIPE_ZIP_STORED
+            else:
+                raise pparse.UnsupportedFormatException(f"No recipe for zip compression {meta['compression']}")
+
+            # With a data descriptor the local header crc32 can be 0; prefer the descriptor.
+            crc32 = meta.get('crc32') or (meta.get('zip_desc') or {}).get('crc32') or None
+            length = decomp.length() if decomp.has_length() else meta.get('comp_size')
+            return pparse.Derived(self._source, recipe, decomp.tell(), length, crc32)
 
 
         def new_map_node(self, parent: pparse.Node) -> pparse.Node:
@@ -75,19 +105,10 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
                 # Fast forward past the bit we just parsed.
                 parent.ctx().seek(ctx._end)
 
-
-        # extraction = Extraction.from_xml("<job />")
-        @classmethod
-        def from_xml(cls, source: Any) -> None:
-            from thirdparty.pparse._xml import XmlNode
-
-            xml = XmlNode.as_node(source)
-
-            # Do we have the correct node?
-            # ** Assuming parser has type attribute.
-            if xml.get_el().tag != "parser":
-                raise Exception(f"Expected parser node. Got: {xml.get_el().tag}")
-            if xml['type'] != "zip":
-                raise Exception(f"Expected type zip parser. Got: {xml['type']}")
-
     return Parser
+
+
+def register(registry: pparse.TypeRegistry) -> None:
+    """Register the zip parser and its classes with ``registry``."""
+    registry.register_parser("thirdparty.pparse.lazy.zip", configure_pparser)
+    registry.register_type(ZipParsingState)

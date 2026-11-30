@@ -191,6 +191,41 @@ class Node:
         self._value = default_value
 
 
+    @classmethod
+    def synthetic(
+        cls,
+        reader: Reader,
+        value: Any,
+        length: Optional[int] = None,
+    ) -> Node:
+        """Create a complete node that has no ``NodeContext`` and cannot be re-parsed on its own.
+
+        Synthetic nodes model objects a parser *derives* while parsing an
+        ancestor (e.g. a pickle ``REDUCE`` call built by the pickle VM). Their
+        value is set at creation and their reader covers the bytes that
+        produced them, so ``tell()`` points at the source bytes.
+
+        Args:
+            reader: A reader positioned at the start of the producing bytes.
+            value: The node's (already final) value.
+            length: Number of producing bytes, if known (can be set later
+                with ``set_length``).
+
+        Returns:
+            The new node (an instance of ``cls``).
+        """
+        node = cls.__new__(cls)
+        node._reader = reader.dup() if length is None else Range(reader.dup(), length)
+        node._ctx = None
+        node._value = value
+        return node
+
+
+    def is_synthetic(self) -> bool:
+        """Return whether this node has no context (synthetic or context cleared)."""
+        return self._ctx is None
+
+
     @property
     def value(self) -> Any:
         """Return the parsed value, triggering ``load()`` if not yet parsed.
@@ -198,7 +233,7 @@ class Node:
         Returns:
             The node's parsed value (dict, list, scalar, or nested ``Node``).
         """
-        if self._value == UNLOADED_VALUE:
+        if self._value is UNLOADED_VALUE:
             # breakpoint()
             self.load()
         return self._value
@@ -250,13 +285,20 @@ class Node:
         return self
 
 
-    def length(self) -> int:
+    def has_length(self) -> bool:
+        """Return whether this node's length is known (its reader is a ``Range``)."""
+        return isinstance(self._reader, Range)
+
+
+    def length(self) -> Optional[int]:
         """Return the byte length of this node's data region.
 
         Returns:
-            The number of bytes in the node's ``Range``.
+            The number of bytes in the node's ``Range``, or ``None`` when the
+            length is not yet known (the node's reader is a plain ``Cursor``).
         """
-        # TODO: Check for range?
+        if not self.has_length():
+            return None
         return self._reader.length()
 
 
@@ -302,6 +344,15 @@ class Node:
             UnsupportedFormatException: If the data does not match the expected
                 format.
         """
+
+        # Rule R2: A node without context is complete (synthetic, or its context was cleared).
+        if self._ctx is None:
+            if self._value is not UNLOADED_VALUE:
+                return self
+            raise NotImplementedError(
+                f"Node at offset {self.tell()} has no context and no value; re-parsing from the "
+                "nearest ancestor with a context is not implemented yet."
+            )
 
         # Increment the depth on entrance to load().
         # NOTE: Checking for recursion here because we don't want to mess with reentrant
@@ -358,10 +409,9 @@ class Node:
 
 
     def unload(self) -> None:
-        global UNLOADED_VALUE
         """Reset this node's value to ``UNLOADED_VALUE`` so it can be re-parsed when needed."""
         # TODO: Do we have context?
-        self.value = UNLOADED_VALUE
+        self._value = UNLOADED_VALUE
 
 
     def dump(self, depth: int = 0, step: int = 2, dumper: Any = None) -> None:
@@ -381,177 +431,104 @@ class Node:
 
 
     @classmethod
-    def from_xml(cls, src_xml: Any, ctx_ref: Any) -> Optional[Node]:
+    def from_xml(cls, src_xml: Any, ctx_ref: Any, registry: Any = None) -> Node:
         """Reconstruct a ``Node`` from a ``<node />`` XML element.
 
         Reads parser, context, and value information from the XML, resolves
-        the appropriate parser via a built-in registry, and recursively
+        the parser through the ``TypeRegistry`` allow-list, and recursively
         deserializes any nested ``<node />`` values.
 
         Args:
             src_xml: A ``<node />`` XML element or string.
             ctx_ref: A ``ContextRef`` carrying the parent result reference,
                 optional context XML, and resolved parser.
+            registry: The ``TypeRegistry`` used to resolve names. Defaults to
+                ``default_registry()``.
 
         Returns:
-            The reconstructed ``Node``, or ``None`` if the node has no
-            ``<value />`` element (i.e. is left in the unloaded state).
+            The reconstructed ``Node``. Its value is ``UNLOADED_VALUE`` when the
+            element has no ``<value />``.
 
         Raises:
             Exception: If the element is not a ``<node />`` or required
                 attributes are missing.
+            RegistryError: If a parser or node type is not registered.
         """
         from thirdparty.pparse._xml import XmlNode, XmlEntry
+        from thirdparty.pparse.lib.pparsexml import ContextRef
+        from thirdparty.pparse.lib.registry import default_registry
+
+        if registry is None:
+            registry = default_registry()
 
         node_xml = XmlNode.as_node(src_xml)
 
         if not node_xml.has_tag('node'):
             raise Exception(f"Expected <node />, got: {node_xml}")
 
-        # reader = ctx_ref.result_ref.extraction._reader.dup()
-
-        # offset = None
-        # length = None
-        # # TODO: Get reference to extraction datasource.
-        # if xml.has_attr("offset") and xml.has_attr("length"):
-        #     # use range
-        #     offset = int(xml['offset'])
-        #     length = int(xml['length'])
-
-        #     cursor = Cursor(data, offset)
-        #     reader = Range(cursor, length)
-        # elif xml.has_attr("offset"):
-        #     # use cursor
-        #     offset = int(xml['offset'])
-        #     reader = Cursor(data, offset)
-        # else:
-        #     raise Exception("Expected offset in <node />")
-
-        # Get context data here because we init context with Node constructor.
-        # ctx_class = NodeContext
-        # ctx_args = {}
-        # parser_name = None
-        # state_name = None
-
-        # ! -----------------------------------------------------------------------------------------------------------
-        # ! Ok for development, but this needs to be done at runtime with a user provided allow list.
-        from thirdparty.pparse.lazy.flatbuffers import configure_pparser as configure_flatbuffers_pparser
-        from thirdparty.pparse.lazy.json import configure_pparser as configure_json_pparser
-        from thirdparty.pparse.lazy.om import configure_pparser as configure_om_pparser
-
-        # from thirdparty.pparse.lazy.onnx import configure_pparser as configure_onnx_pparser
-        from thirdparty.pparse.lazy.pickle import configure_pparser as configure_pickle_pparser
-        from thirdparty.pparse.lazy.protobuf import configure_pparser as configure_protobuf_pparser
-        from thirdparty.pparse.lazy.pytorch import configure_pparser as configure_pytorch_pparser
-        from thirdparty.pparse.lazy.safetensors import configure_pparser as configure_safetensors_pparser
-        from thirdparty.pparse.lazy.safetensors.index import configure_pparser as configure_safetensors_index_pparser
-        from thirdparty.pparse.lazy.zip import configure_pparser as configure_zip_pparser
-
-        parser_registry = {
-            'thirdparty.pparse.lazy.flatbuffers': configure_flatbuffers_pparser,
-            'thirdparty.pparse.lazy.json': configure_json_pparser,
-            'thirdparty.pparse.lazy.om': configure_om_pparser,
-            #'thirdparty.pparse.lazy.onnx': configure_onnx_pparser,
-            'thirdparty.pparse.lazy.pickle': configure_pickle_pparser,
-            'thirdparty.pparse.lazy.protobuf': configure_protobuf_pparser,
-            'thirdparty.pparse.lazy.pytorch': configure_pytorch_pparser,
-            'thirdparty.pparse.lazy.safetensors': configure_safetensors_pparser,
-            'thirdparty.pparse.lazy.safetensors.index': configure_safetensors_index_pparser,
-            'thirdparty.pparse.lazy.zip': configure_zip_pparser,
-        }
-        # ! -----------------------------------------------------------------------------------------------------------
-
         # If we were provided a parser reference, use it.
         parser_ref = ctx_ref.parser
-        # context_state = None
 
         context_xml = node_xml.get("context")
         if context_xml is not None:
             if context_xml.has_attr('type'):
                 raise Exception("custom context types not implemented for import yet")
-                # TODO: Get the actual cls? throw if not in scope?
-                # ctx_class = context_xml['type']
-
-            if context_xml.get("extra"):
-                # extra_xml = context_xml.extra
-                # ctx_args = XmlEntry.as_map(extra_xml)
-                pass
 
             parser_xml = context_xml.get('parser')
             # If we were given a parser descriptor in XML, use it instead.
             if parser_xml is not None:
                 if not parser_xml.has_attr('type'):
                     raise Exception(f"<parser /> must have a type: {parser_xml}")
-                if parser_xml['type'] not in parser_registry:
-                    raise Exception(f"<parser /> type not in parser registry: {parser_xml}")
-
                 if not parser_xml.has_attr('name'):
                     raise Exception(f"<parser /> must have a name: {parser_xml}")
 
-                parser_args = {}
-                if len(parser_xml) >= 1:
-                    parser_args = XmlEntry.as_map(parser_xml)
+                parser_factory = registry.parser(parser_xml['type'])
+                parser_args = XmlEntry.as_map(parser_xml) if len(parser_xml) >= 1 else {}
 
-                # Create a new parser.
-                parser_factory = parser_registry[parser_xml['type']]
-                parser_cls = parser_factory(**parser_args)
-                parser_ref = parser_cls(ctx_ref.result_ref.extraction, parser_xml['name'])
+                extraction = ctx_ref.result_ref.extraction
+                parser_ref = extraction.parsers().get(parser_xml['name'])
+                if parser_ref is None:
+                    parser_ref = parser_factory(**parser_args)(extraction, parser_xml['name'])
 
-            if context_xml.has_attr('state'):
-                # TODO: Validate state against parser (which would should now have.)
-                # context_state = context_xml['state']
-                pass
+        if parser_ref is None:
+            raise Exception(f"No parser for <node />: {node_xml}")
 
         # Using make_root_node() to create the node, ignorant of parent, state, or context type.
         # TODO: Ensure all parsers support ctx_class and ctx_args if we want to create node with them.
         node = parser_ref.make_root_node()
         node_xml.set_obj_inst(node)
 
-        # TODO: At this point we can opt to change the node's context state or other options.
-
-        # Update context offsets based on Node offset.
+        # Offsets in XML are absolute within the extraction's data.
         if node_xml.has_attr('offset'):
-            node.ctx().skip(int(node_xml['offset']))
-        # TODO: Consider changing reader from cursor to range?
-
-        # Create a new ContextRef to push forward.
-        # Update ctx_ref for value processing.
-        # TODO: Consider performing this after parser_ref update (might save memory?)
-        from thirdparty.pparse.lib.pparsexml import ContextRef
+            offset = int(node_xml['offset'])
+            node._reader.seek(offset)
+            node.ctx().seek(offset)
+            node.ctx()._start = offset
+        if node_xml.has_attr('length'):
+            node.set_length(int(node_xml['length']))
 
         ctx_ref = ContextRef(ctx_ref.result_ref, ctx_ref.context_xml, parser_ref)
 
-        # TODO: Process the node's value from XML here. (Recursive.)
         value_xml = node_xml.get("value")
-        if not value_xml:
+        if value_xml is None:
             node._value = UNLOADED_VALUE
-            return
+            return node
 
 
         # Note: We pass a node_cb so that _xml.py doesn't get caught up in import races.
-        def process_node_entry(ctx):
+        def node_cb(entry: Any) -> Node:
+            child_xml = entry.get("node")
+            if len(entry) != 1 or child_xml is None:
+                raise Exception('Expecting only <node /> in <entry type="node" />.')
+            node_cls = Node
+            if child_xml.has_attr("type"):
+                node_cls = registry.type(child_xml['type'], base=Node)
+            return node_cls.from_xml(child_xml, ctx_ref, registry)
 
-
-            def _process_node_entry(entry):
-                if len(entry) != 1 or not entry.get("node"):
-                    raise Exception("Expecting only <node /> in <entry type=\"node\" />.")
-
-                node_xml = entry.node
-
-                # TODO: Do better.
-                node_cls = Node
-                if node_xml.has_attr("type"):
-                    node_cls = globals()[node_xml['type']]
-
-                return node_cls.from_xml(node_xml, ctx)
-
-            return _process_node_entry
-
-        node_cb = process_node_entry(ctx_ref)
-        # breakpoint()
         node._value = XmlEntry.using(value_xml, node_cb)
 
         return node
+        # Example document:
         '''
         <node offset="0" length="164892">
             <!-- (optional) for context parse replay (i.e. context initialization) -->

@@ -33,7 +33,7 @@ class ProtobufParsingState(object):
         raise NotImplementedError()
 
 
-class ProtobufParsingComplete(object):
+class ProtobufParsingComplete(ProtobufParsingState):
 
 
     def parse_data(self, node: pparse.Node) -> int:

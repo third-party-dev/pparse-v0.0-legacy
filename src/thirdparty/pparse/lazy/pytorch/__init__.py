@@ -12,20 +12,20 @@ from thirdparty.pparse.lazy.pytorch.meta import PT
 
 def iter_new_calls(value: Any) -> Iterator[Any]:
     """Recursively yield every NewCall in the pickle value tree."""
-    from thirdparty.pparse.lazy.pickle.calls import NewCall, ReduceCall, PersistentCall
+    from thirdparty.pparse.lazy.pickle.node import NewNode, ReduceNode, PersistentNode
 
-    if isinstance(value, NewCall):
+    if isinstance(value, NewNode):
         yield value
         yield from iter_new_calls(value.arg)
         if value.state is not None:
             yield from iter_new_calls(value.state)
-        yield from iter_new_calls(dict(value))
-    elif isinstance(value, ReduceCall):
+        yield from iter_new_calls(dict(value.entries))
+    elif isinstance(value, ReduceNode):
         yield from iter_new_calls(value.arg)
         if value.state is not None:
             yield from iter_new_calls(value.state)
-        yield from iter_new_calls(dict(value))
-    elif isinstance(value, PersistentCall):
+        yield from iter_new_calls(dict(value.entries))
+    elif isinstance(value, PersistentNode):
         yield from iter_new_calls(value.arg)
     elif isinstance(value, dict):
         for v in value.values():
@@ -35,6 +35,7 @@ def iter_new_calls(value: Any) -> Iterator[Any]:
             yield from iter_new_calls(item)
 
 
+@pparse.parser_factory("thirdparty.pparse.lazy.pytorch")
 def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
     class Parser(pparse.Parser):
@@ -75,7 +76,9 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
         def _traverse_pt(
             self, node: pparse.Node, state: Any, path_arr: list[str] = [], metrics: dict[str, int] = {'param_cnt': 0}
         ) -> None:
-            if not isinstance(state, dict) or not ('_modules' in state or '_parameters' in state):
+            from thirdparty.pparse.lazy.pickle.node import CallNode
+
+            if not isinstance(state, (dict, CallNode)) or not ('_modules' in state or '_parameters' in state):
                 # print(f"  - Dead end.")
                 return
 
@@ -170,3 +173,9 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
             # #tensor['data'].ctx()._next_state(PyTorchParsingTensorNode)
 
     return Parser
+
+
+def register(registry: pparse.TypeRegistry) -> None:
+    """Register the PyTorch parser and its classes with ``registry``."""
+    registry.register_parser("thirdparty.pparse.lazy.pytorch", configure_pparser)
+    registry.register_type(PyTorchParsingState)

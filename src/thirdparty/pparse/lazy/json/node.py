@@ -11,6 +11,7 @@ import thirdparty.pparse.lib as pparse
 
 
 class NodeContext(pparse.NodeContext):
+    XML_FIELDS = ("_key_reg", "json_top")
 
 
     def __init__(self, node: Optional[pparse.Node], parent: pparse.Reader, reader: pparse.Parser) -> None:

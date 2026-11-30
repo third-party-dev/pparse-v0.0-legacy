@@ -8,6 +8,7 @@ from thirdparty.pparse.lib import BytesExtraction
 
 if TYPE_CHECKING:
     from thirdparty.pparse.lib.parser import Parser
+    from thirdparty.pparse.lib.registry import TypeRegistry
 
 
 # Job's only purpose is to facilitate kick off of XML import.
@@ -71,16 +72,19 @@ class PparseXml:
     # is the root of the xml we're working with. Instead, we assume its the top of the
     # scope pparse is able to process and reason about.
     @classmethod
-    def from_xml(cls, xml_src: Any) -> PparseXml:
+    def from_xml(cls, xml_src: Any, registry: Optional[TypeRegistry] = None) -> PparseXml:
         """Load and resume from a ``<pparse />`` XML document into a live object graph.
 
         Recursively imports the root extraction, all result references, and
         all ``<node />`` elements, restoring the parser and context state for
-        each node.
+        each node. Every type name in the document is resolved through
+        ``registry`` (an allow-list); nothing is imported by name.
 
         Args:
             xml_src: A string, file path, or XmlNode representing the
                 ``<pparse />`` document root.
+            registry: The ``TypeRegistry`` to resolve names with. Defaults to
+                ``default_registry()``.
 
         Returns:
             A fully populated ``PparseXml`` instance with all extraction and
@@ -88,34 +92,38 @@ class PparseXml:
 
         Raises:
             ValueError: If the root element is not ``<pparse />``.
+            RegistryError: If a type or parser name is not registered.
             Exception: If required attributes or elements are missing.
         """
 
         # TODO: Consider xmlnode.py, xmlentry.py, and shoving this class in _xml.py.
         from thirdparty.pparse._xml import XmlNode
+        from thirdparty.pparse.lib import Extraction, Node
+        from thirdparty.pparse.lib.registry import default_registry
+
+        if registry is None:
+            registry = default_registry()
 
         # Ensure our parameters is an XmlNode
         xml = XmlNode.as_node(xml_src)
 
-        # Store an instance of this class with our XmlNode.
-        pparse_xml = xml.set_obj_inst(PparseXml(xml))
-
         if not xml.has_tag('pparse'):
             raise ValueError("root node is not <pparse /> in PparseXml class.")
 
+        # Store an instance of this class with our XmlNode.
+        pparse_xml = xml.set_obj_inst(PparseXml(xml))
+
         # TODO: Verify with schema.
-        # TODO: Verify parsers.
 
         # Kick off parsing by instantiating the root extraction.
-        if not xml.extraction.has_attr('type'):
+        extraction_xml = xml.get('extraction')
+        if extraction_xml is None or not extraction_xml.has_attr('type'):
             raise Exception("Extraction must have a type.")
-        if xml.extraction['type'] not in globals():
-            raise Exception(f"Extraction type {xml.extraction['type']} not in scope.")
-        extraction_cls = globals()[xml.extraction['type']]
-        xml.extraction.set_obj_inst(extraction_cls.from_xml(xml.extraction, pparse_xml))
+        extraction_cls = registry.type(extraction_xml['type'], base=Extraction)
+        extraction_xml.set_obj_inst(extraction_cls.from_xml(extraction_xml, pparse_xml, registry=registry))
 
-        # Parse the results
-        for result_xml in xml.results:
+        # Parse the results: <results><result id="N"><node /></result></results>
+        for result_xml in (r for container in xml.get_all('results') for r in container.get_all('result')):
             # <result> should only ever have a single <node>
             # Note: <result> exists as a generic referable container for extractions.
             if len(result_xml) <= 0:
@@ -132,18 +140,12 @@ class PparseXml:
             if node_xml is None:
                 raise Exception(f"Non <node /> found in <result />: {result_xml}")
 
-            from thirdparty.pparse.lib import Node
-
             # node type defaults to (pparse) Node
-            node_type = node_xml['type'] if node_xml.has_attr('type') else Node
-            if node_type not in locals():
-                raise Exception(f"<node />s type is not in scope: {node_xml}")
+            node_cls = Node
+            if node_xml.has_attr('type'):
+                node_cls = registry.type(node_xml['type'], base=Node)
 
-            node_cls = locals()[node_type]
-
-            # TODO: Something doesn't feel correct here.
-            # TODO: Determine if node does set_obj_inst or does the caller do it?!
-            node = node_cls.from_xml(node_xml, ContextRef(result_ref))
+            node = node_cls.from_xml(node_xml, ContextRef(result_ref), registry)
             node_xml.set_obj_inst(node)
 
         # ** Note: If a user wants to explore what we've done, they can iterate

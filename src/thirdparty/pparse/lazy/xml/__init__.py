@@ -3,12 +3,14 @@ import logging
 log = logging.getLogger(__name__)
 
 import thirdparty.pparse.lib as pparse
+from thirdparty.pparse.lazy.xml.node import NodeContext
 from thirdparty.pparse.lazy.xml.state import (
     XmlParsingBom,
     XmlParsingState,
 )
 
 
+@pparse.parser_factory("thirdparty.pparse.lazy.xml")
 def configure_pparser(**kwargs):
 
     class Parser(pparse.Parser):
@@ -34,12 +36,12 @@ def configure_pparser(**kwargs):
 
             init_state = self._init_state_as_cls(init_state)
 
-            root = pparse.Node(self._source.open(), self, default_value={}, parent=parent)
+            root = pparse.Node(self._source.open(), self, default_value={}, parent=parent, ctx_class=NodeContext)
             root.ctx()._init_state(init_state)
             return root
 
 
-        def __init__(self, source: pparse.Extraction, id: str = "zip"):
+        def __init__(self, source: pparse.Extraction, id: str = "xml"):
             super().__init__(source, id, XmlParsingState)
 
             self.encoding = "utf-8"
@@ -55,8 +57,9 @@ def configure_pparser(**kwargs):
 
 
         @staticmethod
-        def from_reader(reader: pparse.Reader):
-            extraction = pparse.BytesExtraction(name="data.xml", reader=reader.dup())
+        def from_reader(reader: pparse.Reader, parent=None, name: str = "data.xml"):
+            """Create a parser over ``reader``; with ``parent`` the extraction is linked as a child."""
+            extraction = pparse.BytesExtraction.for_reader(name, reader, parent=parent)
             return Parser(extraction)
 
 
@@ -70,15 +73,15 @@ def configure_pparser(**kwargs):
 
 
         def new_list_node(self, parent):
-            return pparse.Node(parent.ctx().reader(), self, default_value=[], parent=parent)
+            return pparse.Node(parent.ctx().reader(), self, default_value=[], parent=parent, ctx_class=NodeContext)
 
 
         def new_map_node(self, parent):
-            return pparse.Node(parent.ctx().reader(), self, default_value={}, parent=parent)
+            return pparse.Node(parent.ctx().reader(), self, default_value={}, parent=parent, ctx_class=NodeContext)
 
 
         def new_data_node(self, parent):
-            return pparse.Node(parent.ctx().reader(), self, parent=parent)
+            return pparse.Node(parent.ctx().reader(), self, parent=parent, ctx_class=NodeContext)
 
 
         def _end_container_node(self, node: pparse.Node):
@@ -93,19 +96,11 @@ def configure_pparser(**kwargs):
                 # Fast forward past the bit we just parsed.
                 parent.ctx().seek(ctx._end)
 
-
-        # extraction = Extraction.from_xml("<job />")
-        @classmethod
-        def from_xml(cls, source):
-            from thirdparty.pparse._xml import XmlNode
-
-            xml = XmlNode.as_node(source)
-
-            # Do we have the correct node?
-            # ** Assuming parser has type attribute.
-            if xml.get_el().tag != "parser":
-                raise Exception(f"Expected parser node. Got: {xml.get_el().tag}")
-            if xml['type'] != "zip":
-                raise Exception(f"Expected type zip parser. Got: {xml['type']}")
-
     return Parser
+
+
+def register(registry: pparse.TypeRegistry) -> None:
+    """Register the XML (file format) parser and its classes with ``registry``."""
+    registry.register_parser("thirdparty.pparse.lazy.xml", configure_pparser)
+    registry.register_type(NodeContext)
+    registry.register_type(XmlParsingState)

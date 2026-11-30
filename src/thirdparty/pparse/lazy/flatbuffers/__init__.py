@@ -21,15 +21,31 @@ from thirdparty.pparse.lazy.flatbuffers.node import NodeContext
 
 
 # proto = OnnxPb()
+@pparse.parser_factory("thirdparty.pparse.lazy.flatbuffers")
 def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
     ext_list = ['.unknown']
     if 'ext_list' in kwargs:
         ext_list = kwargs['ext_list']
 
+    # Schema (flatc --json reflection output), from one of:
+    # - json_schema: the schema itself (a dict)
+    # - pkg_namespace + relative_path: a package resource
+    # - json_schema_path: a file system path
     json_schema = {}
     if 'json_schema' in kwargs:
         json_schema = kwargs['json_schema']
+    elif 'pkg_namespace' in kwargs and 'relative_path' in kwargs:
+        import json
+        from importlib import resources
+
+        with (resources.files(kwargs['pkg_namespace']) / kwargs['relative_path']).open("r") as fobj:
+            json_schema = json.load(fobj)
+    elif 'json_schema_path' in kwargs:
+        import json
+
+        with open(kwargs['json_schema_path'], "r") as fobj:
+            json_schema = json.load(fobj)
 
     class Parser(pparse.Parser):
 
@@ -206,3 +222,10 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
             return self._parse_varint(ctx, True)
 
     return Parser
+
+
+def register(registry: pparse.TypeRegistry) -> None:
+    """Register the flatbuffers parser and its classes with ``registry``."""
+    registry.register_parser("thirdparty.pparse.lazy.flatbuffers", configure_pparser)
+    registry.register_type(NodeContext)
+    registry.register_type(FlatbuffersParsingState)

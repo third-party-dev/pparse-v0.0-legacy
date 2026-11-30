@@ -23,6 +23,15 @@ class Reader:
         raise NotImplementedError()
 
 
+    def data(self) -> Any:
+        """Return the ``Data`` backend this reader reads from.
+
+        Returns:
+            The ``Data`` instance shared by this reader and its duplicates.
+        """
+        raise NotImplementedError()
+
+
     def tell(self) -> int:
         """Return the current absolute byte offset within the data source.
 
@@ -116,6 +125,15 @@ class Cursor(Reader):
             A new ``Cursor`` positioned at the current offset.
         """
         return self._data.open(self._offset)
+
+
+    def data(self) -> Any:
+        """Return the ``Data`` backend this cursor reads from.
+
+        Returns:
+            The backing ``Data`` instance.
+        """
+        return self._data
 
 
     # Where in the Data are we
@@ -292,6 +310,24 @@ class Range(Reader):
             The range length in bytes.
         """
         return self._length
+
+
+    def start(self) -> int:
+        """Return the absolute byte offset at which this range begins.
+
+        Returns:
+            The range start offset within the ``Data`` source.
+        """
+        return self._start
+
+
+    def data(self) -> Any:
+        """Return the ``Data`` backend this range reads from.
+
+        Returns:
+            The backing ``Data`` instance.
+        """
+        return self._start_cursor.data()
 
 
     def left(self) -> int:

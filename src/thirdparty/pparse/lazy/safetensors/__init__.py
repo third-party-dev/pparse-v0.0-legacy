@@ -13,6 +13,7 @@ from thirdparty.pparse.lazy.safetensors.state import (
 )
 
 
+@pparse.parser_factory("thirdparty.pparse.lazy.safetensors")
 def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
     class Parser(pparse.Parser):
@@ -52,10 +53,22 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
 
         @staticmethod
-        def from_fpath(fpath: str) -> pparse.Parser:
+        def from_fpath(fpath: str, parent: Optional[Any] = None) -> pparse.Parser:
+            """Create a parser over the file at ``fpath``.
+
+            Args:
+                fpath: Path of the safetensors file.
+                parent: Optional parent ``Node``/``Extraction`` that discovered the
+                    file (e.g. a safetensors index); links the extraction as a child
+                    with ``File`` provenance.
+            """
             data_source = pparse.FileData(path=fpath)
             data_range = pparse.Range(data_source.open(), data_source.length)
-            extraction = pparse.BytesExtraction(name=fpath, reader=data_range)
+            provenance = None
+            if parent is not None:
+                parent_extraction = parent if isinstance(parent, pparse.Extraction) else parent.ctx().parser().source()
+                provenance = pparse.File(fpath, relative_to=parent_extraction)
+            extraction = pparse.BytesExtraction.for_reader(fpath, data_range, parent=parent, provenance=provenance)
             return Parser(extraction)
 
 
@@ -114,3 +127,9 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
         #     return self
 
     return Parser
+
+
+def register(registry: pparse.TypeRegistry) -> None:
+    """Register the safetensors parser and its classes with ``registry``."""
+    registry.register_parser("thirdparty.pparse.lazy.safetensors", configure_pparser)
+    registry.register_type(SafetensorsParsingState)

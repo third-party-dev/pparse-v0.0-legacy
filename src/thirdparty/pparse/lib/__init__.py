@@ -13,12 +13,14 @@ from .constants import (
     AGAIN,
     ASCEND,
     NEXT,
+    INLINE_BUFFER_MAX,
 )
 
 __all__ = [
     'AGAIN',
     'ASCEND',
     'NEXT',
+    'INLINE_BUFFER_MAX',
 ]
 
 
@@ -71,7 +73,7 @@ __all__ += [
 from .data import (
     Data,
     HttpCachedData,
-    #HttpRangeData,  # Not recommended.
+    # HttpRangeData,  # Not recommended.
     FileData,
     FileMmapData,  # Untested.
     BytesIoData,
@@ -80,7 +82,6 @@ from .data import (
 __all__ += [
     'Data',
     'HttpCachedData',
-    'HttpRangeData',  # Not recommended.
     'FileData',
     'FileMmapData',  # Untested.
     'BytesIoData',
@@ -98,9 +99,31 @@ __all__ += [
 ]
 
 
-from .parser import Parser
+from .provenance import (
+    Provenance,
+    Root,
+    Slice,
+    Derived,
+    File,
+)
 
-__all__ += ['Parser']
+__all__ += [
+    'Provenance',
+    'Root',
+    'Slice',
+    'Derived',
+    'File',
+]
+
+
+from .parser import Parser, parser_factory
+
+__all__ += ['Parser', 'parser_factory']
+
+
+from .registry import TypeRegistry, RegistryError, default_registry
+
+__all__ += ['TypeRegistry', 'RegistryError', 'default_registry']
 
 
 from .tensor import Tensor

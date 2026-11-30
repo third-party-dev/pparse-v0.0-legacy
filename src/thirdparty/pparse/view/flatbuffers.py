@@ -27,17 +27,15 @@ class Flatbuffers:
         recursion: Optional[pparse.RecursionControl] = None,
     ) -> Flatbuffers:
 
-        import json
         from pathlib import Path
-
-        with open(json_schema_path, "r") as fobj:
-            json_schema = json.loads(fobj.read())
 
         try:
             data_range = pparse.Range(data_source.open(), data_source.length)
             self._extraction = pparse.BytesExtraction(name=fname, reader=data_range)
 
-            parser_class = make_flatbuffers_parser(ext_list=[Path(fname).suffix], json_schema=json_schema)
+            parser_class = make_flatbuffers_parser(
+                ext_list=[Path(fname).suffix], json_schema_path=str(json_schema_path)
+            )
             parser = parser_class(self._extraction, 'flatbuffers')
 
             self._extraction.add_result('flatbuffers', parser.make_root_node())

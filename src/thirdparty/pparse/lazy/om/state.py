@@ -38,22 +38,20 @@ class OmParsingPartitionModelDef(OmParsingState):
         ctx.seek(FILE_HEADER_SIZE + node._value['offset'] + MODELDEF_HEADER_SIZE)
 
         from thirdparty.pparse.lazy.protobuf import configure_pparser
-        from thirdparty.pparse.lazy.protobuf.meta import PbImport
 
         # Define the range of data, based on partition table.
         pb_data = pparse.Range(ctx.dup(), node._value['size'] - MODELDEF_HEADER_SIZE)
 
-        # Fetch protobuf schema.
-        from importlib import resources
-
-        data_path = resources.files("thirdparty.pparse.data")
-        proto = PbImport(data_path / "proto" / "ge_ir.pb")
-
-        # Setup the parser for descendant iteration.
-        pb_parser_class = configure_pparser(ext_list=['.pb'], init_msgtype=".ge.proto.ModelDef", proto=proto)
-        pb_parser = pb_parser_class.from_reader(pb_data, node)
-        node._value['protobuf'] = pb_parser._root
-        ctx._descendants.append(pb_parser._root)
+        # Setup the parser for descendant iteration (schema is a package resource).
+        pb_parser_class = configure_pparser(
+            ext_list=['.pb'],
+            init_msgtype=".ge.proto.ModelDef",
+            pkg_namespace="thirdparty.pparse.data",
+            relative_path="proto/ge_ir.pb",
+        )
+        pb_parser = pb_parser_class.from_reader(pb_data, parent=node, name="model_def.pb")
+        node._value['protobuf'] = pb_parser.new_result_root(parent=node)
+        ctx._descendants.append(node._value['protobuf'])
 
         ctx._next_state(OmParsingComplete)
         return pparse.AGAIN

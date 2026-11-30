@@ -131,6 +131,8 @@ class Msg:
 
     def add_field(self, pbfield: Any) -> None:
         field = Field(pbfield)
+        # Owning message, so a field can be named as "<msg type_name>#<field name>".
+        field.msg_type_name = self._type_name
         self._by_name[field.name] = field
         self._by_id[field.number] = field
 
@@ -195,3 +197,30 @@ class PbImport:
             raise NotImplementedError()
 
         return self.db[type_name]
+
+
+    def ref(self, desc: Any) -> str:
+        """Return a stable name for a schema object (Plan 1 §6.2).
+
+        - ``Msg`` -> its type name, e.g. ``".onnx.ModelProto"``.
+        - ``Field`` -> ``"<msg type name>#<field name>"``.
+
+        Raises:
+            TypeError: If ``desc`` is not a schema object of this import.
+        """
+        if isinstance(desc, Msg):
+            return desc.type_name()
+        if isinstance(desc, Field) and getattr(desc, "msg_type_name", None):
+            return f"{desc.msg_type_name}#{desc.name}"
+        raise TypeError(f"not a protobuf schema object: {desc!r}")
+
+
+    def resolve(self, ref: str) -> Any:
+        """Inverse of ``ref``: return the ``Msg`` or ``Field`` named by ``ref``.
+
+        Raises:
+            KeyError: If the message or field does not exist.
+        """
+        type_name, _, field_name = ref.partition("#")
+        msg = self.by_type_name(type_name)
+        return msg.by_name(field_name) if field_name else msg

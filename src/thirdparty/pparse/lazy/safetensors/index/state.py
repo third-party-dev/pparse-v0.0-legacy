@@ -54,17 +54,20 @@ class SafetensorsIndexParsingShards(SafetensorsIndexParsingState):
 
         from thirdparty.pparse.lazy.safetensors import configure_pparser
 
-        # ! Super hacky way to get path to the weight_map files.
         from pathlib import Path
 
-        prefix = Path(node._reader._cursor._data._path).parent
+        # Shard paths in the weight_map are relative to the index file.
+        prefix = Path(node.ctx().parser().source().data().path()).parent
 
         weight_map = node.value['index'].value.value['weight_map'].value
         for tname in weight_map:
             st_fpath = str(prefix / weight_map[tname])
-            st_parser = configure_pparser().from_fpath(st_fpath)
+            if st_fpath in node._value.get('stfiles', {}):
+                # weight_map lists every tensor; open and parse each shard only once.
+                continue
+            st_parser = configure_pparser().from_fpath(st_fpath, parent=node)
 
-            node._value.setdefault('stfiles', {})[st_fpath] = st_parser.make_root_node(parent=node)
+            node._value.setdefault('stfiles', {})[st_fpath] = st_parser.new_result_root(parent=node)
             ctx._descendants.append(node._value['stfiles'][st_fpath])
 
         ctx._next_state(SafetensorsIndexParsingTensors)
@@ -80,9 +83,9 @@ class SafetensorsIndexParsingIndex(SafetensorsIndexParsingState):
 
         from thirdparty.pparse.lazy.json import configure_pparser
 
-        json_parser = configure_pparser().from_reader(node.ctx().reader())
+        json_parser = configure_pparser().from_reader(node.ctx().reader(), parent=node, name="index.json")
 
-        node._value['index'] = json_parser.make_root_node(parent=node)
+        node._value['index'] = json_parser.new_result_root(parent=node)
         node.ctx()._descendants.append(node._value['index'])
 
         ctx._next_state(SafetensorsIndexParsingShards)

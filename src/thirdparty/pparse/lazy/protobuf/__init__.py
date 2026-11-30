@@ -14,6 +14,7 @@ from thirdparty.pparse.lazy.protobuf.node import NodeContext
 from thirdparty.pparse.lazy.protobuf.state import ProtobufParsingTag, ProtobufParsingState
 
 
+@pparse.parser_factory("thirdparty.pparse.lazy.protobuf")
 def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
     ext_list = []
@@ -26,13 +27,17 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
     # pkg_namespace = None
     # relative_path = None
+    # Schema (a compiled FileDescriptorSet), from one of:
+    # - pkg_namespace + relative_path: a package resource
+    # - pb_path: a file system path
     proto = PbImport()
     if 'pkg_namespace' in kwargs and 'relative_path' in kwargs:
         from importlib import resources
 
         data_path = resources.files(kwargs['pkg_namespace'])
         proto = PbImport(data_path / kwargs['relative_path'])
-        # proto = kwargs['proto']
+    elif 'pb_path' in kwargs:
+        proto = PbImport(kwargs['pb_path'])
 
     class Parser(pparse.Parser):
 
@@ -54,9 +59,10 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
 
         @staticmethod
-        def from_reader(reader: pparse.Reader, parent: Optional[pparse.Node] = None) -> pparse.Parser:
-            extraction = pparse.BytesExtraction(name="data.pb", reader=reader.dup())
-            return Parser(extraction, parent=parent)
+        def from_reader(reader: pparse.Reader, parent: Optional[Any] = None, name: str = "data.pb") -> pparse.Parser:
+            """Create a parser over ``reader``; with ``parent`` the extraction is linked as a child."""
+            extraction = pparse.BytesExtraction.for_reader(name, reader, parent=parent)
+            return Parser(extraction)
 
 
         def make_root_node(
@@ -239,3 +245,10 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
             return self
 
     return Parser
+
+
+def register(registry: pparse.TypeRegistry) -> None:
+    """Register the protobuf parser and its classes with ``registry``."""
+    registry.register_parser("thirdparty.pparse.lazy.protobuf", configure_pparser)
+    registry.register_type(NodeContext)
+    registry.register_type(ProtobufParsingState)

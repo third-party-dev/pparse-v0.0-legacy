@@ -14,6 +14,42 @@ class ListType:
     FLOAT: int = 4
 
 
+class TypedBytes(bytes):
+    """``bytes`` annotated with a ``ListType`` hint (``_pparse_type``) for dumping.
+
+    A named plain type (rule R1): serializes as bytes plus the hint.
+    """
+
+
+    def __new__(cls, data: bytes, pparse_type: int = ListType.UBYTE) -> TypedBytes:
+        obj = super().__new__(cls, data)
+        obj._pparse_type = pparse_type
+        return obj
+
+
+class TypedTuple(tuple):
+    """``tuple`` of scalars annotated with a ``ListType`` hint (``_pparse_type``) for dumping.
+
+    A named plain type (rule R1): serializes as a tuple plus the hint.
+    """
+
+
+    def __new__(cls, data: Any, pparse_type: int = ListType.MIXED) -> TypedTuple:
+        obj = super().__new__(cls, data)
+        obj._pparse_type = pparse_type
+        return obj
+
+
+def _register_typed_plain_types() -> None:
+    from thirdparty.pparse.lib.plain import register_plain_type
+
+    register_plain_type(TypedBytes)
+    register_plain_type(TypedTuple)
+
+
+_register_typed_plain_types()
+
+
 log = logging.getLogger(__name__)
 
 

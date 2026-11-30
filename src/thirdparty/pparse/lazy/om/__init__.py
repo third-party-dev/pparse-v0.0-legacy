@@ -29,6 +29,7 @@ States:
 '''
 
 
+@pparse.parser_factory("thirdparty.pparse.lazy.om")
 def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
     class Parser(pparse.Parser):
@@ -58,7 +59,12 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
             init_state = self._init_state_as_cls(init_state)
 
             root = pparse.Node(
-                self._source.open(), self, parent=parent, ctx_class=pparse.NodeContext, ctx_args=ctx_args
+                self._source.open(),
+                self,
+                default_value={},
+                parent=parent,
+                ctx_class=pparse.NodeContext,
+                ctx_args=ctx_args,
             )
             root.ctx()._next_state(init_state)
             return root
@@ -176,3 +182,9 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
             return self
 
     return Parser
+
+
+def register(registry: pparse.TypeRegistry) -> None:
+    """Register the OM parser and its classes with ``registry``."""
+    registry.register_parser("thirdparty.pparse.lazy.om", configure_pparser)
+    registry.register_type(OmParsingState)

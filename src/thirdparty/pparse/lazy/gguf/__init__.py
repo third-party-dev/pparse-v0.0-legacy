@@ -17,6 +17,7 @@ from thirdparty.pparse.lazy.gguf.state import (
     GgufParsingState,
 )
 
+@pparse.parser_factory("thirdparty.pparse.lazy.gguf")
 def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
     class Parser(pparse.Parser):
@@ -46,11 +47,14 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
             return root
         
         def __init__(self, source: pparse.Extraction, id: str = "gguf") -> None:
-            super().__init__(source, id, GgufParsingfState)
+            super().__init__(source, id, GgufParsingState)
         
         @staticmethod
-        def from_reader(reader: pparse.Reader) -> pparse.Parser:
-            extraction = pparse.BytesExtraction(name="data.gguf", reader=reader.dup())
+        def from_reader(
+            reader: pparse.Reader, parent: Optional[Any] = None, name: str = "data.gguf"
+        ) -> pparse.Parser:
+            """Create a parser over ``reader``; with ``parent`` the extraction is linked as a child."""
+            extraction = pparse.BytesExtraction.for_reader(name, reader, parent=parent)
             return Parser(extraction)
         
         def tensor_node_from(self, node: pparse.Node, abs_offset: int, nbytes: int) -> pparse.Node:
@@ -62,3 +66,8 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
             return tensor_node
         
     return Parser
+
+def register(registry: pparse.TypeRegistry) -> None:
+    """Register the GGUF parser and its classes with ``registry``."""
+    registry.register_parser("thirdparty.pparse.lazy.gguf", configure_pparser)
+    registry.register_type(GgufParsingState)

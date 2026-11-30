@@ -9,6 +9,7 @@ import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.lazy.safetensors.index.state import SafetensorsIndexParsingIndex, SafetensorsIndexParsingState
 
 
+@pparse.parser_factory("thirdparty.pparse.lazy.safetensors.index")
 def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
     class Parser(pparse.Parser):
@@ -45,3 +46,9 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
             super().__init__(source, id, SafetensorsIndexParsingState)
 
     return Parser
+
+
+def register(registry: pparse.TypeRegistry) -> None:
+    """Register the safetensors index parser and its classes with ``registry``."""
+    registry.register_parser("thirdparty.pparse.lazy.safetensors.index", configure_pparser)
+    registry.register_type(SafetensorsIndexParsingState)

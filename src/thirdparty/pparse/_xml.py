@@ -301,12 +301,11 @@ class XmlEntry:
             elif entry['type'] == 'list':
                 obj[name] = XmlEntry.as_list(entry, [], node_cb=node_cb)
             elif entry['type'] == 'node':
-                obj[name] = XmlEntry.as_node(node, node_cb=node_cb)
+                obj[name] = XmlEntry.as_node(entry, node_cb=node_cb)
             elif entry['type'] in ['int', 'float', 'str', 'json']:
                 obj[name] = XmlEntry.as_value(entry)
 
             else:
-                breakpoint()
                 raise ValueError(f"Unknown entry type in map: {entry['type']}")
         return obj
 
@@ -333,13 +332,10 @@ class XmlEntry:
             elif entry['type'] == 'list':
                 obj.append(XmlEntry.as_list(entry, [], node_cb=node_cb))
             elif entry['type'] == 'node':
-                breakpoint()
-                # ! Error: name undefined.
-                # obj[name] = XmlEntry.as_node(node, node_cb=node_cb)
+                obj.append(XmlEntry.as_node(entry, node_cb=node_cb))
             elif entry['type'] in ['int', 'float', 'str', 'json']:
                 obj.append(XmlEntry.as_value(entry))
 
             else:
-                breakpoint()
                 raise ValueError(f"Unknown entry type in list: {entry['type']}")
         return obj

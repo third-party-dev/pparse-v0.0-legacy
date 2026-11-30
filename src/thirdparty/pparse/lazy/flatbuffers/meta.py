@@ -24,6 +24,19 @@ class FlatbuffersSchema:
         for idx, enum in enumerate(self._schema.get('enums', [])):
             self.enums_by_index[idx] = enum
 
+        # Schema refs (Plan 1 §6.2): descriptors are plain dicts from the schema JSON,
+        # so they are named by position and looked up by identity.
+        self._ref_by_id: dict[int, str] = {}
+        self._desc_by_ref: dict[str, Any] = {}
+        for oidx, obj in enumerate(self._schema.get('objects', [])):
+            self._add_ref(f"obj:{oidx}", obj)
+            for fidx, field in enumerate(obj.get('fields', [])):
+                self._add_ref(f"obj:{oidx}/field:{fidx}", field)
+        for eidx, enum in enumerate(self._schema.get('enums', [])):
+            self._add_ref(f"enum:{eidx}", enum)
+            for vidx, value in enumerate(enum.get('values', [])):
+                self._add_ref(f"enum:{eidx}/value:{vidx}", value)
+
         # Type format strings for struct.unpack - using base_type string names
         self.TYPE_FORMATS: dict[str, str] = {
             'Bool': '<?',
@@ -53,3 +66,32 @@ class FlatbuffersSchema:
             'Float': 4,
             'Double': 8,
         }
+
+
+    def _add_ref(self, ref: str, desc: Any) -> None:
+        self._ref_by_id[id(desc)] = ref
+        self._desc_by_ref[ref] = desc
+
+
+    def ref(self, desc: Any) -> str:
+        """Return the stable name of a schema descriptor.
+
+        Forms: ``obj:<i>``, ``obj:<i>/field:<j>``, ``enum:<i>``, ``enum:<i>/value:<j>``
+        (indices into the schema's ``objects``/``fields``/``enums``/``values`` lists).
+
+        Raises:
+            TypeError: If ``desc`` is not a descriptor of this schema.
+        """
+        try:
+            return self._ref_by_id[id(desc)]
+        except KeyError:
+            raise TypeError(f"not a descriptor of this flatbuffers schema: {desc!r:.80}") from None
+
+
+    def resolve(self, ref: str) -> Any:
+        """Inverse of ``ref``.
+
+        Raises:
+            KeyError: If ``ref`` does not name a descriptor of this schema.
+        """
+        return self._desc_by_ref[ref]

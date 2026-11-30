@@ -49,7 +49,9 @@ class PyTorchParsingTensorsMeta(PyTorchParsingState):
         # node._value['pkl']._value[0]._value - Pickle stream's stack (list).
         # node._value['pkl']._value[0]._value[0] - REDUCE_CALL on stack.
 
-        if type(pkl).__name__ != 'ReduceCall' and type(pkl).__name__ != 'NewCall':
+        from thirdparty.pparse.lazy.pickle.node import CallNode
+
+        if not isinstance(pkl, CallNode):
             # TODO: pkl start is assumed at a specific path. Need to allow specifying path.
             raise pparse.UnsupportedFormatException(f"Expected ReduceCall in pickle, found {type(pkl).__name__}.")
 
@@ -90,8 +92,13 @@ class PyTorchParsingPickle(PyTorchParsingState):
         from thirdparty.pparse.lazy.pickle import configure_pparser
 
         bytes_io = data_pkl_obj._value['decomp_data']._value
-        pkl_parser = configure_pparser().from_bytesio(bytes_io)
-        node._value['pkl'] = pkl_parser.make_root_node(parent=node)
+        # The pickle bytes are the inflated zip entry: record how to rebuild them.
+        zip_parser = node._value['zip'].ctx().parser()
+        provenance = zip_parser.entry_provenance(data_pkl_obj)
+        pkl_parser = configure_pparser().from_bytesio(
+            bytes_io, parent=zip_parser.source(), provenance=provenance, name=data_pkl_obj._value['fname']
+        )
+        node._value['pkl'] = pkl_parser.new_result_root(parent=node)
         ctx._descendants.append(node._value['pkl'])
 
         # ! Assuming success. TODO: Node should be able to verify pkl parse success before continuing.
@@ -123,8 +130,8 @@ class PyTorchParsingZip(PyTorchParsingState):
 
         from thirdparty.pparse.lazy.zip import configure_pparser
 
-        zip_parser = configure_pparser().from_reader(node.ctx().reader())
-        node._value['zip'] = zip_parser.make_root_node(parent=node)
+        zip_parser = configure_pparser().from_reader(node.ctx().reader(), parent=node)
+        node._value['zip'] = zip_parser.new_result_root(parent=node)
         ctx._descendants.append(node._value['zip'])
 
         # ! Assuming success. TODO: Node should be able to verify zip parse success before continuing.

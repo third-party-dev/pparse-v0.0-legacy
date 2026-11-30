@@ -1,21 +1,44 @@
 #!/usr/bin/env python3
+"""Pickle parse-tree nodes.
+
+Besides the stream ``Node`` the parser walks, the pickle VM *derives* objects
+while interpreting opcodes (calls, persistent ids, marks, the opcodes
+themselves). Rule R1 says such objects are nodes, so they are modelled as
+``PickleNode`` subclasses: synthetic nodes (no context, value set at
+creation) whose reader covers the opcode bytes that produced them. In pdb,
+``node.tell()`` therefore points at the producing opcode in the pickle data.
+
+The call nodes keep the dict-like behaviour of the old ``ReduceCall`` /
+``NewCall`` classes (``node[key]``, ``key in node``, ``node.keys()``, ...):
+their mapping protocol reads and writes the ``entries`` populated by
+``SETITEM``/``SETITEMS``.
+"""
 
 from __future__ import annotations
 
 import logging
-from typing import Any, Optional
+from typing import Any, Dict, Iterator, Optional
 
 log = logging.getLogger(__name__)
 
-# from thirdparty.pparse.lazy.protobuf import ProtobufParsingState, ProtobufParsingKey
 import io
 import sys
 import thirdparty.pparse.lib as pparse
-from thirdparty.pparse.lazy.pickle.calls import ReduceCall, PersistentCall, NewCall
+from thirdparty.pparse.lazy.pickle.meta import PklOp
 from thirdparty.pparse.dump import Dumper, _print_cb
 
 
+def try_decode_and_strip(val: Any) -> str:
+    newval = val
+    if isinstance(val, bytes):
+        newval = val.decode("utf-8")
+    return newval.strip()
+
+
 class NodeVmContext(pparse.NodeContext):
+    """Context of a pickle stream node: the state of the (safe) pickle VM."""
+
+    XML_FIELDS = ("proto", "current_op", "stack", "memo", "next_memo", "history")
 
 
     def __init__(self, parent: Optional[pparse.Node], reader: pparse.Range, parser: pparse.Parser) -> None:
@@ -24,17 +47,14 @@ class NodeVmContext(pparse.NodeContext):
         super().__init__(parent, reader, parser)
 
         self.proto: Any = None
-        self.current_op: Any = None
+        self.current_op: Optional[OpNode] = None
         self.stack: list[Any] = []
         self.memo: dict[int, Any] = {}
         self.next_memo: int = 0
 
         # Note: Save the history to the node, forever allocating that memory.
+        #       (Disable with the pickle parser option keep_history=False.)
         self.history: list[Any] = []
-
-
-    def vmstate(self) -> Any:
-        return self._vmstate
 
 
 class Node(pparse.Node):
@@ -45,6 +65,314 @@ class Node(pparse.Node):
             dumper = PickleDumper()
         # TODO: Consider the ReduceCall dict AND _value.
         dumper.dump("Node", self._value, '', depth=depth, step=step)
+
+
+class PickleNode(Node):
+    """Base class of synthetic nodes derived by the pickle VM."""
+
+
+    @classmethod
+    def derive(cls, op: OpNode, value: Any) -> PickleNode:
+        """Create a synthetic node covering the same bytes as ``op``.
+
+        Args:
+            op: The opcode node that produced this object.
+            value: The node's value.
+
+        Returns:
+            The new node.
+        """
+        return cls.synthetic(op._reader, value)
+
+
+class OpNode(PickleNode):
+    """One pickle opcode: its byte range is the opcode plus its parameters.
+
+    ``_value`` is ``{'opcode', 'param', 'param2', 'byte_len'}``; the static
+    opcode properties (``alias``, ``pbytes``, ``lbytes``, ``fmt``) are derived
+    from ``opcode``.
+    """
+
+
+    @classmethod
+    def create(cls, ctx: pparse.NodeContext, opcode: int, offset: int) -> OpNode:
+        """Create an opcode node starting at ``offset`` (length set once its params are read).
+
+        Args:
+            ctx: The stream node's context (supplies a reader over the data).
+            opcode: The opcode byte.
+            offset: Absolute offset of the opcode byte.
+        """
+        # A plain cursor: the length is unknown until the parameters are read (set_length()).
+        cursor = ctx.reader().cursor()
+        cursor.seek(offset)
+        return cls.synthetic(cursor, {'opcode': opcode, 'param': None, 'param2': None, 'byte_len': 0})
+
+
+    @property
+    def opcode(self) -> int:
+        return self._value['opcode']
+
+
+    @property
+    def alias(self) -> str:
+        return PklOp.alias(self.opcode)
+
+
+    @property
+    def pbytes(self) -> int:
+        return PklOp.pbytes(self.opcode)
+
+
+    @property
+    def lbytes(self) -> int:
+        return PklOp.lbytes(self.opcode)
+
+
+    @property
+    def fmt(self) -> str:
+        return PklOp.fmt(self.opcode)
+
+
+    @property
+    def param(self) -> Any:
+        return self._value['param']
+
+
+    @param.setter
+    def param(self, value: Any) -> None:
+        self._value['param'] = value
+
+
+    @property
+    def param2(self) -> Any:
+        """Second parameter (``GLOBAL`` name)."""
+        return self._value['param2']
+
+
+    @param2.setter
+    def param2(self, value: Any) -> None:
+        self._value['param2'] = value
+
+
+    @property
+    def byte_len(self) -> int:
+        """Length of a length-prefixed parameter payload."""
+        return self._value['byte_len']
+
+
+    @byte_len.setter
+    def byte_len(self, value: int) -> None:
+        self._value['byte_len'] = value
+
+
+    @property
+    def byte_offset(self) -> int:
+        """Absolute offset of the opcode byte (same as ``tell()``)."""
+        return self.tell()
+
+
+    def __repr__(self) -> str:
+        if self.param is not None and self.param2 is not None:
+            return f"{self.alias}({self.param, self.param2})"
+        elif self.param is not None:
+            return f"{self.alias}({self.param})"
+        return f"{self.alias}()"
+
+
+class MarkNode(PickleNode):
+    """A ``MARK`` on the VM stack (only ever lives in the VM context)."""
+
+
+    def __repr__(self) -> str:
+        return "**MARK**"
+
+
+class PersistentNode(PickleNode):
+    """A ``BINPERSID`` persistent-id call. ``_value`` is ``{'id', 'arg'}``."""
+
+
+    @property
+    def id(self) -> Any:
+        return self._value['id']
+
+
+    @property
+    def arg(self) -> Any:
+        return self._value['arg']
+
+
+    def __repr__(self) -> str:
+        return f"PERSID_CALL(\n  arg={self.arg}\n)"
+
+
+    def pparse_repr(self, depth: int = 0, step: str = " ") -> str:
+        from thirdparty.pparse.utils import pparse_repr
+
+        res = ["PERSID_CALL(  # PERSID_CALL\n"]
+        spacer = depth * step
+        res.append(f"{spacer}{step}id: {self.id}\n")
+        res.append(f"{spacer}{step}arg: ")
+        res.append(f"{pparse_repr(self.arg, depth + 1, step)}")
+        res.append(f"{spacer})")
+        return "".join(res)
+
+
+    def dump(self, depth: int = 0, step: int = 2, dumper: Optional[PickleDumper] = None) -> None:
+        (dumper or PickleDumper())._dump_persidcall_wrapper(obj=self, depth=depth, step=step)
+
+
+class CallNode(PickleNode):
+    """Base of ``REDUCE``/``NEWOBJ`` calls.
+
+    ``_value`` is ``{'module_call', 'module', 'function', 'arg', 'state', 'entries'}``:
+
+    - ``module_call``: the ``(module, name)`` pair as found in the pickle.
+    - ``module`` / ``function``: decoded, stripped names.
+    - ``arg``: the call arguments.
+    - ``state``: the object state set by ``BUILD`` (or ``None``).
+    - ``entries``: items set by ``SETITEM``/``SETITEMS`` (the mapping protocol).
+    """
+
+    _repr_name = "CALL"
+
+
+    @classmethod
+    def derive_call(cls, op: OpNode, module_call: Any, arg: Any) -> CallNode:
+        value = {
+            'module_call': module_call,
+            'module': try_decode_and_strip(module_call[0]),
+            'function': try_decode_and_strip(module_call[1]),
+            'arg': arg,
+            'state': None,
+            'entries': {},
+        }
+        return cls.derive(op, value)  # type: ignore[return-value]
+
+
+    @property
+    def module_call(self) -> Any:
+        return self._value['module_call']
+
+
+    @property
+    def module(self) -> str:
+        return self._value['module']
+
+
+    @property
+    def function(self) -> str:
+        return self._value['function']
+
+
+    @property
+    def arg(self) -> Any:
+        return self._value['arg']
+
+
+    @property
+    def state(self) -> Any:
+        return self._value['state']
+
+
+    @state.setter
+    def state(self, value: Any) -> None:
+        self._value['state'] = value
+
+
+    @property
+    def entries(self) -> Dict[Any, Any]:
+        """The items set on this object by ``SETITEM``/``SETITEMS``."""
+        return self._value['entries']
+
+
+    # ----- mapping protocol over entries (compatible with the old dict subclasses) -----
+    def __getitem__(self, key: Any) -> Any:
+        return self.entries[key]
+
+
+    def __setitem__(self, key: Any, value: Any) -> None:
+        self.entries[key] = value
+
+
+    def __contains__(self, key: Any) -> bool:
+        return key in self.entries
+
+
+    def __iter__(self) -> Iterator[Any]:
+        return iter(self.entries)
+
+
+    def __len__(self) -> int:
+        return len(self.entries)
+
+
+    def keys(self) -> Any:
+        return self.entries.keys()
+
+
+    def values(self) -> Any:
+        return self.entries.values()
+
+
+    def items(self) -> Any:
+        return self.entries.items()
+
+
+    def get(self, key: Any, default: Any = None) -> Any:
+        return self.entries.get(key, default)
+
+
+    def __repr__(self) -> str:
+        return (
+            f"{self._repr_name}(\n"
+            f"  mod={self.module_call[0]},\n"
+            f"  func={self.module_call[1]},\n"
+            f"  arg={self.arg}\n"
+            f"  state={self.state}\n"
+            ")"
+        )
+
+
+    def pparse_repr(self, depth: int = 0, step: str = "  ") -> str:
+        from thirdparty.pparse.utils import pparse_repr
+
+        spacer = depth * step
+        res = [
+            f"{self.module}.{self.function}(\n",
+        ]
+        res.append(f"{spacer}{step}*(  # ARG\n")
+        res.append(f"{spacer}{step}{step}")
+        res.append(pparse_repr(self.arg, depth + 2, step))
+        res.append(f"{spacer}{step})  # End of ARG\n")
+        res.append(f"\n{spacer}{step}# STATE\n")
+        res.append(f"{spacer}{step}")
+        res.append(pparse_repr(self.state, depth + 1, step))
+        res.append(f"\n{spacer}{step}# ITEMS\n")
+        res.append(f"{spacer}{step}")
+        res.append(pparse_repr(dict(self.entries), depth + 1, step))
+        res.append(f"{spacer})")
+        return "".join(res)
+
+
+class ReduceNode(CallNode):
+    """A ``REDUCE`` call: ``module.function(*arg)``."""
+
+    _repr_name = "REDUCE_CALL"
+
+
+    def dump(self, depth: int = 0, step: int = 2, dumper: Optional[PickleDumper] = None) -> None:
+        (dumper or PickleDumper())._dump_reducecall_wrapper(obj=self, depth=depth, step=step)
+
+
+class NewNode(CallNode):
+    """A ``NEWOBJ`` call: ``cls.__new__(cls, *arg)``."""
+
+    _repr_name = "NEW_CALL"
+
+
+    def dump(self, depth: int = 0, step: int = 2, dumper: Optional[PickleDumper] = None) -> None:
+        (dumper or PickleDumper())._dump_newcall_wrapper(obj=self, depth=depth, step=step)
 
 
 class PickleDumper(Dumper):
@@ -58,9 +386,9 @@ class PickleDumper(Dumper):
         self.dumpers = dumpers
         if self.dumpers is None:
             self.dumpers = [
-                [NewCall, self._dump_newcall_wrapper],
-                [ReduceCall, self._dump_reducecall_wrapper],
-                [PersistentCall, self._dump_persidcall_wrapper],
+                [NewNode, self._dump_newcall_wrapper],
+                [ReduceNode, self._dump_reducecall_wrapper],
+                [PersistentNode, self._dump_persidcall_wrapper],
                 [Node, self._dump_node_wrapper],
                 [dict, self._dump_dict_wrapper],
                 [bytes, self._dump_bytes_wrapper],
@@ -76,17 +404,15 @@ class PickleDumper(Dumper):
         super().__init__(dumpers=self.dumpers, cb=cb, dst=dst)
 
 
-    def _dump_newcall_wrapper(
-        self, elem_name: str = "NewCall", obj: Any = None, attrs: str = '', depth: int = 0, step: int = 2
-    ) -> None:
+    def _dump_call(self, tag: str, obj: CallNode, depth: int, step: int, empty_dict_closed: bool) -> None:
         spacer = " " * depth
         attrs = ' '.join(
             [
-                f'mod="{obj.module_call[0].decode("utf-8").strip()}"',
-                f'func="{obj.module_call[1].decode("utf-8").strip()}"',
+                f'mod="{obj.module}"',
+                f'func="{obj.function}"',
             ]
         )
-        self.cb(self.dst, f'{spacer}<NewCall {attrs}>')
+        self.cb(self.dst, f'{spacer}<{tag} {attrs}>')
 
         if obj.arg is None or len(obj.arg) == 0:
             self.cb(self.dst, f'{spacer}{" " * step}<args is_empty="y" />')
@@ -103,49 +429,27 @@ class PickleDumper(Dumper):
             self.cb(self.dst, f'{spacer}{" " * step}</state>')
 
         if len(obj) == 0:
-            self.cb(self.dst, f'{spacer}{" " * step}<dict is_empty="y">')
+            # Note: Historical output differs between NewCall and ReduceCall here.
+            close = ' /' if empty_dict_closed else ''
+            self.cb(self.dst, f'{spacer}{" " * step}<dict is_empty="y"{close}>')
         else:
-            self.cb(self.dst, f'{spacer}{" " * step}<dict key_count="{len(dict(obj))}">')
-            self._dump_dict(dict(obj), depth + (step * 2))
+            self.cb(self.dst, f'{spacer}{" " * step}<dict key_count="{len(obj)}">')
+            self._dump_dict(dict(obj.entries), depth + (step * 2))
             self.cb(self.dst, f'{spacer}{" " * step}</dict>')
 
-        self.cb(self.dst, f'{spacer}</NewCall>')
+        self.cb(self.dst, f'{spacer}</{tag}>')
+
+
+    def _dump_newcall_wrapper(
+        self, elem_name: str = "NewCall", obj: Any = None, attrs: str = '', depth: int = 0, step: int = 2
+    ) -> None:
+        self._dump_call("NewCall", obj, depth, step, empty_dict_closed=False)
 
 
     def _dump_reducecall_wrapper(
         self, elem_name: str = "ReduceCall", obj: Any = None, attrs: str = '', depth: int = 0, step: int = 2
     ) -> None:
-        spacer = " " * depth
-        attrs = ' '.join(
-            [
-                f'mod="{obj.module_call[0].decode("utf-8").strip()}"',
-                f'func="{obj.module_call[1].decode("utf-8").strip()}"',
-            ]
-        )
-        self.cb(self.dst, f'{spacer}<ReduceCall {attrs}>')
-
-        if obj.arg is None or len(obj.arg) == 0:
-            self.cb(self.dst, f'{spacer}{" " * step}<args is_empty="y" />')
-        else:
-            self.cb(self.dst, f'{spacer}{" " * step}<args count="{len(obj.arg)}">')
-            self._dump_list(obj.arg, depth + (step * 2))
-            self.cb(self.dst, f'{spacer}{" " * step}</args>')
-
-        if obj.state is None:
-            self.cb(self.dst, f'{spacer}{" " * step}<state is_empty="y" />')
-        else:
-            self.cb(self.dst, f'{spacer}{" " * step}<state key_count="{len(obj.state)}">')
-            self._dump_dict(obj.state, depth + (step * 2))
-            self.cb(self.dst, f'{spacer}{" " * step}</state>')
-
-        if len(dict(obj)) == 0:
-            self.cb(self.dst, f'{spacer}{" " * step}<dict is_empty="y" />')
-        else:
-            self.cb(self.dst, f'{spacer}{" " * step}<dict key_count="{len(dict(obj))}">')
-            self._dump_dict(dict(obj), depth + (step * 2))
-            self.cb(self.dst, f'{spacer}{" " * step}</dict>')
-
-        self.cb(self.dst, f'{spacer}</ReduceCall>')
+        self._dump_call("ReduceCall", obj, depth, step, empty_dict_closed=True)
 
 
     def _dump_persidcall_wrapper(

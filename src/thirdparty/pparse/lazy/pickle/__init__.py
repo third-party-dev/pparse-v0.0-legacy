@@ -13,7 +13,16 @@ from thirdparty.pparse.lazy.pickle.state import PickleParsingPickleStream, Pickl
 from thirdparty.pparse.lazy.pickle.node import Node
 
 
+@pparse.parser_factory("thirdparty.pparse.lazy.pickle")
 def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
+    """Build the pickle ``Parser`` class.
+
+    Options:
+        keep_history: Record every opcode (as an ``OpNode``) in each stream
+            context's ``history`` (default ``True``). Disable for large pickles.
+    """
+
+    keep_history = bool(kwargs.get('keep_history', True))
 
     class Parser(pparse.Parser):
 
@@ -46,19 +55,35 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
         def __init__(self, source: pparse.Extraction, id: str = "pkl") -> None:
             super().__init__(source, id, PickleParsingState)
+            self.keep_history = keep_history
 
 
         @staticmethod
-        def from_reader(reader: pparse.Reader) -> pparse.Parser:
-            extraction = pparse.BytesExtraction(name="data.zip", reader=reader.dup())
+        def from_reader(reader: pparse.Reader, parent: Optional[Any] = None, name: str = "data.pkl") -> pparse.Parser:
+            """Create a parser over ``reader``; with ``parent`` the extraction is linked as a child."""
+            extraction = pparse.BytesExtraction.for_reader(name, reader, parent=parent)
             return Parser(extraction)
 
 
         @staticmethod
-        def from_bytesio(bytes_io: io.BytesIO) -> pparse.Parser:
+        def from_bytesio(
+            bytes_io: io.BytesIO,
+            parent: Optional[Any] = None,
+            provenance: Optional[pparse.Provenance] = None,
+            name: str = "data.pkl",
+        ) -> pparse.Parser:
+            """Create a parser over an in-memory buffer.
+
+            Args:
+                bytes_io: The pickle bytes.
+                parent: Optional parent ``Node``/``Extraction``; links the new extraction as a child.
+                provenance: How the buffer was derived (required with ``parent``,
+                    e.g. ``Derived`` for an inflated zip entry).
+                name: Extraction name.
+            """
             data_source = pparse.BytesIoData(bytes_io=bytes_io)
             data_range = pparse.Range(data_source.open(), data_source.length)
-            extraction = pparse.BytesExtraction(name="data.pkl", reader=data_range)
+            extraction = pparse.BytesExtraction.for_reader(name, data_range, parent=parent, provenance=provenance)
             return Parser(extraction)
 
 
@@ -99,3 +124,21 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
             return self
 
     return Parser
+
+
+def register(registry: pparse.TypeRegistry) -> None:
+    """Register the pickle parser and its classes with ``registry``."""
+    from thirdparty.pparse.lazy.pickle.node import (
+        MarkNode,
+        NewNode,
+        NodeVmContext,
+        OpNode,
+        PersistentNode,
+        PickleNode,
+        ReduceNode,
+    )
+
+    registry.register_parser("thirdparty.pparse.lazy.pickle", configure_pparser)
+    for cls in (Node, PickleNode, OpNode, MarkNode, PersistentNode, ReduceNode, NewNode, NodeVmContext):
+        registry.register_type(cls)
+    registry.register_type(PickleParsingState)

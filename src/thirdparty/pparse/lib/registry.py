@@ -1,0 +1,226 @@
+"""Explicit, allow-listed registry of pparse parser factories and classes.
+
+Everything that is looked up by name (from XML, from a CLI flag, ...) must be
+resolved through a ``TypeRegistry`` -- never through ``globals()``,
+``locals()`` or ``importlib`` on an untrusted name.
+
+- Parser factories are keyed by their package module name, e.g.
+  ``"thirdparty.pparse.lazy.zip"`` -> ``configure_pparser``.
+- Classes (``Data``, ``Extraction``, ``Node``, ``NodeContext`` subclasses,
+  parser state base classes, ...) are keyed by a canonical name
+  (``module.qualname``) plus optional short aliases.
+
+``default_registry()`` returns the built-in allow-list (core types plus every
+parser package under ``thirdparty.pparse.lazy``).
+"""
+
+from __future__ import annotations
+
+from typing import Any, Callable, Dict, Iterable, List, Optional
+
+
+class RegistryError(LookupError):
+    """Raised when a name is not present in a ``TypeRegistry``."""
+
+
+# Parser packages registered by default_registry(), in dependency order.
+BUILTIN_PARSER_MODULES: List[str] = [
+    "thirdparty.pparse.lazy.json",
+    "thirdparty.pparse.lazy.zip",
+    "thirdparty.pparse.lazy.pickle",
+    "thirdparty.pparse.lazy.pytorch",
+    "thirdparty.pparse.lazy.safetensors",
+    "thirdparty.pparse.lazy.safetensors.index",
+    "thirdparty.pparse.lazy.protobuf",
+    "thirdparty.pparse.lazy.om",
+    "thirdparty.pparse.lazy.flatbuffers",
+    "thirdparty.pparse.lazy.gguf",
+    "thirdparty.pparse.lazy.xml",
+]
+
+
+def canonical_name(cls: type) -> str:
+    """Return the canonical registry name for ``cls`` (``module.qualname``)."""
+    return f"{cls.__module__}.{cls.__qualname__}"
+
+
+class TypeRegistry:
+    """An allow-list mapping stable names to parser factories and classes."""
+
+
+    def __init__(self) -> None:
+        self._parsers: Dict[str, Callable[..., Any]] = {}
+        self._types: Dict[str, type] = {}
+        self._names: Dict[type, str] = {}
+
+
+    def copy(self) -> TypeRegistry:
+        """Return an independent copy that can be extended or narrowed."""
+        other = TypeRegistry()
+        other._parsers = dict(self._parsers)
+        other._types = dict(self._types)
+        other._names = dict(self._names)
+        return other
+
+
+    # ----- parsers -----
+    def register_parser(self, module_name: str, factory: Callable[..., Any]) -> None:
+        """Register a parser package's ``configure_pparser`` factory.
+
+        Args:
+            module_name: The parser package name, e.g. ``"thirdparty.pparse.lazy.zip"``.
+            factory: The ``configure_pparser`` callable.
+
+        Raises:
+            ValueError: If a different factory is already registered under the name.
+        """
+        existing = self._parsers.get(module_name)
+        if existing is not None and existing is not factory:
+            raise ValueError(f"parser {module_name!r} already registered with a different factory")
+        self._parsers[module_name] = factory
+
+
+    def has_parser(self, module_name: str) -> bool:
+        return module_name in self._parsers
+
+
+    def parser(self, module_name: str) -> Callable[..., Any]:
+        """Return the ``configure_pparser`` factory for ``module_name``.
+
+        Raises:
+            RegistryError: If the parser is not registered.
+        """
+        try:
+            return self._parsers[module_name]
+        except KeyError:
+            known = ", ".join(sorted(self._parsers)) or "(none)"
+            raise RegistryError(f"parser {module_name!r} is not registered; known parsers: {known}") from None
+
+
+    def parsers(self) -> List[str]:
+        return sorted(self._parsers)
+
+
+    # ----- types -----
+    def register_type(self, cls: type, *aliases: str) -> type:
+        """Register ``cls`` under its canonical name and any ``aliases``.
+
+        Args:
+            cls: The class to allow.
+            *aliases: Additional short names (e.g. ``"FileData"``).
+
+        Returns:
+            ``cls`` (so this can be used as a decorator).
+
+        Raises:
+            ValueError: If a name is already bound to a different class.
+        """
+        names = (canonical_name(cls), *aliases)
+        # Check every name before registering any, so a conflict leaves no partial entry.
+        for name in names:
+            existing = self._types.get(name)
+            if existing is not None and existing is not cls:
+                raise ValueError(f"type name {name!r} already registered for {existing!r}")
+        for name in names:
+            self._types[name] = cls
+        self._names.setdefault(cls, canonical_name(cls))
+        return cls
+
+
+    def has_type(self, name: str) -> bool:
+        return name in self._types
+
+
+    def type(self, name: str, base: Optional[type] = None) -> type:
+        """Return the class registered as ``name``.
+
+        Args:
+            name: Canonical name or alias.
+            base: If given, the class must be a subclass of ``base``.
+
+        Raises:
+            RegistryError: If the name is unknown or not a subclass of ``base``.
+        """
+        try:
+            cls = self._types[name]
+        except KeyError:
+            raise RegistryError(f"type {name!r} is not registered") from None
+        if base is not None and not issubclass(cls, base):
+            raise RegistryError(f"type {name!r} ({cls!r}) is not a subclass of {base.__name__}")
+        return cls
+
+
+    def name_of(self, cls: type) -> str:
+        """Return the canonical registered name of ``cls``.
+
+        Raises:
+            RegistryError: If ``cls`` is not registered.
+        """
+        try:
+            return self._names[cls]
+        except KeyError:
+            raise RegistryError(f"class {cls!r} is not registered") from None
+
+
+    def types(self) -> List[str]:
+        return sorted(self._types)
+
+
+def _register_core(registry: TypeRegistry) -> None:
+    from .data import BytesIoData, Data, FileData, FileMmapData, HttpCachedData
+    from .extraction import BytesExtraction, Extraction
+    from .node import Node
+    from .node_context import NodeContext
+    from .reader import Cursor, Range, Reader
+
+    for cls in (
+        Data,
+        FileData,
+        FileMmapData,
+        HttpCachedData,
+        BytesIoData,
+        Reader,
+        Cursor,
+        Range,
+        Extraction,
+        BytesExtraction,
+        Node,
+        NodeContext,
+    ):
+        registry.register_type(cls, cls.__name__)
+
+
+def build_registry(parser_modules: Iterable[str] = BUILTIN_PARSER_MODULES) -> TypeRegistry:
+    """Build a registry with core types plus the given parser packages.
+
+    Each parser package must expose ``register(registry)``.
+
+    Args:
+        parser_modules: Parser package names to import and register.
+
+    Returns:
+        A new ``TypeRegistry``.
+    """
+    import importlib
+
+    registry = TypeRegistry()
+    _register_core(registry)
+    for module_name in parser_modules:
+        # Note: module names here come from code (the allow-list), never from input.
+        module = importlib.import_module(module_name)
+        module.register(registry)
+    return registry
+
+
+_DEFAULT: Optional[TypeRegistry] = None
+
+
+def default_registry() -> TypeRegistry:
+    """Return the shared built-in registry (built on first use).
+
+    Callers that want to extend or narrow it should ``.copy()`` it first.
+    """
+    global _DEFAULT
+    if _DEFAULT is None:
+        _DEFAULT = build_registry()
+    return _DEFAULT

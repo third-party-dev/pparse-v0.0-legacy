@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, List, Optional, Type
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Type
 
 from .reader import (
     Reader,
@@ -12,6 +12,73 @@ from .reader import (
 if TYPE_CHECKING:
     from .node import Node
     from .parser import Parser
+
+
+# Attributes NodeContext manages itself. They are summarized by
+# NodeContext._xml_base_fields() rather than declared in XML_FIELDS.
+BASE_CONTEXT_ATTRS: Tuple[str, ...] = (
+    "_reader",
+    "_state_stack",
+    "_parent",
+    "_start",
+    "_end",
+    "_parser",
+    "_descendants",
+    "_field_start",
+)
+
+
+def _collect_xml_fields(cls: type, attr: str = "XML_FIELDS") -> Tuple[str, ...]:
+    """Collect names declared in ``attr`` across ``cls``'s MRO (base classes first, no duplicates)."""
+    names: List[str] = []
+    for klass in reversed(cls.__mro__):
+        for name in klass.__dict__.get(attr, ()):
+            if name not in names:
+                names.append(name)
+    return tuple(names)
+
+
+# ----- Parser state objects -----
+#
+# Parser states are plain classes (one base class per parser). A state that keeps
+# instance attributes declares them in a class-level ``XML_FIELDS`` tuple. A state
+# that cannot be serialized (e.g. it holds a live zlib object) sets
+# ``xml_resumable = False``, names its restart point in ``xml_restart_state`` and
+# lists the attributes it deliberately does not save in ``XML_TRANSIENT``.
+def state_xml_field_names(state_cls: type) -> Tuple[str, ...]:
+    """Return the declared ``XML_FIELDS`` of a parser state class (including inherited ones)."""
+    return _collect_xml_fields(state_cls)
+
+
+def state_xml_fields(state: Any) -> Dict[str, Any]:
+    """Return ``{name: value}`` for a state instance's declared fields."""
+    return {name: getattr(state, name) for name in state_xml_field_names(type(state)) if hasattr(state, name)}
+
+
+def state_xml_restore(state: Any, fields: Dict[str, Any]) -> None:
+    """Restore declared fields onto a state instance.
+
+    Raises:
+        KeyError: If ``fields`` names an undeclared attribute.
+    """
+    declared = state_xml_field_names(type(state))
+    for name, value in fields.items():
+        if name not in declared:
+            raise KeyError(f"{type(state).__name__} has no declared field {name!r}")
+        setattr(state, name, value)
+
+
+def state_undeclared_fields(state: Any) -> List[str]:
+    """Return instance attributes of ``state`` not declared in ``XML_FIELDS`` or ``XML_TRANSIENT``."""
+    if not hasattr(state, "__dict__"):
+        return []
+    declared = set(state_xml_field_names(type(state))) | set(_collect_xml_fields(type(state), "XML_TRANSIENT"))
+    return sorted(set(vars(state)) - declared)
+
+
+def state_is_resumable(state: Any) -> bool:
+    """Return whether a state can be serialized as-is (``xml_resumable``, default ``True``)."""
+    return bool(getattr(type(state), "xml_resumable", True))
 
 
 class NodeContext:
@@ -29,6 +96,10 @@ class NodeContext:
         parser: The ``Parser`` responsible for interpreting this node.
     """
 
+    # Parser-specific attributes a subclass keeps, by name. Every attribute set on a
+    # context (outside BASE_CONTEXT_ATTRS) must be listed here; see _xml_undeclared().
+    XML_FIELDS: Tuple[str, ...] = ()
+
 
     def __init__(self, parent: Optional[Node], reader: Reader, parser: Parser) -> None:
         self._reader = reader.dup()
@@ -40,6 +111,86 @@ class NodeContext:
         self._parser = parser
         # When doing a recursive parse, list of descendent references.
         self._descendants: List[Node] = []
+        self._field_start: Optional[int] = None
+
+
+    # ----- Declared state (Plan 1 §6.1) -----
+    @classmethod
+    def xml_field_names(cls) -> Tuple[str, ...]:
+        """Return the parser-specific field names declared by this context class and its bases."""
+        return _collect_xml_fields(cls)
+
+
+    def _xml_encode_field(self, name: str, value: Any) -> Any:
+        """Convert a field value into plain form (override to turn schema objects into refs)."""
+        return value
+
+
+    def _xml_decode_field(self, name: str, value: Any) -> Any:
+        """Inverse of ``_xml_encode_field`` (override to resolve schema refs)."""
+        return value
+
+
+    def _xml_fields(self) -> Dict[str, Any]:
+        """Return the declared parser-specific fields as plain values.
+
+        Fields that were never set are omitted.
+
+        Returns:
+            ``{name: plain_value}`` for each declared attribute present on ``self``.
+        """
+        return {
+            name: self._xml_encode_field(name, getattr(self, name))
+            for name in self.xml_field_names()
+            if hasattr(self, name)
+        }
+
+
+    def _xml_restore(self, fields: Dict[str, Any]) -> None:
+        """Restore declared parser-specific fields produced by ``_xml_fields``.
+
+        Args:
+            fields: ``{name: plain_value}`` mapping.
+
+        Raises:
+            KeyError: If ``fields`` names an undeclared attribute.
+        """
+        declared = self.xml_field_names()
+        for name, value in fields.items():
+            if name not in declared:
+                raise KeyError(f"{type(self).__name__} has no declared field {name!r}")
+            setattr(self, name, self._xml_decode_field(name, value))
+
+
+    def _xml_base_fields(self) -> Dict[str, Any]:
+        """Return the state every context has, in plain form.
+
+        Returns:
+            A mapping with the reader position and bounds, node start/end,
+            field start, the state stack (bottom to top, each as
+            ``(class_name, fields)``) and the pending descendant nodes.
+        """
+        reader: Dict[str, Any] = {"kind": "range" if isinstance(self._reader, Range) else "cursor"}
+        if isinstance(self._reader, Range):
+            reader["start"] = self._reader.start()
+            reader["length"] = self._reader.length()
+        return {
+            "pos": self.tell(),
+            "reader": reader,
+            "start": self._start,
+            "end": self._end,
+            "field_start": self._field_start,
+            "states": [(type(s).__name__, state_xml_fields(s)) for s in self._state_stack],
+            "descendants": list(self._descendants),
+        }
+
+
+    def _xml_undeclared(self) -> List[str]:
+        """Return attributes set on this context that are neither base attributes nor declared.
+
+        Used by tests and the audit walker to catch fields that serialization would drop.
+        """
+        return sorted(set(vars(self)) - set(BASE_CONTEXT_ATTRS) - set(self.xml_field_names()))
 
 
     def parent(self) -> Optional[Node]:
@@ -194,7 +345,7 @@ class NodeContext:
         self._field_start = self.tell()
 
 
-    def field_start(self) -> int:
+    def field_start(self) -> Optional[int]:
         """Return the byte offset recorded by the most recent ``mark_field_start`` call.
 
         Returns:
