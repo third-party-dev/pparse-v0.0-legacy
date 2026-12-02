@@ -47,6 +47,12 @@ class ScanConfig:
         max_open_files: Open file handles kept by lazy file data.
         hard_rlimit: Also set ``RLIMIT_DATA`` slightly above ``memory_limit`` (Linux).
         claim_read_max: Largest entry a claim function may read whole.
+        checkpoints: ``"off"`` or ``"persist"``: walk DEFLATE streams (zip, gzip, zlib) and keep
+            persistent decoder checkpoints, saved with the result (PLAN-checkpoints decision D2).
+        probe_fields: Look inside parsed files for large deferred byte fields that hold a
+            compressed stream (gzip, zlib, bzip2, xz; zstd is reported as unsupported); a hit
+            becomes a derived child that is probed and parsed like any entry.
+        probe_fields_min: Smallest field probed (``"64K"`` accepted).
     """
 
     parsers: List[str] = field(default_factory=lambda: ["*"])
@@ -67,13 +73,19 @@ class ScanConfig:
     max_open_files: int = 64
     hard_rlimit: bool = False
     claim_read_max: int = 64 << 20
+    checkpoints: str = "off"
+    probe_fields: bool = False
+    probe_fields_min: int = 64 * 1024
 
 
     def __post_init__(self) -> None:
         self.memory_limit = parse_size(self.memory_limit)
         self.max_entry_size = parse_size(self.max_entry_size)
         self.claim_read_max = parse_size(self.claim_read_max) or 0
+        self.probe_fields_min = parse_size(self.probe_fields_min) or 0
         self.load = {name: p if isinstance(p, LoadPolicy) else LoadPolicy.from_dict(p) for name, p in self.load.items()}
+        if self.checkpoints not in ("off", "persist"):
+            raise ValueError("checkpoints must be 'off' or 'persist'")
         if self.keep_unmatched not in ("report", "record"):
             raise ValueError("keep_unmatched must be 'report' or 'record'")
         if not 0 < self.memory_soft_ratio <= 1:

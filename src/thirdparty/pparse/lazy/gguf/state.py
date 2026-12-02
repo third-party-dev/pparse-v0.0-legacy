@@ -109,8 +109,12 @@ class GgufParsingTensorInfos(GgufParsingState):
             alignment = Gguf.DEFAULT_ALIGNMENT
         node._value['alignment'] = alignment
 
+        # Alignment is relative to the file, which may sit inside another (a tar member, a slice).
+        from thirdparty.pparse.lib.derive import source_window
+
+        base = source_window(ctx.parser().source())[1]
         pos = ctx.tell()
-        pad = (alignment - (pos % alignment)) % alignment
+        pad = (alignment - ((pos - base) % alignment)) % alignment
         data_start = pos + pad
         node._value['tensor_data_start'] = data_start
 

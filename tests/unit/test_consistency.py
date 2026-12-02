@@ -249,7 +249,7 @@ def test_all_format_clis_register_generated_views() -> None:
     from thirdparty.pparse.cli.formats import VIEWS
 
     modules = {
-        "json": "pparse_json", "zip": "pparse_zip", "pickle": "pparse_pickle", "xml": "pparse_xml", "om": "pparse_om",
+        "json": "pparse_json", "zip": "pparse_zip", "gzip": "pparse_gzip", "tar": "pparse_tar", "bzip2": "pparse_bzip2", "xz": "pparse_xz", "7z": "pparse_7z", "pickle": "pparse_pickle", "xml": "pparse_xml", "om": "pparse_om",
         "onnx": "pparse_onnx", "tflite": "pparse_tflite", "mnn": "pparse_mnn", "flatbuffers": "pparse_flatbuffers",
         "protobuf": "pparse_protobuf", "safetensors": "pparse_safetensors", "pytorch": "pparse_pytorch",
     }  # fmt: skip

@@ -15,6 +15,11 @@ from pparse_fixtures import FLATBUFFERS_SCHEMA, bytes_extraction
 OPTIONS: Dict[str, Dict[str, Any]] = {
     "thirdparty.pparse.lazy.json": {},
     "thirdparty.pparse.lazy.zip": {},
+    "thirdparty.pparse.lazy.gzip": {},
+    "thirdparty.pparse.lazy.tar": {},
+    "thirdparty.pparse.lazy.bzip2": {},
+    "thirdparty.pparse.lazy.xz": {},
+    "thirdparty.pparse.lazy.sevenzip": {},
     "thirdparty.pparse.lazy.pickle": {"keep_history": False},
     "thirdparty.pparse.lazy.pytorch": {},
     "thirdparty.pparse.lazy.safetensors": {},

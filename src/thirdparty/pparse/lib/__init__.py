@@ -99,6 +99,23 @@ __all__ += [
 ]
 
 
+from .checkpoints import (
+    Checkpoint,
+    CheckpointIndex,
+    CheckpointPolicy,
+    default_policy as default_checkpoint_policy,
+    set_default_policy as set_default_checkpoint_policy,
+)
+
+__all__ += [
+    'Checkpoint',
+    'CheckpointIndex',
+    'CheckpointPolicy',
+    'default_checkpoint_policy',
+    'set_default_checkpoint_policy',
+]
+
+
 from .extraction import (
     Extraction,
     BytesExtraction,
@@ -115,6 +132,7 @@ from .provenance import (
     Root,
     Slice,
     Derived,
+    Spliced,
     File,
 )
 
@@ -123,6 +141,7 @@ __all__ += [
     'Root',
     'Slice',
     'Derived',
+    'Spliced',
     'File',
 ]
 
@@ -200,9 +219,9 @@ from .tensor import Tensor
 __all__ += ['Tensor']
 
 
-from .data import DerivedData
+from .data import DerivedData, SplicedData
 
-__all__ += ['DerivedData']
+__all__ += ['DerivedData', 'SplicedData']
 
 
 from .xmlio import (
@@ -216,6 +235,7 @@ from .xmlio import (
     save_xml,
     save_xml_string,
     load_xml,
+    load_xml_with_ids,
 )
 
 __all__ += [
@@ -229,9 +249,19 @@ __all__ += [
     'save_xml',
     'save_xml_string',
     'load_xml',
+    'load_xml_with_ids',
 ]
 
 
 from .pparsexml import PparseXml
 
 __all__ += ['PparseXml']
+
+
+from .locator import Locator, Step, locate
+
+__all__ += ['Locator', 'Step', 'locate']
+
+from .derive import derive_field, sniff_codec
+
+__all__ += ['derive_field', 'sniff_codec']

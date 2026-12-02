@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  pparse XML document format, versions 1 and 2.
+  pparse XML document format, versions 1 to 3.
   Version 2 adds DirectoryExtraction / GroupExtraction extractions and the
-  Directory, LazyFile and Group datasources (written by scans).
+  Directory, LazyFile and Group datasources (written by scans), Spliced
+  datasources and Derived recipes other than zip-inflate/zip-stored.
+  Version 3 adds decoder checkpoints (<checkpoints> in a Derived datasource) and
+  pending lengths ("pending" in lengthOrPending attributes): a
+  Derived output whose size is not known yet and open-ended ranges over it.
 
   Written by thirdparty.pparse.lib.xmlio.save_xml and read by load_xml.
   See docs/manual/xml-serialization.md for the meaning of each element.
@@ -44,6 +48,17 @@
     <xs:attribute name="name" type="xs:string"/>
   </xs:complexType>
 
+  <!-- version 3: a length that is not known yet -->
+  <xs:simpleType name="lengthOrPending">
+    <xs:union memberTypes="xs:nonNegativeInteger">
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="pending"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:union>
+  </xs:simpleType>
+
   <xs:simpleType name="datasourceKind">
     <xs:restriction base="xs:string">
       <xs:enumeration value="FileData"/>
@@ -57,8 +72,78 @@
       <xs:enumeration value="LazyFile"/>
       <xs:enumeration value="Directory"/>
       <xs:enumeration value="Group"/>
+      <xs:enumeration value="Spliced"/>
     </xs:restriction>
   </xs:simpleType>
+
+  <xs:complexType name="checkpointType">
+    <xs:sequence>
+      <xs:element name="window" minOccurs="0">
+        <xs:complexType>
+          <xs:simpleContent>
+            <xs:extension base="xs:base64Binary">
+              <xs:attribute name="encoding" type="xs:string" fixed="zlib+base64"/>
+            </xs:extension>
+          </xs:simpleContent>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+    <xs:attribute name="in_bit" type="xs:nonNegativeInteger" use="required"/>
+    <xs:attribute name="out" type="xs:nonNegativeInteger" use="required"/>
+    <xs:attribute name="verify" type="xs:hexBinary"/>
+    <xs:attribute name="verify_len" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="pinned" type="xs:boolean"/>
+    <xs:attribute name="member" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="member_out" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="start" type="xs:boolean"/>
+    <xs:attribute name="extra" type="xs:string"/>  <!-- JSON object of integers: codec specifics (bzip2 block: level, combined, crc) -->
+  </xs:complexType>
+
+  <xs:complexType name="checkpointsType">
+    <xs:sequence>
+      <xs:element name="boundaries" minOccurs="0">
+        <xs:complexType>
+          <xs:simpleContent>
+            <xs:extension base="xs:base64Binary">
+              <xs:attribute name="count" type="xs:nonNegativeInteger"/>
+              <xs:attribute name="encoding" type="xs:string" fixed="u64le-pairs+zlib+base64"/>
+            </xs:extension>
+          </xs:simpleContent>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="members" minOccurs="0">
+        <xs:complexType>
+          <xs:simpleContent>
+            <xs:extension base="xs:base64Binary">
+              <xs:attribute name="count" type="xs:nonNegativeInteger"/>
+              <xs:attribute name="encoding" type="xs:string" fixed="u64le-triples+zlib+base64"/>
+            </xs:extension>
+          </xs:simpleContent>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="member_ends" minOccurs="0">
+        <xs:complexType>
+          <xs:simpleContent>
+            <xs:extension base="xs:base64Binary">
+              <xs:attribute name="count" type="xs:nonNegativeInteger"/>
+              <xs:attribute name="encoding" type="xs:string" fixed="u64le-pairs+zlib+base64"/>
+            </xs:extension>
+          </xs:simpleContent>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="checkpoint" type="checkpointType" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="frontier" type="checkpointType" minOccurs="0"/>
+    </xs:sequence>
+    <xs:attribute name="codec" type="xs:string" use="required"/>
+    <xs:attribute name="spacing" type="xs:positiveInteger" use="required"/>
+    <xs:attribute name="complete" type="xs:boolean"/>
+    <xs:attribute name="out_length" type="lengthOrPending"/>
+    <xs:attribute name="dropped" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="persist" type="xs:boolean"/>
+    <xs:attribute name="min_stream" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="max_windows" type="xs:positiveInteger"/>
+    <xs:attribute name="pins" type="xs:string"/>
+  </xs:complexType>
 
   <xs:complexType name="datasourceType">
     <xs:sequence>
@@ -105,6 +190,16 @@
           <xs:attribute name="ref" type="xs:IDREF" use="required"/>
         </xs:complexType>
       </xs:element>
+      <!-- version 2: Spliced pieces -->
+      <xs:element name="pieces" minOccurs="0">
+        <xs:complexType>
+          <xs:simpleContent>
+            <xs:extension base="xs:base64Binary">
+              <xs:attribute name="encoding" type="xs:string" fixed="u64le-triples+zlib+base64"/>
+            </xs:extension>
+          </xs:simpleContent>
+        </xs:complexType>
+      </xs:element>
       <xs:element name="inline" minOccurs="0">
         <xs:complexType>
           <xs:simpleContent>
@@ -114,16 +209,22 @@
           </xs:simpleContent>
         </xs:complexType>
       </xs:element>
+      <!-- version 3: decoder checkpoints of a Derived stream (inline only; never a sidecar file) -->
+      <xs:element name="checkpoints" type="checkpointsType" minOccurs="0"/>
     </xs:sequence>
     <xs:attribute name="type" type="datasourceKind" use="required"/>
     <!-- Slice / Derived -->
     <xs:attribute name="of" type="xs:IDREF"/>
     <xs:attribute name="offset" type="xs:nonNegativeInteger"/>
-    <xs:attribute name="length" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="length" type="lengthOrPending"/>
     <!-- Derived -->
     <xs:attribute name="recipe" type="xs:string"/>
-    <xs:attribute name="size" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="size" type="lengthOrPending"/>
     <xs:attribute name="crc32" type="xs:nonNegativeInteger"/>
+    <!-- version 2: parameters of a parametric codec (7z-folder: its coder chain), as JSON -->
+    <xs:attribute name="params" type="xs:string"/>
+    <!-- Spliced (version 2) -->
+    <xs:attribute name="complete" type="xs:boolean"/>
     <!-- File -->
     <xs:attribute name="data" type="xs:string"/>
     <xs:attribute name="relative_to" type="xs:IDREF"/>
@@ -147,7 +248,7 @@
       </xs:simpleType>
     </xs:attribute>
     <xs:attribute name="start" type="xs:nonNegativeInteger"/>
-    <xs:attribute name="length" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="length" type="lengthOrPending"/>
     <xs:attribute name="pos" type="xs:nonNegativeInteger"/>
   </xs:complexType>
 
@@ -201,7 +302,7 @@
     <xs:attribute name="synthetic" type="xs:string" fixed="1"/>
     <xs:attribute name="offset" type="xs:nonNegativeInteger" use="required"/>
     <xs:attribute name="start" type="xs:nonNegativeInteger"/>
-    <xs:attribute name="length" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="length" type="lengthOrPending"/>
   </xs:complexType>
 
   <xs:complexType name="statesType">
@@ -236,10 +337,10 @@
     <xs:attribute name="field_start" type="xs:nonNegativeInteger"/>
     <xs:attribute name="rkind" type="readerKind"/>
     <xs:attribute name="rstart" type="xs:nonNegativeInteger"/>
-    <xs:attribute name="rlength" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="rlength" type="lengthOrPending"/>
     <xs:attribute name="nrkind" type="readerKind"/>
     <xs:attribute name="nrstart" type="xs:nonNegativeInteger"/>
-    <xs:attribute name="nrlength" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="nrlength" type="lengthOrPending"/>
   </xs:complexType>
 
   <xs:complexType name="contextType">

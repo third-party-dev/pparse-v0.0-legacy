@@ -27,7 +27,9 @@ if TYPE_CHECKING:
 RECIPE_ZIP_INFLATE = "zip-inflate"
 RECIPE_ZIP_STORED = "zip-stored"
 
-RECIPES = (RECIPE_ZIP_INFLATE, RECIPE_ZIP_STORED)
+# Recipes are codec names (``lib/codecs.py``); the zip names are permanent aliases.
+from .codecs import ALL_NAMES as RECIPES  # noqa: E402
+from .codecs import codec as get_codec  # noqa: E402
 
 
 class Provenance:
@@ -99,7 +101,8 @@ class Derived(Provenance):
         parent: The parent ``Extraction`` that holds the source bytes.
         recipe: One of ``RECIPES`` (e.g. ``"zip-inflate"``).
         offset: Absolute start offset of the source window in the parent's ``Data``.
-        length: Number of source bytes (e.g. compressed size).
+        length: Number of source bytes (e.g. compressed size), or ``None`` for "to the end of
+            the parent's data" (the parent's own length was pending when this was made).
         crc32: Optional CRC32 of the derived bytes, used to verify a rebuild.
 
     Raises:
@@ -109,14 +112,38 @@ class Derived(Provenance):
     kind = "derived"
 
 
-    def __init__(self, parent: Extraction, recipe: str, offset: int, length: int, crc32: Optional[int] = None) -> None:
+    def __init__(
+        self, parent: Extraction, recipe: str, offset: int, length: Optional[int], crc32: Optional[int] = None
+    ) -> None:
         if recipe not in RECIPES:
             raise ValueError(f"Unknown derived recipe {recipe!r}; expected one of {RECIPES}")
+        self.codec = get_codec(recipe).name
         self._parent = parent
         self.recipe = recipe
         self.offset = offset
         self.length = length
         self.crc32 = crc32
+
+
+    def parent(self) -> Optional[Extraction]:
+        return self._parent
+
+
+class Spliced(Provenance):
+    """Bytes are pieces of the parent's ``Data`` (and zero holes), concatenated.
+
+    The pieces live on the extraction's ``SplicedData`` (they may grow while a
+    parse runs); this provenance records only where they point.
+
+    Args:
+        parent: The extraction whose ``Data`` the pieces point into.
+    """
+
+    kind = "spliced"
+
+
+    def __init__(self, parent: Optional[Extraction]) -> None:
+        self._parent = parent
 
 
     def parent(self) -> Optional[Extraction]:
@@ -195,11 +222,4 @@ def apply_recipe(recipe: str, raw: bytes) -> bytes:
     Raises:
         ValueError: If ``recipe`` is unknown.
     """
-    if recipe == RECIPE_ZIP_STORED:
-        return bytes(raw)
-    if recipe == RECIPE_ZIP_INFLATE:
-        import zlib
-
-        decompressor = zlib.decompressobj(-zlib.MAX_WBITS)
-        return decompressor.decompress(raw) + decompressor.flush()
-    raise ValueError(f"Unknown derived recipe {recipe!r}; expected one of {RECIPES}")
+    return get_codec(recipe).decompress(raw)

@@ -43,9 +43,12 @@ from __future__ import annotations
 import base64
 import gzip
 import io
+import json
 import logging
 import math
 import os
+import struct
+import zlib
 import xml.etree.ElementTree as ET
 from collections import OrderedDict
 from dataclasses import dataclass, field
@@ -53,19 +56,63 @@ from typing import IO, Any, Callable, Dict, Iterator, List, Optional, Tuple, Uni
 
 from . import constants
 from .container import DirectoryExtraction, GroupExtraction
-from .data import BytesIoData, Data, DerivedData, FileData, FileMmapData, HttpCachedData, LazyFileData
+from .data import BytesIoData, Data, DerivedData, FileData, FileMmapData, HttpCachedData, LazyFileData, SplicedData
+from .exceptions import EndOfDataException
 from .extraction import BytesExtraction, Extraction
 from .node import UNLOADED_VALUE, Node
 from .node_context import InitSnapshot, NodeContext, state_is_resumable, state_xml_fields, state_xml_restore
 from .plain import annotated_types
-from .provenance import Derived, File, Provenance, Root, Slice
+from .provenance import Derived, File, Provenance, Root, Slice, Spliced
 from .reader import Cursor, Range, Reader
 from .registry import RegistryError, TypeRegistry, default_registry
 
 log = logging.getLogger(__name__)
 
-FORMAT_VERSION = 2  # highest version read; documents use 1 unless they need version-2 features
-V2_FEATURES = "DirectoryExtraction, GroupExtraction, LazyFileData data sources"
+FORMAT_VERSION = 3  # highest version read; documents use the lowest version whose features they need
+V2_FEATURES = (
+    "DirectoryExtraction, GroupExtraction, LazyFileData and Spliced data sources, "
+    "Derived recipes other than zip-inflate/zip-stored"
+)
+V1_RECIPES = ("zip-inflate", "zip-stored")  # the only Derived recipes a version-1 reader knows
+V3_FEATURES = 'pending lengths (size/length="pending": Derived outputs and open-ended ranges)'
+PENDING = "pending"
+
+
+def _extra_json(extra: Dict[str, Any]) -> Optional[str]:
+    """Checkpoint specifics other than the gzip member keys, as JSON (``None`` if there are none)."""
+    rest = {k: v for k, v in sorted(extra.items()) if k not in ("member", "member_out", "start")}
+    return json.dumps(rest, separators=(",", ":")) if rest else None
+
+
+def _len_out(length: Optional[int]) -> Any:
+    """An XML length attribute value: the number, or ``"pending"`` when not known yet."""
+    return PENDING if length is None else length
+
+
+def _json_params(params: Optional[dict]) -> Optional[str]:
+    """Codec parameters as compact JSON (sorted keys, so a document is stable)."""
+    import json
+
+    return None if not params else json.dumps(params, sort_keys=True, separators=(",", ":"))
+
+
+def _params_in(text: Optional[str], label: str) -> Optional[dict]:
+    import json
+
+    if text is None:
+        return None
+    try:
+        params = json.loads(text)
+    except ValueError as e:
+        raise XmlImportError(f"{label}: codec params are not JSON ({e})") from None
+    if not isinstance(params, dict):
+        raise XmlImportError(f"{label}: codec params must be a JSON object")
+    return params
+
+
+def _len_in(text: str) -> Optional[int]:
+    """Parse a length attribute written by ``_len_out``."""
+    return None if text == PENDING else int(text)
 
 # At index fidelity, strings/bytes/sequences longer than this are "expensive", and so is a
 # re-parseable node whose value costs more than INDEX_COST_BUDGET (roughly: leaves).
@@ -119,6 +166,11 @@ class ExportOptions:
         relative_to: Directory ``rel=`` paths are relative to (default: the
             directory of the output file).
         compress: gzip the output (default: when the path ends with ``.gz``).
+        checkpoints: Decoder checkpoints of derived streams (PLAN-checkpoints-2-deflate §7):
+            ``"full"`` (boundaries, windows and the frontier), ``"boundaries"`` (no windows)
+            or ``"none"`` (only the frontier, which resume needs).
+        checkpoint_inline_max: Budget for encoded checkpoint windows in one document;
+            past it, windows are dropped from the largest streams first.
     """
 
     fidelity: str = "values"
@@ -128,6 +180,8 @@ class ExportOptions:
     hash_samples: int = 16
     relative_to: Optional[str] = None
     compress: Optional[bool] = None
+    checkpoints: str = "full"
+    checkpoint_inline_max: int = 64 << 20
 
 
 @dataclass
@@ -188,6 +242,26 @@ def _unb64(text: Optional[str]) -> bytes:
     return base64.b64decode((text or "").encode("ascii"), validate=False)
 
 
+def _pack_pieces(pieces: List[Tuple[int, int, int]]) -> str:
+    import struct as _struct
+    import zlib as _zlib
+
+    return _b64(_zlib.compress(b"".join(_struct.pack("<QQQ", *p) for p in pieces)))
+
+
+def _unpack_pieces(text: Optional[str]) -> List[Tuple[int, int, int]]:
+    import struct as _struct
+    import zlib as _zlib
+
+    try:
+        raw = _zlib.decompress(_unb64(text))
+    except (_zlib.error, ValueError) as e:
+        raise XmlImportError(f"spliced pieces are not valid zlib+base64 ({e})") from None
+    if len(raw) % 24:
+        raise XmlImportError("spliced pieces are not a multiple of 24 bytes")
+    return [_struct.unpack_from("<QQQ", raw, i) for i in range(0, len(raw), 24)]
+
+
 def _set_key(value: Any) -> Tuple[str, str]:
     return (type(value).__name__, repr(value))
 
@@ -195,11 +269,25 @@ def _set_key(value: Any) -> Tuple[str, str]:
 Attrs = List[Tuple[str, Any]]
 
 
+def _needs_v3(extraction: Extraction) -> bool:
+    if not isinstance(extraction, BytesExtraction):
+        return False
+    data = extraction.data()
+    prov = extraction.provenance()
+    return (
+        (isinstance(data, DerivedData) and (data.length is None or data.source_length is None))
+        or (isinstance(prov, Slice) and prov.length is None)
+        or (isinstance(extraction._reader, Range) and extraction._reader.is_pending())
+    )
+
+
 def _needs_v2(extraction: Extraction) -> bool:
     if isinstance(extraction, (DirectoryExtraction, GroupExtraction)):
         return True
     data = extraction.data() if isinstance(extraction, BytesExtraction) else None
-    return isinstance(data, LazyFileData)
+    if isinstance(data, DerivedData) and data.recipe not in V1_RECIPES:
+        return True
+    return isinstance(data, (LazyFileData, SplicedData))
 
 
 class _Emitter:
@@ -314,8 +402,12 @@ class XmlWriter:
             self._extractions.append(extraction)
             stack.extend(reversed(extraction.children()))
 
+        self._cp_plans = self._checkpoint_plans()
         self.em.declaration()
-        version = 2 if any(_needs_v2(e) for e in self._extractions) else 1
+        if self._cp_plans or any(_needs_v3(e) for e in self._extractions):
+            version = 3
+        else:
+            version = 2 if any(_needs_v2(e) for e in self._extractions) else 1
         self.em.start("pparse", [("version", version), ("generator", "thirdparty.pparse")])
         self._write_extraction(root)
 
@@ -355,6 +447,82 @@ class XmlWriter:
 
         self.em.end("pparse")
         self.em.out.write("\n")
+
+
+    # ----- checkpoints (PLAN-checkpoints-2-deflate §7) -----
+    def _checkpoint_plans(self) -> Dict[int, Any]:
+        """Save plans for every derived stream's checkpoint index, with the per-document budget applied."""
+        from .checkpoints import apply_budget, save_plan
+
+        plans: Dict[int, Any] = {}
+        for extraction in self._extractions:
+            data = extraction.data() if isinstance(extraction, BytesExtraction) else None
+            if not isinstance(data, DerivedData) or id(data) in plans:
+                continue
+            if data.length is not None and data.length <= self.inline_max:
+                continue  # written inline: nothing to restore
+            idx = data.checkpoint_index()
+            if idx is None:
+                continue
+            plan = save_plan(idx, data.policy, self.options.checkpoints, data.known_length())
+            if plan is not None:
+                plans[id(data)] = plan
+        apply_budget(list(plans.values()), self.options.checkpoint_inline_max)
+        return plans
+
+
+    def _write_checkpoints(self, plan: Any) -> None:
+        idx = plan.index
+        self.em.start(
+            "checkpoints",
+            [
+                ("codec", idx.codec),
+                ("spacing", plan.spacing),
+                ("complete", "true" if idx.complete else "false"),
+                ("out_length", _len_out(idx.out_length)),
+                ("dropped", plan.dropped),
+                ("persist", "true" if idx.persist else None),
+                ("min_stream", idx.policy.min_stream if idx.persist and idx.policy else None),
+                ("max_windows", idx.policy.max_windows if idx.persist and idx.policy else None),
+                ("pins", " ".join(str(t) for t in sorted(idx.pin_targets)) or None),
+            ],
+        )
+        if plan.boundaries and idx.boundaries:
+            pairs = b"".join(struct.pack("<QQ", b, o) for b, o in idx.boundaries)
+            self.em.leaf("boundaries", [("count", len(idx.boundaries)), ("encoding", "u64le-pairs+zlib+base64")], _b64(zlib.compress(pairs)))
+        if plan.boundaries and idx.members:
+            triples = [(i, byte, out) for i, (byte, out) in sorted(idx.members.items())]
+            self.em.leaf("members", [("count", len(triples)), ("encoding", "u64le-triples+zlib+base64")], _pack_pieces(triples))
+        if plan.boundaries and idx.member_ends:
+            ends = b"".join(struct.pack("<QQ", i, byte) for i, byte in sorted(idx.member_ends.items()))
+            self.em.leaf("member_ends", [("count", len(idx.member_ends)), ("encoding", "u64le-pairs+zlib+base64")], _b64(zlib.compress(ends)))
+        for cp in plan.windows:
+            self._write_checkpoint("checkpoint", cp, plan.encoded[cp.in_bit])
+        if idx.frontier is not None:
+            from .checkpoints import encode_window
+
+            self._write_checkpoint("frontier", idx.frontier, encode_window(idx.frontier.window))
+        self.em.end("checkpoints")
+
+
+    def _write_checkpoint(self, tag: str, cp: Any, encoded: str) -> None:
+        attrs: Attrs = [
+            ("in_bit", cp.in_bit),
+            ("out", cp.out),
+            ("verify", cp.verify.hex() or None),
+            ("verify_len", cp.verify_len or None),
+            ("pinned", "true" if cp.pinned else None),
+            ("member", cp.extra.get("member")),
+            ("member_out", cp.extra.get("member_out")),
+            ("start", "true" if cp.member_start else None),
+            ("extra", _extra_json(cp.extra)),
+        ]
+        if not cp.window:
+            self.em.leaf(tag, attrs)
+            return
+        self.em.start(tag, attrs)
+        self.em.leaf("window", [("encoding", "zlib+base64")], encoded)
+        self.em.end(tag)
 
 
     # ----- extractions, data, parsers -----
@@ -402,7 +570,7 @@ class XmlWriter:
 
     def _reader_attrs(self, reader: Reader, with_pos: bool) -> Attrs:
         if isinstance(reader, Range):
-            attrs: Attrs = [("kind", "range"), ("start", reader.start()), ("length", reader.length())]
+            attrs: Attrs = [("kind", "range"), ("start", reader.start()), ("length", _len_out(reader.final_length()))]
         else:
             attrs = [("kind", "cursor")]
         if with_pos:
@@ -453,9 +621,24 @@ class XmlWriter:
                     ("type", "Slice"),
                     ("of", self.id_for(prov.parent(), "e")),
                     ("offset", prov.offset),
-                    ("length", prov.length),
+                    ("length", _len_out(prov.length)),
                 ],
             )
+            return
+
+        if isinstance(prov, Spliced):
+            parent = prov.parent()
+            self.em.start(
+                "datasource",
+                [
+                    ("type", "Spliced"),
+                    ("of", self.id_for(parent, "e") if parent is not None else None),
+                    ("size", data.length),
+                    ("complete", "true" if data.complete else "false"),
+                ],
+            )
+            self.em.leaf("pieces", [("encoding", "u64le-triples+zlib+base64")], _pack_pieces(data.pieces))
+            self.em.end("datasource")
             return
 
         if isinstance(prov, Derived):
@@ -464,13 +647,25 @@ class XmlWriter:
                 ("recipe", prov.recipe),
                 ("of", self.id_for(prov.parent(), "e")),
                 ("offset", prov.offset),
-                ("length", prov.length),
-                ("size", data.length),
+                ("length", _len_out(prov.length)),
+                ("size", _len_out(data.length)),
                 ("crc32", prov.crc32),
+                ("params", _json_params(data.params)),
             ]
-            if data.length <= self.inline_max:
+            plan = self._cp_plans.get(id(data))
+            inline = None
+            if data.length is not None and data.length <= self.inline_max:
+                try:
+                    inline = self._buffer_bytes(data)
+                except EndOfDataException:
+                    inline = None  # its source is cut short: keep the recipe, it decodes once the data is there
+            if inline is not None:
                 self.em.start("datasource", attrs)
-                self.em.leaf("inline", [("encoding", "base64")], _b64(self._buffer_bytes(data)))
+                self.em.leaf("inline", [("encoding", "base64")], _b64(inline))
+                self.em.end("datasource")
+            elif plan is not None:
+                self.em.start("datasource", attrs)
+                self._write_checkpoints(plan)
                 self.em.end("datasource")
             else:
                 self.em.leaf("datasource", attrs)
@@ -643,7 +838,7 @@ class XmlWriter:
         if isinstance(reader, Range):
             if reader.start() != reader.tell():
                 attrs.append(("start", reader.start()))
-            attrs.append(("length", reader.length()))
+            attrs.append(("length", _len_out(reader.final_length())))
 
         snapshot = self._node_snapshot(node)
         fidelity = self.options.fidelity
@@ -767,7 +962,7 @@ class XmlWriter:
                 kind, start, length = bounds
                 attrs.append((f"{prefix}kind", kind))
                 if kind == "range":
-                    attrs += [(f"{prefix}start", start), (f"{prefix}length", length)]
+                    attrs += [(f"{prefix}start", start), (f"{prefix}length", _len_out(length))]
         self.em.start("init", attrs)
         self._write_states([(cls.__name__, fields) for cls, fields in snap.states])
         self._write_value("fields", self._encode_fields(ctx, snap.fields), track=False)
@@ -942,7 +1137,7 @@ class XmlWriter:
         if not isinstance(node._reader, Range):
             return None
         data = extraction.data()
-        start, end = node._reader.start(), node._reader.start() + node._reader.length()
+        start, end = node._reader.start(), node._reader.start() + node._reader.known_length()
         candidates = [node.tell(), end - len(value), start, node.tell() + 4]
         for offset in candidates:
             if offset < start or offset + len(value) > end:
@@ -1194,9 +1389,11 @@ class XmlReader:
             raise XmlVerifyError(f"{label}: {algo} {got} != recorded {digest}")
 
 
-    def _range_length(self, data: Data, start: int, length: int) -> int:
+    def _range_length(self, data: Data, start: int, length: Optional[int]) -> Optional[int]:
         """``length``, extended to the new end when the source grew and the range ended at the old end."""
         recorded = self._recorded_len.get(id(data))
+        if length is None:
+            return None  # open-ended: runs to the end of the data anyway
         if (
             self.options.allow_append
             and recorded is not None
@@ -1208,16 +1405,19 @@ class XmlReader:
         return length
 
 
-    def _range(self, data: Data, start: int, length: int) -> Range:
-        """A Range over ``data`` (extended when the source grew, see ``_range_length``)."""
-        return Range(data.open(start), self._range_length(data, start, length))
+    def _range(self, data: Data, start: int, length: Optional[int]) -> Range:
+        """A Range over ``data`` (extended when the source grew, see ``_range_length``; open-ended if ``None``)."""
+        length = self._range_length(data, start, length)
+        if length is None:
+            return Range.open_ended(data.open(start))
+        return Range(data.open(start), length)
 
 
     def _reader(self, data: Data, attrs: Dict[str, str], pos: Optional[int]) -> Reader:
         kind = attrs.get("kind", "range")
         if kind == "range":
             start = int(attrs["start"])
-            reader: Reader = self._range(data, start, int(attrs["length"]))
+            reader: Reader = self._range(data, start, _len_in(attrs["length"]))
             reader.seek(start if pos is None else pos)
             return reader
         if kind == "cursor":
@@ -1372,27 +1572,159 @@ class XmlReader:
             of = self.resolve(_req(elem, "of"))
             self.ev.text(elem)
             data = of.data()
-            return data, Slice(of, int(_req(elem, "offset")), int(_req(elem, "length")))
+            return data, Slice(of, int(_req(elem, "offset")), _len_in(_req(elem, "length")))
+
+        if kind == "Spliced":
+            of = self.resolve(elem.get("of")) if elem.get("of") else None
+            child = self.ev.child_or_end(elem)
+            if child is None or child.tag != "pieces":
+                raise XmlImportError(f"{label}: missing <pieces>")
+            pieces = _unpack_pieces(self.ev.text(child))
+            if self.ev.child_or_end(elem) is not None:
+                raise XmlImportError(f"{label}: unexpected element after <pieces>")
+            complete = elem.get("complete", "false")
+            if complete not in ("true", "1", "false", "0"):
+                raise XmlImportError(f"{label}: complete={complete!r} is not a boolean")
+            source = of.data() if of is not None else None
+            source_length = getattr(source, "length", None)
+            for kind, offset, length in pieces:
+                if kind == SplicedData.DATA and isinstance(source_length, int) and offset + length > source_length:
+                    raise XmlVerifyError(f"{label}: spliced piece {offset}+{length} is past the source end {source_length}")
+            try:
+                data = SplicedData(source, pieces, complete in ("true", "1"))
+            except ValueError as e:
+                raise XmlVerifyError(f"{label}: {e}") from None
+            if data.length != int(_req(elem, "size")):
+                raise XmlVerifyError(f"{label}: spliced size {data.length} != recorded {_req(elem, 'size')}")
+            return data, Spliced(of)
 
         if kind == "Derived":
             of = self.resolve(_req(elem, "of"))
             crc = _int(elem, "crc32")
-            offset, length, size = int(_req(elem, "offset")), int(_req(elem, "length")), int(_req(elem, "size"))
+            offset, length, size = int(_req(elem, "offset")), _len_in(_req(elem, "length")), _len_in(_req(elem, "size"))
             inline = None
+            index = None
             child = self.ev.child_or_end(elem)
             if child is not None:
-                if child.tag != "inline":
+                if child.tag == "inline":
+                    inline = _unb64(self.ev.text(child))
+                elif child.tag == "checkpoints":
+                    index = self._read_checkpoints(child, label)
+                else:
                     raise XmlImportError(f"{label}: unexpected <{child.tag}>")
-                inline = _unb64(self.ev.text(child))
                 if self.ev.child_or_end(elem) is not None:
-                    raise XmlImportError(f"{label}: unexpected element after <inline>")
+                    raise XmlImportError(f"{label}: unexpected element after <{child.tag}>")
             try:
-                data = DerivedData(of.data(), _req(elem, "recipe"), offset, length, size, crc32=crc, inline=inline)
+                params = _params_in(elem.get("params"), label)
+                data = DerivedData(
+                    of.data(), _req(elem, "recipe"), offset, length, size, crc32=crc, inline=inline, index=index, params=params
+                )
             except ValueError as e:
                 raise XmlVerifyError(f"{label}: {e}") from None
+            if index is not None and index.codec != data.codec.name:
+                raise XmlVerifyError(f"{label}: checkpoints for codec {index.codec!r} on a {data.codec.name!r} stream")
             return data, Derived(of, data.recipe, offset, length, crc)
 
         raise XmlImportError(f"unknown datasource type {kind!r}")
+
+
+    def _read_checkpoints(self, elem: ET.Element, label: str) -> Any:
+        from .checkpoints import CheckpointIndex, check_index
+
+        label = f"{label} <checkpoints>"
+        idx = CheckpointIndex(_req(elem, "codec"), int(_req(elem, "spacing")))
+        idx.complete = elem.get("complete") == "true"
+        idx.out_length = _len_in(elem.get("out_length", PENDING))
+        idx.dropped = _int(elem, "dropped", 0) or 0
+        idx.persist = elem.get("persist") == "true"
+        if idx.persist:
+            from .checkpoints import CheckpointPolicy
+
+            defaults = CheckpointPolicy()
+            idx.policy = CheckpointPolicy(
+                persist=True,
+                spacing=idx.spacing,
+                min_stream=_int(elem, "min_stream", defaults.min_stream),
+                max_windows=_int(elem, "max_windows", defaults.max_windows),
+            )
+        idx.pin_targets = {int(t) for t in (elem.get("pins") or "").split()}
+        while True:
+            child = self.ev.child_or_end(elem)
+            if child is None:
+                break
+            if child.tag == "boundaries":
+                try:
+                    raw = zlib.decompress(_unb64(self.ev.text(child)))
+                except (zlib.error, ValueError) as e:
+                    raise XmlImportError(f"{label}: boundaries are not valid zlib+base64 ({e})") from None
+                if len(raw) % 16 or len(raw) // 16 != _int(child, "count", len(raw) // 16):
+                    raise XmlImportError(f"{label}: boundaries do not match their count")
+                for i in range(0, len(raw), 16):
+                    if not idx.add_boundary(*struct.unpack_from("<QQ", raw, i)):
+                        raise XmlVerifyError(f"{label}: boundaries are not increasing")
+            elif child.tag == "members":
+                for i, byte, out in _unpack_pieces(self.ev.text(child)):
+                    idx.members[i] = (byte, out)
+            elif child.tag == "member_ends":
+                try:
+                    raw = zlib.decompress(_unb64(self.ev.text(child)))
+                except (zlib.error, ValueError) as e:
+                    raise XmlImportError(f"{label}: member_ends are not valid zlib+base64 ({e})") from None
+                if len(raw) % 16:
+                    raise XmlImportError(f"{label}: member_ends are not a multiple of 16 bytes")
+                for i in range(0, len(raw), 16):
+                    member, byte = struct.unpack_from("<QQ", raw, i)
+                    idx.member_ends[member] = byte
+            elif child.tag in ("checkpoint", "frontier"):
+                cp = self._read_checkpoint(child, label)
+                if child.tag == "frontier":
+                    idx.frontier = cp
+                else:
+                    idx.add_checkpoint(cp)
+            else:
+                raise XmlImportError(f"{label}: unexpected <{child.tag}>")
+        problems = check_index(idx)
+        if problems:
+            raise XmlVerifyError(f"{label}: {'; '.join(problems)}")
+        return idx
+
+
+    def _read_checkpoint(self, elem: ET.Element, label: str) -> Any:
+        from .checkpoints import Checkpoint, decode_window
+
+        window = b""
+        child = self.ev.child_or_end(elem)
+        if child is not None:
+            if child.tag != "window":
+                raise XmlImportError(f"{label}: unexpected <{child.tag}> in <{elem.tag}>")
+            try:
+                window = decode_window(self.ev.text(child))
+            except (zlib.error, ValueError) as e:
+                raise XmlImportError(f"{label}: window is not valid zlib+base64 ({e})") from None
+            if self.ev.child_or_end(elem) is not None:
+                raise XmlImportError(f"{label}: unexpected element after <window>")
+        extra: Dict[str, Any] = {}
+        for key in ("member", "member_out"):
+            if elem.get(key) is not None:
+                extra[key] = _int(elem, key)
+        if elem.get("start") == "true":
+            extra["start"] = True
+        if elem.get("extra"):
+            try:
+                loaded = json.loads(elem.get("extra") or "")
+            except ValueError:
+                raise XmlImportError(f"{label}: extra is not JSON") from None
+            if not isinstance(loaded, dict) or not all(isinstance(v, int) and not isinstance(v, bool) for v in loaded.values()):
+                raise XmlImportError(f"{label}: extra must be a JSON object of integers")
+            extra.update(loaded)
+        try:
+            verify = bytes.fromhex(elem.get("verify") or "")
+        except ValueError:
+            raise XmlImportError(f"{label}: verify is not hex") from None
+        return Checkpoint(
+            int(_req(elem, "in_bit")), int(_req(elem, "out")), window, verify, _int(elem, "verify_len", 0) or 0,
+            extra, elem.get("pinned") == "true",
+        )
 
 
     def _read_inline(self, elem: ET.Element, label: str) -> bytes:
@@ -1489,7 +1821,7 @@ class XmlReader:
         offset = int(_req(elem, "offset"))
         if elem.get("length") is not None:
             start = _int(elem, "start", offset)
-            reader: Reader = self._range(data, start, int(_req(elem, "length")))
+            reader: Reader = self._range(data, start, _len_in(_req(elem, "length")))
             reader.seek(offset)
         else:
             reader = Cursor(data, offset)
@@ -1608,7 +1940,7 @@ class XmlReader:
                 bounds.append(None)
             elif kind == "range":
                 start = int(attrs[f"{prefix}start"])
-                bounds.append(("range", start, self._range_length(data, start, int(attrs[f"{prefix}length"]))))
+                bounds.append(("range", start, self._range_length(data, start, _len_in(attrs[f"{prefix}length"]))))
             else:
                 bounds.append(("cursor", 0, -1))
         ctx._init_snapshot = InitSnapshot(
@@ -1838,17 +2170,27 @@ def load_xml(src: Union[PathOrFile, bytes], **options: Any) -> Extraction:
             (``XmlVerifyError``/``XmlSecurityError`` are subclasses).
         RegistryError: If the document names an unregistered parser or class.
     """
+    return load_xml_with_ids(src, **options)[0]
+
+
+def load_xml_with_ids(src: Union[PathOrFile, bytes], **options: Any) -> Tuple[Extraction, Dict[str, Any]]:
+    """Like ``load_xml``, and also return the document's ids (``"n12"``, ``"e3"``, ...) mapped to their objects."""
     opts = ImportOptions(**options)
+
+    def read(reader: XmlReader) -> Tuple[Extraction, Dict[str, Any]]:
+        root = reader.read_document()
+        return root, dict(reader.ids)
+
     if isinstance(src, bytes):
-        return XmlReader(_maybe_gunzip(io.BytesIO(src)), opts).read_document()
+        return read(XmlReader(_maybe_gunzip(io.BytesIO(src)), opts))
     if isinstance(src, (str, os.PathLike)):
         path = os.fspath(src)
         with open(path, "rb") as fobj:
-            return XmlReader(_maybe_gunzip(fobj), opts, xml_dir=os.path.dirname(os.path.abspath(path))).read_document()
+            return read(XmlReader(_maybe_gunzip(fobj), opts, xml_dir=os.path.dirname(os.path.abspath(path))))
     stream: Any = src
     if isinstance(stream, io.TextIOBase):
         stream = io.BytesIO(stream.read().encode("utf-8"))
-    return XmlReader(_maybe_gunzip(stream), opts).read_document()
+    return read(XmlReader(_maybe_gunzip(stream), opts))
 
 
 def _maybe_gunzip(stream: IO[bytes]) -> IO[bytes]:

@@ -56,6 +56,33 @@ class FlatbuffersParsingVectorOfTables(FlatbuffersParsingState):
         return pparse.ASCEND
 
 
+class FlatbuffersParsingBlob(FlatbuffersParsingState):
+    """Leaf that reads one large ``ubyte``/``byte`` vector from its own range.
+
+    Used for vectors above the parser's ``defer_bytes``: the field node restarts
+    here (see ``FlatbuffersParsingVectorOfScalars``), so fetching the bytes never
+    re-parses the table that holds them.
+    """
+
+    XML_FIELDS = ("nbytes", "signed")
+
+
+    def __init__(self) -> None:
+        self.nbytes: int = 0
+        self.signed: bool = False
+
+
+    def parse_data(self, node: pparse.Node) -> int:
+        ctx = node.ctx()
+        data = ctx.read_exact(self.nbytes, "flatbuffers byte vector")
+        if self.signed:
+            node._value = TypedTuple(struct.unpack(f'{self.nbytes}b', data), ListType.BYTE)
+        else:
+            node._value = TypedBytes(data, ListType.UBYTE)
+        ctx._next_state(FlatBuffersParsingComplete)
+        return pparse.ASCEND
+
+
 class FlatbuffersParsingVectorOfScalars(FlatbuffersParsingState):
 
 
@@ -66,6 +93,17 @@ class FlatbuffersParsingVectorOfScalars(FlatbuffersParsingState):
         type_desc = ctx.type_desc()
         elem_count = parser.read_u32(ctx)
         elem_size = type_desc['type']['element_size']
+
+        if type_desc['type']['element'].lower() in ('ubyte', 'byte') and elem_size * elem_count > parser.defer_bytes:
+            # Large blob: leave it unloaded. The node restarts in FlatbuffersParsingBlob (at the
+            # data start, exactly nbytes long), so loading it later reads only its own range.
+            ctx._next_state(FlatbuffersParsingBlob)
+            blob = ctx.state()
+            blob.nbytes = elem_size * elem_count
+            blob.signed = type_desc['type']['element'].lower() == 'byte'
+            node._value = pparse.UNLOADED_VALUE
+            ctx._capture_init(node)
+            return pparse.ASCEND
 
         if type_desc['type']['element'].lower() == 'ubyte':
             data_len = elem_size * elem_count

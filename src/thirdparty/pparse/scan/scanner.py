@@ -196,11 +196,17 @@ class Scanner:
             [_Batch(root, DirectoryContainer(self.config.follow_symlinks), "directory", 0, only)]
         )
         restore = self._set_rlimit()
+        policy = pparse.default_checkpoint_policy()
+        if self.config.checkpoints == "persist":
+            import dataclasses
+
+            pparse.set_default_checkpoint_policy(dataclasses.replace(policy, persist=True))
         try:
             with pparse.use_memory_hook(self.governor):
                 while queue:
                     self._process(queue.popleft(), queue)
         finally:
+            pparse.set_default_checkpoint_policy(policy)
             if restore is not None:
                 restore()
             self.report.close()
@@ -303,6 +309,10 @@ class Scanner:
                 continue
             results = {m: self._attach(extraction, m, record.matches[m].options) for m in record.winners}
             self._report_record(record, _combined(results), results)
+            if self.config.probe_fields and batch.depth < self.config.max_container_depth:
+                fields = self._probe_fields(extraction, path)
+                if fields:
+                    queue.append(_Batch(extraction, _FieldsContainer(fields), "fields", batch.depth + 1))
             if batch.depth < self.config.max_container_depth:
                 for module in record.winners:
                     container = self.infos[module].container
@@ -312,6 +322,44 @@ class Scanner:
         for group in [g for g in self.result.groups.values() if g.extraction.source() is batch.extraction]:
             if not group.result:
                 self._parse_group(group)
+
+
+    def _probe_fields(self, extraction: Any, path: str, max_nodes: int = 100_000) -> List[Any]:
+        """Derived children for compressed byte fields left unloaded by the parse (``probe_fields``)."""
+        found: List[Any] = []
+        stack = [n for n in extraction.results().values() if n is not None]
+        seen: set = set()
+        while stack and len(seen) < max_nodes:
+            node = stack.pop()
+            if id(node) in seen:
+                continue
+            seen.add(id(node))
+            if node.is_loaded():
+                stack.extend(node.child_nodes())
+                continue
+            length = node.length()
+            if length is None or length < self.config.probe_fields_min:
+                continue
+            loc = pparse.locate(node)
+            if loc.data is not extraction.data():
+                continue
+            try:
+                codec = pparse.sniff_codec(loc.read(0, 64 * 1024))
+            except Exception as e:
+                self.report.event("field-error", path=path, offset=loc.offset, error=_err(e))
+                continue
+            if codec is None:
+                continue
+            if codec == "zstd":
+                self.report.event("field-codec", path=path, offset=loc.offset, codec=codec, status="not supported")
+                continue
+            name = f"{path}@{loc.offset:x}.{codec}"
+            child = pparse.derive_field(extraction, codec, pparse.Range(loc.data.open(loc.offset), length), name=name)
+            self.governor.note_scan_extraction(child)
+            self.result.extractions[name] = child
+            self.report.event("field-codec", path=path, offset=loc.offset, codec=codec, status="derived")
+            found.append(child)
+        return found
 
 
     def _skip(self, entry: EntryDesc, reason: str, kind: str = "file") -> None:
@@ -580,3 +628,33 @@ def _prune(root: Any, depth: int) -> None:
             node.unload()
             continue
         stack.extend((child, d + 1) for child in node.child_nodes())
+
+
+class _FieldsContainer(pparse.Container):
+    """The derived children ``probe_fields`` made for one extraction, listed as entries."""
+
+
+    def __init__(self, children: List[Any]) -> None:
+        self.children = children
+
+
+    def entries(self, extraction: Any) -> Any:
+        for child in self.children:
+            yield pparse.EntryDesc(child.name().rsplit("/", 1)[-1], child.name(), None, False, child)
+
+
+    def sample(self, extraction: Any, entry: Any, head: int, tail: int) -> Any:
+        reader = entry.key.open()
+        try:
+            data = reader.peek(head)
+        except pparse.EndOfDataException:
+            data = b""
+        return pparse.ProbeInput(entry.name, entry.path, None, bytes(data), b"", "fields")
+
+
+    def read(self, extraction: Any, entry: Any, max_bytes: int) -> bytes:
+        return bytes(entry.key.open().peek(max_bytes))
+
+
+    def open_entry(self, extraction: Any, entry: Any) -> Any:
+        return entry.key

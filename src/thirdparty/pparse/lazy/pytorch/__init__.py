@@ -176,10 +176,16 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
 
 def probe(sample: ProbeInput) -> Optional[Match]:
-    """PyTorch checkpoint: a zip whose central directory lists ``.../data.pkl`` (STRUCTURE)."""
-    from thirdparty.pparse.lazy.zip.container import central_directory_names
+    """PyTorch checkpoint: a zip listing ``.../data.pkl`` (STRUCTURE).
+
+    The names come from the central directory when the sample reaches it, else
+    from the local headers at the start (a truncated checkpoint).
+    """
+    from thirdparty.pparse.lazy.zip.container import central_directory_names, local_header_names
 
     names = central_directory_names(sample)
+    if names is None and sample.head[:4] == b"PK\x03\x04":
+        names = local_header_names(sample.head) or None
     if names is not None and any(n == "data.pkl" or n.endswith("/data.pkl") for n in names):
         return Match(Rank.STRUCTURE, "zip with data.pkl", "PyTorch checkpoint")
     if names is None and sample.head[:4] == b"PK\x03\x04" and sample.suffix in (".pt", ".pth"):

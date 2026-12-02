@@ -80,8 +80,11 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
             # TODO: I don't like this.
             header_length = node.value['header_length']
             (start, end) = header_node._value['data_offsets']._value
-            # Seek to the start offset of tensor data
-            tensor_reader.seek(8 + header_length + start)
+            # Seek to the tensor's data: offsets are relative to the file, which may sit inside another
+            # (a tar member, a zip entry), so start from where this extraction begins in its data.
+            whole = self.source().open()
+            base = whole.start() if isinstance(whole, pparse.Range) else whole.tell()
+            tensor_reader.seek(base + 8 + header_length + start)
             # The node covers exactly the tensor's bytes; SafetensorsParsingTensorNode reads them on demand.
             return self.new_node(node, reader=tensor_reader, length=end - start, state=SafetensorsParsingTensorNode)
 

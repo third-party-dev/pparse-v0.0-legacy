@@ -153,6 +153,21 @@ tflite = "thirdparty.pparse.cli.pparse_tflite:register_pparse_tflite"
 # Register xml as a pparse subcommand
 xml = "thirdparty.pparse.cli.pparse_xml:register_pparse_xml"
 
+# Register 7z as a pparse subcommand
+7z = "thirdparty.pparse.cli.pparse_7z:register_pparse_7z"
+
+# Register xz as a pparse subcommand
+xz = "thirdparty.pparse.cli.pparse_xz:register_pparse_xz"
+
+# Register bzip2 as a pparse subcommand
+bzip2 = "thirdparty.pparse.cli.pparse_bzip2:register_pparse_bzip2"
+
+# Register tar as a pparse subcommand
+tar = "thirdparty.pparse.cli.pparse_tar:register_pparse_tar"
+
+# Register gzip as a pparse subcommand
+gzip = "thirdparty.pparse.cli.pparse_gzip:register_pparse_gzip"
+
 # Register zip as a pparse subcommand
 zip = "thirdparty.pparse.cli.pparse_zip:register_pparse_zip"
 

@@ -29,7 +29,11 @@ class OmParsingPartitionModelDef(OmParsingState):
         # Re-position ctx to actual protobuf data, based on some assumptions.
         FILE_HEADER_SIZE = 0x100
         MODELDEF_HEADER_SIZE = 0x80  # (OR partition table size? 5 * 24 + 8)
-        ctx.seek(FILE_HEADER_SIZE + node._value['offset'] + MODELDEF_HEADER_SIZE)
+        # Offsets are relative to the file, which may sit inside another (a tar member, a slice).
+        from thirdparty.pparse.lib.derive import source_window
+
+        base = source_window(ctx.parser().source())[1]
+        ctx.seek(base + FILE_HEADER_SIZE + node._value['offset'] + MODELDEF_HEADER_SIZE)
 
         from thirdparty.pparse.lazy.protobuf import configure_pparser
 

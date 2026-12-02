@@ -19,6 +19,8 @@ from pathlib import Path
 from typing import Any, Dict, Iterator, Optional, Tuple
 
 
+from fixtures_7z import sevenzip_bytes  # noqa: E402,F401  (7z writer, PLAN-7z §10)
+
 TESTS_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = TESTS_DIR / "data"
 YOLO_DIR = DATA_DIR / "models" / "yolo"

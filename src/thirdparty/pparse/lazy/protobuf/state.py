@@ -190,6 +190,11 @@ class ProtobufParsingTag(ProtobufParsingState):
                 log.debug(f"Setting unloaded len node to {field.name}, bytes left {lctx.left()}")
                 node._value[field.name] = len_node
 
+            if field.type == Field.TYPE_BYTES and length > parser.defer_bytes:
+                # Large blob: leave it unloaded. len_node starts in ProtobufParsingBytes over exactly
+                # its own range, so `.value` later reads only those bytes.
+                return pparse.AGAIN
+
             # TODO: Optional, detect recursive=True?
             ctx._descendants.append(len_node)
 

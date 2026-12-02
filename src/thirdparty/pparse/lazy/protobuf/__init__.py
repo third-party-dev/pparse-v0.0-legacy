@@ -21,6 +21,10 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
     if 'ext_list' in kwargs:
         ext_list = kwargs['ext_list']
 
+    # ``bytes`` fields longer than this are not read during the parse; the field's node stays
+    # unloaded and re-loads from its own range (PLAN-checkpoints-3-paths §3).
+    defer_bytes_option = int(kwargs.get('defer_bytes', 64 * 1024))
+
     init_msgtype = ""
     if 'init_msgtype' in kwargs:
         init_msgtype = kwargs['init_msgtype']
@@ -41,6 +45,7 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
     class Parser(pparse.Parser):
         CONTEXT_CLASS = NodeContext
+        defer_bytes = defer_bytes_option
 
 
         @staticmethod

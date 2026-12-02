@@ -85,13 +85,16 @@ class PyTorchParsingPickle(PyTorchParsingState):
 
         from thirdparty.pparse.lazy.pickle import configure_pparser
 
-        bytes_io = data_pkl_obj.value['decomp_data'].value
-        # The pickle bytes are the inflated zip entry: record how to rebuild them.
+        # The pickle bytes are the zip entry's child extraction (decoded when read).
         zip_parser = node._value['zip'].ctx().parser()
-        provenance = zip_parser.entry_provenance(data_pkl_obj)
-        pkl_parser = configure_pparser().from_bytesio(
-            bytes_io, parent=zip_parser.source(), provenance=provenance, name=data_pkl_obj.value['fname']
-        )
+        entry = data_pkl_obj.value
+        if entry.get('data_child') is not None:
+            pkl_parser = configure_pparser()(zip_parser.source().children()[entry['data_child']])
+        else:  # a format-version-1 zip state: the entry was inflated into a BytesIO
+            provenance = zip_parser.entry_provenance(data_pkl_obj)
+            pkl_parser = configure_pparser().from_bytesio(
+                entry['decomp_data'].value, parent=zip_parser.source(), provenance=provenance, name=entry['fname']
+            )
         node._value['pkl'] = pkl_parser.new_result_root(parent=node)
         ctx._descendants.append(node._value['pkl'])
 

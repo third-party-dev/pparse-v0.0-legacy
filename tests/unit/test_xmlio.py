@@ -164,23 +164,25 @@ def test_inline_threshold_is_runtime_adjustable(monkeypatch: pytest.MonkeyPatch)
     assert 'type="BytesIoData"' in pparse.save_xml_string(extraction, inline_buffer_max=100)
 
 
-def test_derived_inline_or_recipe(pt_path: Path) -> None:
-    from pparse_fixtures import quiet
-    from thirdparty.pparse.view.pytorch import PyTorch
+def test_derived_inline_or_recipe() -> None:
+    import zipfile
 
-    with quiet():
-        pt = PyTorch().open_fpath(str(pt_path))
-    size = pt._extraction.children()[0].children()[0].data().length
-    inline = pparse.save_xml_string(pt._extraction, inline_buffer_max=size)
-    recipe = pparse.save_xml_string(pt._extraction, inline_buffer_max=size - 1)
+    from pparse_fixtures import bytes_extraction, parse_with, zip_bytes
+
+    payload = bytes(range(256)) * 40
+    extraction = bytes_extraction(zip_bytes({"a.bin": payload}, zipfile.ZIP_DEFLATED, data_descriptors=False), "x.zip")
+    root = parse_with("thirdparty.pparse.lazy.zip", extraction, "zip")
+    size = extraction.children()[0].data().length
+    inline = pparse.save_xml_string(extraction, inline_buffer_max=size)
+    recipe = pparse.save_xml_string(extraction, inline_buffer_max=size - 1)
     assert '<inline encoding="base64">' in inline.split('type="Derived"')[1].split("</datasource>")[0]
     assert 'type="Derived"' in recipe and "<inline" not in recipe.split('type="Derived"')[1].split("\n")[0]
 
     for xml in (inline, recipe):
         imported = pparse.load_xml(xml.encode())
-        pkl = imported.children()[0].children()[0]
-        assert isinstance(pkl.data(), pparse.DerivedData)
-        assert deep(imported.results()["pt"]) == deep(pt.root_node())
+        entry = imported.children()[0]
+        assert isinstance(entry.data(), pparse.DerivedData) and entry.open().peek(len(payload)) == payload
+        assert deep(imported.results()["zip"]) == deep(root)
 
 
 # ----- verification (§6, §12 invariant 6) -----
@@ -369,7 +371,7 @@ def test_broken_refs_and_versions_are_refused() -> None:
     with pytest.raises(pparse.XmlImportError, match="broken reference"):
         pparse.load_xml(doc.replace('parser="p0"', 'parser="p9"').encode())
     with pytest.raises(pparse.XmlImportError, match="version"):
-        pparse.load_xml(doc.replace('<pparse version="1"', '<pparse version="3"').encode())
+        pparse.load_xml(doc.replace('<pparse version="1"', '<pparse version="4"').encode())
     with pytest.raises(pparse.XmlImportError, match="format_version"):
         pparse.load_xml(doc.replace('format_version="1"', 'format_version="7"').encode())
     with pytest.raises(pparse.XmlImportError):

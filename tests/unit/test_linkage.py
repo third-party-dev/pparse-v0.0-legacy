@@ -49,18 +49,19 @@ def test_pytorch_extraction_tree(pt_path: Path) -> None:
         pt = PyTorch().open_fpath(str(pt_path))
     root = pt._extraction
     names = [e.name() for e in walk(root)]
-    assert names == [str(pt_path), "data.zip", "archive/data.pkl"]
-
     zip_ex = root.children()[0]
-    pkl_ex = zip_ex.children()[0]
+    entries = [e.value["fname"] for e in pt.root_node()._value["zip"].value]
+    # Every zip entry is a child extraction of the archive (format version 2, D6).
+    assert names == [str(pt_path), "data.zip"] + entries and "archive/data.pkl" in entries
+
+    pkl_ex = next(c for c in zip_ex.children() if c.name() == "archive/data.pkl")
     assert isinstance(root.provenance(), pparse.Root) and isinstance(root.provenance().data, pparse.FileData)
     assert isinstance(zip_ex.provenance(), pparse.Slice) and zip_ex.provenance().parent() is root
     assert zip_ex.data() is root.data()
 
-    prov = pkl_ex.provenance()
-    assert isinstance(prov, pparse.Derived) and prov.recipe == "zip-stored" and prov.parent() is zip_ex
-    assert rebuild(prov) == all_bytes(pkl_ex)
-    assert prov.crc32 == zlib.crc32(all_bytes(pkl_ex))
+    prov = pkl_ex.provenance()  # a stored entry: a slice of the archive, no copy
+    assert isinstance(prov, pparse.Slice) and prov.parent() is zip_ex and pkl_ex.data() is zip_ex.data()
+    assert all_bytes(pkl_ex)[:2] == b"\x80\x02" or all_bytes(pkl_ex)[:1] == b"\x80"
 
     # Nested roots are reachable both from the parent's value and from the child's results.
     pt_root = pt.root_node()
@@ -81,7 +82,7 @@ def test_zip_entry_provenance_rebuilds_bytes(compression: int, recipe: str) -> N
 
     prov = root.ctx().parser().entry_provenance(entry)
     assert prov.recipe == recipe and prov.parent() is extraction
-    assert rebuild(prov) == payload == entry._value["decomp_data"]._value.getvalue()
+    assert rebuild(prov) == payload == entry._value["decomp_data"].value.getvalue()
     assert prov.crc32 == zlib.crc32(payload)
 
 
@@ -161,7 +162,7 @@ def test_derived_rejects_unknown_recipe() -> None:
 def test_zip_stored_without_descriptor() -> None:
     data = zip_bytes({"a": b"x" * 10}, zipfile.ZIP_STORED, data_descriptors=False)
     root = parse_with("thirdparty.pparse.lazy.zip", bytes_extraction(data), "zip")
-    assert root._value[0]._value["decomp_data"]._value.getvalue() == b"x" * 10
+    assert root._value[0]._value["decomp_data"].value.getvalue() == b"x" * 10
 
 
 def test_zip_deflated_with_descriptors() -> None:

@@ -14,7 +14,9 @@ from thirdparty.pparse.lazy.zip.state import ZipParsingMagic
 from thirdparty.pparse.lazy.zip.state import ZipParsingState
 
 
-@pparse.parser_factory("thirdparty.pparse.lazy.zip")
+# format_version 2: entries are child extractions (Slice / Derived zip-inflate) and ``decomp_data``
+# is a lazy leaf over them (PLAN-checkpoints-3-paths §7); 1: entries were inflated into BytesIO values.
+@pparse.parser_factory("thirdparty.pparse.lazy.zip", format_version=2)
 def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
     class Parser(pparse.Parser):
@@ -63,8 +65,8 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
             """Return ``Derived`` provenance describing how to rebuild an entry's decompressed bytes.
 
             Args:
-                entry_node: A zip entry node (a map with ``compression``, ``crc32`` and
-                    a ``decomp_data`` node covering the entry's compressed bytes).
+                entry_node: A zip entry node (a map with ``compression``, ``crc32``,
+                    ``data_offset`` and ``comp_len``).
 
             Returns:
                 ``Derived`` provenance relative to this parser's extraction.
@@ -73,7 +75,6 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
                 pparse.UnsupportedFormatException: If the entry's compression has no recipe.
             """
             meta = entry_node._value
-            decomp = meta['decomp_data']
             if meta['compression'] == 8:
                 recipe = pparse.provenance.RECIPE_ZIP_INFLATE
             elif meta['compression'] == 0:
@@ -83,8 +84,8 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
             # With a data descriptor the local header crc32 can be 0; prefer the descriptor.
             crc32 = meta.get('crc32') or (meta.get('zip_desc') or {}).get('crc32') or None
-            length = decomp.length() if decomp.has_length() else meta.get('comp_size')
-            return pparse.Derived(self._source, recipe, decomp.tell(), length, crc32)
+            length = meta.get('comp_len', meta.get('comp_size'))
+            return pparse.Derived(self._source, recipe, meta['data_offset'], length, crc32)
 
 
         def new_map_node(self, parent: pparse.Node) -> pparse.Node:

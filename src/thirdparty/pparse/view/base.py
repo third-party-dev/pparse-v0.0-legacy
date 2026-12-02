@@ -64,7 +64,7 @@ class View:
         """Parse ``data`` (a ``pparse.Data``) and return ``self``."""
         fname = fname or self.DEFAULT_NAME
         self.errors = []
-        self._extraction = pparse.BytesExtraction(name=fname, reader=pparse.Range(data.open(), data.length))
+        self._extraction = pparse.BytesExtraction(name=fname, reader=pparse.Range.open_ended(data.open()))
         try:
             factory = pparse.default_registry().parser(self.PARSER_MODULE)
             parser = factory(**self.parser_options(fname))(self._extraction, self.RESULT_KEY)

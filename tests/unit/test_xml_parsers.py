@@ -65,8 +65,9 @@ def test_index_fidelity_unloads_expensive_values_and_reparses() -> None:
 
 def test_every_registered_parser_has_a_format_version() -> None:
     registry = pparse.default_registry()
+    bumped = {"thirdparty.pparse.lazy.zip": 2}  # entries on DerivedData (PLAN-checkpoints-3-paths §7)
     for module in BUILTIN_PARSER_MODULES:
-        assert registry.parser_format_version(module) == 1
+        assert registry.parser_format_version(module) == bumped.get(module, 1)
 
 
 @pytest.mark.parametrize(

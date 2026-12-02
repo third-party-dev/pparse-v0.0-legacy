@@ -1,9 +1,22 @@
-"""Zip as a container: list members from the central directory (PLAN-scanner §5.3).
+"""Zip as a container: list members by walking the local headers (PLAN-scanner §5.3).
 
-Listing reads only the end-of-central-directory record and the central
-directory; members are sampled with a bounded inflate and opened as child
-extractions with ``Slice`` (stored) or ``Derived`` (deflated) provenance, so
-no member is decompressed until something reads it.
+pparse reads every format from start to finish, so a truncated archive still
+lists every member before the cut. Listing walks the local file headers from
+the start of the archive. A member's end comes from, in order:
+
+1. the sizes in its local header;
+2. the central directory, when it is reachable (acceleration only);
+3. the data itself: the deflate stream's own end, or (stored) the first data
+   descriptor whose CRC-32 and sizes match the bytes before it.
+
+The central directory, when present, only cross-checks the walk: members it
+lists that the walk did not reach are added (with a warning). A member cut off
+by the end of the data is listed with ``truncated=True``; reading it gives
+what can be decoded and then ``EndOfDataException``.
+
+Members are sampled with a bounded inflate and opened as child extractions
+with ``Slice`` (stored) or ``Derived`` (deflated) provenance, so no member is
+decompressed until something reads it.
 
 zip64 end records (which torch.save always writes) and zip64 extra fields
 (large sizes and offsets) are supported; multi-disk archives are not.
@@ -11,9 +24,10 @@ zip64 end records (which torch.save always writes) and zip64 extra fields
 
 from __future__ import annotations
 
+import logging
 import struct
 import zlib
-from typing import Any, Iterator, List, NamedTuple, Optional
+from typing import Any, Dict, Iterator, List, NamedTuple, Optional, Tuple
 
 import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.lazy.zip.meta import zip64_extra_values
@@ -32,6 +46,10 @@ MAX_COMMENT = 0xFFFF
 TAIL_INFLATE_MAX = 4 << 20
 
 MODULE = "thirdparty.pparse.lazy.zip"
+DD_SIG = b"PK\x07\x08"
+WALK_CHUNK = 1 << 20
+
+log = logging.getLogger(__name__)
 
 
 class Eocd(NamedTuple):
@@ -48,8 +66,11 @@ class Member(NamedTuple):
     flags: int
     crc32: int
     comp_size: int
-    size: int
+    size: Optional[int]
     header_offset: int
+    data_offset: int = -1  # absolute; -1 until the local header has been read
+    truncated: bool = False  # the data ends inside this member
+    source: str = "central"  # "local": found by the forward walk
 
 
 def find_eocd(tail: bytes) -> Optional[Eocd]:
@@ -140,6 +161,180 @@ def _entry_count(tail: bytes, eocd: Eocd) -> int:
     return eocd.entries
 
 
+class _Truncated(Exception):
+    """The data ends inside a member (internal to the walk).
+
+    ``safe`` is how many bytes of the member are certainly data (``None``: all
+    that are available); a stored member stops before a descriptor candidate
+    that cannot be checked.
+    """
+
+
+    def __init__(self, safe: Optional[int] = None) -> None:
+        super().__init__()
+        self.safe = safe
+
+
+def _read(data: Any, offset: int, n: int, end: Optional[int]) -> bytes:
+    if end is not None:
+        n = max(0, min(n, end - offset))
+    try:
+        return bytes(data.open(offset).peek(n)) if n else b""
+    except pparse.EndOfDataException:
+        return b""
+
+
+def _available(data: Any, offset: int, end: Optional[int]) -> int:
+    """Bytes readable from ``offset`` without reading them (the end, or the data's known length)."""
+    if end is not None:
+        return max(0, end - offset)
+    total = getattr(data, "length", None)
+    if total is None:
+        known = getattr(data, "known_length", None)
+        total = known() if known is not None else offset
+    return max(0, total - offset)
+
+
+def _deflate_end(data: Any, offset: int, end: Optional[int]) -> Tuple[int, int, int]:
+    """Inflate (discarding output) to the end of a raw deflate stream: ``(comp, size, crc)``."""
+    dec = zlib.decompressobj(-zlib.MAX_WBITS)
+    pos = offset
+    size = crc = 0
+    pending = b""
+    while not dec.eof:
+        if pending:
+            chunk = pending
+        else:
+            chunk = _read(data, pos, WALK_CHUNK, end)
+            if not chunk:
+                raise _Truncated()
+            pos += len(chunk)
+        try:
+            out = dec.decompress(chunk, WALK_CHUNK)
+        except zlib.error as e:
+            raise pparse.UnsupportedFormatException(f"corrupt deflate data in zip member at {offset} ({e})") from None
+        pending = dec.unconsumed_tail
+        size += len(out)
+        crc = zlib.crc32(out, crc)
+    return pos - len(dec.unused_data) - offset, size, crc
+
+
+def _stored_end(data: Any, offset: int, end: Optional[int], zip64: bool) -> Tuple[int, int, int]:
+    """Find a stored member's end: the first descriptor matching the data before it."""
+    desc_len, fmt = (24, "<IQQ") if zip64 else (16, "<III")
+    crc = 0  # CRC-32 of data[offset:base]
+    base = offset
+    while True:
+        buf = _read(data, base, WALK_CHUNK + desc_len, end)
+        if len(buf) < 4:
+            raise _Truncated(base - offset + _data_before_partial_sig(buf))
+        limit = min(len(buf), WALK_CHUNK)  # candidates starting in this chunk
+        p = buf.find(DD_SIG, 0, limit + 3)
+        while 0 <= p < limit:
+            if len(buf) - p < desc_len:
+                raise _Truncated(base + p - offset)
+            dcrc, comp, size = struct.unpack_from(fmt, buf, p + 4)
+            total = base + p - offset
+            if comp == total and size == total and zlib.crc32(buf[:p], crc) & 0xFFFFFFFF == dcrc:
+                return total, total, dcrc
+            p = buf.find(DD_SIG, p + 1, limit + 3)
+        if len(buf) <= limit:
+            raise _Truncated(base - offset + _data_before_partial_sig(buf))  # no descriptor before the end
+        crc = zlib.crc32(buf[:limit], crc)
+        base += limit
+
+
+def _data_before_partial_sig(buf: bytes) -> int:
+    """``len(buf)`` minus a trailing part of a descriptor signature (it may not be data)."""
+    for k in (3, 2, 1):
+        if len(buf) >= k and DD_SIG.startswith(buf[-k:]):
+            return len(buf) - k
+    return len(buf)
+
+
+def _descriptor_len(data: Any, offset: int, end: Optional[int], zip64: bool) -> int:
+    """Length of the data descriptor at ``offset`` (with or without its signature)."""
+    body = 20 if zip64 else 12
+    return body + 4 if _read(data, offset, 4, end) == DD_SIG else body
+
+
+def walk_local_headers(data: Any, first: int, end: Optional[int], known: Dict[int, Member]) -> List[Member]:
+    """List members by walking local file headers forward from ``first``.
+
+    Args:
+        data: The archive's ``Data``.
+        first: Absolute offset of the first local header.
+        end: Absolute end of the archive window, or ``None`` if unknown.
+        known: Central directory members by absolute header offset (may be
+            empty); used only for the sizes of members whose local header has none.
+
+    Returns:
+        The members found, in file order. The walk stops at the first record
+        that is not a local header (the central directory, or garbage) or at
+        the end of the data; a member cut off by the end is ``truncated``.
+    """
+    members: List[Member] = []
+    pos = first
+    while True:
+        head = _read(data, pos, 30, end)
+        if head[:4] != LFH_SIG or len(head) < 30:
+            break
+        (flags, method, crc, csize, usize, nlen, xlen) = struct.unpack_from("<6xHH4xIIIHH", head, 0)
+        meta = _read(data, pos + 30, nlen + xlen, end)
+        if len(meta) < nlen + xlen:
+            break  # cut inside the header: nothing of this member is readable
+        name = meta[:nlen].decode("utf-8" if flags & 0x800 else "cp437", errors="replace")
+        extra = zip64_extra_values(meta[nlen:])
+        zip64 = extra is not None  # a zip64 entry's descriptor has 8-byte sizes
+        values = list(extra or [])
+        if usize == 0xFFFFFFFF and values:
+            usize = values.pop(0)
+        if csize == 0xFFFFFFFF and values:
+            csize = values.pop(0)
+        data_off = pos + 30 + nlen + xlen
+        member = Member(len(members), name, method, flags, crc, csize, usize, pos, data_off, False, "local")
+        cd = known.get(pos)
+        if flags & 0x08 and cd is not None:
+            member = member._replace(crc32=cd.crc32, comp_size=cd.comp_size, size=cd.size)
+        elif flags & 0x08 and not (csize and usize):
+            try:
+                if method == 8:
+                    comp, size, dcrc = _deflate_end(data, data_off, end)
+                elif method == 0:
+                    comp, size, dcrc = _stored_end(data, data_off, end, zip64)
+                else:
+                    log.warning("zip member %r: method %d with a data descriptor; cannot find its end", name, method)
+                    break
+            except _Truncated as cut:
+                avail = _available(data, data_off, end) if cut.safe is None else cut.safe
+                members.append(member._replace(comp_size=avail, size=None, truncated=True))
+                break
+            member = member._replace(crc32=dcrc, comp_size=comp, size=size)
+        nxt = data_off + member.comp_size
+        avail = _available(data, data_off, end)
+        if member.comp_size > avail or (member.comp_size and not _read(data, nxt - 1, 1, end)):
+            # Cut inside the data: keep what is there (the full size stays as recorded).
+            members.append(member._replace(comp_size=min(avail, member.comp_size), truncated=True))
+            break
+        if flags & 0x08:
+            nxt += _descriptor_len(data, nxt, end, zip64)
+        members.append(member)
+        pos = nxt
+    return members
+
+
+def local_header_names(head: bytes) -> List[str]:
+    """Member names from the local headers at the start of ``head`` (as far as sizes allow)."""
+    from thirdparty.pparse.lib.data import BytesIoData
+
+    import io
+
+    try:
+        return [m.name for m in walk_local_headers(BytesIoData(io.BytesIO(head)), 0, len(head), {})]
+    except (pparse.UnsupportedFormatException, struct.error):
+        return []
+
+
 def central_directory_names(sample: ProbeInput) -> Optional[List[str]]:
     """Member names from a probe sample, or ``None`` if the central directory is not reachable."""
     size = sample.size if sample.size is not None else len(sample.head)
@@ -158,21 +353,82 @@ class ZipContainer(Container):
 
 
     def _window(self, extraction: pparse.Extraction) -> tuple:
+        """``(data, start, size)``; ``size`` is ``None`` while the archive's length is pending."""
         reader = extraction.open()
         start = reader.start() if isinstance(reader, pparse.Range) else reader.tell()
-        size = reader.length() if isinstance(reader, pparse.Range) else extraction.data().length - start
+        if isinstance(reader, pparse.Range):
+            size = reader.final_length()
+        else:
+            total = extraction.data().length
+            size = None if total is None else total - start
         return extraction.data(), start, size
 
 
-    def members(self, extraction: pparse.Extraction) -> List[Member]:
-        data, start, size = self._window(extraction)
+    def _central(self, data: Any, start: int, size: Optional[int]) -> Optional[List[Member]]:
+        """Central directory members (absolute header offsets), or ``None`` if not reachable."""
+        if size is None:
+            return None
         tail_len = min(size, EOCD_MIN + MAX_COMMENT)
-        tail = data.open(start + size - tail_len).peek(tail_len)
-        found = _cd_bytes(size, tail, lambda off, n: data.open(start + off).peek(n))
-        if found is None:
-            raise pparse.UnsupportedFormatException("zip central directory not found")
-        cd, concat, count = found
-        return [m._replace(header_offset=m.header_offset + concat) for m in parse_central_directory(cd, count)]
+        try:
+            tail = data.open(start + size - tail_len).peek(tail_len)
+            found = _cd_bytes(size, tail, lambda off, n: data.open(start + off).peek(n))
+            if found is None:
+                return None
+            cd, concat, count = found
+            return [m._replace(header_offset=m.header_offset + start + concat) for m in parse_central_directory(cd, count)]
+        except (pparse.UnsupportedFormatException, pparse.EndOfDataException, struct.error) as e:
+            log.warning("zip central directory unusable (%s); using the local headers only", e)
+            return None
+
+
+    def _first_header(self, data: Any, start: int, end: Optional[int], central: Optional[List[Member]]) -> Optional[int]:
+        """The first local header: at the start, else where the central directory says, else the first found."""
+        if _read(data, start, 4, end) == LFH_SIG:
+            return start
+        if central:
+            return min(m.header_offset for m in central)
+        pos = start
+        while True:  # data before the archive (e.g. a zip appended to another file)
+            buf = _read(data, pos, WALK_CHUNK + 3, end)
+            if len(buf) < 4:
+                return None
+            i = buf.find(LFH_SIG)
+            if i >= 0:
+                return pos + i
+            pos += len(buf) - 3
+
+
+    def members(self, extraction: pparse.Extraction) -> List[Member]:
+        """List members by the forward walk, cross-checked with the central directory when present.
+
+        Raises:
+            UnsupportedFormatException: If neither a local header nor a central
+                directory is found.
+        """
+        data, start, size = self._window(extraction)
+        end = None if size is None else start + size
+        central = self._central(data, start, size)
+        first = self._first_header(data, start, end, central)
+        known = {m.header_offset: m for m in central or []}
+        walked = walk_local_headers(data, first, end, known) if first is not None else []
+        if not walked and not central:
+            head = _read(data, start if first is None else first, 30, end)
+            if (first is not None and len(head) < 30) or (first is None and LFH_SIG.startswith(head) and len(head) < 4):
+                raise pparse.EndOfDataException("zip local header cut short", offset=start, needed=30, available=len(head))
+            raise pparse.UnsupportedFormatException("no zip local header or central directory found")
+        if central is not None:
+            seen = {m.header_offset: m for m in walked}
+            for m in central:
+                w = seen.get(m.header_offset)
+                if w is None:
+                    log.warning("zip member %r is in the central directory but not reached by the local headers", m.name)
+                    walked.append(m)
+                elif (w.name, w.method, w.comp_size, w.size) != (m.name, m.method, m.comp_size, m.size) and not w.truncated:
+                    log.warning("zip member %r: local header and central directory disagree", m.name)
+            extra = [m.name for m in walked if m.source == "local" and m.header_offset not in known]
+            if extra:
+                log.warning("zip members not in the central directory: %s", ", ".join(extra[:10]))
+        return [m._replace(index=i) for i, m in enumerate(walked)]
 
 
     def entries(self, extraction: pparse.Extraction) -> Iterator[EntryDesc]:
@@ -190,12 +446,14 @@ class ZipContainer(Container):
 
 
     def _data_offset(self, extraction: pparse.Extraction, member: Member) -> int:
-        data, start, _size = self._window(extraction)
-        header = data.open(start + member.header_offset).peek(30)
+        if member.data_offset >= 0:
+            return member.data_offset
+        data = extraction.data()
+        header = data.open(member.header_offset).peek(30)
         if header[:4] != LFH_SIG:
             raise pparse.UnsupportedFormatException(f"bad local header for {member.name!r}")
         nlen, xlen = struct.unpack_from("<HH", header, 26)
-        return start + member.header_offset + 30 + nlen + xlen
+        return member.header_offset + 30 + nlen + xlen
 
 
     def _inflate_prefix(self, data: Any, offset: int, member: Member, limit: int) -> bytes:
@@ -224,9 +482,10 @@ class ZipContainer(Container):
         offset = self._data_offset(extraction, member)
         if member.method == 0:
             reader = pparse.Range(data.open(offset), member.comp_size)
-            return pparse.container.sample_reader(entry.name, entry.path, reader, member.size, head, tail, MODULE)
+            size = member.comp_size if member.truncated else member.size
+            return pparse.container.sample_reader(entry.name, entry.path, reader, size, head, tail, MODULE)
         if member.method == 8:
-            if member.size <= TAIL_INFLATE_MAX:
+            if not member.truncated and member.size is not None and member.size <= TAIL_INFLATE_MAX:
                 pparse.memory.admit(member.size, "zip sample")
                 whole = self._inflate_prefix(data, offset, member, member.size)
                 head_bytes = whole[:head]
@@ -246,12 +505,18 @@ class ZipContainer(Container):
 
     def read(self, extraction: pparse.Extraction, entry: EntryDesc, max_bytes: int) -> bytes:
         member: Member = entry.key
-        if member.size > max_bytes:
+        if member.size is not None and member.size > max_bytes:
             raise ValueError(f"{entry.path} is {member.size} bytes (> {max_bytes})")
         child = self._make(extraction, entry, link=False)
         reader = child.open()
-        pparse.memory.admit(member.size, "read entry")
-        return reader.peek(member.size)
+        want = max_bytes if member.size is None else member.size
+        pparse.memory.admit(want, "read entry")
+        if not member.truncated:
+            return reader.peek(want)
+        try:
+            return reader.peek(want)
+        except pparse.EndOfDataException:
+            return reader.peek(reader.known_left())  # a truncated member: what could be decoded
 
 
     def _make(self, extraction: pparse.Extraction, entry: EntryDesc, link: bool) -> pparse.BytesExtraction:
@@ -259,12 +524,21 @@ class ZipContainer(Container):
         data, _start, _size = self._window(extraction)
         offset = self._data_offset(extraction, member)
         if member.method == 0:
-            reader = pparse.Range(data.open(offset), member.comp_size)
-            provenance: pparse.Provenance = pparse.Slice(extraction, offset, member.comp_size)
+            if member.truncated and member.size is not None:
+                length = member.size  # reads past the cut are short, as for any data that ends early
+            else:
+                length = member.comp_size
+            reader = pparse.Range(data.open(offset), length)
+            provenance: pparse.Provenance = pparse.Slice(extraction, offset, length)
         elif member.method == 8:
             recipe = pparse.provenance.RECIPE_ZIP_INFLATE
-            derived = pparse.DerivedData(data, recipe, offset, member.comp_size, member.size, member.crc32)
-            reader = pparse.Range(derived.open(), member.size)
+            if member.truncated:
+                # The rest of the stream is missing: decode what is there, length pending.
+                derived = pparse.DerivedData(data, recipe, offset, member.comp_size, None)
+                reader = pparse.Range.open_ended(derived.open())
+            else:
+                derived = pparse.DerivedData(data, recipe, offset, member.comp_size, member.size, member.crc32)
+                reader = pparse.Range(derived.open(), member.size)
             provenance = pparse.Derived(extraction, recipe, offset, member.comp_size, member.crc32)
         else:
             raise pparse.UnsupportedFormatException(f"zip compression method {member.method} is not supported yet")

@@ -88,20 +88,24 @@ class InitSnapshot:
         self.node_reader = node_reader
 
 
-def reader_bounds(reader: Reader) -> Tuple[str, int, int]:
-    """Return ``(kind, start, length)`` describing a reader's window (cursor: ``start``/``length`` unused)."""
+def reader_bounds(reader: Reader) -> Tuple[str, int, Optional[int]]:
+    """Return ``(kind, start, length)`` describing a reader's window.
+
+    For a cursor ``start``/``length`` are unused. ``length`` is ``None`` for an
+    open-ended range whose length is pending.
+    """
     if isinstance(reader, Range):
-        return ("range", reader.start(), reader.length())
+        return ("range", reader.start(), reader.final_length())
     return ("cursor", reader.tell(), -1)
 
 
-def make_reader(data: Any, bounds: Tuple[str, int, int], pos: int) -> Reader:
+def make_reader(data: Any, bounds: Tuple[str, int, Optional[int]], pos: int) -> Reader:
     """Rebuild a reader over ``data`` from ``reader_bounds`` output, positioned at ``pos``."""
     from .reader import Cursor
 
     kind, start, length = bounds
     if kind == "range":
-        reader: Reader = Range(data.open(start), length)
+        reader: Reader = Range(data.open(start), length) if length is not None else Range.open_ended(data.open(start))
         reader.seek(pos)
         return reader
     return Cursor(data, pos)
@@ -324,7 +328,7 @@ class NodeContext:
         reader: Dict[str, Any] = {"kind": "range" if isinstance(self._reader, Range) else "cursor"}
         if isinstance(self._reader, Range):
             reader["start"] = self._reader.start()
-            reader["length"] = self._reader.length()
+            reader["length"] = self._reader.final_length()
         return {
             "pos": self.tell(),
             "reader": reader,
@@ -775,7 +779,7 @@ class NodeContext:
     def _find(self, delim: bytes, max_len: Optional[int], what: str) -> int:
         """Return the length of the data up to (not including) ``delim``."""
         limit = max_len
-        if limit is None and isinstance(self._reader, Range):
+        if limit is None and isinstance(self._reader, Range) and not self._reader.is_pending():
             limit = self._reader.left()
         window = 256
         while True:

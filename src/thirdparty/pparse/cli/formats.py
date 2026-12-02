@@ -69,6 +69,23 @@ VIEWS: Dict[str, FormatCommands] = {
         "json command",
         (ViewCommand("view", "json view command", "thirdparty.pparse.view.json:Json", "json", banner=None),),
     ),
+    "7z": FormatCommands(
+        "7z", "7z command", (ViewCommand("view", "7z view command", "thirdparty.pparse.view.sevenzip:SevenZip", "7z"),)
+    ),
+    "xz": FormatCommands(
+        "xz", "xz command", (ViewCommand("view", "xz view command", "thirdparty.pparse.view.xz:Xz", "xz"),)
+    ),
+    "bzip2": FormatCommands(
+        "bzip2", "bzip2 command", (ViewCommand("view", "bzip2 view command", "thirdparty.pparse.view.bzip2:Bzip2", "bzip2"),)
+    ),
+    "tar": FormatCommands(
+        "tar", "tar command", (ViewCommand("view", "tar view command", "thirdparty.pparse.view.tar:Tar", "tar"),)
+    ),
+    "gzip": FormatCommands(
+        "gzip",
+        "gzip command",
+        (ViewCommand("view", "gzip view command", "thirdparty.pparse.view.gzip:Gzip", "gzip"),),
+    ),
     "zip": FormatCommands(
         "zip", "zip command", (ViewCommand("view", "zip view command", "thirdparty.pparse.view.zip:Zip", "zip"),)
     ),

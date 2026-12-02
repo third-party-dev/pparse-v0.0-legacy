@@ -1,7 +1,7 @@
 """Reader interface and Cursor/Range implementations for binary data access."""
 
 from __future__ import annotations
-from typing import Any
+from typing import Any, Optional
 
 
 # Api for Reader-like objects (Cursor, Range)
@@ -216,6 +216,21 @@ class Range(Reader):
     does not duplicate any I/O logic — all actual data access is delegated
     to the underlying cursor.
 
+    **Open-ended ranges** (``Range.open_ended``, PLAN-checkpoints-1 §5) run to
+    the end of their data, whose length may not be known yet (a ``DerivedData``
+    of pending length). While it is pending:
+
+    - reads are not clamped at the end; the data decodes further on demand and
+      raises ``EndOfDataException`` when it cannot produce bytes *now*, or
+      returns a short read at the real end;
+    - ``length()`` and ``left()`` keep their contract (final values) by
+      resolving the data to its end, which may decode the whole stream or raise
+      ``EndOfDataException``;
+    - the cheap queries are ``is_pending()``, ``final_length()`` (``None``
+      while pending), ``known_length()``, ``known_left()`` and ``ends_at()``.
+
+    Once the data's length is known the range behaves as a fixed range.
+
     Args:
         cursor: A ``Cursor`` whose current position marks the start of the range.
         length: Number of bytes in the range.  Must be >= 0.
@@ -223,22 +238,38 @@ class Range(Reader):
             defaults to the start of the range.
 
     Raises:
-        ValueError: If ``length`` is negative.
+        ValueError: If ``length`` is negative or ``None`` (use ``open_ended``).
     """
 
 
     # Given Cursor object is the start offset
     def __init__(self, cursor: Cursor, length: int, offset: int = -1) -> None:
+        if length is None:
+            raise ValueError("Range length must not be None; use Range.open_ended for a pending length")
         self._start_cursor = cursor.dup()
         self._init(cursor.tell(), length, offset)
 
 
-    def _init(self, start_offset: int, length: int, current_offset: int = -1) -> None:
+    @classmethod
+    def open_ended(cls, cursor: Any, offset: int = -1) -> Range:
+        """Return a range from ``cursor``'s position to the end of its data, known or not.
+
+        Args:
+            cursor: A ``Cursor`` (or ``Range``) whose position is the start.
+            offset: If >= 0, the initial read position; else the start.
+        """
+        self = cls.__new__(cls)
+        self._start_cursor = cursor.dup()
+        self._init(cursor.tell(), None, offset)
+        return self
+
+
+    def _init(self, start_offset: int, length: Optional[int], current_offset: int = -1) -> None:
         """Initialise internal state from scalar offsets rather than a cursor object.
 
         Args:
             start_offset: Absolute byte offset at which the range begins.
-            length: Number of bytes in the range.
+            length: Number of bytes in the range (``None``: open-ended).
             current_offset: Absolute byte offset for the initial read position.
                 If negative the read position is set to ``start_offset``.
 
@@ -251,11 +282,45 @@ class Range(Reader):
 
         if current_offset >= 0:
             self._cursor.seek(current_offset)
-        if length < 0:
+        self._open = length is None
+        if length is not None and length < 0:
             raise ValueError("Length must not be < 0")
         # Consider: Check for length beyond data?
-        self._length = length
-        self._end = self._start + length
+        self._length: Optional[int] = length
+        self._end: Optional[int] = None if length is None else self._start + length
+        self._refresh()
+
+
+    def _refresh(self) -> bool:
+        """Fix an open-ended range's end once its data's length is known; return whether still pending."""
+        if self._length is None:
+            data = self.data()
+            total = getattr(data, "length", None)
+            if total is None or getattr(data, "complete", True) is False:
+                return True  # unknown, or still growing (a SplicedData before finalize())
+            self._length = max(0, total - self._start)
+            self._end = self._start + self._length
+        return False
+
+
+    def _resolve(self) -> None:
+        """Make a pending range's end known, decoding its data to the end if needed."""
+        if self._refresh():
+            data = self.data()
+            if not hasattr(data, "resolve"):
+                raise ValueError(f"cannot resolve the length of {type(data).__name__}")
+            data.resolve()
+            self._refresh()
+
+
+    def is_pending(self) -> bool:
+        """Return whether this is an open-ended range whose end is not known yet."""
+        return self._refresh()
+
+
+    def is_open_ended(self) -> bool:
+        """Return whether the range was created by ``open_ended`` (runs to the data's end)."""
+        return self._open
 
 
     def cursor(self) -> Cursor:
@@ -273,11 +338,16 @@ class Range(Reader):
         Returns:
             A new ``Range`` with the same bounds and current offset.
         """
+        if self._open:
+            return Range.open_ended(self._start_cursor, self._cursor.tell())
         return Range(self._start_cursor, self._length, self._cursor.tell())
 
 
     def truncate(self, new_length: int) -> Range:
         """Shorten the range to ``new_length`` bytes.
+
+        On a pending open-ended range this fixes the end without decoding
+        further; the range is no longer open-ended.
 
         Args:
             new_length: The replacement length.  Must be <= the current length,
@@ -292,11 +362,12 @@ class Range(Reader):
             Exception: If the current cursor position would be inside the
                 truncated region.
         """
-        if new_length > self._length:
+        if not self._refresh() and new_length > self._length:
             raise Exception("Truncation of Range must be <= Range length")
         if self._cursor.tell() > self._start + new_length:
             raise Exception("Range cursor must not be in truncated space.")
 
+        self._open = False
         self._length = new_length
         self._end = self._start + self._length
 
@@ -306,10 +377,30 @@ class Range(Reader):
     def length(self) -> int:
         """Return the total number of bytes in this range.
 
+        A pending open-ended range is resolved first (see the class docstring).
+
         Returns:
             The range length in bytes.
+
+        Raises:
+            EndOfDataException: If a pending range's data cannot be resolved yet.
         """
+        self._resolve()
         return self._length
+
+
+    def final_length(self) -> Optional[int]:
+        """Return the length if it is known, else ``None`` (never decodes)."""
+        self._refresh()
+        return self._length
+
+
+    def known_length(self) -> int:
+        """Return the length if known, else the bytes known so far (never decodes)."""
+        if not self._refresh():
+            return self._length
+        known = getattr(self.data(), "known_length", None)
+        return max(0, (known() if known is not None else 0) - self._start)
 
 
     def start(self) -> int:
@@ -333,14 +424,43 @@ class Range(Reader):
     def left(self) -> int:
         """Return the number of bytes remaining between the cursor and the end of the range.
 
+        A pending open-ended range is resolved first (see the class docstring).
+
         Returns:
             Bytes available to read from the current position.
         """
+        self._resolve()
         return self._end - self.tell()
+
+
+    def known_left(self) -> int:
+        """Return ``left()`` if the end is known, else the bytes known past the position (never decodes)."""
+        return max(0, self._start + self.known_length() - self.tell())
+
+
+    def ends_at(self, offset: int) -> bool:
+        """Return whether ``offset`` is at or past the end of the range.
+
+        On a pending range this decodes at most a little past the known output.
+
+        Raises:
+            EndOfDataException: If a pending range cannot tell yet.
+        """
+        if self._refresh():
+            if offset < self._start + self.known_length():
+                return False
+            if self.data().open(offset).peek(1):
+                return False
+            self._refresh()
+            if self._length is None:
+                return False
+        return offset >= self._end
 
 
     def valid_offset(self, offset: int) -> bool:
         """Return whether ``offset`` falls within ``[start, end]`` (inclusive).
+
+        A pending range has no upper bound yet.
 
         Args:
             offset: Absolute byte offset to test.
@@ -348,6 +468,8 @@ class Range(Reader):
         Returns:
             ``True`` if the offset is within bounds, ``False`` otherwise.
         """
+        if self._refresh():
+            return offset >= self._start
         return offset >= self._start and offset <= self._end
 
 
@@ -396,7 +518,7 @@ class Range(Reader):
             return 0
         offset = self.tell() + length
         if not self.valid_offset(offset):
-            length = self._end - self.tell()
+            length = max(0, self._end - self.tell())
         return length
 
 

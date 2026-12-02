@@ -333,6 +333,31 @@ class Parser:
         return init_state
 
 
+    def derive(
+        self,
+        node: Any = None,
+        codec: str = "",
+        input: Any = None,
+        length: Optional[int] = None,
+        name: Optional[str] = None,
+    ) -> Extraction:
+        """Link a compressed field's decoded bytes as a child extraction of this parser's source.
+
+        ``input`` defaults to ``node``'s range; see ``lib.derive.derive_field`` for the
+        other forms (pieces, a growing ``SplicedData``). Limits (transform depth,
+        compression ratio, repeats) apply when the child is decoded.
+        """
+        from .derive import derive_field
+
+        if input is None:
+            if node is None or not node.has_length():
+                raise ValueError("derive needs an input range (or a node with a known length)")
+            from .reader import Range
+
+            input = Range(node._reader.dup(), node.length())
+        return derive_field(self.source(), codec, input, length, name)
+
+
     def source(self) -> Extraction:
         """Return the ``Extraction`` this parser is consuming.
 

@@ -47,8 +47,13 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
         with open(kwargs['json_schema_path'], "r") as fobj:
             json_schema = json.load(fobj)
 
+    # Vectors of bytes larger than this stay unloaded and re-load from their own range
+    # (PLAN-checkpoints-3-paths §3). 0 defers every non-empty byte vector.
+    defer_bytes_option = int(kwargs.get('defer_bytes', 64 * 1024))
+
     class Parser(pparse.Parser):
         CONTEXT_CLASS = NodeContext
+        defer_bytes = defer_bytes_option
 
 
         @staticmethod

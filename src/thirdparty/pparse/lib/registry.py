@@ -27,6 +27,11 @@ class RegistryError(LookupError):
 BUILTIN_PARSER_MODULES: List[str] = [
     "thirdparty.pparse.lazy.json",
     "thirdparty.pparse.lazy.zip",
+    "thirdparty.pparse.lazy.gzip",
+    "thirdparty.pparse.lazy.tar",
+    "thirdparty.pparse.lazy.bzip2",
+    "thirdparty.pparse.lazy.xz",
+    "thirdparty.pparse.lazy.sevenzip",
     "thirdparty.pparse.lazy.pickle",
     "thirdparty.pparse.lazy.pytorch",
     "thirdparty.pparse.lazy.safetensors",
@@ -207,7 +212,7 @@ class TypeRegistry:
 
 def _register_core(registry: TypeRegistry) -> None:
     from .container import DirectoryExtraction, GroupExtraction
-    from .data import BytesIoData, Data, DerivedData, FileData, FileMmapData, HttpCachedData, LazyFileData
+    from .data import BytesIoData, Data, DerivedData, FileData, FileMmapData, HttpCachedData, LazyFileData, SplicedData
     from .extraction import BytesExtraction, Extraction
     from .node import Node
     from .node_context import NodeContext
@@ -228,6 +233,7 @@ def _register_core(registry: TypeRegistry) -> None:
         GroupExtraction,
         LazyFileData,
         DerivedData,
+        SplicedData,
         Node,
         NodeContext,
     ):

@@ -324,8 +324,12 @@ class Node:
 
 
     def has_length(self) -> bool:
-        """Return whether this node's length is known (its reader is a ``Range``)."""
-        return isinstance(self._reader, Range)
+        """Return whether this node's length is known.
+
+        It is known when the node's reader is a ``Range``, unless that range is
+        open-ended over data whose length is still pending.
+        """
+        return isinstance(self._reader, Range) and not self._reader.is_pending()
 
 
     def length(self) -> Optional[int]:
@@ -333,11 +337,27 @@ class Node:
 
         Returns:
             The number of bytes in the node's ``Range``, or ``None`` when the
-            length is not yet known (the node's reader is a plain ``Cursor``).
+            length is not yet known (the node's reader is a plain ``Cursor``, or
+            an open-ended ``Range`` whose length is pending).
         """
         if not self.has_length():
             return None
         return self._reader.length()
+
+
+    def ends_at(self, offset: int) -> bool:
+        """Return whether ``offset`` is at or past the end of this node's data.
+
+        A plain ``Cursor`` reader has no end (``False``). An open-ended range
+        whose length is pending may decode a little further to tell.
+
+        Raises:
+            EndOfDataException: If a pending range cannot tell yet.
+        """
+        if isinstance(self._reader, Range) and self._reader.is_pending():
+            return self._reader.ends_at(offset)
+        length = self.length()
+        return length is not None and offset >= self.tell() + length
 
 
     def load(self, recursion: Optional[RecursionControl] = None) -> Optional[Node]:

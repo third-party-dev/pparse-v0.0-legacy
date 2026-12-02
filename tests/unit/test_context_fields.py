@@ -68,9 +68,18 @@ def test_json_state_fields() -> None:
         state_xml_restore(state, {"nope": 1})
 
 
-def test_zip_decompress_state_is_not_resumable() -> None:
-    from thirdparty.pparse.lazy.zip.state import ZipParsingContinueDecompress, ZipParsingMagic
+def test_zip_entry_states_are_resumable() -> None:
+    from thirdparty.pparse.lazy.zip.state import (
+        ZipParsingContinueDecompress,
+        ZipParsingEntryBytes,
+        ZipParsingEntryData,
+        ZipParsingEntryDescriptor,
+        ZipParsingMagic,
+    )
 
+    for cls in (ZipParsingEntryData, ZipParsingEntryDescriptor, ZipParsingEntryBytes):
+        assert state_is_resumable(cls()) and state_undeclared_fields(cls()) == []
+    # Format version 1's decompression state, kept so older documents load, restarts its entry.
     state = ZipParsingContinueDecompress()
     assert not state_is_resumable(state)
     assert state.xml_restart_state == "ZipParsingContinueDecompress"

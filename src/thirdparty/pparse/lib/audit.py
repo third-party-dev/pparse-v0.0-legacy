@@ -11,6 +11,9 @@ contexts, parser states -- and reports:
 - ``unlinked``: extractions used by reachable nodes' parsers that are not part
   of the extraction tree (a nested parser that did not link its extraction).
 - ``unregistered``: parsers whose package is not in the registry.
+- ``pending``: readers whose length is pending (``Range.open_ended``) over
+  data that is not an incomplete ``DerivedData``: nothing can resolve them,
+  so they would never get an end (PLAN-checkpoints-1 §5).
 
 Used by tests (and handy in pdb) to keep parsers honest as they evolve.
 """
@@ -20,7 +23,64 @@ from __future__ import annotations
 from typing import Any, List, Optional, Set, Tuple
 
 from .node import Node
+from .reader import Range
+
+
+def _bad_pending(reader: Any) -> Optional[str]:
+    """Return why ``reader``'s pending length is not allowed, or ``None`` if it is fine."""
+    if not isinstance(reader, Range) or not reader.is_pending():
+        return None
+    from .data import DerivedData
+
+    from .data import SplicedData
+
+    data = reader.data()
+    if isinstance(data, (DerivedData, SplicedData)) and not data.complete:
+        return None  # a stream whose end is not known yet, or pieces still being added
+    return f"pending length over {type(data).__name__}"
 from .node_context import state_undeclared_fields, state_xml_fields
+
+
+LEAF_LIMIT = 64 * 1024  # the parsers' default ``defer_bytes``
+
+
+def _large_leaf(node: Node, limit: int = LEAF_LIMIT) -> Optional[str]:
+    """Why a large bytes leaf is not self-loading (PLAN-checkpoints-3-paths §9), or ``None``.
+
+    A leaf above ``limit`` must reload from its own range (a context with an initial
+    snapshot); otherwise an index-fidelity reload would replay the parser that found it.
+    """
+    import io
+
+    value = node._value
+    if isinstance(value, io.BytesIO):
+        size = value.getbuffer().nbytes
+    elif isinstance(value, (bytes, bytearray, memoryview)):
+        size = len(value)
+    else:
+        return None
+    if size <= limit or node.can_reparse():
+        return None
+    return f"{size}-byte {type(value).__name__} leaf reloads only by replaying an ancestor"
+
+
+def _checkpoint_problems(extraction: Any) -> List[str]:
+    """Checkpoint consistency (PLAN-checkpoints-2-deflate §8) of a derived extraction's index."""
+    from .checkpoints import check_index
+    from .data import DerivedData
+
+    data = extraction.data() if hasattr(extraction, "data") else None
+    if not isinstance(data, DerivedData):
+        return []
+    problems = check_index(data.index) if data.index is not None else []
+    from .codecs import ALL_NAMES
+
+    recipe = getattr(extraction.provenance(), "recipe", data.recipe)
+    if recipe not in ALL_NAMES:
+        problems.append(f"codec {recipe!r} is not allow-listed")
+    if data.depth > data.policy.max_transform_depth:
+        problems.append(f"{data.depth} nested transforms (max {data.policy.max_transform_depth})")
+    return problems
 from .plain import iter_violations
 
 
@@ -37,12 +97,23 @@ class AuditReport:
         self.undeclared: List[Tuple[str, str, List[str]]] = []
         self.unlinked: List[str] = []
         self.unregistered: List[str] = []
+        self.pending: List[Tuple[str, str]] = []
+        self.checkpoints: List[Tuple[str, str]] = []
+        self.leaves: List[Tuple[str, str]] = []
 
 
     @property
     def ok(self) -> bool:
         """``True`` when there are no findings."""
-        return not (self.violations or self.undeclared or self.unlinked or self.unregistered)
+        return not (
+            self.violations
+            or self.undeclared
+            or self.unlinked
+            or self.unregistered
+            or self.pending
+            or self.checkpoints
+            or self.leaves
+        )
 
 
     def __str__(self) -> str:
@@ -57,6 +128,12 @@ class AuditReport:
             lines.append(f"  unlinked extraction: {name}")
         for name in self.unregistered:
             lines.append(f"  unregistered parser: {name}")
+        for path, what in self.pending[:50]:
+            lines.append(f"  pending length: {path}: {what}")
+        for path, what in self.checkpoints[:50]:
+            lines.append(f"  checkpoints: {path}: {what}")
+        for path, what in self.leaves[:50]:
+            lines.append(f"  large leaf: {path}: {what}")
         extra = len(self.violations) + len(self.undeclared) - 100
         if extra > 0:
             lines.append(f"  ... and {extra} more")
@@ -94,6 +171,11 @@ def audit(root: Any, registry: Optional[Any] = None) -> AuditReport:
     node_queue: List[Tuple[Node, str]] = []
     for extraction in extractions:
         ename = extraction.name() or "<unnamed>"
+        why = _bad_pending(getattr(extraction, "_reader", None))
+        if why:
+            report.pending.append((ename, why))
+        for problem in _checkpoint_problems(extraction):
+            report.checkpoints.append((ename, problem))
         for pid, parser in extraction.parsers().items():
             report.parsers += 1
             if parser is not None and not registry.has_parser(parser.module()):
@@ -116,14 +198,23 @@ def audit(root: Any, registry: Optional[Any] = None) -> AuditReport:
             continue
         seen.add(id(node))
         report.nodes += 1
+        why = _bad_pending(node._reader)
+        if why:
+            report.pending.append((f"{path}.reader", why))
 
         for vpath, value in iter_violations(node._value, f"{path}.value", on_node=enqueue):
             report.violations.append((vpath, type(value).__name__))
+        why = _large_leaf(node)
+        if why:
+            report.leaves.append((path, why))
 
         ctx = node._ctx
         if ctx is None:
             continue
         report.contexts += 1
+        why = _bad_pending(ctx._reader)
+        if why:
+            report.pending.append((f"{path}.ctx.reader", why))
 
         source = ctx.parser().source() if ctx.parser() is not None else None
         if source is not None and id(source) not in linked:

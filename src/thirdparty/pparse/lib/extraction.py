@@ -19,11 +19,12 @@ def _reader_window(reader: Reader) -> tuple:
     """Return ``(offset, length)`` of the readable window of ``reader``.
 
     The window starts at the reader's current position and runs to the end of
-    the range (or the end of the data for an unbounded cursor).
+    the range (or the end of the data for an unbounded cursor). The length is
+    ``None`` when it is not known (yet).
     """
     offset = reader.tell()
     if isinstance(reader, Range):
-        return offset, reader.left()
+        return offset, None if reader.is_pending() else reader.left()
     length = getattr(reader.data(), "length", None)
     return offset, (length - offset) if length is not None else None
 
@@ -145,6 +146,13 @@ class Extraction:
         if not any(c is child for c in self._extractions):
             self._extractions.append(child)
         return child
+
+
+    def remove_child(self, child: Extraction) -> None:
+        """Forget ``child`` (a stale discovery, e.g. a recovery replaced by the real parse); its source is cleared."""
+        self._extractions = [c for c in self._extractions if c is not child]
+        if child._source is self:
+            child._source = None
 
 
     def root(self) -> Extraction:
