@@ -31,6 +31,7 @@ from typing import Any, Callable, Dict, List, NamedTuple
 
 import pytest
 from fixtures_7z import sevenzip_bytes
+from fixtures_msgpack import Ext, Pairs, pack
 from fixtures_tar import tar_bytes
 from fixtures_xz import xz_bytes
 from load_harness import DRIVERS, Trace, explain, nodes_of, run_case, snapshot, snapshot_digest
@@ -142,6 +143,21 @@ CASES: Dict[str, Case] = {
     ),
     "json-nested": Case(LAZY + "json", "json", "d.json", _json_nested(12)),
     "json-scalar": Case(LAZY + "json", "json", "d.json", b"12345"),
+    "msgpack": Case(
+        LAZY + "msgpack",
+        "msgpack",
+        "d.msgpack",
+        pack({"a": [1, 22, {"b": "text", "n": None}], "c": Pairs([([True], 325.0), ({}, b"x")])}) + pack([[2]]),
+    ),
+    # Ext nodes are not required: the parent steps over them, so a limit may skip them.
+    "msgpack-ext": Case(LAZY + "msgpack", "msgpack", "d.msgpack", pack([Ext(1, b"abc"), [Ext(2, b"")], 5])),
+    "msgpack-deferred": Case(
+        LAZY + "msgpack",
+        "msgpack",
+        "d.msgpack",
+        pack({"long string": [b"0123456789", Ext(1, b"abcdefgh")], "k": 1}),
+        {"defer_bytes": 4},
+    ),
     "xml": Case(LAZY + "xml", "xml", "d.xml", XML_DOC),
     "xml-nested": Case(LAZY + "xml", "xml", "d.xml", XML_NESTED),
     "pickle": Case(
@@ -224,6 +240,9 @@ RECURSION_SPECS: Dict[str, Dict[str, Any]] = {
 HAS_REQUIRED_CHILDREN = {
     "json",
     "json-nested",
+    "msgpack",
+    "msgpack-ext",
+    "msgpack-deferred",
     "xml",
     "xml-nested",
     "pickle",

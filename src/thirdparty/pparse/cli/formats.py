@@ -89,6 +89,20 @@ VIEWS: Dict[str, FormatCommands] = {
     "zip": FormatCommands(
         "zip", "zip command", (ViewCommand("view", "zip view command", "thirdparty.pparse.view.zip:Zip", "zip"),)
     ),
+    "msgpack": FormatCommands(
+        "msgpack",
+        "msgpack command",
+        (
+            ViewCommand(
+                "view",
+                "msgpack view command",
+                "thirdparty.pparse.view.msgpack:Msgpack",
+                "msgpack",
+                locals=lambda obj: {"objects": obj.objects, "document": obj.document},
+                hints=("Example:", "  list(obj.payloads())", "  obj.coverage()"),
+            ),
+        ),
+    ),
     "pickle": FormatCommands(
         "pickle",
         "pickle command",

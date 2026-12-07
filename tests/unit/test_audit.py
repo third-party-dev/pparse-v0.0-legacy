@@ -86,6 +86,15 @@ def _xml(tmp: Path) -> Any:
     return ex
 
 
+def _msgpack(tmp: Path) -> Any:
+    from fixtures_msgpack import Ext, Pairs, pack
+
+    doc = {"a": [1, None, "s", b"y" * 5000, Ext(1, b"abc")], "p": Pairs([([1], 2), ([1], 3)])}
+    ex = bytes_extraction(pack(doc) + pack([b"\xff"]), "x.msgpack")
+    parse_with("thirdparty.pparse.lazy.msgpack", ex, "msgpack", defer_bytes=1000)
+    return ex
+
+
 FIXTURES: Dict[str, Callable[[Path], Any]] = {
     "json": _json,
     "zip": _zip,
@@ -95,6 +104,7 @@ FIXTURES: Dict[str, Callable[[Path], Any]] = {
     "om": _om,
     "flatbuffers": _flatbuffers,
     "xml": _xml,
+    "msgpack": _msgpack,
 }
 
 

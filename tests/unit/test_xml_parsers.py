@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Callable, List
 
 import pytest
+from fixtures_msgpack import pack
 
 import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.lib.registry import BUILTIN_PARSER_MODULES
@@ -103,6 +104,8 @@ def _resume_cases() -> List[Any]:
     doc_zip = zip_bytes({"a": b"hello" * 60, "b": b"xyz" * 30}, zipfile.ZIP_DEFLATED, data_descriptors=False)
     return [
         ("thirdparty.pparse.lazy.json", "json", doc_json),
+        ("thirdparty.pparse.lazy.msgpack", "msgpack", CASES["msgpack-ext"].doc),
+        ("thirdparty.pparse.lazy.msgpack", "msgpack", pack({"alpha": [1, 2, {"beta": "a long string value" * 4}], "g": b"x" * 90})),
         ("thirdparty.pparse.lazy.pickle", "pkl", doc_pkl),
         ("thirdparty.pparse.lazy.zip", "zip", doc_zip),
         ("thirdparty.pparse.lazy.pytorch", "pt", pytorch_zip_bytes()),

@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import ast
+import bz2
+import gzip
 import io
 import json
+import lzma
 import os
 import pathlib
 import pickle
@@ -22,6 +25,7 @@ from thirdparty.pparse.scan import Governor, ScanConfig, Scanner, parse_size
 from thirdparty.pparse.scan.governor import Unit
 
 import toy_parsers
+from fixtures_tar import tar_bytes
 from pparse_fixtures import (
     zip64_end_records,
     XML_DOC,
@@ -33,6 +37,7 @@ from pparse_fixtures import (
     parse_with,
     pytorch_zip_bytes,
     safetensors_bytes,
+    sevenzip_bytes,
     unwrap,
     zip_bytes,
 )
@@ -86,6 +91,25 @@ def probe_all(name: str, data: bytes) -> Dict[str, Rank]:
         ("x.om", om_bytes(), {"om": Rank.EXTENSION}),
         ("g.gguf", b"GGUF" + bytes(20), {"gguf": Rank.MAGIC}),
         ("t.tflite", bytes(4) + b"TFL3" + bytes(16), {"flatbuffers": Rank.STRUCTURE}),
+        # msgpack {"a": [1, 2]}: the walk consumes the file, with or without the name.
+        ("d.msgpack", b"\x81\xa1a\x92\x01\x02", {"msgpack": Rank.STRUCTURE}),
+        ("d.bin", b"\x81\xa1a\x92\x01\x02", {"msgpack": Rank.STRUCTURE}),
+        ("e.bin", b"\xdc\x00\x01\xc0", {"msgpack": Rank.STRUCTURE}),
+        # The head ends inside the first object: needs the extension.
+        ("big.mpk", b"\xdd\x00\x02\x00\x00" + bytes(1 << 17), {"msgpack": Rank.STRUCTURE}),
+        ("big.dat", b"\xdd\x00\x02\x00\x00" + bytes(1 << 17), {}),
+        # Name only: scalar root, empty map, two objects, truncated, bad UTF-8, length past the end.
+        ("s.msgpack", b"\x01", {"msgpack": Rank.EXTENSION}),
+        ("z.mpack", b"\x80", {"msgpack": Rank.EXTENSION}),
+        ("two.msgpack", b"\x91\x01\x91\x02", {"msgpack": Rank.EXTENSION}),
+        ("cut.msgpack", b"\x92\x01", {"msgpack": Rank.EXTENSION}),
+        ("u.msgpack", b"\x91\xa1\xff", {"msgpack": Rank.EXTENSION}),
+        ("l.msgpack", b"\x91\xc6\xff\xff\xff\xff", {"msgpack": Rank.EXTENSION}),
+        ("two.bin", b"\x91\x01\x91\x02", {}),
+        ("cut.bin", b"\x92\x01", {}),
+        # 0xc1 is never used.
+        ("bad.msgpack", b"\xc1", {}),
+        ("nested.msgpack", b"\x91\xc1", {}),
         ("train.py", b"import os\n", {}),
         ("readme.txt", b"hello", {}),
         ("img.png", b"\x89PNG\r\n\x1a\n" + bytes(30), {}),
@@ -94,6 +118,27 @@ def probe_all(name: str, data: bytes) -> Dict[str, Rank]:
 )
 def test_probes(name: str, data: bytes, expected: Dict[str, Rank]) -> None:
     assert probe_all(name, data) == expected
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        *(pickle.dumps({"a": [1, 2]}, protocol=p) for p in (2, 3, 4, 5)),
+        zip_bytes({"a": b"1"}),
+        gzip.compress(b"hello"),
+        bz2.compress(b"hello"),
+        lzma.compress(b"hello"),
+        tar_bytes([{"path": "a", "data": b"1"}]),
+        sevenzip_bytes({"a": b"1"}),
+        b'{"a": 1}',
+        XML_DOC,
+        safetensors_bytes({"t": (2,)}),
+        flatbuffers_bytes(),
+        om_bytes(),
+    ],
+)
+def test_other_formats_are_not_msgpack(data: bytes) -> None:
+    assert "msgpack" not in probe_all("data.bin", data)
 
 
 def test_best_matches_ranking_and_supersedes() -> None:

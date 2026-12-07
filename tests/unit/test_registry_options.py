@@ -34,6 +34,7 @@ OPTIONS: Dict[str, Dict[str, Any]] = {
     "thirdparty.pparse.lazy.flatbuffers": {"ext_list": [".tflite"], "json_schema": FLATBUFFERS_SCHEMA},
     "thirdparty.pparse.lazy.gguf": {},
     "thirdparty.pparse.lazy.xml": {},
+    "thirdparty.pparse.lazy.msgpack": {"defer_bytes": 64},
 }
 
 

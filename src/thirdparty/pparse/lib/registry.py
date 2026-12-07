@@ -41,6 +41,7 @@ BUILTIN_PARSER_MODULES: List[str] = [
     "thirdparty.pparse.lazy.flatbuffers",
     "thirdparty.pparse.lazy.gguf",
     "thirdparty.pparse.lazy.xml",
+    "thirdparty.pparse.lazy.msgpack",
 ]
 
 
