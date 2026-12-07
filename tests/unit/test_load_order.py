@@ -331,7 +331,7 @@ def _resumes_right(case: Case, cut: int, full: Any) -> bool:
         "script-nested-queues",
         "script-stacked-states",
     ]
-    + ["flatbuffers", "gzip", "pickle", "safetensors", "xml", "xml-nested"],
+    + ["flatbuffers", "gzip", "om", "onnx", "pickle", "safetensors", "xml", "xml-nested"],
 )
 def test_resume_at_every_byte_equals_an_uninterrupted_parse(name: str) -> None:
     """A pending ``NEXT`` or ``ASCEND`` survives a stop: tree, states and positions are the full parse's."""

@@ -33,7 +33,11 @@ class OmParsingPartitionModelDef(OmParsingState):
         from thirdparty.pparse.lib.derive import source_window
 
         base = source_window(ctx.parser().source())[1]
-        ctx.seek(base + FILE_HEADER_SIZE + node._value['offset'] + MODELDEF_HEADER_SIZE)
+        target = base + FILE_HEADER_SIZE + node._value['offset'] + MODELDEF_HEADER_SIZE
+        ctx.seek(target)
+        if ctx.tell() < target:
+            # The seek stops at the end of the data; a range built there would be at the wrong offset.
+            raise ctx.not_enough(target - ctx.tell(), 0, "om model definition")
 
         from thirdparty.pparse.lazy.protobuf import configure_pparser
 

@@ -17,6 +17,7 @@ from thirdparty.pparse.lib.registry import BUILTIN_PARSER_MODULES
 
 from pparse_fixtures import XML_DOC, deep, pytorch_zip_bytes, quiet, roundtrip, zip_bytes
 from test_audit import FIXTURES
+from test_load_order import CASES, ONNX_OPTIONS
 
 FIDELITIES = ("index", "values", "resume")
 
@@ -111,13 +112,15 @@ def _resume_cases() -> List[Any]:
             "xml",
             b'<?xml version="1.0"?>\n<!-- c --><a x="1" y="two"><b><![CDATA[<d>]]></b><?pi z?>tail</a>\n',
         ),
+        ("thirdparty.pparse.lazy.protobuf", "onnx", CASES["onnx"].doc),
     ]
 
 
 def _parse_file(path: Path, module: str, key: str) -> Any:
     data = pparse.FileData(path=str(path))
     extraction = pparse.BytesExtraction(name=path.name, reader=pparse.Range(data.open(), data.length))
-    root = pparse.default_registry().parser(module)()(extraction, key).new_result_root()
+    options = ONNX_OPTIONS if key == "onnx" else {}
+    root = pparse.default_registry().parser(module)(**options)(extraction, key).new_result_root()
     return extraction, root
 
 

@@ -14,7 +14,8 @@ from thirdparty.pparse.lib import NodeContext as BaseNodeContext
 
 class NodeContext(BaseNodeContext):
     # _key / _type_desc / _field hold schema objects; they are stored as schema refs.
-    XML_FIELDS = ("_key", "_type_desc", "_field")
+    # _field_end is the offset where the last LEN field ends, kept only when the data stopped short of it.
+    XML_FIELDS = ("_key", "_type_desc", "_field", "_field_end")
     SCHEMA_FIELDS = ("_key", "_type_desc", "_field")
 
 
@@ -25,17 +26,18 @@ class NodeContext(BaseNodeContext):
         self._key: Any = None
         self._type_desc: Any = None
         self._field: Any = None
+        self._field_end: Optional[int] = None
 
 
     def _xml_encode_field(self, name: str, value: Any) -> Any:
-        if value is None:
-            return None
+        if value is None or name not in self.SCHEMA_FIELDS:
+            return value
         return self.parser().schema.ref(value)
 
 
     def _xml_decode_field(self, name: str, value: Any) -> Any:
-        if value is None:
-            return None
+        if value is None or name not in self.SCHEMA_FIELDS:
+            return value
         return self.parser().schema.resolve(value)
 
 

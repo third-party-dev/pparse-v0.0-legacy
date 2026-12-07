@@ -168,7 +168,9 @@ checks them; see `thirdparty.pparse.lib.audit.audit`):
   and is decorated with `@pparse.parser_factory(module, format_version=N)`.
   Bump `format_version` when context or state fields change incompatibly.
 - **Read other nodes with `.value`, not `._value`.** Imported nodes may be
-  unloaded until accessed.
+  unloaded until accessed. Inside a state, read only nodes that an earlier
+  state queued (see "States never load a node" in
+  [Writing a Parser](2-writing-a-parser.md)).
 
 ## Document format
 
@@ -190,6 +192,10 @@ outline:
         <value type="map" id="c0"> <entry name="zip" type="node"><node id="n1" parser="p1" .../></entry> ... </value>
         <init pos="0" start="0"> ... </init>          <!-- how to re-parse this node -->
         <context pos="..." start="0" done="1"> ... </context>   <!-- resume fidelity only -->
+        <!-- an unfinished node may carry pending="next" or pending="ascend": what its last state
+             step returned, when the parse stopped before acting on it (a queued child ran out of data);
+             and required="1": the node that queued it cannot go on without it, so a resumed load
+             takes it whatever depth limit applies -->
       </node>
     </result>
   </results>

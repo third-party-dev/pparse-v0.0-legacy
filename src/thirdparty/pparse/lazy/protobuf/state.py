@@ -24,8 +24,35 @@ def zigzag_i64(n: int) -> int:
     return (n << 1) ^ (n >> 63)
 
 
+# Key of a message value that lists the fields its descriptor does not have.
+UNKNOWN_FIELDS = "_unknown_fields"
+
+
+def read_exact(ctx: pparse.NodeContext, length: int) -> bytes:
+    start = ctx.tell()
+    data = ctx.read(length)
+    if len(data) < length:
+        ctx.seek(start)
+        raise ctx.not_enough(length, len(data), "protobuf value")
+    return data
+
+
+def require_payload(ctx: pparse.NodeContext, length: int) -> None:
+    """Check that a payload that will not be read is all there, by reading its last byte only."""
+    if length == 0:
+        return
+    probe = ctx.reader().dup()
+    probe.skip(length - 1)
+    if probe.tell() != ctx.tell() + length - 1 or not probe.peek(1):
+        raise ctx.not_enough(length, probe.tell() - ctx.tell(), "protobuf payload")
+
+
 class ProtobufParsingState(pparse.State):
-    """Base class of protobuf parser states."""
+    """Base class of protobuf parser states.
+
+    A step either finishes, or raises ``EndOfDataException`` having consumed nothing and
+    changed nothing in the node's value, so a later load can simply run it again.
+    """
 
 
 class ProtobufParsingComplete(ProtobufParsingState, pparse.CompleteState):
@@ -60,13 +87,19 @@ class ProtobufParsingWireTypeLen(ProtobufParsingState):
             return pparse.AGAIN
 
         if ctx._field.type == Field.TYPE_BOOL:
-            node._value = struct.unpack_from(f'{ctx.left()}?', ctx.peek(ctx.left()), 0)
-            ctx.skip(ctx.left())
+            length = ctx.left()
+            node._value = struct.unpack(f'{length}?', read_exact(ctx, length))
 
         if ctx._field.type == Field.TYPE_INT64:
-            node._value = []
-            while ctx.left() > 0:
-                node._value.append(parser.parse_varint(ctx))
+            start = ctx.tell()
+            values = []
+            try:
+                while ctx.left() > 0:
+                    values.append(parser.parse_varint(ctx))
+            except pparse.EndOfDataException:
+                ctx.seek(start)
+                raise
+            node._value = values
 
         if ctx._field.type not in [Field.TYPE_BOOL, Field.TYPE_MESSAGE, Field.TYPE_INT64]:
             pparse.unexpected(
@@ -82,7 +115,7 @@ class ProtobufParsingBytes(ProtobufParsingState):
 
     def parse_data(self, node: pparse.Node) -> int:
         ctx = node.ctx()
-        node._value = ctx.read(ctx.left())
+        node._value = read_exact(ctx, ctx.left())
         # We're done.
         ctx._next_state(ProtobufParsingComplete)
         return pparse.ASCEND
@@ -102,11 +135,29 @@ class ProtobufParsingTag(ProtobufParsingState):
     # TODO: Split based on wire_type
     def parse_data(self, node: pparse.Node) -> int:
         ctx = node.ctx()
+        start = ctx.tell()
+        try:
+            return self._parse_field(node)
+        except pparse.EndOfDataException:
+            # The tag may be consumed already; the retry has to see it again.
+            ctx.seek(start)
+            raise
+
+
+    def _parse_field(self, node: pparse.Node) -> int:
+        ctx = node.ctx()
         parser = ctx.parser()
 
         # TODO: While going through fields, we must not go past parent's length.
         # TODO: Ideally we'd construct ranges for each LEN and check ctx.left()
         # TODO: For the root table, we'd use the extraction data source length.
+
+        if ctx._field_end is not None:
+            # The skip over a nested field stopped at the end of the data there was then.
+            ctx.seek(ctx._field_end)
+            if ctx.tell() < ctx._field_end:
+                raise ctx.not_enough(ctx._field_end - ctx.tell(), 0, "protobuf field")
+            ctx._field_end = None
 
         if ctx.left() == 0:
             # We're done.
@@ -116,13 +167,15 @@ class ProtobufParsingTag(ProtobufParsingState):
         # Get the tag data.
         wire_type, field_num = parser.parse_varint_key(ctx)
         field = ctx.type_desc().by_id(field_num)
+        if field is None:
+            return self._skip_unknown(node, wire_type, field_num)
 
         # if field.name == 'attribute':
         #     breakpoint()
         log.debug(f"ProtobufParsingKey: parsing {ctx.type_desc().type_name()} {field}")
 
         if wire_type == Protobuf.I32:
-            data = ctx.read(4)
+            data = read_exact(ctx, 4)
             if field.type == Field.TYPE_FLOAT:
                 value = struct.unpack('<f', data)[0]
                 if field.is_repeated():
@@ -150,11 +203,18 @@ class ProtobufParsingTag(ProtobufParsingState):
         if wire_type == Protobuf.LEN:
             length = parser.parse_varint(ctx)
 
+            # A payload that is read or deferred here is not visited by a later step.
+            if field.type == Field.TYPE_STRING or (field.type == Field.TYPE_BYTES and length > parser.defer_bytes):
+                require_payload(ctx, length)
+
             # At this point, cursor should be at start of LEN payload. Build a new range
             # that only encompasses the LEN data so we can use ctx.left().
             reader = pparse.Range(ctx.reader().cursor(), length)
             # node's reader must skip what sub-nodes will handle.
+            end = ctx.tell() + length
             ctx.skip(length)
+            if ctx.tell() < end:
+                ctx._field_end = end
 
             # ! UNLOADED_VALUEs in output may be coming from here.
             len_node = parser.new_node(node, reader=reader, _field=field)
@@ -162,7 +222,7 @@ class ProtobufParsingTag(ProtobufParsingState):
 
             if field.type == Field.TYPE_STRING:
                 # Special case for strings
-                value = lctx.read(lctx.left()).decode('utf-8')
+                value = read_exact(lctx, lctx.left()).decode('utf-8')
                 if field.is_repeated():
                     log.debug(f"Appending string to {field.name}, bytes left {lctx.left()}")
                     node._value.setdefault(field.name, []).append(value)
@@ -201,6 +261,27 @@ class ProtobufParsingTag(ProtobufParsingState):
             return pparse.AGAIN
 
         pparse.unexpected(f"unsupported protobuf wire type {wire_type}", node)
+
+
+    def _skip_unknown(self, node: pparse.Node, wire_type: int, field_num: int) -> int:
+        """Record a field the descriptor does not have and step over its payload without reading it."""
+        ctx = node.ctx()
+        parser = ctx.parser()
+
+        if wire_type == Protobuf.VARINT:
+            length = parser.peek_varint(ctx)[1]
+        elif wire_type == Protobuf.LEN:
+            length = parser.parse_varint(ctx)
+        elif wire_type in (Protobuf.I32, Protobuf.I64):
+            length = 4 if wire_type == Protobuf.I32 else 8
+        else:
+            pparse.unexpected(f"unsupported protobuf wire type {wire_type} in unknown field {field_num}", node)
+
+        require_payload(ctx, length)
+        entry = {"number": field_num, "wire_type": wire_type, "offset": ctx.tell(), "length": length}
+        ctx.skip(length)
+        node._value.setdefault(UNKNOWN_FIELDS, []).append(entry)
+        return pparse.AGAIN
 
 
 # Example protobuf/onnx parse of GPT2.onnx

@@ -141,8 +141,9 @@ class Msg:
         return self._by_name[name]
 
 
-    def by_id(self, id: int) -> Field:
-        return self._by_id[id]
+    def by_id(self, id: int) -> Optional[Field]:
+        """Return the field numbered ``id``, or ``None`` if the descriptor has no such field."""
+        return self._by_id.get(id)
 
 
     def __repr__(self) -> str:
