@@ -12,6 +12,11 @@ A parser package describes itself to the registry with a ``ParserInfo``:
 - ``partial_ok``: whether children can be left unloaded without breaking the
   parent's parse (length-delimited formats). Sequential formats (json, xml,
   pickle, zip) need their children parsed to know where the next one starts.
+  This is the scanner's choice per parser: limit while loading, or load
+  everything and unload below the policy depth afterwards. The parsers
+  themselves say it per child (``NodeContext.queue(child, required=True)``),
+  which is what makes a limit safe inside a ``partial_ok`` parser that holds a
+  sequential part (the JSON header of a safetensors file).
 - ``expansion``: for parsers that build their whole tree in memory, roughly how
   many bytes of parse tree one input byte becomes. A scanner admits
   ``size * expansion`` before loading, so oversized inputs are deferred up front

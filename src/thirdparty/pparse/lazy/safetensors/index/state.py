@@ -73,7 +73,7 @@ class SafetensorsIndexParsingShards(SafetensorsIndexParsingState):
                 st_parser = configure_pparser().from_fpath(st_fpath, parent=node)
 
             node._value.setdefault('stfiles', {})[st_fpath] = st_parser.new_result_root(parent=node)
-            ctx._descendants.append(node._value['stfiles'][st_fpath])
+            ctx.queue(node._value['stfiles'][st_fpath], required=True)
 
         ctx._next_state(SafetensorsIndexParsingTensors)
         return pparse.AGAIN
@@ -91,7 +91,7 @@ class SafetensorsIndexParsingIndex(SafetensorsIndexParsingState):
         json_parser = configure_pparser().from_reader(node.ctx().reader(), parent=node, name="index.json")
 
         node._value['index'] = json_parser.new_result_root(parent=node)
-        node.ctx()._descendants.append(node._value['index'])
+        node.ctx().queue(node._value['index'], required=True)
 
         ctx._next_state(SafetensorsIndexParsingShards)
 

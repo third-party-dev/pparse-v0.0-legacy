@@ -5,6 +5,7 @@ log = logging.getLogger(__name__)
 
 import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.lib.identify import LoadPolicy, Match, ParserInfo, ProbeInput, Rank
+from thirdparty.pparse.utils import decode_utf8_partial
 from thirdparty.pparse.lazy.xml.node import NodeContext
 from thirdparty.pparse.lazy.xml.state import (
     XmlParsingBom,
@@ -47,7 +48,11 @@ def configure_pparser(**kwargs):
         def __init__(self, source: pparse.Extraction, id: str = "xml"):
             super().__init__(source, id, XmlParsingState)
 
+            # UTF-8 is the only encoding parsed so far (the UTF-16/32 states reject the input).
+            # Set here, not by a state: a parser rebuilt from saved XML state runs no state
+            # before it decodes.
             self.encoding = "utf-8"
+            self.partial_decode = decode_utf8_partial
             self._max_char_size = 4
 
 

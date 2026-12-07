@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Type
+import logging
+import threading
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Set, Type
 from .reader import Reader, Range
 from .constants import AGAIN, NEXT
 from .exceptions import (
     EndOfNodeException,
-    EndOfDataException,
+    NestedLoadError,
     UnsupportedFormatException,
+    strict_loads_enabled,
 )
 from .node_context import NodeContext
 from .state import VALID_RESULTS
@@ -18,6 +21,9 @@ from thirdparty.pparse.dump import Dumper
 
 if TYPE_CHECKING:
     from .parser import Parser
+
+
+log = logging.getLogger(__name__)
 
 
 class UnloadedValue:
@@ -33,22 +39,62 @@ class UnloadedValue:
 
 UNLOADED_VALUE = UnloadedValue()
 
+# Answers of Node._begin_load.
+_RUN, _SKIP, _STOPPED = 1, 2, 3
+
+
+class _Stepping(threading.local):
+    """Per thread: the node whose state step is running right now (``None`` between steps).
+
+    ``Node.load()`` uses it to notice a load that a state started. (A thread-local
+    attribute rather than a ``ContextVar``: it is written twice per state step, and
+    setting a ``ContextVar`` costs several times more.)
+    """
+
+    node: Optional["Node"] = None
+
+
+_STEPPING = _Stepping()
+
+# State classes already reported for starting a load (one warning each).
+_NESTED_REPORTED: Set[str] = set()
+
 
 class RecursionControl:
-    """Configurable guard that limits how deeply ``Node.load`` recurses.
+    """Decides how far down the tree ``Node.load`` goes.
 
     ``RecursionControl`` is passed to ``Node.load`` to give callers
     fine-grained control over which parts of the parse tree are eagerly
-    expanded.  At each node, ``stopped`` is called to decide whether
-    recursion should halt.
+    expanded.  Before a node is loaded, ``stopped`` is asked whether to
+    skip it.
+
+    The name is historical: ``Node.load`` is a loop and does not recurse. The
+    "depth" here is the number of nodes the loop has entered and not finished:
+    the node ``load`` was called on is asked about at depth 0, a child it queued
+    at depth 1, and so on. The counter is back at its starting value when
+    ``load`` returns or raises.
+
+    What can be skipped. A parser marks a queued child as *required* when the node
+    that queued it cannot go on correctly until the child is complete: a later
+    state reads it, or the parent's next byte is only known once the child has been
+    parsed (a JSON array, a tar entry). A required child is always loaded:
+    ``max_depth`` is not applied to it and the callback's answer is not used. The
+    callback is still called for it, so a node count stays right and a callback
+    that raises still ends the load; ``must_load()`` tells the callback that
+    "skip" is not available. What a required child queues is decided by its own
+    marks. So a limit only skips children the parse can do without; for a
+    sequential format (JSON, XML, pickle) that is none, and the whole tree is
+    loaded.
 
     Args:
         min_depth: Nodes at depths below this value are always loaded,
             ignoring ``max_depth`` and the callback.
-        max_depth: Nodes at depths above this value are never loaded.
+        max_depth: Nodes at depths above this value are not loaded, unless they
+            are required.
         callback: An optional callable that receives a ``Node`` and returns
-            ``True`` to stop recursion at that node.  Only called when
-            ``min_depth <= cur_depth <= max_depth``.
+            ``True`` to skip that node.  Called when
+            ``min_depth <= cur_depth <= max_depth``, and for a required node at
+            any depth from ``min_depth`` on (its answer is then ignored).
     """
 
     MAX_DEPTH = 9223372036854775807
@@ -64,10 +110,11 @@ class RecursionControl:
         self.min_depth = min_depth
         self.max_depth = max_depth
         self.cb = callback
+        self._must_load = False
 
 
     def stopped(self, node: Node) -> bool:
-        """Return whether recursion should halt at ``node``.
+        """Return whether ``node`` should be skipped.
 
         Args:
             node: The ``Node`` that is about to be loaded.
@@ -86,8 +133,35 @@ class RecursionControl:
             return self.cb(node)
 
 
+    def required(self, node: Node) -> None:
+        """Note that ``node`` is being loaded whatever this control would answer.
+
+        ``Node.load`` calls this in place of ``stopped`` for a required node. The
+        callback is called (from ``min_depth`` on) so it can count the node or raise;
+        what it returns is ignored.
+
+        Args:
+            node: The required ``Node`` that is about to be loaded.
+        """
+        if self.cb is not None and self.cur_depth >= self.min_depth:
+            self._must_load = True
+            try:
+                self.cb(node)
+            finally:
+                self._must_load = False
+
+
+    def must_load(self) -> bool:
+        """Whether the callback is being called for a node that is loaded whatever it answers.
+
+        Returns:
+            ``True`` inside a callback call made for a required node.
+        """
+        return self._must_load
+
+
     def increase_depth(self, amount: int = 1) -> None:
-        """Increment the current recursion depth and update the high-water mark.
+        """Increment the current depth and update the high-water mark.
 
         Args:
             amount: Number of levels to increase by.
@@ -98,7 +172,7 @@ class RecursionControl:
 
 
     def decrease_depth(self, amount: int = 1) -> None:
-        """Decrement the current recursion depth.
+        """Decrement the current depth.
 
         Args:
             amount: Number of levels to decrease by.
@@ -110,16 +184,16 @@ class RecursionControl:
         """Return the current recursion depth.
 
         Returns:
-            The number of ``load`` calls currently on the call stack.
+            The number of nodes ``Node.load`` has entered and not finished.
         """
         return self.cur_depth
 
 
     def deepest_depth(self) -> int:
-        """Return the maximum recursion depth seen since this instance was created.
+        """Return the largest depth seen since this instance was created.
 
         Returns:
-            The high-water mark for recursion depth.
+            The high-water mark of the depth.
         """
         return self.max_seen_depth
 
@@ -363,30 +437,43 @@ class Node:
     def load(self, recursion: Optional[RecursionControl] = None) -> Optional[Node]:
         """Parse this node's data region and populate ``_value``.
 
-        Drives the parser state machine until ``EndOfNodeException`` (success),
-        ``EndOfDataException`` (propagated), or ``UnsupportedFormatException``
-        (propagated) is raised.  Whenever the state machine registers
-        descendant nodes they are immediately loaded in depth-first order,
-        subject to ``recursion`` constraints.
+        Runs the parser's state machine for this node and for every node the states
+        queue below it, in one loop. The loop holds a single pointer to the node it is
+        working on and repeats three rules:
 
-        ``load()`` manages ``RecursionControl`` lifetime, enabling different
-        behaviors per call and managing recursion depth relative to the
-        current node.
+        1. If the node has queued children, take the first one. If it has to be
+           loaded, it becomes the current node; otherwise it is dropped from the queue.
+        2. Else, if the node's last state step returned ``ASCEND``, the node is done:
+           go back to its parent (``NodeContext._parent``) and drop it from the
+           parent's queue. When that node is ``self``, return.
+        3. Else run one state step (``parse_data``) of the node.
 
-        CAUTION: Recursion control is a mechanism that allows parsers to delegate recursion
-        decisions to the caller or user of the API. It does not enforce or provide
-        tight controls over the parts of the Node tree that get processed.
+        So a state step always runs to its end first (the node's own fields are set
+        and its children are queued), then the queued children are loaded in queue
+        order, each one together with everything below it, and only then does the
+        node's next step run. The order is depth first.
 
-        RULE: load() should handle the recursive behavior, not the parser state.
+        Nesting in the data costs no Python call depth: the way back up is the parent
+        link each context already has, so a document nested 100,000 levels deep loads
+        with the default recursion limit.
 
-        RULE: Leaky abstraction when recursion policy stored in Node or NodeContext!
+        A child stays first in its parent's queue until it is done. If the data runs
+        out (``EndOfDataException``), calling ``load()`` again walks down the first
+        queued children to the node that stopped and continues there. Each node on
+        the way keeps what its last step returned (``NodeContext._step_result``), so a
+        ``NEXT`` or ``ASCEND`` that was waiting for a child is acted on after the
+        child, exactly as if the load had not stopped.
 
-        NOTE: json parsing is weird because you have to recurse every time. Since I
-        implemented JSON first, I believe its driving some of the anti-patterns in pparse.
-        If we want to save on memory for JSON, we could theoretically parse and allocate
-        nodes and as we complete branches of a depth first parse we deallocated.
-        I naturally want to do this for recursive=False, but since recursive=False
-        is default, it makes it feel like unnecessary thrashing of the CPU.
+        ``EndOfNodeException`` raised by a state ends that node at once; children it
+        still has queued stay queued and unloaded.
+
+        ``recursion`` decides which nodes are loaded; see ``RecursionControl``. It can
+        only skip children the parse can do without. A child its parser queued as
+        required (``NodeContext.queue(child, required=True)``) is loaded whatever
+        ``recursion`` says.
+
+        RULE: states queue children; they never load them. ``load()`` is the only
+        place a parse moves from one node to another.
 
         Args:
             recursion: An optional ``RecursionControl`` that limits how deeply
@@ -402,33 +489,142 @@ class Node:
             UnsupportedFormatException: If the data does not match the expected
                 format.
         """
+        begun = self._begin_load(recursion)
+        if begun is not _RUN:
+            return self if begun is _SKIP else None
 
+        # Set when a state called this load (it read ``.value`` of an unloaded node, or
+        # called ``load()``): the node whose step is running.
+        outer = _STEPPING.node
+        if outer is not None:
+            try:
+                self._nested_load(outer)
+            except NestedLoadError:
+                if recursion is not None:
+                    recursion.decrease_depth()
+                raise
+
+        node = self
+        # Nodes entered and not finished yet (the current node and those above it, up to
+        # ``self``). Only a count: it restores ``recursion``'s depth if an error ends the loop.
+        open_nodes = 1
+        try:
+            while True:
+                ctx = node._ctx
+                try:
+                    queue = ctx._descendants
+                    if queue:
+                        # Rule 1. (On a resumed load the first queued child is the one
+                        # that was interrupted.)
+                        child = queue[0]
+                        if child._begin_load(recursion) is _RUN:
+                            parent, node = node, child
+                            open_nodes += 1
+                            if child._ctx._parent is not parent:
+                                raise RuntimeError(
+                                    f"node at offset {child.tell()} was queued by the node at offset "
+                                    f"{parent.tell()}, which is not its context parent; queue children "
+                                    "with Parser.new_node(parent, queue=True)"
+                                )
+                        elif queue and queue[0] is child:
+                            queue.pop(0)
+                        continue
+
+                    res = ctx._step_result
+                    if res == AGAIN or res == NEXT:
+                        # Rule 3. RULE: AGAIN is a state's return value, not a node status.
+                        if res == NEXT:
+                            if len(ctx._state_stack) > 1:
+                                ctx._pop_state()
+                            # The NEXT is used up. If the step below stops for more data, the
+                            # next load() must not pop again.
+                            ctx._step_result = AGAIN
+                        state = ctx.state()
+                        _STEPPING.node = node
+                        res = state.parse_data(node)
+                        _STEPPING.node = outer
+                        if res not in VALID_RESULTS:
+                            raise UnsupportedFormatException(
+                                f"{type(state).__name__}.parse_data returned {res!r} at offset {ctx.tell()} "
+                                "(states must return AGAIN, NEXT or ASCEND, or raise)"
+                            )
+                        ctx._step_result = res
+                        continue
+                except EndOfNodeException:
+                    _STEPPING.node = outer
+
+                # Rule 2: the node is done.
+                ctx._done = True
+                if recursion is not None:
+                    recursion.decrease_depth()
+                open_nodes -= 1
+                if node is self:
+                    return self
+                child, node = node, ctx._parent
+                queue = node._ctx._descendants
+                if queue and queue[0] is child:
+                    queue.pop(0)
+        except BaseException:
+            # Put the depth back where this call found it, whatever went wrong.
+            _STEPPING.node = outer
+            if recursion is not None and open_nodes:
+                recursion.decrease_depth(open_nodes)
+            raise
+
+
+    def _nested_load(self, outer: Node) -> None:
+        """Report that a state of ``outer`` started loading this node (see ``set_strict_loads``).
+
+        Raises:
+            NestedLoadError: In strict mode.
+        """
+        octx = outer._ctx
+        name = type(octx.state()).__name__ if octx is not None and octx._state_stack else "a state"
+        message = (
+            f"{name} (node at offset {outer.tell()}) loaded the node at offset {self.tell()} from inside "
+            "a state step. A state queues the nodes it needs and reads them in a later state; "
+            "it never loads them."
+        )
+        if strict_loads_enabled():
+            raise NestedLoadError(message)
+        if name not in _NESTED_REPORTED:
+            _NESTED_REPORTED.add(name)
+            log.warning(message)
+
+
+    def _begin_load(self, recursion: Optional[RecursionControl]) -> int:
+        """Decide whether ``load()`` has to run this node's states, and get it ready if so.
+
+        Returns:
+            ``_RUN``: run the states (the context is ready and ``recursion``'s depth
+            was increased). ``_SKIP``: nothing to run, the node has its value.
+            ``_STOPPED``: ``recursion`` said not to load this node.
+        """
         ctx = self._ctx
 
         # Rule R2: a node with no context, or whose context has nothing to run and no
         # initial snapshot, is complete when it has a value. Without a value it can only
         # be rebuilt by re-parsing an ancestor.
         if ctx is None or (not ctx._state_stack and ctx._init_snapshot is None):
-            if self._value is not UNLOADED_VALUE:
-                return self
-            return self._replay_from_ancestor()
+            if self._value is UNLOADED_VALUE:
+                self._replay_from_ancestor()
+            return _SKIP
 
         # Loaded, with nothing left to run: finished earlier, or imported without a context.
         # (Re-running a finished node's last state is not safe: e.g. a pickle stream's last
         # state reads the next opcode.)
         if self._value is not UNLOADED_VALUE and (ctx._done or not ctx._state_stack):
-            return self
+            return _SKIP
 
-        # Increment the depth on entrance to load().
-        # NOTE: Checking for recursion here because we don't want to mess with reentrant
-        #       states and we don't want to wipe or confuse _descendants todo lists.
         # CAUTION:
-        # - states can add multiple branches at once.
-        # - states can iterate multiple times in a single "depth level"
+        # - states can queue several children at once.
+        # - a node can run many state steps at one depth level.
         if recursion is not None:
-            if recursion.stopped(self):
-                return None
-            recursion.increase_depth()
+            if ctx._required:
+                # The node that queued this one cannot go on without it.
+                recursion.required(self)
+            elif recursion.stopped(self):
+                return _STOPPED
 
         # Unloaded after it finished (unload()) or imported unloaded: start over.
         if self._value is UNLOADED_VALUE and (ctx._done or not ctx._state_stack):
@@ -438,60 +634,12 @@ class Node:
         if ctx._init_snapshot is None:
             ctx._capture_init(self)
 
-        # Maybe a naughty pattern, but for now we retry until
-        # Retry until state returns UnsupportedFormatException or EndOfNodeException
-        try:
-            # RULE: AGAIN is a Parser return. Not a Node is complete status!
-            res = AGAIN
-            while res in (AGAIN, NEXT):
-                # Finish descendants queued earlier first. (On a fresh load the queue is
-                # empty; on a resumed load it holds the child that was interrupted.)
-                self._load_descendants(recursion)
+        # ctx._step_result is left as it is: a load that stopped while a child was running
+        # goes on from what this node's last step returned.
 
-                if res == NEXT and len(ctx._state_stack) > 1:
-                    # Throw it away.
-                    ctx._pop_state()
-
-                state = ctx.state()
-                res = state.parse_data(self)
-                if res not in VALID_RESULTS:
-                    raise UnsupportedFormatException(
-                        f"{type(state).__name__}.parse_data returned {res!r} at offset {ctx.tell()} "
-                        "(states must return AGAIN, NEXT or ASCEND, or raise)"
-                    )
-
-            self._load_descendants(recursion)
-            ctx._done = True
-
-        except EndOfNodeException:
-            ctx._done = True
-        except EndOfDataException:
-            raise
-        except UnsupportedFormatException:
-            raise
-
-        finally:
-            # Decrement the depth on exit from load() (exceptions included).
-            if recursion is not None:
-                recursion.decrease_depth()
-
-        return self
-
-
-    def _load_descendants(self, recursion: Optional[RecursionControl]) -> None:
-        """Load the descendants the parser queued, in order.
-
-        - The parser is responsible for populating ``_descendants``.
-        - A child stays queued until its ``load()`` returns, so a parse interrupted
-          by ``EndOfDataException`` can resume with that child.
-        """
-        descendants = self.ctx()._descendants
-        while descendants:
-            child = descendants[0]
-            # TODO: use try/except to push forward, even on failure.
-            child.load(recursion=recursion)
-            if descendants and descendants[0] is child:
-                descendants.pop(0)
+        if recursion is not None:
+            recursion.increase_depth()
+        return _RUN
 
 
     # ----- R2 replay -----

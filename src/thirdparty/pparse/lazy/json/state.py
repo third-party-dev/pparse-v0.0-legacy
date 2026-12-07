@@ -256,7 +256,7 @@ class JsonParsingMeta(JsonParsingState):
             parser.apply_node_value(node, arr_node)
 
             # Instruct Node to descend into array node.
-            ctx._descendants.append(arr_node)
+            ctx.queue(arr_node, required=True)
 
             return pparse.AGAIN
 
@@ -277,7 +277,7 @@ class JsonParsingMeta(JsonParsingState):
             parser.apply_node_value(node, map_node)
 
             # Instruct Node to descend into map node.
-            ctx._descendants.append(map_node)
+            ctx.queue(map_node, required=True)
 
             return pparse.AGAIN
 

@@ -476,7 +476,7 @@ class PickleParsingPickleStream(PickleParsingState):
         # ! TODO: Consider handling PROTO as part of the stream.
         # Let Node.load() drive (queue=True).
         pkl_stream = parser.new_node(
-            node, value=None, node_class=Node, ctx_class=NodeVmContext, state=PickleParsingOpCode, queue=True
+            node, value=None, node_class=Node, ctx_class=NodeVmContext, state=PickleParsingOpCode, queue=True, required=True
         )
         node._value.append(pkl_stream)
 

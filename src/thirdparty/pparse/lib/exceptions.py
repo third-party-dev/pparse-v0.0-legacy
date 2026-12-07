@@ -55,6 +55,48 @@ class BufferFullException(Exception):
     pass
 
 
+class NestedLoadError(RuntimeError):
+    """A state loaded another node while ``Node.load()`` was running it (see ``set_strict_loads``)."""
+
+
+# ----- nested loads -----
+
+_strict_loads_override: Optional[bool] = None
+
+
+def set_strict_loads(enabled: Optional[bool]) -> Optional[bool]:
+    """Choose what ``Node.load()`` does when a state starts another load.
+
+    A state must not call ``.load()`` or read ``.value`` of a node that is not loaded
+    yet: it queues the node and reads it in a later state. A load started from inside
+    a state step runs a second loop inside the first, which is what ``Node.load()``
+    exists to avoid.
+
+    Args:
+        enabled: ``True``: raise ``NestedLoadError``. ``False``: log a warning (once
+            per state class) and carry on. ``None``: follow ``PPARSE_STRICT_LOADS``.
+
+    Returns:
+        The previous setting, so a caller can put it back.
+    """
+    global _strict_loads_override
+    previous, _strict_loads_override = _strict_loads_override, enabled
+    return previous
+
+
+def strict_loads_enabled() -> bool:
+    """Whether a load started from inside a state step is an error.
+
+    On when ``set_strict_loads(True)`` was called, or when the ``PPARSE_STRICT_LOADS``
+    environment variable is ``1``/``true``/``yes``/``on``. The unit tests turn it on.
+    """
+    if _strict_loads_override is not None:
+        return _strict_loads_override
+    import os
+
+    return os.environ.get("PPARSE_STRICT_LOADS", "").strip().lower() in ("1", "true", "yes", "on")
+
+
 # ----- unexpected input (consistency plan phase 2 §5) -----
 
 _debug_override: Optional[bool] = None

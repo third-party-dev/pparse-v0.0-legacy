@@ -57,6 +57,7 @@ from typing import IO, Any, Callable, Dict, Iterator, List, Optional, Tuple, Uni
 from . import constants
 from .container import DirectoryExtraction, GroupExtraction
 from .data import BytesIoData, Data, DerivedData, FileData, FileMmapData, HttpCachedData, LazyFileData, SplicedData
+from .constants import AGAIN, ASCEND, NEXT
 from .exceptions import EndOfDataException
 from .extraction import BytesExtraction, Extraction
 from .node import UNLOADED_VALUE, Node
@@ -69,6 +70,11 @@ from .registry import RegistryError, TypeRegistry, default_registry
 log = logging.getLogger(__name__)
 
 FORMAT_VERSION = 3  # highest version read; documents use the lowest version whose features they need
+# <context pending="...">: what the node's last state step returned, when Node.load() had
+# not acted on it yet (it was waiting for a queued child). Absent: nothing pending.
+_PENDING_NAMES = {NEXT: "next", ASCEND: "ascend"}
+_PENDING_VALUES = {name: result for result, name in _PENDING_NAMES.items()}
+
 V2_FEATURES = (
     "DirectoryExtraction, GroupExtraction, LazyFileData and Spliced data sources, "
     "Derived recipes other than zip-inflate/zip-stored"
@@ -982,6 +988,9 @@ class XmlWriter:
                 ("end", ctx._end),
                 ("field_start", ctx._field_start),
                 ("done", "1" if ctx._done else None),
+                ("pending", None if ctx._done else _PENDING_NAMES.get(ctx._step_result)),
+                # Only matters while the node waits in its parent's queue.
+                ("required", "1" if ctx._required and not ctx._done else None),
             ],
         )
         self.em.leaf("reader", self._reader_attrs(ctx._reader, with_pos=False))
@@ -1965,6 +1974,11 @@ class XmlReader:
         ctx._end = _int(elem, "end")
         ctx._field_start = _int(elem, "field_start")
         ctx._done = elem.get("done") == "1"
+        pending = elem.get("pending")
+        if pending is not None and pending not in _PENDING_VALUES:
+            raise XmlImportError(f"unknown pending={pending!r} in <context>")
+        ctx._step_result = _PENDING_VALUES.get(pending, AGAIN)
+        ctx._required = elem.get("required") == "1"
         while True:
             child = self.ev.child_or_end(elem)
             if child is None:

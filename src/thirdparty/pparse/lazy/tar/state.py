@@ -74,7 +74,7 @@ class TarParsingNext(TarParsingState):
             return pparse.AGAIN
         root["zero_run"] = 0
         entry = ctx.parser().new_node(
-            node, value={"index": len(root["entries"])}, state=TarParsingHeader, queue=True
+            node, value={"index": len(root["entries"])}, state=TarParsingHeader, queue=True, required=True
         )
         root["entries"].append(entry)
         return pparse.AGAIN

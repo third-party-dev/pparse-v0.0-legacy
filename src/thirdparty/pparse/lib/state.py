@@ -1,7 +1,8 @@
 """Base classes for parser states, and the state return contract.
 
 A parser is a state machine per node. ``Node.load()`` repeatedly calls the
-top state's ``parse_data(node)`` and acts on the result:
+top state's ``parse_data(node)`` and acts on the result. Children the state
+queued are loaded after the state returns and before the node's next step:
 
 - ``AGAIN``: run the top of the state stack again (usually after the state
   replaced itself with ``ctx._next_state(...)``).
@@ -18,6 +19,13 @@ Two exceptions complete the contract:
 ``EndOfNodeException`` is still accepted as a synonym for ``ASCEND``; new code
 should return ``ASCEND``. Any other return value is a bug in the state and
 ``Node.load()`` raises ``UnsupportedFormatException`` for it.
+
+A state never loads a node itself (no ``load()``, no ``.value`` of an unloaded
+node): it queues the node and lets a later state read it. ``Node.load()``
+reports a state that does (``set_strict_loads``). A child the node cannot go
+on without is queued as required (``NodeContext.queue(child, required=True)``
+or ``new_node(..., queue=True, required=True)``), so that a caller's depth
+limit does not skip it.
 
 Each parser keeps its own base class (``class JsonParsingState(State)``):
 ``Parser`` discovers a parser's states by name from that base class.

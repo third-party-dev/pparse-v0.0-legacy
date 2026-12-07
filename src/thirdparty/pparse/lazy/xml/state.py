@@ -7,9 +7,6 @@ import thirdparty.pparse.lib as pparse
 log = logging.getLogger(__name__)
 
 
-from thirdparty.pparse.utils import decode_utf8_partial
-
-
 # ---- Generic ----
 
 
@@ -28,36 +25,59 @@ class XmlParsingComplete(XmlParsingState, pparse.CompleteState):
 
 
 # ---- Common ----
+def _more_is_coming(ctx: pparse.NodeContext) -> bool:
+    """Whether the source says there are bytes after the ones that can be read now.
+
+    "Nothing more to read yet" is not the end of the document. A source with a known end
+    answers directly; a plain cursor has none, and the document then ends where the data does.
+    """
+    reader = ctx.reader()
+    if not isinstance(reader, pparse.Range):
+        return False
+    return not reader.ends_at(ctx.tell() + len(ctx.peek(0x1000)))
 
 
 class XmlParsingMetaWhitespace(XmlParsingState):
+    """Skip whitespace in a place where something must follow it.
+
+    If the data runs out, it is not known yet whether the whitespace has ended, so the
+    state stops for more data and runs again. (What it skipped stays skipped.)
+    """
+
     CHUNK_SIZE = 0x100
     WHITESPACE = ['\u0009', '\u000a', '\u000d', '\u0020']
+    # True where the document may end with this whitespace (see XmlParsingTrailingWhitespace).
+    MAY_END = False
 
 
     def parse_data(self, node: pparse.Node):
         ctx = node.ctx()
         parser = ctx.parser()
 
-        data, bytes_len = parser.decoded_peek(ctx, XmlParsingMetaWhitespace.CHUNK_SIZE)
-        # breakpoint()
-        if len(data) == 0:
-            # If we're looking at whitespace and we're in root node
-            # and we have document, return NEXT
-            # TODO: Determine if we're root node and if we have 'document'.
-            return pparse.NEXT
+        while True:
+            data, bytes_len = parser.decoded_peek(ctx, XmlParsingMetaWhitespace.CHUNK_SIZE)
+            if len(data) == 0:
+                if self.MAY_END and not _more_is_coming(ctx):
+                    return pparse.NEXT
+                raise ctx.not_enough(1, 0, "XML content after whitespace", unit="characters")
 
-        log.debug(f"XmlParsingWhitespace({id(node):x}) off {ctx.tell()} data {data[:10]}")
+            log.debug(f"XmlParsingWhitespace({id(node):x}) off {ctx.tell()} data {data[:10]}")
 
-        offset = 0
-        while offset < len(data):
-            if data[offset : offset + 1] not in XmlParsingMetaWhitespace.WHITESPACE:
-                break
-            offset += 1
-        parser.encoded_skip(ctx, data[:offset])
+            offset = 0
+            while offset < len(data):
+                if data[offset : offset + 1] not in XmlParsingMetaWhitespace.WHITESPACE:
+                    break
+                offset += 1
+            parser.encoded_skip(ctx, data[:offset])
+            if offset < len(data):
+                # Chained state.
+                return pparse.NEXT
 
-        # Chained state.
-        return pparse.NEXT
+
+class XmlParsingTrailingWhitespace(XmlParsingMetaWhitespace):
+    """Skip whitespace after the root element, where the document may end."""
+
+    MAY_END = True
 
 
 class XmlParsingEqualSeparator(XmlParsingState):
@@ -109,7 +129,7 @@ class XmlParsingElementAttrValue(XmlParsingState):
                 ctx._next_state(XmlParsingElement)
                 return pparse.NEXT
 
-        elif ctx._cur_attr_name in node._value:
+        elif ctx._cur_attr_name in node._value['attrib']:
             # Assume we've already seen the start quote.
 
             # Do we have the end of the value?
@@ -151,6 +171,8 @@ class XmlParsingElementAttrName(XmlParsingState):
             return pparse.AGAIN
 
         ctx._cur_attr_name += data[:name_end]
+        if ctx._cur_attr_name in node._value['attrib']:
+            pparse.unexpected(f"duplicate XML attribute {ctx._cur_attr_name!r}", node)
         parser.encoded_skip(ctx, data[:name_end])
 
         # Chained state.
@@ -244,12 +266,14 @@ class XmlParsingElement(XmlParsingState):
             # We're done with attrs, now push down for more content.
             node._value['content'] = parser.new_list_node(node)
             node._value['content'].ctx()._init_state(XmlParsingContent)
-            ctx._descendants.append(node._value['content'])
+            ctx.queue(node._value['content'], required=True)
 
             # When we return, we're done with this element. Keep going up.
             ctx._next_state(XmlParsingComplete)
             return pparse.AGAIN
 
+        # An attribute starts here; its name is collected from nothing.
+        ctx._cur_attr_name = ''
         ctx._next_states(
             [
                 XmlParsingMetaWhitespace,
@@ -308,7 +332,7 @@ class XmlParsingElementStart(XmlParsingState):
 
         child_node.ctx()._init_state(XmlParsingElementTag)
         node._value.append(child_node)
-        ctx._descendants.append(child_node)
+        ctx.queue(child_node, required=True)
 
         # Chained state.
         return pparse.NEXT
@@ -332,7 +356,7 @@ class XmlParsingCDataStart(XmlParsingState):
 
             # Add to content tree and schedule for processing
             node._value.append(cdata_node)
-            ctx._descendants.append(cdata_node)
+            ctx.queue(cdata_node, required=True)
 
             # When we ascend, return to content parsing.
             ctx._next_state(XmlParsingContent)
@@ -358,7 +382,7 @@ class XmlParsingCData(XmlParsingState):
         if cdata_end < 0:
             # Skip last 2 in case they are part of the '-->'
             node._value += data[:-2]
-            parser.encoded_skip(data[:-2])
+            parser.encoded_skip(ctx, data[:-2])
             return pparse.AGAIN
 
         node._value += data[:cdata_end]
@@ -387,7 +411,7 @@ class XmlParsingCommentStart(XmlParsingState):
             # Add to content tree and schedule for processing
             # breakpoint()
             node._value.append(comment_node)
-            ctx._descendants.append(comment_node)
+            ctx.queue(comment_node, required=True)
 
             # ** Caller must set return state before setting CommentStart
             return pparse.NEXT
@@ -412,7 +436,7 @@ class XmlParsingComment(XmlParsingState):
         if comment_end < 0:
             # Skip last 2 in case they are part of the '-->'
             node._value += data[:-2]
-            parser.encoded_skip(data[:-2])
+            parser.encoded_skip(ctx, data[:-2])
             return pparse.AGAIN
 
         node._value += data[:comment_end]
@@ -443,7 +467,7 @@ class XmlParsingProcessorInstructionStart(XmlParsingState):
 
             # Add to content tree and schedule for processing
             node._value.append(instruction_node)
-            ctx._descendants.append(instruction_node)
+            ctx.queue(instruction_node, required=True)
 
             # Chained state
             return pparse.NEXT
@@ -466,7 +490,7 @@ class XmlParsingProcessorInstructionTarget(XmlParsingState):
 
         tag_end = next((i for i, c in enumerate(data) if c in XmlParsingProcessorInstructionTarget.WHITESPACE), -1)
         if tag_end < 0:
-            parser.encoded_skip(data)
+            parser.encoded_skip(ctx, data)
             node._value['target'] += data
             return pparse.AGAIN
 
@@ -493,7 +517,7 @@ class XmlParsingProcessorInstruction(XmlParsingState):
         if instruction_end < 0:
             # Skip last 1 in case its part of the '?>'
             node._value['data'] += data[:-1]
-            parser.encoded_skip(data[:-1])
+            parser.encoded_skip(ctx, data[:-1])
             return pparse.AGAIN
 
         node._value['data'] += data[:instruction_end]
@@ -529,7 +553,7 @@ class XmlParsingContent(XmlParsingState):
                 ctx._next_states([XmlParsingCommentStart, XmlParsingContent])
                 return pparse.AGAIN
 
-            if len(data) >= 9 and data[:4] == '<![CDATA[':
+            if len(data) >= 9 and data[:9] == '<![CDATA[':
                 ctx._next_state(XmlParsingCDataStart)
                 return pparse.AGAIN
 
@@ -553,7 +577,7 @@ class XmlParsingContent(XmlParsingState):
         text_node = parser.new_data_node(node)
         text_node.ctx()._init_state(XmlParsingTextNode)
         node._value.append(text_node)
-        ctx._descendants.append(text_node)
+        ctx.queue(text_node, required=True)
         return pparse.AGAIN
 
 
@@ -574,9 +598,9 @@ class XmlParsingContentStart(XmlParsingState):
         doc_node.ctx()._init_state(XmlParsingElementTag)
 
         node._value['document'] = doc_node
-        ctx._descendants.append(doc_node)
+        ctx.queue(doc_node, required=True)
 
-        ctx._next_states([XmlParsingMetaWhitespace, XmlParsingEpilogStart])
+        ctx._next_states([XmlParsingTrailingWhitespace, XmlParsingEpilogStart])
         return pparse.AGAIN
 
 
@@ -604,7 +628,14 @@ class XmlParsingEpilog(XmlParsingState):
         parser = ctx.parser()
 
         data, bytes_len = parser.decoded_peek(ctx, XmlParsingEpilog.CHUNK_SIZE)
+        # Only markup and whitespace may follow the root element. (Other text must not reach
+        # the whitespace state: it would skip nothing and hand back here, for ever.)
+        if data and data[0] != '<' and data[0] not in XmlParsingMetaWhitespace.WHITESPACE:
+            pparse.unexpected("text after the XML root element", node, data)
         if len(data) < 2:
+            # A lone '<' is a construct that has only started, wherever the file ends.
+            if data == '<' or _more_is_coming(ctx):
+                raise ctx.not_enough(2, len(data), "XML epilog", unit="characters")
             # ** Not going to try hard here. There is no clean deterministic way
             # ** to find the end of the stream without guilty knowledge of the
             # ** schema. Epilog is either there or we simply ASCEND and call it
@@ -619,7 +650,7 @@ class XmlParsingEpilog(XmlParsingState):
             if len(data) >= 9 and data[:9] == '<!DOCTYPE':
                 raise Exception("Doctype not supported in epilog.")
 
-            if len(data) >= 9 and data[:4] == '<![CDATA[':
+            if len(data) >= 9 and data[:9] == '<![CDATA[':
                 raise Exception("CDATA not allowed in epilog.")
 
             raise ctx.not_enough(9, len(data), "XML markup declaration", unit="characters")
@@ -635,7 +666,7 @@ class XmlParsingEpilog(XmlParsingState):
             raise Exception("Found invalid element start in epilog.")
 
         # Everything else is whitespace.
-        ctx._next_states([XmlParsingMetaWhitespace, XmlParsingEpilog])
+        ctx._next_states([XmlParsingTrailingWhitespace, XmlParsingEpilog])
         return pparse.AGAIN
 
 
@@ -654,13 +685,13 @@ class XmlParsingEpilogStart(XmlParsingState):
         node._value['epilog'] = parser.new_list_node(node)
         node._value['epilog'].ctx()._init_states(
             [
-                XmlParsingMetaWhitespace,
+                XmlParsingTrailingWhitespace,
                 XmlParsingEpilog,
             ]
         )
-        ctx._descendants.append(node._value['epilog'])
+        ctx.queue(node._value['epilog'], required=True)
 
-        ctx._next_states([XmlParsingMetaWhitespace, XmlParsingComplete])
+        ctx._next_states([XmlParsingTrailingWhitespace, XmlParsingComplete])
         return pparse.AGAIN
 
 
@@ -695,7 +726,7 @@ class XmlParsingProlog(XmlParsingState):
             if len(data) >= 9 and data[:9] == '<!DOCTYPE':
                 raise Exception("Doctype not yet supported in prolog.")
 
-            if len(data) >= 9 and data[:4] == '<![CDATA[':
+            if len(data) >= 9 and data[:9] == '<![CDATA[':
                 raise Exception("Invalid CDATA found in prolog.")
 
             raise ctx.not_enough(9, len(data), "XML markup declaration", unit="characters")
@@ -712,7 +743,10 @@ class XmlParsingProlog(XmlParsingState):
             ctx._next_state(XmlParsingPrologFinish)
             return pparse.AGAIN
 
-        # Everything else is whitespace.
+        # Only whitespace is left. (Other text must not reach the whitespace state: it would
+        # skip nothing and hand back here, for ever.)
+        if data[0] not in XmlParsingMetaWhitespace.WHITESPACE:
+            pparse.unexpected("text before the XML root element", node, data)
         ctx._next_states([XmlParsingMetaWhitespace, XmlParsingProlog])
         return pparse.AGAIN
 
@@ -733,7 +767,7 @@ class XmlParsingPrologStart(XmlParsingState):
                 XmlParsingProlog,
             ]
         )
-        ctx._descendants.append(node._value['prolog'])
+        ctx.queue(node._value['prolog'], required=True)
 
         ctx._next_states([XmlParsingMetaWhitespace, XmlParsingContentStart])
         return pparse.AGAIN
@@ -870,7 +904,10 @@ class XmlParsingXmlDeclarationStart(XmlParsingState):
         parser = ctx.parser()
 
         # 6 characters of utf32 is 24 bytes.
-        data, bytes_len = parser.decoded_peek(ctx, 6, minimum=6, what="XML Declaration")
+        data, bytes_len = parser.decoded_peek(ctx, 6)
+        # Fewer than 6 characters matter only while they could still become '<?xml '.
+        if len(data) < 6 and '<?xml'.startswith(data[:5]):
+            raise ctx.not_enough(6, len(data), "XML Declaration", unit="characters")
 
         if data[:5] == '<?xml' and data[5] in XmlParsingXmlDeclarationStart.WHITESPACE:
             parser.encoded_skip(ctx, data[:5])
@@ -882,7 +919,7 @@ class XmlParsingXmlDeclarationStart(XmlParsingState):
                     XmlParsingXmlDeclaration,
                 ]
             )
-            ctx._descendants.append(node._value['xml_decl'])
+            ctx.queue(node._value['xml_decl'], required=True)
 
         ctx._next_states([XmlParsingMetaWhitespace, XmlParsingPrologStart])
         return pparse.AGAIN
@@ -945,11 +982,6 @@ class XmlParsingUtf8(XmlParsingState):
 
     def parse_data(self, node: pparse.Node):
         ctx = node.ctx()
-        parser = ctx.parser()
-
-        # This will be final encoding value, but we use bom/assumption for now.
-        parser.encoding = "utf-8"
-        parser.partial_decode = decode_utf8_partial
 
         ctx._next_states([XmlParsingMetaWhitespace, XmlParsingXmlDeclarationStart])
         return pparse.AGAIN
@@ -1000,7 +1032,7 @@ class XmlParsingBom(XmlParsingState):
             ctx._next_state(XmlParsingUtf8)
             return pparse.AGAIN
 
-        elif data[:5] == b'<?xml' and chr(data[5]) in XmlParsingBom.WHITESPACE_CHARACTERS:
+        elif data[:5] == b'<?xml' and data[5:6] in (b'\x09', b'\x0a', b'\x0d', b'\x20'):
             # no bom_encoding, assuming Utf8 for XML declaration (if present)
             ctx._next_state(XmlParsingUtf8)
             return pparse.AGAIN

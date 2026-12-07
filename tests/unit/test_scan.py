@@ -390,6 +390,77 @@ def test_identify_depth_and_max_nodes(tmp_path: Path) -> None:
     assert statuses(result)[f"{tmp_path.name}/d.json"] == "limited"
 
 
+def test_default_depth_policy_on_json_nested_deeper_than_the_policy(tmp_path: Path) -> None:
+    """JSON is sequential: a depth policy cannot skip while loading, so it is applied afterwards.
+
+    The whole document is parsed (every array and object is a required child), then
+    the nodes below the policy depth (16 by default) are unloaded; they re-parse on access.
+    """
+    depth = 40
+    doc = '{"a":[' * depth + "1" + "]}" * depth
+    (tmp_path / "deep.json").write_text(doc)
+    result = Scanner(ScanConfig(parsers=["json"])).scan(str(tmp_path))
+    path = f"{tmp_path.name}/deep.json"
+    assert statuses(result)[path] == "matched"
+    record = next(r for r in result.report if r.get("path") == path)
+    assert record["results"][LAZY + "json"]["nodes"] == 2 * depth + 1  # all of it was parsed
+    root = result.extractions[path].results()["json"]
+    loaded, node = 0, root
+    while node.is_loaded():  # follow the single chain of containers down
+        loaded += 1
+        value = node._value
+        node = value["a"] if isinstance(value, dict) else value[0] if isinstance(value, list) else value
+    assert loaded == 17  # depths 0 to 16
+    assert unwrap(root) == json.loads(doc)
+
+
+def test_max_nodes_on_a_required_child_ends_limited_not_half_read(tmp_path: Path) -> None:
+    """safetensors allows partial loads, but its JSON header is required: the limit stops the load.
+
+    Answering "skip" for a header node would be ignored (TASK-85), and before that it
+    left the header half read. The scanner raises its limit instead.
+    """
+    (tmp_path / "m.safetensors").write_bytes(safetensors_bytes({"x": (3, 4), "y": (5,)}))
+    path = f"{tmp_path.name}/m.safetensors"
+
+    def run(**policy: Any) -> Any:
+        return Scanner(ScanConfig(parsers=["safetensors"], load={"safetensors": policy})).scan(str(tmp_path))
+
+    assert statuses(run(mode="full"))[path] == "matched"
+    limited = run(mode="full", max_nodes=2)
+    assert statuses(limited)[path] == "limited"
+    record = next(r for r in limited.report if r.get("path") == path)
+    assert "max_nodes 2 reached" in record["results"][LAZY + "safetensors"]["error"]
+
+
+def test_max_nodes_still_skips_children_the_parse_can_do_without(tmp_path: Path) -> None:
+    (tmp_path / "m.om").write_bytes(om_bytes())
+    path = f"{tmp_path.name}/m.om"
+
+    def run(**policy: Any) -> Any:
+        result = Scanner(ScanConfig(parsers=["om"], load={"om": policy})).scan(str(tmp_path))
+        return result, result.extractions[path].results()["om"]
+
+    result, root = run(mode="full")
+    assert statuses(result)[path] == "matched"
+    everything = len([node for node in _nodes(root) if node.is_complete()])
+    result, root = run(mode="full", max_nodes=1)
+    assert statuses(result)[path] == "matched"
+    assert 0 < len([node for node in _nodes(root) if node.is_complete()]) < everything
+
+
+def _nodes(root: Any) -> list:
+    out, stack, seen = [], [root], set()
+    while stack:
+        node = stack.pop()
+        if id(node) in seen:
+            continue
+        seen.add(id(node))
+        out.append(node)
+        stack.extend(node.child_nodes())
+    return out
+
+
 # ----- governor (§9.2-9.3) -----
 
 

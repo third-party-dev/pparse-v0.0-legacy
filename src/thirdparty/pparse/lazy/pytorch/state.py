@@ -96,7 +96,7 @@ class PyTorchParsingPickle(PyTorchParsingState):
                 entry['decomp_data'].value, parent=zip_parser.source(), provenance=provenance, name=entry['fname']
             )
         node._value['pkl'] = pkl_parser.new_result_root(parent=node)
-        ctx._descendants.append(node._value['pkl'])
+        ctx.queue(node._value['pkl'], required=True)
 
         # ! Assuming success. TODO: Node should be able to verify pkl parse success before continuing.
         ctx._next_state(PyTorchParsingTensorsMeta)
@@ -129,7 +129,7 @@ class PyTorchParsingZip(PyTorchParsingState):
 
         zip_parser = configure_pparser().from_reader(node.ctx().reader(), parent=node)
         node._value['zip'] = zip_parser.new_result_root(parent=node)
-        ctx._descendants.append(node._value['zip'])
+        ctx.queue(node._value['zip'], required=True)
 
         # ! Assuming success. TODO: Node should be able to verify zip parse success before continuing.
         ctx._next_state(PyTorchParsingZipPostProcess)

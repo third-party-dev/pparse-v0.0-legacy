@@ -84,7 +84,7 @@ class SafetensorsParsingHeaderSetup(SafetensorsParsingState):
 
         node._value['header'] = json_parser.new_result_root(parent=node)
         # Let Node.load() handle it.
-        node.ctx()._descendants.append(node._value['header'])
+        node.ctx().queue(node._value['header'], required=True)
 
         # ! Assuming success. TODO: Node should be able to verify json parse success before continuing.
         ctx._next_state(SafetensorsParsingTensorsMeta)

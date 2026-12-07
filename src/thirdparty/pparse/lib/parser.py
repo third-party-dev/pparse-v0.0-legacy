@@ -225,6 +225,7 @@ class Parser:
         reader: Optional[Reader] = None,
         length: Optional[int] = None,
         queue: bool = False,
+        required: bool = False,
         node_class: Optional[Type[Node]] = None,
         **ctx_fields: Any,
     ) -> Node:
@@ -241,6 +242,9 @@ class Parser:
             length: If given, the node's reader is limited to ``length`` bytes.
             queue: Append the node to the parent's descendants, so ``Node.load``
                 loads it after the parent's current state returns.
+            required: With ``queue``: the parent cannot go on until this node is
+                complete, so ``Node.load`` loads it whatever a ``RecursionControl``
+                says (see ``NodeContext.queue``).
             node_class: ``Node`` subclass to instantiate.
             **ctx_fields: Context attributes to set; each must be a declared
                 ``XML_FIELDS`` name of the context class.
@@ -250,7 +254,10 @@ class Parser:
 
         Raises:
             TypeError: If a ``ctx_fields`` name is not declared by the context class.
+            ValueError: If ``required`` is given without ``queue``.
         """
+        if required and not queue:
+            raise ValueError("new_node(required=True) needs queue=True")
         if reader is None:
             if parent is None:
                 raise ValueError("new_node() needs a parent or a reader")
@@ -274,7 +281,7 @@ class Parser:
         if queue:
             if parent is None:
                 raise ValueError("new_node(queue=True) needs a parent")
-            parent.ctx()._descendants.append(node)
+            parent.ctx().queue(node, required=required)
         return node
 
 

@@ -16,7 +16,7 @@ import sys
 import types
 import zipfile
 from pathlib import Path
-from typing import Any, Dict, Iterator, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 
 from fixtures_7z import sevenzip_bytes  # noqa: E402,F401  (7z writer, PLAN-7z §10)
@@ -259,48 +259,96 @@ def flatbuffers_bytes() -> bytes:
 XML_DOC = b'<?xml version="1.0"?>\n<root a="1"><child>text</child></root>\n'
 
 
+_FINISH = object()  # work-list marker: turn a filled list into a tuple and store it
+
+
 def unwrap(value: Any) -> Any:
-    """Recursively replace ``Node``s by their (loaded) values, for comparisons."""
+    """Replace ``Node``s by their (loaded) values, all the way down, for comparisons.
+
+    Uses a work list, so a deeply nested tree costs no call depth here. (Comparing two
+    very deep results with ``==`` still recurses inside Python; use
+    ``load_harness.snapshot_digest`` for those.)
+    """
     import thirdparty.pparse.lib as pparse
 
-    while isinstance(value, pparse.Node):
-        value = value.value
-    if isinstance(value, dict):
-        return {k: unwrap(v) for k, v in value.items()}
-    if isinstance(value, list):
-        return [unwrap(v) for v in value]
-    if isinstance(value, tuple):
-        return tuple(unwrap(v) for v in value)
-    return value
+    out: List[Any] = [None]
+    work: List[Any] = [(value, out, 0)]
+    while work:
+        v, target, key = work.pop()
+        if v is _FINISH:
+            items, parent = target
+            parent[key] = tuple(items)
+            continue
+        while isinstance(v, pparse.Node):
+            v = v.value
+        if isinstance(v, dict):
+            new_dict: Dict[Any, Any] = dict.fromkeys(v)  # keeps the key order
+            target[key] = new_dict
+            work.extend((item, new_dict, k) for k, item in v.items())
+        elif isinstance(v, list):
+            new_list: List[Any] = [None] * len(v)
+            target[key] = new_list
+            work.extend((item, new_list, i) for i, item in enumerate(v))
+        elif isinstance(v, tuple):
+            items = [None] * len(v)
+            work.append((_FINISH, (items, target), key))
+            work.extend((item, items, i) for i, item in enumerate(v))
+        else:
+            target[key] = v
+    return out[0]
 
 
-def deep(value: Any, _memo: Optional[Dict[int, Any]] = None) -> Any:
+def deep(value: Any) -> Any:
     """Structural snapshot for equivalence checks (Plan 2 §12 invariant 2).
 
     Nodes compare by class and (loaded) value, buffers by content, tuples by
     value; mutable containers are visited once (shared/cyclic ones become a marker).
+    Values are visited depth first, in order, from a work list (no recursion).
     """
     import thirdparty.pparse.lib as pparse
 
-    memo = {} if _memo is None else _memo
-    if isinstance(value, pparse.Node):
-        return ("node", type(value).__name__, deep(value.value, memo))
-    if isinstance(value, io.BytesIO):
-        return ("buffer", value.getvalue())
-    if isinstance(value, tuple):
-        return ("tuple", type(value).__name__, [deep(v, memo) for v in value])
-    if isinstance(value, (list, dict, set)):
-        if id(value) in memo:
-            return ("seen",)
-        memo[id(value)] = True
-        if isinstance(value, dict):
-            return ("dict", [(deep(k, memo), deep(v, memo)) for k, v in value.items()])
-        if isinstance(value, set):
-            return ("set", sorted(repr(v) for v in value))
-        return ("list", [deep(v, memo) for v in value])
-    if isinstance(value, bytes):
-        return (type(value).__name__, bytes(value))
-    return value
+    memo: Dict[int, Any] = {}
+    out: List[Any] = [None]
+    work: List[Any] = [(value, out, 0)]
+    while work:
+        v, target, key = work.pop()
+        if v is _FINISH:
+            items, parent = target
+            parent[key] = tuple(items)
+        elif isinstance(v, pparse.Node):
+            triple: List[Any] = ["node", type(v).__name__, None]
+            work.append((_FINISH, (triple, target), key))
+            work.append((v.value, triple, 2))
+        elif isinstance(v, io.BytesIO):
+            target[key] = ("buffer", v.getvalue())
+        elif isinstance(v, tuple):
+            items = [None] * len(v)
+            target[key] = ("tuple", type(v).__name__, items)
+            work.extend((item, items, i) for i, item in reversed(list(enumerate(v))))
+        elif isinstance(v, (list, dict, set)):
+            if id(v) in memo:
+                target[key] = ("seen",)
+                continue
+            memo[id(v)] = True
+            if isinstance(v, dict):
+                pairs: List[Any] = [None] * len(v)
+                target[key] = ("dict", pairs)
+                for i, (k, item) in reversed(list(enumerate(v.items()))):
+                    pair: List[Any] = [None, None]
+                    work.append((_FINISH, (pair, pairs), i))
+                    work.append((item, pair, 1))
+                    work.append((k, pair, 0))
+            elif isinstance(v, set):
+                target[key] = ("set", sorted(repr(item) for item in v))
+            else:
+                items = [None] * len(v)
+                target[key] = ("list", items)
+                work.extend((item, items, i) for i, item in reversed(list(enumerate(v))))
+        elif isinstance(v, bytes):
+            target[key] = (type(v).__name__, bytes(v))
+        else:
+            target[key] = v
+    return out[0]
 
 
 def roundtrip(extraction: Any, **options: Any) -> Tuple[str, Any, str]:

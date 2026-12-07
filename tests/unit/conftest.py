@@ -31,6 +31,16 @@ def no_breakpoints(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     pparse.set_debug(None)
 
 
+@pytest.fixture(autouse=True)
+def strict_loads() -> Iterator[None]:
+    """A state that starts a load of its own (reads ``.value`` of an unloaded node) fails the test."""
+    import thirdparty.pparse.lib as pparse
+
+    previous = pparse.set_strict_loads(True)
+    yield
+    pparse.set_strict_loads(previous)
+
+
 # ----- fixtures -----
 
 

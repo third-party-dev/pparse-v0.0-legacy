@@ -37,7 +37,10 @@ class GzipParsingComplete(GzipParsingState, pparse.CompleteState):
 class GzipParsingStart(GzipParsingState):
     def parse_data(self, node: pparse.Node) -> int:
         ctx = node.ctx()
-        first = ctx.parser().new_node(node, value={"index": 0, "out_offset": 0}, state=GzipParsingMemberHeader, queue=True)
+        # Required: GzipParsingPayload reads the first member's name and BGZF field.
+        first = ctx.parser().new_node(
+            node, value={"index": 0, "out_offset": 0}, state=GzipParsingMemberHeader, queue=True, required=True
+        )
         node._value.update({"members": [first], "bgzf": False, "payload_name": None})
         ctx._next_state(GzipParsingPayload)
         return pparse.AGAIN

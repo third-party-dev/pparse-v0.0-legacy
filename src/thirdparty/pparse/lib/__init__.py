@@ -32,6 +32,9 @@ from .exceptions import (
     unexpected,
     set_debug,
     debug_enabled,
+    NestedLoadError,
+    set_strict_loads,
+    strict_loads_enabled,
 )
 
 __all__ += [
@@ -42,6 +45,9 @@ __all__ += [
     'unexpected',
     'set_debug',
     'debug_enabled',
+    'NestedLoadError',
+    'set_strict_loads',
+    'strict_loads_enabled',
 ]
 
 

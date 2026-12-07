@@ -495,7 +495,7 @@ class ZipParsingMagic(ZipParsingState):
             new_map.ctx()._next_state(ZipParsingEntryHeader)
             node._value.append(new_map)
             # Let Node.load() drive.
-            node.ctx()._descendants.append(new_map)
+            node.ctx().queue(new_map, required=True)
             # Note: this ctx state remains ZipParsingMagic
             return pparse.AGAIN
 

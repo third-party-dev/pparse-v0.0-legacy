@@ -355,6 +355,19 @@
     <xs:attribute name="end" type="xs:nonNegativeInteger"/>
     <xs:attribute name="field_start" type="xs:nonNegativeInteger"/>
     <xs:attribute name="done" type="xs:string" fixed="1"/>
+    <!-- What the node's last state step returned, when the load stopped before acting on
+         it (a queued child ran out of data). Absent: nothing pending. -->
+    <xs:attribute name="pending">
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="next"/>
+          <xs:enumeration value="ascend"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <!-- The node that queued this one cannot go on until it is complete, so a load takes
+         it whatever depth limit applies. Written only while the node is not done. -->
+    <xs:attribute name="required" type="xs:string" fixed="1"/>
   </xs:complexType>
 
   <!-- ===== value codec ===== -->

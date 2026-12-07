@@ -5,6 +5,7 @@ from __future__ import annotations
 import struct
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Type
 
+from .constants import AGAIN
 from .exceptions import EndOfDataException, UnsupportedFormatException
 from .memory import LARGE_READ, admit
 from .reader import (
@@ -30,6 +31,8 @@ BASE_CONTEXT_ATTRS: Tuple[str, ...] = (
     "_field_start",
     "_init_snapshot",
     "_done",
+    "_step_result",
+    "_required",
 )
 
 
@@ -201,6 +204,13 @@ class NodeContext:
         self._init_snapshot: Optional[InitSnapshot] = None
         # True once the node finished loading (cleared on restart).
         self._done: bool = False
+        # What this node's last state step returned and Node.load() has not acted on
+        # yet (AGAIN when there is nothing pending). It outlives a load() that stopped
+        # for more data, and is saved with resume fidelity.
+        self._step_result: int = AGAIN
+        # True when the node that queued this one cannot go on until it is complete:
+        # Node.load() then loads it whatever a RecursionControl says (see queue()).
+        self._required: bool = False
 
 
     # ----- Initial snapshot / restart (Plan 2 §7) -----
@@ -266,6 +276,7 @@ class NodeContext:
             setattr(self, name, self._copy_field(name, value))
         self._descendants = []
         self._done = False
+        self._step_result = AGAIN
         node._value = _shallow_copy(snap.value)
 
 
@@ -346,6 +357,29 @@ class NodeContext:
         Used by tests and the audit walker to catch fields that serialization would drop.
         """
         return sorted(set(vars(self)) - set(BASE_CONTEXT_ATTRS) - set(self.xml_field_names()))
+
+
+    def queue(self, child: Node, required: bool = False) -> Node:
+        """Queue ``child`` so ``Node.load`` loads it after the current state step returns.
+
+        ``child`` must have been created with this context's node as its parent.
+
+        Args:
+            child: The node to queue.
+            required: This node's parse cannot go on correctly until ``child`` is
+                complete: a later state reads it, or the next byte of this node is only
+                known once ``child`` has been parsed. ``Node.load`` then loads ``child``
+                whatever a ``RecursionControl`` says. Leave it ``False`` for a child the
+                parse can do without (its position does not depend on parsing it and no
+                state reads it); a depth limit may then leave it for later.
+
+        Returns:
+            ``child``.
+        """
+        if required:
+            child.ctx()._required = True
+        self._descendants.append(child)
+        return child
 
 
     def parent(self) -> Optional[Node]:

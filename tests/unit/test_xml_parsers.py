@@ -15,7 +15,7 @@ import pytest
 import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.lib.registry import BUILTIN_PARSER_MODULES
 
-from pparse_fixtures import deep, pytorch_zip_bytes, quiet, roundtrip, zip_bytes
+from pparse_fixtures import XML_DOC, deep, pytorch_zip_bytes, quiet, roundtrip, zip_bytes
 from test_audit import FIXTURES
 
 FIDELITIES = ("index", "values", "resume")
@@ -105,6 +105,12 @@ def _resume_cases() -> List[Any]:
         ("thirdparty.pparse.lazy.pickle", "pkl", doc_pkl),
         ("thirdparty.pparse.lazy.zip", "zip", doc_zip),
         ("thirdparty.pparse.lazy.pytorch", "pt", pytorch_zip_bytes()),
+        ("thirdparty.pparse.lazy.xml", "xml", XML_DOC),
+        (
+            "thirdparty.pparse.lazy.xml",
+            "xml",
+            b'<?xml version="1.0"?>\n<!-- c --><a x="1" y="two"><b><![CDATA[<d>]]></b><?pi z?>tail</a>\n',
+        ),
     ]
 
 

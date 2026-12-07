@@ -556,11 +556,14 @@ class Scanner:
         def callback(node: Any) -> bool:
             counter[0] += 1
             counter[1] = max(counter[1], recursion.current_depth())
+            # A node its parser queued as required is loaded whatever is answered here
+            # (the JSON header of a safetensors file), so "skip" is not available for it.
+            skippable = partial_ok and not recursion.must_load()
             if max_nodes is not None and counter[0] > max_nodes:
-                if partial_ok:
+                if skippable:
                     return True
                 raise LoadLimitReached(f"max_nodes {max_nodes} reached")
-            if partial_ok and counter[0] % 256 == 0 and governor.pressure():
+            if skippable and counter[0] % 256 == 0 and governor.pressure():
                 return True  # stop deepening under memory pressure
             return False
 
