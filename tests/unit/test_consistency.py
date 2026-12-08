@@ -251,7 +251,7 @@ def test_all_format_clis_register_generated_views() -> None:
     modules = {
         "json": "pparse_json", "zip": "pparse_zip", "gzip": "pparse_gzip", "tar": "pparse_tar", "bzip2": "pparse_bzip2", "xz": "pparse_xz", "7z": "pparse_7z", "pickle": "pparse_pickle", "xml": "pparse_xml", "om": "pparse_om",
         "onnx": "pparse_onnx", "tflite": "pparse_tflite", "mnn": "pparse_mnn", "flatbuffers": "pparse_flatbuffers",
-        "protobuf": "pparse_protobuf", "msgpack": "pparse_msgpack", "safetensors": "pparse_safetensors", "pytorch": "pparse_pytorch",
+        "protobuf": "pparse_protobuf", "msgpack": "pparse_msgpack", "bson": "pparse_bson", "ubjson": "pparse_ubjson", "hdf5": "pparse_hdf5", "safetensors": "pparse_safetensors", "pytorch": "pparse_pytorch",
     }  # fmt: skip
     assert set(modules) == set(VIEWS)
     registrars = [getattr(importlib.import_module(f"thirdparty.pparse.cli.{m}"), f"register_pparse_{f}") for f, m in modules.items()]

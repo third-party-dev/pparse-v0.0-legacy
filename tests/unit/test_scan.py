@@ -25,6 +25,7 @@ from thirdparty.pparse.scan import Governor, ScanConfig, Scanner, parse_size
 from thirdparty.pparse.scan.governor import Unit
 
 import toy_parsers
+from fixtures_hdf5 import sample as hdf5_sample
 from fixtures_tar import tar_bytes
 from pparse_fixtures import (
     zip64_end_records,
@@ -110,6 +111,14 @@ def probe_all(name: str, data: bytes) -> Dict[str, Rank]:
         # 0xc1 is never used.
         ("bad.msgpack", b"\xc1", {}),
         ("nested.msgpack", b"\x91\xc1", {}),
+        # BSON {"a": 1}: the document size is the file size.
+        ("d.bson", b"\x0c\x00\x00\x00\x10a\x00\x01\x00\x00\x00\x00", {"bson": Rank.STRUCTURE}),
+        # UBJSON {"a": 1}: the walk consumes the file and outranks the JSON "{" check.
+        ("d.ubj", b"{i\x01ai\x01}", {"json": Rank.MAGIC, "ubjson": Rank.STRUCTURE}),
+        # HDF5: a valid superblock, the signature alone, the name alone.
+        ("w.bin", hdf5_sample("compact.h5"), {"hdf5": Rank.STRUCTURE}),
+        ("w.bin", hdf5_sample("compact.h5")[:8] + bytes(100), {"hdf5": Rank.MAGIC}),
+        ("w.h5", b"not hdf5", {"hdf5": Rank.EXTENSION}),
         ("train.py", b"import os\n", {}),
         ("readme.txt", b"hello", {}),
         ("img.png", b"\x89PNG\r\n\x1a\n" + bytes(30), {}),

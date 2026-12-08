@@ -35,6 +35,9 @@ OPTIONS: Dict[str, Dict[str, Any]] = {
     "thirdparty.pparse.lazy.gguf": {},
     "thirdparty.pparse.lazy.xml": {},
     "thirdparty.pparse.lazy.msgpack": {"defer_bytes": 64},
+    "thirdparty.pparse.lazy.bson": {"defer_bytes": 64},
+    "thirdparty.pparse.lazy.ubjson": {"defer_bytes": 64},
+    "thirdparty.pparse.lazy.hdf5": {"defer_bytes": 64},
 }
 
 

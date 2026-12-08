@@ -26,7 +26,7 @@ import thirdparty.pparse.lib as pparse
 REAL = sorted(name for name in CASES if not name.startswith("script-"))
 
 # In these every queued child is required, so a limit skips nothing at all.
-SEQUENTIAL = ["json", "json-nested", "msgpack", "xml", "xml-nested", "pickle", "tar", "zip-stored", "zip-deflate", "pytorch"]
+SEQUENTIAL = ["json", "json-nested", "msgpack", "bson", "ubjson", "xml", "xml-nested", "pickle", "tar", "zip-stored", "zip-deflate", "pytorch"]
 
 CONTROLS: Dict[str, Callable[[], pparse.RecursionControl]] = {
     "max0": lambda: pparse.RecursionControl(max_depth=0),

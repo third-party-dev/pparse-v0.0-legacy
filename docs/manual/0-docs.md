@@ -95,6 +95,22 @@ All parsers are expected to go through a scanning phase when initially loaded. T
 
 TODO: Consider how FlexBuffers will be processed since its encoded from leaf to root.
 
+## MessagePack Format
+
+MessagePack is a self-describing stream of tagged values with no header or magic. `thirdparty.pparse.lazy.msgpack` parses it into a list of top-level objects and leaves large str, bin and ext payloads unloaded. The `Msgpack` view (`pparse msgpack view PATH`) lists payload offsets and byte coverage. Details are in `docs/formats/FORMAT-msgpack.md`.
+
+## BSON Format
+
+BSON documents are length-prefixed lists of typed, named elements. `thirdparty.pparse.lazy.bson` parses a file into a list of top-level documents and leaves large strings and binaries unloaded. The `Bson` view (`pparse bson view PATH`) lists payload offsets and byte coverage. Details are in `docs/formats/FORMAT-bson.md`.
+
+## UBJSON Format
+
+UBJSON is a binary form of JSON with typed markers and packed typed arrays. `thirdparty.pparse.lazy.ubjson` parses a file into a list of top-level values and keeps each typed array as one byte range. The `Ubjson` view (`pparse ubjson view PATH`) lists typed arrays and byte coverage. Details are in `docs/formats/FORMAT-ubjson.md`.
+
+## HDF5 Format
+
+HDF5 is a container of groups, datasets and attributes that are linked by address, used by Keras, hickle, Caffe and NNabla weight files. `thirdparty.pparse.lazy.hdf5` parses old-style files (everything default h5py writes) and new-style files (`libver="latest"`: version 2 object headers with checksums, link messages, single-chunk, implicit and fixed-array chunk indexes) into one node per object and leaves dataset bytes and chunks unloaded; dense link and attribute storage and the other chunk indexes are reported with their byte ranges. The `Hdf5` view (`pparse hdf5 view PATH`) walks objects, reads attributes and datasets (gzip chunks included), and reports coverage, problems and unsupported parts. Details are in `docs/formats/FORMAT-hdf5.md`.
+
 ## Safetensors Format
 
 Safetensors is a uint64_t (8-byte) `header_length`, followed by JSON of `header_length` bytes. The header is a single depth map. The only reserved key name is `__metadata__`. All other key names are the names of the tensors within the safetensors file. Each tensor header contains information about its marshalling and the `data_offsets` of the data from the bottom of the JSON header. In otherwords, `header_length + data_offsets[0] + 8` is the absolute offset into the file for the tensor data.

@@ -11,7 +11,10 @@ from pathlib import Path
 from typing import Any, Callable, List
 
 import pytest
+from fixtures_bson import doc as bson_doc
 from fixtures_msgpack import pack
+from fixtures_hdf5 import sample as hdf5_sample
+from fixtures_ubjson import ubj
 
 import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.lib.registry import BUILTIN_PARSER_MODULES
@@ -106,6 +109,11 @@ def _resume_cases() -> List[Any]:
         ("thirdparty.pparse.lazy.json", "json", doc_json),
         ("thirdparty.pparse.lazy.msgpack", "msgpack", CASES["msgpack-ext"].doc),
         ("thirdparty.pparse.lazy.msgpack", "msgpack", pack({"alpha": [1, 2, {"beta": "a long string value" * 4}], "g": b"x" * 90})),
+        ("thirdparty.pparse.lazy.bson", "bson", bson_doc({"alpha": [1, {"beta": "a long string value" * 4}], "g": b"x" * 90})),
+        ("thirdparty.pparse.lazy.ubjson", "ubjson", ubj({"alpha": [1, {"beta": "a long string value" * 4}], "g": "x" * 90})),
+        ("thirdparty.pparse.lazy.hdf5", "hdf5", hdf5_sample("compact.h5")),
+        ("thirdparty.pparse.lazy.hdf5", "hdf5", hdf5_sample("earliest.h5")),
+        ("thirdparty.pparse.lazy.hdf5", "hdf5", hdf5_sample("new-latest.h5")),
         ("thirdparty.pparse.lazy.pickle", "pkl", doc_pkl),
         ("thirdparty.pparse.lazy.zip", "zip", doc_zip),
         ("thirdparty.pparse.lazy.pytorch", "pt", pytorch_zip_bytes()),

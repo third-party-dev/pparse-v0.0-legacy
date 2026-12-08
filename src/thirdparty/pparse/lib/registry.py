@@ -42,6 +42,9 @@ BUILTIN_PARSER_MODULES: List[str] = [
     "thirdparty.pparse.lazy.gguf",
     "thirdparty.pparse.lazy.xml",
     "thirdparty.pparse.lazy.msgpack",
+    "thirdparty.pparse.lazy.bson",
+    "thirdparty.pparse.lazy.hdf5",
+    "thirdparty.pparse.lazy.ubjson",
 ]
 
 

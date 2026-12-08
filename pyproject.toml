@@ -129,6 +129,18 @@ json = "thirdparty.pparse.cli.pparse_json:register_pparse_json"
 # Register mnn as a pparse subcommand
 mnn = "thirdparty.pparse.cli.pparse_mnn:register_pparse_mnn"
 
+# Register hdf5 as a pparse subcommand
+hdf5 = "thirdparty.pparse.cli.pparse_hdf5:register_pparse_hdf5"
+
+# Register bson as a pparse subcommand
+bson = "thirdparty.pparse.cli.pparse_bson:register_pparse_bson"
+
+# Register msgpack as a pparse subcommand
+msgpack = "thirdparty.pparse.cli.pparse_msgpack:register_pparse_msgpack"
+
+# Register ubjson as a pparse subcommand
+ubjson = "thirdparty.pparse.cli.pparse_ubjson:register_pparse_ubjson"
+
 # Register om as a pparse subcommand
 om = "thirdparty.pparse.cli.pparse_om:register_pparse_om"
 

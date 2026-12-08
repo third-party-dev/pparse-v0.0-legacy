@@ -31,8 +31,11 @@ from typing import Any, Callable, Dict, List, NamedTuple
 
 import pytest
 from fixtures_7z import sevenzip_bytes
+from fixtures_bson import Bin, doc as bson_doc
 from fixtures_msgpack import Ext, Pairs, pack
 from fixtures_tar import tar_bytes
+from fixtures_hdf5 import sample as hdf5_sample
+from fixtures_ubjson import Typed, ubj
 from fixtures_xz import xz_bytes
 from load_harness import DRIVERS, Trace, explain, nodes_of, run_case, snapshot, snapshot_digest
 from pparse_fixtures import (
@@ -158,6 +161,20 @@ CASES: Dict[str, Case] = {
         pack({"long string": [b"0123456789", Ext(1, b"abcdefgh")], "k": 1}),
         {"defer_bytes": 4},
     ),
+    "bson": Case(LAZY + "bson", "bson", "d.bson", bson_doc({"a": [1, {"b": "text", "n": None}], "c": 2.5}) + bson_doc({})),
+    # Binary and tagged nodes are not required: a limit may skip them.
+    "bson-nodes": Case(
+        LAZY + "bson", "bson", "d.bson", bson_doc({"u": Bin(4, b"abc"), "l": "long string", "k": 1}), {"defer_bytes": 4}
+    ),
+    "ubjson": Case(LAZY + "ubjson", "ubjson", "d.ubj", ubj({"a": [1, {"b": "text", "n": None}], "c": 2.5}) + ubj([[2]])),
+    # Packed array nodes are not required: a limit may skip them.
+    "ubjson-nodes": Case(
+        LAZY + "ubjson", "ubjson", "d.ubj", ubj({"t": Typed("l", [1, 2, 3]), "l": "long string", "k": 1}), {"defer_bytes": 4}
+    ),
+    # HDF5 objects are found by address: no child is required, a limit may skip any of them.
+    "hdf5": Case(LAZY + "hdf5", "hdf5", "d.h5", hdf5_sample("compact.h5")),
+    "hdf5-tree": Case(LAZY + "hdf5", "hdf5", "d.h5", hdf5_sample("earliest.h5"), {"defer_bytes": 64}),
+    "hdf5-new": Case(LAZY + "hdf5", "hdf5", "d.h5", hdf5_sample("new-latest.h5"), {"defer_bytes": 64}),
     "xml": Case(LAZY + "xml", "xml", "d.xml", XML_DOC),
     "xml-nested": Case(LAZY + "xml", "xml", "d.xml", XML_NESTED),
     "pickle": Case(
@@ -243,6 +260,10 @@ HAS_REQUIRED_CHILDREN = {
     "msgpack",
     "msgpack-ext",
     "msgpack-deferred",
+    "bson",
+    "bson-nodes",
+    "ubjson",
+    "ubjson-nodes",
     "xml",
     "xml-nested",
     "pickle",

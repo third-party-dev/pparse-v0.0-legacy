@@ -89,6 +89,53 @@ VIEWS: Dict[str, FormatCommands] = {
     "zip": FormatCommands(
         "zip", "zip command", (ViewCommand("view", "zip view command", "thirdparty.pparse.view.zip:Zip", "zip"),)
     ),
+    "bson": FormatCommands(
+        "bson",
+        "bson command",
+        (
+            ViewCommand(
+                "view",
+                "bson view command",
+                "thirdparty.pparse.view.bson:Bson",
+                "bson",
+                locals=lambda obj: {"documents": obj.documents, "document": obj.document},
+                hints=("Example:", "  list(obj.payloads())", "  obj.coverage()"),
+            ),
+        ),
+    ),
+    "hdf5": FormatCommands(
+        "hdf5",
+        "hdf5 command",
+        (
+            ViewCommand(
+                "view",
+                "hdf5 view command",
+                "thirdparty.pparse.view.hdf5:Hdf5",
+                "hdf5",
+                locals=lambda obj: {"superblock": obj.superblock, "root": obj.root},
+                hints=(
+                    "Example:",
+                    "  [path for path, node in obj.walk()]",
+                    "  obj.attrs('/'); list(obj.datasets()); obj.read('/path/to/dataset')",
+                    "  obj.coverage(); obj.problems(); obj.unsupported()",
+                ),
+            ),
+        ),
+    ),
+    "ubjson": FormatCommands(
+        "ubjson",
+        "ubjson command",
+        (
+            ViewCommand(
+                "view",
+                "ubjson view command",
+                "thirdparty.pparse.view.ubjson:Ubjson",
+                "ubjson",
+                locals=lambda obj: {"values": obj.values, "document": obj.document},
+                hints=("Example:", "  list(obj.typed_arrays())", "  obj.coverage()"),
+            ),
+        ),
+    ),
     "msgpack": FormatCommands(
         "msgpack",
         "msgpack command",

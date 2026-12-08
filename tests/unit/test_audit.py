@@ -95,6 +95,32 @@ def _msgpack(tmp: Path) -> Any:
     return ex
 
 
+def _bson(tmp: Path) -> Any:
+    from fixtures_bson import Bin, E, doc
+
+    value = [("a", [1, None, "s", b"y" * 5000, Bin(4, b"abc")]), ("o", E(0x07, bytes(12))), ("a", {})]
+    ex = bytes_extraction(doc(value) + doc({}), "x.bson")
+    parse_with("thirdparty.pparse.lazy.bson", ex, "bson", defer_bytes=1000)
+    return ex
+
+
+def _ubjson(tmp: Path) -> Any:
+    from fixtures_ubjson import High, Typed, ubj
+
+    value = {"a": [1, None, "s", High("1.5"), Typed("l", [7] * 5000)], "t": Typed("d", [1.0]), "o": [{}]}
+    ex = bytes_extraction(ubj(value) + ubj([]), "x.ubj")
+    parse_with("thirdparty.pparse.lazy.ubjson", ex, "ubjson", defer_bytes=1000)
+    return ex
+
+
+def _hdf5(tmp: Path) -> Any:
+    from fixtures_hdf5 import sample
+
+    ex = bytes_extraction(sample("earliest.h5"), "x.h5")
+    parse_with("thirdparty.pparse.lazy.hdf5", ex, "hdf5", defer_bytes=64)
+    return ex
+
+
 FIXTURES: Dict[str, Callable[[Path], Any]] = {
     "json": _json,
     "zip": _zip,
@@ -105,6 +131,9 @@ FIXTURES: Dict[str, Callable[[Path], Any]] = {
     "flatbuffers": _flatbuffers,
     "xml": _xml,
     "msgpack": _msgpack,
+    "bson": _bson,
+    "ubjson": _ubjson,
+    "hdf5": _hdf5,
 }
 
 
