@@ -2,7 +2,7 @@
 
 Status: identified   Updated: 2026-12-04
 (identified = sources read, plus a head/tail fingerprint check on small public samples; nothing beyond the first/last 4 KiB confirmed on bytes)
-Blocked: none (Paddle Lite legacy naive-buffer `.nb` layout not read (Paddle-Lite `naive_buffer/` sources not fetched); PIR JSON has no weights inside; `.pbtxt` needs `pparse-cont: protobuf-text` = TASK-18.2)
+Blocked: none. The legacy Paddle Lite `.nb` layout is still unverified. PIR JSON stores weights separately. The `.pbtxt` variant uses `lazy/protobuf_text`.
 Producer(s): PaddlePaddle (`paddle.static.save_inference_model`, `paddle.jit.save`, `paddle.save`); Paddle Lite `opt` / `paddle_lite_opt`
 Extensions: `.pdmodel`, `.pdiparams`, `.pdiparams.info`, `.pdparams`, `.pdopt`, `.json` (PIR), `__model__`, `__params__`, `model`, `params`, `.pbtxt`, `.nb`   Backlog: TASK-57
 
@@ -167,7 +167,7 @@ Not covered in breadth pass beyond the File map above. Pointers: `framework.prot
 ## Companion files and dependencies
 
 - P1 `.pdmodel` + P2 `.pdiparams` (same stem) is the main pair; P4 `.json` + `.pdiparams`; legacy `__model__` + `__params__` / `params` / per-variable files; `.pdparams`/`.pdopt` alongside `.pdmodel` for `paddle.static.save` (Netron `paddle.js:197-280` tries `.pdiparams`, then `.pdparams` (+`.pdopt`), then `.pdopt`, then per-variable files). `.pdiparams.info` optional. Group parser/claim pattern (safetensors.index) fits; TASK-57 plan section 6.3.
-- Container parsers: pickle, protobuf (binary), JSON, FlatBuffers, zip, tar exist in `lazy/`. Missing: protobuf text (`.pbtxt`) -> **TASK-18.2** (updated with a Paddle note). No new `pparse-cont` task needed. `.pdparams` protocol 5 pickles may use out-of-band buffers: not seen in sources (open question).
+- Container parsers include pickle, binary protobuf, protobuf text, JSON, FlatBuffers, ZIP and tar. Protocol 5 `.pdparams` pickles may use out-of-band buffers. This remains unverified in Paddle sources.
 - Netron treats a zip/tar of >2 entries each starting with 16 zero bytes as a "Paddle weights" set (`paddle.Entries`): per-variable files archived.
 
 ## Schemas

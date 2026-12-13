@@ -5,6 +5,8 @@ import sys
 import json
 from typing import Any, Optional
 
+from thirdparty.pparse.steps import Steps
+from thirdparty.pparse.steps import drive as _drive
 from thirdparty.pparse.utils import ListType
 
 '''
@@ -26,6 +28,22 @@ from thirdparty.pparse.utils import ListType
 '''
 
 
+# Default for ``Dumper(indent_max=...)``: the indentation stops growing at this column.
+DUMP_INDENT_MAX = 256
+
+_UNSET: Any = object()
+
+
+def _own_dump(obj: Any) -> bool:
+    """Whether ``obj``'s class overrides ``dump`` below the class that gives it ``_dump_steps``."""
+    for cls in type(obj).__mro__:
+        if "_dump_steps" in cls.__dict__:
+            return False
+        if "dump" in cls.__dict__:
+            return True
+    return True
+
+
 def _print_cb(dst: Any = None, value: str = '') -> None:
     try:
         print(value, file=sys.stdout if dst is None else dst)
@@ -35,8 +53,24 @@ def _print_cb(dst: Any = None, value: str = '') -> None:
 
 
 class Dumper:
+    """Prints a value tree as indented, XML-like text.
+
+    ``dump()`` is the public call. A method that prints nested values is a
+    generator (see ``_drive``): it yields the steps for each nested value
+    instead of calling them. ``_dispatch`` returns those steps, or ``None``
+    when the value has been printed.
+
+    Args:
+        indent_max: Widest indentation in columns. Lines nested deeper stay at
+            that column, so the output grows with the number of lines and not
+            with the square of the nesting depth. ``None``: no limit. ``0``: no
+            indentation. Default: ``Dumper.default_indent_max``, which starts as
+            ``DUMP_INDENT_MAX`` and is what nested nodes' own dumpers use.
+    """
+
     MAX_DEPTH: int = 9223372036854775807
     _default: Optional[Dumper] = None
+    default_indent_max: Optional[int] = DUMP_INDENT_MAX
 
 
     @classmethod
@@ -53,6 +87,7 @@ class Dumper:
         dst: Any = None,
         max_array: int = MAX_DEPTH,
         max_depth: int = MAX_DEPTH,
+        indent_max: Any = _UNSET,
     ) -> None:
         import numbers
         from thirdparty.pparse.lib import Node
@@ -64,6 +99,10 @@ class Dumper:
             self.max_array = 4
 
         self.max_depth: int = max_depth
+        if indent_max is not _UNSET and indent_max is not None:
+            if isinstance(indent_max, bool) or not isinstance(indent_max, int) or indent_max < 0:
+                raise ValueError("indent_max must be None, 0 or a positive integer")
+        self._indent_max: Any = indent_max
 
         self.dumpers: list[Any] = dumpers
         if self.dumpers is None:
@@ -87,15 +126,33 @@ class Dumper:
         self.dst = dst
 
 
+    @property
+    def indent_max(self) -> Optional[int]:
+        """Widest indentation in columns (``None``: no limit, ``0``: none)."""
+        return type(self).default_indent_max if self._indent_max is _UNSET else self._indent_max
+
+
+    def _spacer(self, depth: int) -> str:
+        """The indentation of a line at ``depth`` columns, limited by ``indent_max``."""
+        limit = self.indent_max
+        return " " * (depth if limit is None or depth < limit else limit)
+
+
     def _dump_node_wrapper(
         self, elem_name: str = "entry", obj: Any = None, attrs: str = '', depth: int = 0, step: int = 2
-    ) -> None:
+    ) -> Steps:
         if depth > self.max_depth:
             return
 
-        spacer = " " * depth
+        spacer = self._spacer(depth)
         self.cb(self.dst, f'{spacer}<{elem_name} value_is="Node" {attrs}>')
-        obj.dump(depth + step)
+        # The nested node prints through its own default dumper (as before).
+        if _own_dump(obj):
+            obj.dump(depth + step)  # a plain dump() override: called, so not safe for deep nesting
+        else:
+            steps = obj._dump_steps(depth + step)
+            if steps is not None:
+                yield steps
         closing_attrs = ''
         if attrs and len(attrs) > 0:
             closing_attrs = f'<!-- tag_attrs: {attrs} -->'
@@ -104,20 +161,25 @@ class Dumper:
 
     def _dump_dict_wrapper(
         self, elem_name: str = "entry", obj: Any = None, attrs: str = '', depth: int = 0, step: int = 2
-    ) -> None:
+    ) -> Optional[Steps]:
         if depth > self.max_depth:
-            return
+            return None
 
-        spacer = " " * depth
         if len(obj.keys()) == 0:
+            spacer = self._spacer(depth)
             self.cb(self.dst, f'{spacer}<{elem_name} value_is="dict" {attrs} empty="y"></{elem_name}>')
-        else:
-            self.cb(self.dst, f'{spacer}<{elem_name} value_is="dict" {attrs}>')
-            self._dump_dict(obj, depth + step)
-            closing_attrs = ''
-            if attrs and len(attrs) > 0:
-                closing_attrs = f'<!-- tag_attrs: {attrs} -->'
-            self.cb(self.dst, f'{spacer}</{elem_name}>{closing_attrs}')
+            return None
+        return self._dump_dict_steps(elem_name, obj, attrs, depth, step)
+
+
+    def _dump_dict_steps(self, elem_name: str, obj: Any, attrs: str, depth: int, step: int) -> Steps:
+        spacer = self._spacer(depth)
+        self.cb(self.dst, f'{spacer}<{elem_name} value_is="dict" {attrs}>')
+        yield self._dump_dict(obj, depth + step)
+        closing_attrs = ''
+        if attrs and len(attrs) > 0:
+            closing_attrs = f'<!-- tag_attrs: {attrs} -->'
+        self.cb(self.dst, f'{spacer}</{elem_name}>{closing_attrs}')
 
 
     def _dump_bytes_wrapper(
@@ -126,7 +188,7 @@ class Dumper:
         if depth > self.max_depth:
             return
 
-        spacer = " " * depth
+        spacer = self._spacer(depth)
         if len(obj) == 0:
             self.cb(self.dst, f'{spacer}<{elem_name} value_is="bytes" {attrs} empty="y"></{elem_name}>')
         else:
@@ -144,7 +206,7 @@ class Dumper:
         if depth > self.max_depth:
             return
 
-        spacer = " " * depth
+        spacer = self._spacer(depth)
         if len(obj) == 0:
             self.cb(self.dst, f'{spacer}<{elem_name} value_is="str" {attrs} empty="y"></{elem_name}>')
         else:
@@ -162,7 +224,7 @@ class Dumper:
         if depth > self.max_depth:
             return
 
-        spacer = " " * depth
+        spacer = self._spacer(depth)
         self.cb(self.dst, f'{spacer}<{elem_name} value_is="scalar" {attrs}>{obj}</{elem_name}>')
 
 
@@ -172,30 +234,31 @@ class Dumper:
         if depth > self.max_depth:
             return
 
-        spacer = " " * depth
+        spacer = self._spacer(depth)
         self.cb(self.dst, f'{spacer}<{elem_name} value_is="BytesIO" {attrs}>{obj}</{elem_name}>')
 
 
     def _dump_iter_wrapper(
         self, elem_name: str = "entry", obj: Any = None, attrs: str = '', depth: int = 0, step: int = 2
-    ) -> None:
+    ) -> Optional[Steps]:
         if depth > self.max_depth:
-            return
+            return None
 
-        spacer = " " * depth
+        spacer = self._spacer(depth)
         if len(obj) == 0:
+            # (Historical output: an empty list also gets the open and close lines below.)
             self.cb(self.dst, f'{spacer}<{elem_name} value_is="list" {attrs} empty="y"></{elem_name}>')
 
         elif hasattr(obj, "_pparse_type") and obj._pparse_type != ListType.MIXED:
             if obj._pparse_type == ListType.INT:
                 attrs = f'{attrs} type="int" count="{len(obj)}"'
                 self.cb(self.dst, f'{spacer}<{elem_name} value_is="list" encoding="json" {attrs}>')
-                self.cb(self.dst, f'{spacer}{" " * step}{json.dumps(obj)}')
+                self.cb(self.dst, f'{self._spacer(depth + step)}{json.dumps(obj)}')
                 closing_attrs = ''
                 if attrs and len(attrs) > 0:
                     closing_attrs = f'<!-- tag_attrs: {attrs} -->'
                 self.cb(self.dst, f'{spacer}</{elem_name}>{closing_attrs}')
-                return
+                return None
 
             if obj._pparse_type == ListType.FLOAT:
                 attrs = f'{attrs} type="float" count="{len(obj)}"'
@@ -207,21 +270,21 @@ class Dumper:
                 #    line = ' '.join(f'{n:20.9g}{"," if i + j < len(obj) - 1 else ""}' for j, n in enumerate(chunk))
                 #    #line = ''.join(f'{n:3d}, ' for n in obj[i:i+16])
                 #    self.cb(self.dst, f'{spacer}{line}')
-                self.cb(self.dst, f'{spacer}{" " * step}{json.dumps(obj)}')
+                self.cb(self.dst, f'{self._spacer(depth + step)}{json.dumps(obj)}')
                 closing_attrs = ''
                 if attrs and len(attrs) > 0:
                     closing_attrs = f'<!-- tag_attrs: {attrs} -->'
                 self.cb(self.dst, f'{spacer}</{elem_name}>{closing_attrs}')
-                return
+                return None
             if obj._pparse_type == ListType.UBYTE:
                 attrs = f'{attrs} type="ubyte" count="{len(obj)}"'
                 self.cb(self.dst, f'{spacer}<{elem_name} value_is="list" encoding="json" {attrs}>')
-                self.cb(self.dst, f'{spacer}{" " * step}{json.dumps(obj)}')
+                self.cb(self.dst, f'{self._spacer(depth + step)}{json.dumps(obj)}')
                 closing_attrs = ''
                 if attrs and len(attrs) > 0:
                     closing_attrs = f'<!-- tag_attrs: {attrs} -->'
                 self.cb(self.dst, f'{spacer}</{elem_name}>{closing_attrs}')
-                return
+                return None
 
             if obj._pparse_type == ListType.BYTE:
                 attrs = f'{attrs} type="byte" count="{len(obj)}"'
@@ -231,16 +294,21 @@ class Dumper:
                 #    line = ' '.join(f'{n:3d}{"," if i + j < len(obj) - 1 else ""}' for j, n in enumerate(chunk))
                 #    #line = ''.join(f'{n:3d}, ' for n in obj[i:i+16])
                 #    self.cb(self.dst, f'{spacer}{line}')
-                self.cb(self.dst, f'{spacer}{" " * step}{json.dumps(obj)}')
+                self.cb(self.dst, f'{self._spacer(depth + step)}{json.dumps(obj)}')
                 closing_attrs = ''
                 if attrs and len(attrs) > 0:
                     closing_attrs = f'<!-- tag_attrs: {attrs} -->'
                 self.cb(self.dst, f'{spacer}</{elem_name}>{closing_attrs}')
-                return
+                return None
 
         # Fall through catch all.
+        return self._dump_iter_steps(elem_name, obj, attrs, depth, step)
+
+
+    def _dump_iter_steps(self, elem_name: str, obj: Any, attrs: str, depth: int, step: int) -> Steps:
+        spacer = self._spacer(depth)
         self.cb(self.dst, f'{spacer}<{elem_name} value_is="list" {attrs}>')
-        self._dump_list(obj, depth + step)
+        yield self._dump_list(obj, depth + step)
         closing_attrs = ''
         if attrs and len(attrs) > 0:
             closing_attrs = f'<!-- tag_attrs: {attrs} -->'
@@ -253,7 +321,7 @@ class Dumper:
         if depth > self.max_depth:
             return
 
-        spacer = " " * depth
+        spacer = self._spacer(depth)
         self.cb(self.dst, f'{spacer}<{elem_name} value_is="unknown" {attrs}>')
         self.cb(self.dst, f'{spacer}{obj}')
         closing_attrs = ''
@@ -266,7 +334,7 @@ class Dumper:
         if depth > self.max_depth:
             return
 
-        spacer = " " * depth
+        spacer = self._spacer(depth)
         self.cb(self.dst, f'{spacer}<string>{obj}</string>')
 
 
@@ -280,7 +348,7 @@ class Dumper:
         # As a default, we'll dump as is for first 16 bytes. If larger than
         # 16 bytes, we'll print the first 16 bytes and last 16 bytes.
 
-        spacer = " " * depth
+        spacer = self._spacer(depth)
         if len(obj) <= 16:
             self.cb(self.dst, f'{spacer}{obj}')
         elif len(obj) > 16:
@@ -294,33 +362,53 @@ class Dumper:
 
     # from thirdparty.pparse.lib import Node
     # print(ppobj.root_node().dump())
-    def _dump_list(self, obj: Any, depth: int = 0, step: int = 2) -> None:
+    def _dump_list(self, obj: Any, depth: int = 0, step: int = 2) -> Steps:
         if depth > self.max_depth:
             return
 
         for idx in range(len(obj)):
             entry = obj[idx]
             entry_attrs = [f'idx="{idx}"']
-            self.dump("entry", entry, ' '.join(entry_attrs), depth=depth, step=step)
+            steps = self._dispatch("entry", entry, ' '.join(entry_attrs), depth=depth, step=step)
+            if steps is not None:
+                yield steps
 
 
-    def _dump_dict(self, obj: Any, depth: int = 0, step: int = 2) -> None:
+    def _dump_dict(self, obj: Any, depth: int = 0, step: int = 2) -> Steps:
         if depth > self.max_depth:
             return
 
         for key in obj:
             entry = obj[key]
             entry_attrs = [f'key="{key}"']
-            self.dump("entry", entry, ' '.join(entry_attrs), depth=depth, step=step)
+            steps = self._dispatch("entry", entry, ' '.join(entry_attrs), depth=depth, step=step)
+            if steps is not None:
+                yield steps
+
+
+    def _dispatch(
+        self, elem_name: str = "entry", obj: Any = None, attrs: str = '', depth: int = 0, step: int = 2
+    ) -> Optional[Steps]:
+        """Print ``obj`` with the wrapper for its type.
+
+        Returns:
+            ``None`` when it has been printed, else the steps that print it: the
+            caller must ``yield`` them (or pass them to ``_drive``) before it
+            prints anything else. A wrapper that is a plain function (it returns
+            ``None``) still works; it is only not safe for deep nesting.
+        """
+        if depth > self.max_depth:
+            return None
+
+        for dumper in self.dumpers:
+            if isinstance(obj, dumper[0]):
+                return dumper[1](elem_name=elem_name, obj=obj, attrs=attrs, depth=depth, step=step)
+        self._dump_else_wrapper(elem_name=elem_name, obj=obj, attrs=attrs, depth=depth, step=step)
+        return None
 
 
     # ** The only public call. **
     def dump(self, elem_name: str = "entry", obj: Any = None, attrs: str = '', depth: int = 0, step: int = 2) -> None:
-        if depth > self.max_depth:
-            return
-
-        for dumper in self.dumpers:
-            if isinstance(obj, dumper[0]):
-                dumper[1](elem_name=elem_name, obj=obj, attrs=attrs, depth=depth, step=step)
-                return
-        self._dump_else_wrapper(elem_name=elem_name, obj=obj, attrs=attrs, depth=depth, step=step)
+        steps = self._dispatch(elem_name, obj, attrs, depth=depth, step=step)
+        if steps is not None:
+            _drive(steps)

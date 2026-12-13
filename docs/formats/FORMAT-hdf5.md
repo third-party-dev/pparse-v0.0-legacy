@@ -3,9 +3,9 @@
 Status: partial   Updated: 2026-12-08
 (partial = `thirdparty.pparse.lazy.hdf5` parses old-style files (superblock 0/1, version 1 object headers, symbol-table
 groups, compact / contiguous / chunked datasets) and new-style files (superblock 2/3, version 2 object headers, link
-messages, single-chunk / implicit / fixed-array chunk indexes). Dense storage and the other chunk indexes are located
-and reported, not parsed; see Parser status. Layouts below were checked on generated samples and on the first 4 KiB of
-4 real Keras/TF files)
+messages, dense link and attribute storage, and every chunk index: single chunk, implicit, fixed array, extensible
+array, version 2 B-tree). What is located and not parsed is in Parser status. Layouts below were checked on generated
+samples against h5py, and on the first 4 KiB of 4 real Keras/TF files)
 Blocked: none
 Producer(s): the HDF5 library (h5py, Keras, hickle, Caffe, NNabla, MATLAB v7.3, NetCDF-4, JLD2)        Extensions: `.h5 .hdf5 .hd5 .he5 .hkl` (and `.weights.h5`, `.caffemodel.h5`, `.nc`, `.mat`, `.jld2`; none is reliable)        Backlog: TASK-18.1
 
@@ -18,10 +18,11 @@ Evidence levels (E0-E5) are those of the ai-artifact-parser skill. "bytes" means
 ## Sources
 | Source | Kind | Covers | Notes |
 | --- | --- | --- | --- |
-| https://support.hdfgroup.org/documentation/hdf5/latest/_f_m_t3.html ("HDF5 File Format Specification Version 3.0") and `_f_m_t4.html` ("Version 4.0"), accessed 2026-12-07 through a fetch agent | official (spec) | everything | About the first 200k characters of each page were returned as text, the rest as summaries: Data Layout details, filter pipeline, attribute message, fractal heap, extensible array and Appendix D were not read verbatim. Facts from summaries are marked (S) below |
+| https://support.hdfgroup.org/documentation/hdf5/latest/_f_m_t3.html ("HDF5 File Format Specification Version 3.0") and `_f_m_t4.html` ("Version 4.0"), accessed 2026-12-07 through a fetch agent | official (spec) | everything | About the first 200k characters of each page were returned as text, the rest as summaries |
+| The same `_f_m_t4.html`, fetched whole on 2026-12-08 (TASK-18.1.3) | official (spec) | sections III.A.2 (version 2 B-tree), III.G (fractal heap), IV.A.3.i (Data Layout index information), Appendix C (chunk indexes), Appendix D.C / D.D (references) read verbatim | Gives every block layout. Does not give the arithmetic of the extensible array (which block holds which elements) or of the doubling table beyond a summary |
+| HDF5 library source, github.com/HDFGroup/hdf5 `develop`, accessed 2026-12-08: `H5B2hdr.c`, `H5B2pkg.h`, `H5HFhdr.c`, `H5HFhuge.c`, `H5HFtiny.c`, `H5HFdtable.c`, `H5EA.c`, `H5EAhdr.c`, `H5EApkg.h`, `H5EAiblock.c`, `H5EAsblock.c`, `H5EAdblock.c`, `H5Dearray.c` | official (reference implementation; BSD-style licence) | node capacities and field widths of the version 2 B-tree, heap ID sizes, doubling table, extensible array block sizes and page bitmap, element numbering | Facts only were taken (formulas), no code. Each is confirmed on bytes against h5py unless marked |
 | Generated samples, `tests/labs/hdf5/samples/` | bytes | see Samples | h5py 3.16.0, HDF5 library 2.0.0 |
 | Netron `source/hdf5.js` (as described in FORMAT-keras.md and FORMAT-hickle.md; not re-read) | RE reader | minimum needed for Keras: superblock 0-3, v1/v2 headers, symbol tables, links, global heap, contiguous and chunked, deflate only | MIT. Rejects a non-zero base address |
-| Model memory of the HDF5 library sources (`H5HF*`, `H5B2*`, `H5EA*`) | folklore until confirmed | fractal heap ID sizes, v2 B-tree node capacity, extensible array | Used only where confirmed on bytes, or listed under Open questions |
 
 ## Versions
 The file has no single version. Each structure carries its own:
@@ -50,7 +51,10 @@ Generated with `tests/labs/hdf5/gen.py` (h5py; public-domain content). sha256 pr
 | `compact.h5` | 18cc3f149780 | 1,416 | compact layout; 100% of bytes mapped |
 | `userblock.h5` | 1dc8fbf020d8 | 2,584 | 512-byte user block, base address 512 |
 | `v110.h5`, `latest.h5` | 462a487bc039, f9586e68a0c4 | 17,780 / 17,936 | superblock 3, v2 headers, dense root links, layout 4 (fixed array, extensible array); `latest` has layout 5 |
-| `v110-many.h5`, `latest-many.h5` | 1ea7113578b7, cea40a510658 | ~195 KB | dense links with a 2-level v2 B-tree, dense attributes, an 80 KB attribute (huge fractal-heap object), indirect heap blocks |
+| `v110-many.h5`, `latest-many.h5` | 1ea7113578b7, cea40a510658 | ~195 KB | dense links with a depth 1 v2 B-tree (300 links), dense attributes, an 80 KB attribute (huge fractal-heap object), indirect heap blocks |
+| `deep-v110.h5`, `deep-latest.h5` (`gen.py OUT phase3`; the two are byte-identical) | 3d6ec2d41fc7 | 853,448 | 3000 soft links with 205-character names: link name tree of depth 2, nested indirect heap blocks; 802 attributes: attribute name tree of depth 2; huge attributes of 80 KB and 4.4 KB; a creation-order tracked group of 40 links and attributes |
+| `earray-v110.h5`, `earray-latest.h5` | 5e856c66c90c, 679c52ef8b95 | ~101 KB | extensible array chunk indexes: 3000 chunks (data blocks and super blocks), a sparse dataset with chunks at elements 131,100 and 139,000 (paged data blocks, pages not written), filtered elements, a 2-D dataset whose unlimited dimension is the second |
+| `btree2-v110.h5`, `btree2-latest.h5` | 7a3641bc7191, 5ce21f783c13 | ~370 KB | version 2 B-tree chunk indexes: 10,000 chunks (depth 2), 400 filtered chunks |
 | `paged.h5` | b42e9b100d0d | 8,192 | superblock extension, paged file space |
 | `tracked.h5` | 1dfbc0da6132 | 9,810 | creation-order tracking (second v2 B-tree) |
 
@@ -69,6 +73,10 @@ rewrites a fixture that exists.
 | `new-v18.h5` | 3ed794a67a25 | 44,134 | the same content with `libver=v108`: superblock 2, version 2 headers, Data Layout 3 (chunk B-tree v1) |
 | `times.h5` | f20ed3163a63 | 2,072 | header times (flags 0x20) and creation order in message headers (flags 0x04) |
 | `paged.h5` | 7e81d388cd16 | 8,192 | superblock extension, paged file space (regenerated: not the bytes of the lab sample) |
+| `dense-v110.h5`, `dense-latest.h5` | b9eb57edd79e, d404afc2c9bd | 86,257 / 86,961 | 1200 hard links to one dataset (link name tree of depth 2, an indirect heap block); a creation-order tracked group of 14 links (soft, external, hard) and 12 attributes (the two creation-order trees); 44 attributes on one object, one of 4.4 KB (a huge heap object); extensible arrays of 600 chunks (data and super blocks), filtered, sparse, and with the unlimited dimension second; version 2 B-tree chunk indexes of 225 chunks (depth 1) and of 16 filtered chunks |
+
+The lab samples have their own `tests/labs/hdf5/samples/oracle.json` (`fixtures.py DIR --lab`); the unit tests compare
+them when they are there and skip when they are not.
 
 ## Schema and family
 - Schema: none; the spec is prose and tables. Nothing to ship.
@@ -102,10 +110,9 @@ between structures is common (zero-filled in all samples, 1-5% of the file).
 | 0 | 0 or 512 x 2^n | user block | E5, bytes | opaque; MATLAB puts a text header here |
 | base | 56 / 60 (v0 / v1 prefix) + 40, or 48 (v2/v3) with 8-byte offsets | superblock | E4 | |
 | by address | varies | object headers, B-trees, heaps, data | E4 | see Structures |
-| gaps | | free space | E1 (zero in all samples) | report as free; non-zero gaps as opaque |
+| gaps | | unknown | | every gap is reported as an opaque region named `unknown`, whatever its bytes are (zero in most samples; free-space structures and the superblock extension where they hold data) |
 
-Coverage reached by the lab walker: `compact.h5` 100%, `earliest.h5` 95.7% and `earliest-many.h5` 98.8% (rest: zero
-gaps), `latest.h5` 92.8% (rest: zero gaps, free-space structures, part of the extensible array).
+Coverage of each sample by the parser is in Parser status.
 
 ## Structures
 Little-endian throughout. O = size of offsets, L = size of lengths (both 8 in every sample). An undefined address is
@@ -199,31 +206,80 @@ reserved, size L, data padded to 8. Index 0 is free space and ends the list.
 A variable-length element in a dataset or attribute is 16 bytes: u32 length, collection address O, u32 object index.
 Both vlen-string attributes of `earliest.h5` resolve to `GCOL` at 2048, indices 1 and 2.
 
-### Dense storage (links E4 bytes; attributes partly)
-- v2 B-tree header `BTHD`: version, type u8, node size u32, record size u16, depth u16, split %, merge %, root
-  address O, root record count u16, total records L, checksum. Leaf `BTLF`: version, type, records, checksum.
-  Internal `BTIN`: version, type, records, then per child: address O, record count (as many bytes as the largest
-  possible count of the level below needs), total count (only above level 1), checksum. Leaf capacity =
-  (node size - 10) / record size. A depth-1 tree (300 links) walks correctly with this arithmetic; deeper trees were
-  not produced.
-- Record types: 5 link name: u32 hash, 7-byte heap ID. 6 link creation order: u64, heap ID. 8 attribute name: 8-byte
-  heap ID, flags u8, creation order u32, hash u32. 10 chunk: address O, rank x u64 scaled offsets. 11 filtered chunk:
-  address O, chunk size, mask u32, offsets.
-- Fractal heap header `FRHP`: version, heap-ID length u16, filter-info length u16, flags u8, max managed object size
-  u32, 12 x L statistics and huge/tiny counters, table width u16, starting block size L, max direct block size L, max
-  heap size u16 (bits), starting rows u16, root block address O, current rows u16, [filter info], checksum.
-- Heap ID: first byte bits 4-5 = type (0 managed, 1 huge, 2 tiny). Managed: offset (max-heap-bits/8 bytes), then
-  length. Tiny: data inline. Huge: seen (`*-many.h5`, the 80 KB attribute) but not decoded.
-- Direct block `FHDB`: version, heap header address O, block offset, [checksum if header flags&2], data. An object's
-  heap offset counts from the start of the block header. Current rows 0 means the root address is a direct block.
-- Indirect block `FHIB`: version, header address O, block offset, child addresses row by row (width per row; row
-  sizes start, start, 2 x start, 4 x start, ...), checksum. Seen; nested indirect blocks not produced.
+### Version 2 B-tree (E4, bytes; depth 2 walked for links, attributes and chunks)
+- Header `BTHD` (22 + O + L bytes): version (0), type u8, node size u32, record size u16, depth u16, split %, merge %,
+  root address O, root record count u16, total records L, checksum.
+- Leaf `BTLF`: version, type, records, checksum. Internal `BTIN`: version, type, R records, then R + 1 child pointers,
+  checksum. A node has room for `node size` bytes; what is past its checksum is not used.
+- Child pointer: address O; records in the child, N bytes; total records in and below the child, C bytes, only in
+  nodes of level 2 and up.
+- Capacities (source `H5B2hdr.c`; confirmed by walking depth 2 trees): a leaf holds (node size - 10) // record size
+  records. N is the number of bytes needed for that leaf capacity, and is the same at every level. For level u >= 1:
+  pointer size P = O + N + C(u-1), with C(0) = 0; capacity(u) = (node size - 10 - P) // (record size + P);
+  total(u) = (capacity(u) + 1) x total(u-1) + capacity(u); C(u) = bytes needed for total(u). "Bytes needed for v" is
+  (bits of v - 1) // 8 + 1. With 512-byte nodes and 11-byte records: 45, 24, 22 records at levels 0, 1, 2; N = 1, C(1) = 2.
+- The record count of a node is not in the node: it is in the header (root) or in the parent's pointer.
+- Record types (E5 spec; bytes for 1, 5, 6, 8, 9, 10, 11):
 
-### Chunk indexes of layout 4 / 5 (E4 bytes for fixed array; partly for extensible array)
+| Type | Use | Record |
+| --- | --- | --- |
+| 1 | huge heap objects, found by number | address O, length L, number L |
+| 2 | the same in a filtered heap (not seen) | address O, length L, mask u32, memory size L, number L |
+| 3 / 4 | huge heap objects whose ID holds the address (not seen) | address O, length L [, mask u32, memory size L] |
+| 5 | link names | hash u32 (lookup3 of the name), 7-byte heap ID |
+| 6 | link creation order | order u64, 7-byte heap ID |
+| 7 | shared messages (not parsed) | |
+| 8 | attribute names | 8-byte heap ID, message flags u8, creation order u32, hash u32 |
+| 9 | attribute creation order | 8-byte heap ID, message flags u8, creation order u32 |
+| 10 | chunks | address O, rank x u64 scaled offsets (rank = the dataset's; no element-size dimension) |
+| 11 | filtered chunks | address O, stored size, mask u32, rank x u64 scaled offsets |
+
+  A scaled offset times the chunk dimension is the chunk's offset in elements. The stored-size field of type 11 is
+  O bytes in layout 5 and "one byte more than the unfiltered chunk size needs, at most 8" in layout 4 (`dense-v110.h5`
+  `/idx/bt2_gz`: 3 bytes, record 31; `dense-latest.h5`: 8 bytes, record 36); the parser takes it from the record size.
+
+### Fractal heap (E4, bytes: managed and huge objects, direct, indirect and nested indirect blocks)
+- Header `FRHP` (26 + 12 x L + 3 x O bytes, more when filtered): version, heap ID length u16, filter information
+  length u16, flags u8 (bit 1: direct blocks have a checksum), maximum managed object size u32, next huge object
+  number L, address of the huge-object B-tree O, free space L, free-space manager address O, managed space L,
+  allocated managed space L, allocation iterator offset L, managed objects L, huge objects size L and count L, tiny
+  objects size L and count L, table width u16, starting block size L, maximum direct block size L, maximum heap size
+  u16 (bits), starting rows u16, root block address O, current rows of the root indirect block u16, [filtered root
+  block size L, filter mask u32, filter pipeline message], checksum.
+- Doubling table: an indirect block is rows of `table width` entries. Blocks of rows 0 and 1 are the starting block
+  size; each later row doubles. Rows below log2(max direct) - log2(start) + 2 hold direct blocks, later rows hold
+  indirect blocks. The heap offset of row r inside its indirect block is 0 for r = 0, else start x width x 2^(r-1).
+  A child indirect block that stands for a block of size S has log2(S) - log2(start) - log2(width) + 1 rows; the
+  root indirect block has `current rows` rows. Current rows 0: the root address is one direct block of the starting
+  size. (Spec summary plus `H5HFdtable.c`; bytes: `deep-*.h5` has a nested indirect block and its 3000 links resolve.)
+- Indirect block `FHIB`: version, heap header address O, block offset (ceil(heap bits / 8) bytes), one address O per
+  entry (plus filtered size L and mask u32 for direct-block entries of a filtered heap), checksum.
+- Direct block `FHDB`: version, heap header address O, block offset, [checksum, if header flags bit 1: over the whole
+  block with this field zero], objects. A heap offset counts from the start of the block, header included.
+- Heap ID, first byte: bits 6-7 version (0), bits 4-5 type.
+  - 0 managed: offset (ceil(heap bits / 8) bytes), length (min(bytes for log2(max direct) bits, bytes needed for the
+    maximum managed object size) bytes). E3: every link name hashes to its record.
+  - 1 huge: when the ID has room (ID length - 1 >= O + L): address O, length L. Else the object's number, in
+    min(ID length - 1, 8) bytes: the last field of a type 1 record in the heap's huge-object B-tree. Bytes: the
+    4.4 KB and 80 KB attributes (attribute IDs are 8 bytes, so always by number).
+  - 2 tiny: the object is in the ID. ID length - 1 <= 17: length - 1 in bits 0-3, data from byte 1. Longer IDs:
+    a 12-bit length - 1 (bits 0-3 the high part, the next byte the low part), data from byte 2. From the spec and
+    `H5HFtiny.c` only: no file holds one for a link or an attribute, whose messages are longer than their IDs.
+- Link heaps have 7-byte IDs, attribute heaps 8-byte IDs (the record types fix it).
+- A filtered heap (filter information length > 0: its direct blocks are compressed) was not produced.
+
+### Dense storage (E4, bytes)
+A Link Info or Attribute Info message with a defined heap address. The heap objects are whole Link or Attribute
+messages (the same bytes as in an object header, without the message header). The name B-tree (type 5 or 8) has one
+record per message; the creation-order B-tree (type 6 or 9) is there when the message flags track creation order.
+Record order is by name hash, so the links of a dense group do not come out in name order. A group gets dense
+storage above 8 links, an object above 8 attributes (the defaults of the library).
+
+### Chunk indexes of layout 4 / 5 (E4, bytes, each against h5py's chunk list)
 - Fixed array `FAHD`: version, client (0 plain, 1 filtered), entry size u8, page bits u8, entry count L, data block
-  address O, checksum. `FADB`: version, client, header address O, entries, checksum (paged when the count exceeds
-  2^page bits: not produced). Entry: address O; filtered: address O, chunk size, mask u32. The chunk-size width is
-  entry size - O - 4: 3 bytes in layout 4 (`v110.h5`, entry 15), O bytes in layout 5 (`latest.h5`, entry 20).
+  address O, checksum. `FADB`: version, client, header address O, entries, checksum. Entry: address O; filtered:
+  address O, chunk size, mask u32. The chunk-size width is entry size - O - 4: 3 bytes in layout 4 (`v110.h5`,
+  entry 15), O bytes in layout 5 (`latest.h5`, entry 20).
 - Entries are in row-major order of the chunk grid. The grid is that of the maximum shape (`grown`: shape 10, maximum
   20, chunks of 4: 5 entries, 3 stored). An entry with the undefined address is a chunk that was never written
   (`sparse`: 1 of 4 stored); a reader gives the fill value for it. E3, against h5py's chunk list.
@@ -236,8 +292,40 @@ Both vlen-string attributes of `earliest.h5` resolve to `GCOL` at 2048, indices 
 - Single chunk (type 1): the address in the message is the chunk; its stored size is the filtered size, or the chunk
   dimensions times the element size. Implicit (type 2): chunks of full size one after another from the address, in
   row-major order of the grid; written for early allocation without filters. Both E3, against h5py's chunk list.
-- Extensible array `EAHD`/`EAIB`/`EADB`/`EASB`: header and the elements held in the index block read correctly on
-  `resizable`; data blocks and super blocks were not produced. The header is 16 + 6 x L + O bytes (72), checksum last.
+- Extensible array (type 4; one unlimited dimension). The five parameters are in the layout message (max bits, index
+  elements, min pointers, min elements, page bits) and in the header; h5py always writes 32, 4, 4, 16, 10.
+  - `EAHD` (16 + 6 x L + O = 72 bytes): version, client, element size u8, max bits u8, index block elements u8, min
+    data block elements u8, min data block pointers u8, page bits u8, six L counters, index block address O, checksum.
+    (The header's parameter order differs from the layout message's.)
+  - Elements are numbered from 0. The first `index elements` are in the index block. The rest are in data blocks,
+    grouped in super blocks: super block u (from 0) has 2^(u // 2) data blocks of 2^((u + 1) // 2) x min elements
+    each, so (2^u - 1) x min elements come before it. There are 1 + max bits - log2(min elements) super blocks.
+  - Index block `EAIB`: version, client, header address O, the index elements, then 2 x (min pointers - 1) data block
+    addresses (the data blocks of the first 2 x log2(min pointers) super blocks, which have no block of their own),
+    then the addresses of the other super blocks, checksum. 298 bytes with the default parameters.
+  - Super block `EASB`: version, client, header address O, block offset (ceil(max bits / 8) bytes), [page bits],
+    data block addresses, checksum.
+  - Data block `EADB`: version, client, header address O, block offset, then the elements and a checksum; or, when it
+    has more than 2^page bits elements, a checksum and then pages of 2^page bits elements, each followed by a checksum.
+  - Page bits of a super block: only when its data blocks are paged. One run of bits for all its data blocks, most
+    significant bit first: bit (data block x pages per block + page) is set when the page is written. The field is
+    blocks x ceil(pages per block / 8) bytes. Bytes: `earray-*.h5` `/sparse`, super block 13 (64 blocks of 2 pages):
+    bits 0 and 7 set for the pages of elements 131,100 and 139,000; `H5EA.c` agrees. A page that is not written
+    still has its place after the data block; its bytes are not read.
+  - Element: address O; filtered: address O, chunk size, mask u32 (width from the element size: 14 in layout 4 for
+    200-byte chunks, 20 in layout 5).
+  - The element number of a chunk is its row-major chunk number with the unlimited dimension counted first
+    (`H5Dearray.c`, "swizzled" coordinates). Bytes: `/idx/ea_last` (shape 3 x 10, unlimited second) reads to the
+    oracle's sha256 with this numbering. h5py's `get_chunk_info` gives offsets past the shape for this dataset, so
+    the chunk offsets of such a dataset cannot be compared with h5py, only where the chunks are and the data.
+- Version 2 B-tree (type 5; more than one unlimited dimension): records of type 10, or 11 when filtered; see above.
+
+### References (spec only, Appendix D; not parsed further)
+Datatype class 7, versions below 4: flags bits 0-3 = 0 object reference (the element is an address O), 1 region
+reference (the element is a global heap ID). Version 4: type 2 with an encoding version in bits 4-7; the element is
+a reference header (type 2 object, 3 region, 4 attribute; flags bit 0 = external file) and either the reference
+block itself (token size, token: an object reference inside the file) or a blob size u32 and a global heap ID.
+The parser keeps the class and, for versions below 4, the kind; values stay raw bytes.
 
 ## Parser status
 `thirdparty.pparse.lazy.hdf5` (TASK-18.1.1, TASK-18.1.2), view `thirdparty.pparse.view.hdf5:Hdf5`, CLI `pparse hdf5 view`.
@@ -249,7 +337,7 @@ The value layout is in the package docstring.
 | Object header v1, continuation blocks | parsed; every message is listed as `[type, flags, address, length]` |
 | Object header v2 (`OHDR`), continuation blocks (`OCHK`) | parsed; both checksums verified; times kept; at most 65,536 messages are read from one header |
 | Link message (hard, soft, external), also in a version 1 header | parsed. A user-defined link type is `{"type": n}` and reported |
-| Link Info, Attribute Info | parsed: compact storage needs nothing more. With a heap address (dense storage) the message and the `FRHP` / `BTHD` headers it names are reported |
+| Link Info, Attribute Info | parsed. With a heap address the links or attributes are read from dense storage (below) |
 | Symbol-table groups (`HEAP`, `TREE`, `SNOD`), soft links | parsed |
 | Dataspace 1-2, datatype 1-3, fill value, filter pipeline 1-2 | parsed |
 | Data Layout 3; compact and contiguous of 4/5 | parsed; data stays unloaded |
@@ -258,39 +346,81 @@ The value layout is in the package docstring.
 | Datatype versions 4 and 5 | decoded as version 3 for the classes it has (`latest.h5` writes compound and enumeration as version 5). The complex class and the new reference types are not decoded |
 | Attributes 1-3, global heap | parsed; values decoded for integers, floats, strings, integer enumerations and arrays of these |
 | deflate, shuffle, fletcher32 | decoded by the view on `read()`; fletcher32 checked. Confirmed on `earliest.h5` `/gz` (sha256 equal to h5py's) |
-| Dense link and attribute storage (fractal heap, version 2 B-tree) | reported (`ctx().unsupported`): the message, and each header with its length when its signature and checksum confirm it (length 0 otherwise). The links and attributes are not in the tree |
+| Dense link and attribute storage | parsed (TASK-18.1.3): the fractal heap (`FRHP`, `FHIB`, `FHDB`; managed, tiny and huge objects), the huge-object B-tree, the name B-tree (record types 5, 8) and, for its blocks and record count, the creation-order B-tree (6, 9). Each heap object goes through the code of the Link or Attribute message, so dense and compact storage give the same value. All checksums are verified. An attribute message longer than `defer_bytes` keeps `{"dtype", "shape", "raw": unloaded node}`; `Hdf5.attrs()` decodes it |
+| Filtered fractal heap; an attribute record flagged as shared | reported (no sample): the message and the heap and B-tree headers, or the record |
 | External Data Files message | reported with its byte range |
 | Shared messages (flag bit 1), so datasets of a committed datatype | reported; the dataset then has no datatype and cannot be read |
 | Data Layout 1 and 2 | reported. Not coded from the spec: no sample, and the spec text was read as a summary |
-| Data Layout 4/5 extensible array and version 2 B-tree chunk indexes | reported: the layout message and the `EAHD` / `BTHD` header; the dataset has no data nodes |
-| Data Layout 4/5 with flags bit 0 and a filter pipeline | reported (no sample) |
+| Data Layout 4/5 chunked: extensible array, version 2 B-tree | parsed (TASK-18.1.3): `EAHD`, `EAIB`, `EASB`, `EADB` and pages; B-tree records 10 and 11; one unloaded node per stored chunk; all checksums verified |
+| Data Layout 4/5 with flags bit 0 and a filter pipeline | reported (no sample): the layout message and the index header |
 | Virtual storage, other filters | reported |
 | Superblock extension, driver information, free-space structures | reported by address, or left as gaps |
 
 A checksum that does not match is a problem on the node whose structure it is (`ctx().problems`); the structure is
-still read. One chunk index belongs to one dataset: a second dataset naming it gets a problem and no data.
+still read. One chunk index belongs to one dataset: a second dataset naming it gets a problem and no data. Every
+heap block, B-tree node and array block is read once: a second reference to it (a cycle, a shared block) is a problem
+and is not followed. Limits on what a file may claim: B-tree depth 16 and node size 16 MiB, 66 rows in a heap
+indirect block, a heap ID length equal to the record type's (7 or 8), and every count checked against the bytes the
+file has before anything is made. An address is refused when it is past the end-of-file address, or past 2^62 when
+that address is missing or damaged.
 
-Confirmed against h5py on the four old-style fixtures: every object, link, attribute value, shape, datatype class /
-size / order / sign, chunk table and dataset sha256. The same on the new-style fixtures for every object that is not
-below a dense group (`new-v18` 18 of 28 objects, `new-v110` and `new-latest` 19 of 29, `times`, `paged`,
-`earliest-extlink` all), and on all 18 objects of `latest.h5` and `v110.h5`: their root is dense, so the test parses
-each object the root links to at the address h5py gives. The first 4 KiB of the four real Keras / TensorFlow files give a
-partial tree (root attributes `keras_version`, `backend`, or the links `layers`, `vars`) and then wait for more data.
+A link's object is parsed while its group may still be reading later header blocks, so which of several hard links
+to one object holds the node depends on reading order (in `dense-latest.h5` the dataset `/target` is held by
+`/many/l0266`, and the root's link is the `hard` form). The view resolves every path to the one node.
+Known gap: a load with a depth limit (`RecursionControl`) parses the groups in another order, so another link may
+hold the node (with `max_depth=1` the root holds `/target`). The objects, values and paths are the same; the shape
+of the tree is not, which the load-limit contract of TASK-85 asks for (`test_load_limits.py`, marked as an expected
+failure for `hdf5-dense`). Only files where one object has hard links from several groups are affected.
 
-Not confirmed on bytes, decoded from the spec: fill value versions 1 and 3, datatype versions 2 and 3, the time,
-bitfield, opaque and array classes, attribute version 2, offsets or lengths that are not 8 bytes, superblock 1,
-object header v2 with flags bit 4, user-defined link types, a fixed array page that is not written.
+Confirmed against h5py (`oracle.json`): every object, link, attribute value, shape, datatype class / size / order /
+sign, chunk table and dataset sha256, on all 14 fixtures and all 17 lab samples, from the root, with no problem and
+nothing unsupported except the superblock extension of `paged.h5`. Objects are compared by address (see above), and
+the chunks of an extensible array with a later unlimited dimension by where they are (h5py's offsets are wrong
+there). The first 4 KiB of the four real Keras / TensorFlow files give a partial tree (root attributes
+`keras_version`, `backend`, or the links `layers`, `vars`) and then wait for more data.
 
-Coverage (`Hdf5.coverage()`, located structures and data ranges only): `compact.h5` 100%, `earliest.h5` 95.7%,
-`earliest-many.h5` 99.6%, `userblock.h5` 74.9% (one gap of 648 bytes before its data), `new-v18.h5` 85.0%,
-`new-v110.h5` and `new-latest.h5` 77.6% (the rest: dense storage, the two unread chunk indexes and their chunks,
-free-space structures), `times.h5` 26.4% and `paged.h5` 5.7% (small files that are mostly unknown bytes),
-`latest.h5` 25.2% (everything below its dense root). The rest of each file is
-reported by `Hdf5.gap_regions()` as `opaque` regions named `unknown`, in the decision-1 shape. A gap is never counted
-as parsed and never classed as padding: nothing located says what it is, and a later parser version may find a
-structure there. Each region carries `zero`, an observation of its bytes now (all zero in the four old-style
-fixtures; data in the new-style ones). The regions are computed by the
-view, not stored in the tree: a gap is only known once every object is loaded.
+Not confirmed on bytes, decoded from the spec or the library source: fill value versions 1 and 3, datatype versions
+2 and 3, the time, bitfield, opaque and array classes, attribute version 2, offsets or lengths that are not 8 bytes,
+superblock 1, object header v2 with flags bit 4, user-defined link types, a fixed array page that is not written,
+tiny heap objects, huge heap objects whose ID holds the address (B-tree types 3 and 4), heap direct blocks with a
+checksum (flags bit 1 is clear in every sample).
+
+Coverage (`Hdf5.coverage()`): bytes in located structures and data ranges. The rest of each file is reported by
+`Hdf5.gap_regions()` as `opaque` regions named `unknown`, in the decision-1 shape. A gap is never counted as parsed
+and never classed as padding: nothing located says what it is, and a later parser version may find a structure
+there. Each region carries `zero`, an observation of its bytes now. The regions are computed by the view, not stored
+in the tree: a gap is only known once every object is loaded. On every sample below, located bytes + unknown bytes =
+file size (tests `test_every_byte_is_located_or_reported_as_unknown`, `test_lab_samples_match_the_oracle`).
+
+| Sample | Size | Located | % | Unknown regions | Unknown bytes (all zero now / holding data) |
+| --- | --- | --- | --- | --- | --- |
+| fixture `compact.h5` | 1,416 | 1,416 | 100.0 | 0 | 0 |
+| fixture `dense-latest.h5` | 86,961 | 86,348 | 99.3 | 12 | 613 (85 / 528) |
+| fixture `dense-v110.h5` | 86,257 | 85,652 | 99.3 | 12 | 605 (77 / 528) |
+| fixture and lab `earliest-extlink.h5` | 2,072 | 536 | 25.9 | 3 | 1,536 (544 / 992) |
+| fixture `earliest-many.h5` | 94,160 | 93,791 | 99.6 | 7 | 369 (369 / 0) |
+| fixture and lab `earliest.h5` | 27,552 | 26,359 | 95.7 | 5 | 1,193 (1,193 / 0) |
+| fixture and lab `latest.h5` | 17,936 | 16,892 | 94.2 | 11 | 1,044 (915 / 129) |
+| fixture `new-latest.h5` | 39,814 | 39,045 | 98.1 | 9 | 769 (511 / 258) |
+| fixture `new-v110.h5` | 39,776 | 39,025 | 98.1 | 9 | 751 (493 / 258) |
+| fixture `new-v18.h5` | 44,134 | 43,164 | 97.8 | 9 | 970 (712 / 258) |
+| fixture and lab `paged.h5` | 8,192 | 471 | 5.7 | 3 | 7,721 (4,072 / 3,649) |
+| fixture `times.h5` | 2,072 | 547 | 26.4 | 1 | 1,525 (1,525 / 0) |
+| fixture and lab `userblock.h5` | 2,584 | 1,936 | 74.9 | 1 | 648 (648 / 0) |
+| fixture and lab `v110.h5` | 17,780 | 16,872 | 94.9 | 9 | 908 (779 / 129) |
+| lab `btree2-latest.h5` | 371,070 | 369,741 | 99.6 | 2 | 1,329 (1,329 / 0) |
+| lab `btree2-v110.h5` | 369,022 | 367,693 | 99.6 | 2 | 1,329 (1,329 / 0) |
+| lab `deep-latest.h5`, `deep-v110.h5` | 853,448 | 850,366 | 99.6 | 8 | 3,082 (2,090 / 992) |
+| lab `earliest-many.h5` | 151,136 | 149,303 | 98.8 | 9 | 1,833 (1,833 / 0) |
+| lab `earray-latest.h5` | 102,381 | 84,720 | 82.7 | 10 | 17,661 (17,661 / 0) |
+| lab `earray-v110.h5` | 100,387 | 82,104 | 81.8 | 9 | 18,283 (18,283 / 0) |
+| lab `latest-many.h5` | 195,788 | 193,805 | 99.0 | 16 | 1,983 (1,566 / 417) |
+| lab `tracked.h5` | 9,810 | 7,708 | 78.6 | 4 | 2,102 (1,904 / 198) |
+| lab `v110-many.h5` | 195,670 | 193,785 | 99.0 | 14 | 1,885 (1,467 / 418) |
+
+Known to be inside the unknown regions, and not parsed: the superblock extension and free-space structures (`FSHD`,
+`FSSE`) of new-style files, the old `TREE` / `HEAP` / `SNOD` of a converted group (`earliest-extlink.h5`), and the
+pages of an extensible array data block that were never written (`earray-*.h5`).
 
 ## Tensors
 A dataset is an object header with Dataspace, Datatype and Data Layout messages (plus Filter Pipeline, Fill Value,
@@ -317,17 +447,20 @@ Embedded formats: none. Codecs: zlib is in the stdlib; everything else is report
 - Addresses are relative to the base address, and the base address equals the signature offset. E3: `userblock.h5`
   walks fully with base 512.
 - Chunk B-tree K = 32. E3 (node sizes tile the file).
-- v2 B-tree internal-node arithmetic. E3 for depth 1 (record totals match the header).
-- Fractal heap managed-ID length field width. E3 for the default heap parameters only (all 16 and 300 link names
-  hash correctly).
+- v2 B-tree internal-node arithmetic. E3 for depth 2 (link names, attribute names and chunks: every record is found
+  and the totals match the headers; every node checksum verifies at the computed length).
+- Fractal heap managed-ID field widths and the doubling table. E3 for the default heap parameters only (1200 and
+  3000 link messages decode from the computed places; nested indirect block in `deep-*.h5`).
+- Extensible array block sizes and element numbering. E3 for the default parameters only (every block checksum
+  verifies at the computed length; chunk lists equal h5py's for 600 and 3000 chunks and the sparse far elements).
 
 ## Open questions / next session
-1. Not read verbatim in the spec: extensible array blocks, fractal heap huge objects and filtered heaps, Appendix D
-   (new references). Fetch those sections before coding them (phase 3, TASK-18.1.3).
-2. Not produced as samples: layout 1/2, a fixed array with a page that is not written, layout flags bit 0 (h5py has
-   no call for it), extensible array data and super blocks, v2 B-tree depth > 1, nested indirect heap blocks, shared
-   messages / committed datatypes, O or L other than 8, superblock 1. A v2 B-tree chunk index is in the new fixtures
-   (`/idx/btree2`), not parsed.
+1. Answered in TASK-18.1.3: the spec sections were re-read whole and the missing arithmetic taken from the library
+   source (see Sources and Structures).
+2. Still not produced as samples: layout 1/2, a fixed array with a page that is not written, layout flags bit 0 (h5py
+   has no call for it), a filtered fractal heap, heap direct blocks with checksums, huge heap objects addressed from
+   the ID, shared messages / committed datatypes, O or L other than 8, superblock 1, extensible array or heap
+   parameters other than the library defaults. Tiny heap objects cannot occur for links or attributes.
 3. No whole real file has been parsed (only 4 KiB heads). A Keras `.h5` and `.weights.h5` (TASK-41) are the first to try.
 4. The v4 spec sizes the symbol-table name offset as L, the v3 spec as O. Both are 8 in every sample.
 5. Free-space structures (`FSHD`, `FSSE`) and the superblock extension are left opaque.
@@ -339,5 +472,7 @@ Embedded formats: none. Codecs: zlib is in the stdlib; everything else is report
 | `latest.h5` | root header 48; 16 dense links; `/chunked` fixed array of 6 chunks, first at 6224, 800 bytes |
 | `new-latest.h5` | root header 48, 6 compact links; `/chunks/paged` header 8826, `FAHD` 9143, `FADB` 15511 (19 bytes), pages at 15530 (8196 bytes) and 23726 (3812); `/chunks/single_gz` header 1314, layout 5, one chunk at 6272 of 649 bytes; `/chunks/implicit` header 1582, 9 chunks of 24 bytes from 6921; located bytes 30,893 of 39,814 |
 | `userblock.h5` | signature at 512; `/x` data at absolute 2560 (address 2048) |
+| `dense-latest.h5` | `/many`: 1200 links; `FRHP` 785, root `FHIB` 86684 (277 bytes, 8 rows), name `BTHD` 931 (type 5, record 11, depth 2); `/attrs`: 44 attributes, huge-object tree type 1; `/idx/ea`: `EAHD` 34535, `EAIB` 34607 (298 bytes), data blocks of 150 and 278 bytes, 2 super blocks, 600 chunks; `/idx/bt2`: 225 chunks; located bytes 86,348 of 86,961 |
+| `earray-latest.h5` (lab) | `/sparse`: `EASB` 59739 (598 bytes, page bits `81 00 ...`), paged `EADB` prefixes of 22 bytes at 69553 and 85967, pages of 8,196 bytes |
 
 Priority note: Phase A: status=identified schema=none netron=yes samples=local(generated) blockers=none family=none(offset-linked object store) effort=L

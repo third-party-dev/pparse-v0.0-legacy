@@ -119,6 +119,19 @@ def probe_all(name: str, data: bytes) -> Dict[str, Rank]:
         ("w.bin", hdf5_sample("compact.h5"), {"hdf5": Rank.STRUCTURE}),
         ("w.bin", hdf5_sample("compact.h5")[:8] + bytes(100), {"hdf5": Rank.MAGIC}),
         ("w.h5", b"not hdf5", {"hdf5": Rank.EXTENSION}),
+        # zlib (TASK-18.13): the stream decodes, with or without a name; a header and the name alone.
+        ("d.json.z", zlib.compress(b'{"a": 1}'), {"zlib": Rank.STRUCTURE}),
+        ("model.joblib", zlib.compress(pickle.dumps([1], protocol=2)), {"zlib": Rank.STRUCTURE}),
+        ("x.z", b"\x78\x9c" + bytes(range(200, 256)), {"zlib": Rank.MAGIC}),
+        ("x.bin", b"\x78\x9c" + bytes(range(200, 256)), {}),
+        # lz4 (TASK-18.15): frame magic, descriptor and header checksum; the legacy magic.
+        ("s.lz4", (Path(__file__).parent.parent / "data" / "lz4" / "small.lz4").read_bytes(), {"lz4": Rank.STRUCTURE}),
+        ("s.bin", (Path(__file__).parent.parent / "data" / "lz4" / "small.lz4").read_bytes(), {"lz4": Rank.STRUCTURE}),
+        ("s.bin", (Path(__file__).parent.parent / "data" / "lz4" / "small-legacy.lz4").read_bytes(), {"lz4": Rank.MAGIC}),
+        ("s.lz4", b"\x04\x22\x4d\x18\x64\x40\x00" + bytes(20), {}),  # bad header checksum
+        # lzma-alone (TASK-18.14): decoded without the .lzma name.
+        ("m.lzma", lzma.compress(b"hello " * 400, lzma.FORMAT_ALONE), {"xz": Rank.STRUCTURE}),
+        ("model.joblib", lzma.compress(b"hello " * 400, lzma.FORMAT_ALONE), {"xz": Rank.STRUCTURE}),
         ("train.py", b"import os\n", {}),
         ("readme.txt", b"hello", {}),
         ("img.png", b"\x89PNG\r\n\x1a\n" + bytes(30), {}),

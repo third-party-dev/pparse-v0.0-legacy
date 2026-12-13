@@ -37,7 +37,7 @@ import zlib
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-from .deflate_walk import WINDOW, Boundary, DeflateWalker
+from thirdparty.pparse.codecs.deflate.walk import WINDOW, Boundary, DeflateWalker
 from .exceptions import EndOfDataException, UnsupportedFormatException
 
 log = logging.getLogger(__name__)
@@ -92,6 +92,8 @@ DEFAULT_MAX_RATIO = {
     "xz": 10_000,
     "lzma-alone": 10_000,
     "7z-folder": 50_000,  # the largest of its coders' limits (bzip2)
+    "lz4": 256,  # one match-length byte adds at most 255 output bytes
+    "rar-run": 50_000,  # RAR5 can reach about 32,800:1 (a 4,100-byte match from one bit); PPMd on RAR4 goes higher
 }
 REPEAT_PREFIX = 64 * 1024
 
@@ -528,10 +530,11 @@ def restore_decoder(codec: str, cp: Checkpoint, index: Optional[CheckpointIndex]
     ``index`` supplies gzip member ends (looked up when the member ends, so a walk
     running alongside can still find it).
     """
-    from .codecs import GzipDecoder
+    from thirdparty.pparse.codecs.deflate import GzipDecoder
 
     if codec in BLOCK_CODECS:
-        from .blockdec import Bzip2BlockDecoder, XzBlockDecoder
+        from thirdparty.pparse.codecs.bzip2.blockdec import Bzip2BlockDecoder
+        from thirdparty.pparse.codecs.xz.blockdec import XzBlockDecoder
 
         return (Bzip2BlockDecoder if codec == "bzip2" else XzBlockDecoder).restored(cp)
     if codec == "gzip":
@@ -657,7 +660,7 @@ class WalkDriver:
                     if buf[0] == 0 and self._member > 0:
                         self.done = True  # zero padding after the last member
                         break
-                    from .codecs import gzip_header_length
+                    from thirdparty.pparse.codecs.deflate import gzip_header_length
 
                     try:
                         n = gzip_header_length(buf)

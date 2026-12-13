@@ -139,7 +139,7 @@ Source-stated, unconfirmed on bytes (from `schema.fbs`, master):
 
 ## Companion files and dependencies
 - Weights are normally inline. External weights: `Buffer.offset/size` in the same file (> 2 GB models) and, in schema revision 3d, `ExternalBuffer` entries referring to separate files by `ExternalBufferGroup.name` (name/URI semantics unspecified).
-- Embedded: appended zip (`lazy/zip` incl. zip64 exists, no new container type; EOCD must be located from the end of file and member offsets are file-absolute), nested `TFLITE_METADATA` flatbuffer (`M001`, needs a second schema), FlexBuffers `custom_options` (a separate encoding; no pparse parser exists, but FlexBuffers is a self-describing binary format; it would be a `pparse-cont:` candidate if op attributes of custom/flex ops are wanted, not created: not a container).
+- Embedded: appended zip (`lazy/zip` incl. zip64 exists, no new container type; EOCD must be located from the end of file and member offsets are file-absolute), nested `TFLITE_METADATA` flatbuffer (`M001`, needs a second schema), FlexBuffers `custom_options` (a separate self-describing encoding; parsed by `lazy/flexbuffers`, see FORMAT-flexbuffers.md. The flatbuffers parser does not hand `custom_options` to it yet, TASK-77).
 - Wrapped by: MediaPipe `.task` zip bundles (see FORMAT-mediapipe.md), Samsung `nnpackage` (Circle variants).
 - No missing container types for core TFLite: FlatBuffers and zip parsers exist. No pparse-cont task is needed.
 

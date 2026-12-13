@@ -10,7 +10,7 @@ from __future__ import annotations
 
 
 
-from thirdparty.pparse.lib.bzipblocks import (  # noqa: F401  (re-exported)
+from thirdparty.pparse.codecs.bzip2.blocks import (  # noqa: F401  (re-exported)
     BLOCK_MAGIC,
     CRC_BITS,
     EOS_MAGIC,

@@ -3,7 +3,9 @@
 Value layout::
 
     root (key "xz"): {"format": "xz" | "lzma-alone", "streams": [stream 0], "payload_name": str,
-                      "layout_source": "walk", (lzma-alone: "props", "uncompressed_size")}
+                      "layout_source": "walk", (lzma-alone: "props", "uncompressed_size",
+                      "stream_end": Node (loaded on demand): {"stream_length", "payload_length",
+                                                              "trailing_bytes", "trailing_kind"})}
     stream: {"number", "offset", "check_type", "check", "flags", "blocks": Node,
              "index": {"records", "crc_ok", "matches"} | None,
              "footer": {"backward_size", "flags_match", "crc_ok", "size_matches"} | None,
@@ -65,7 +67,12 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
 
 def probe(sample: ProbeInput) -> Optional[Match]:
-    """xz: magic and a valid flags CRC (STRUCTURE). ``.lzma``: a plausible 13-byte header and the suffix (MAGIC)."""
+    """xz: magic and a valid flags CRC (STRUCTURE).
+
+    LZMA_Alone has no magic: a plausible 13-byte header whose stream decodes (STRUCTURE, any
+    name; TASK-18.14, for joblib and other files without a ``.lzma`` name), or a plausible
+    header and the ``.lzma``/``.tlz`` suffix (MAGIC).
+    """
     head = sample.head
     if head[:6] == meta.MAGIC:
         try:
@@ -73,7 +80,12 @@ def probe(sample: ProbeInput) -> Optional[Match]:
         except pparse.UnsupportedFormatException:
             return None
         return Match(Rank.STRUCTURE if len(head) >= meta.STREAM_HEADER_LEN else Rank.MAGIC, "xz stream header", "xz")
-    if sample.suffix in (".lzma", ".tlz") and meta.alone_header(head) is not None:
+    if meta.alone_header(head) is None:
+        return None
+    whole = sample.size is not None and sample.size <= len(head)
+    if meta.alone_head_decodes(head, whole):
+        return Match(Rank.STRUCTURE, "plausible LZMA_Alone header and a stream that decodes", "lzma")
+    if sample.suffix in (".lzma", ".tlz"):
         return Match(Rank.MAGIC, "plausible LZMA_Alone header and suffix", "lzma")
     return None
 

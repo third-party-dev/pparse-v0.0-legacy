@@ -86,6 +86,21 @@ def _xml(tmp: Path) -> Any:
     return ex
 
 
+def _flexbuffers(tmp: Path) -> Any:
+    from fixtures_flexbuffers import Indirect, Key, Keys, Pairs, Typed, encode
+
+    shared = {"k": 1}
+    doc = {
+        "a": [1, None, "s", b"y" * 5000, Indirect("float", 1.5), Key(b"\xff"), Typed("int", [1, 2])],
+        "p": Pairs([("r", shared), ("r", shared)]),
+        "t": Typed("uint", list(range(2000))),
+        "v": Keys(["k", "z"]),
+    }
+    ex = bytes_extraction(encode(doc), "x.flexbuffers")
+    parse_with("thirdparty.pparse.lazy.flexbuffers", ex, "flexbuffers", defer_bytes=1000)
+    return ex
+
+
 def _msgpack(tmp: Path) -> Any:
     from fixtures_msgpack import Ext, Pairs, pack
 
@@ -121,6 +136,22 @@ def _hdf5(tmp: Path) -> Any:
     return ex
 
 
+def _elf(tmp: Path) -> Any:
+    from fixtures_elf import sample
+
+    ex = bytes_extraction(sample()[0], "x.elf")
+    parse_with("thirdparty.pparse.lazy.elf", ex, "elf")
+    return ex
+
+
+def _protobuf_text(tmp: Path) -> Any:
+    from fixtures_protobuf_text import GRAPH
+
+    ex = bytes_extraction(GRAPH, "graph.pbtxt")
+    parse_with("thirdparty.pparse.lazy.protobuf_text", ex, "protobuf_text")
+    return ex
+
+
 FIXTURES: Dict[str, Callable[[Path], Any]] = {
     "json": _json,
     "zip": _zip,
@@ -131,9 +162,12 @@ FIXTURES: Dict[str, Callable[[Path], Any]] = {
     "flatbuffers": _flatbuffers,
     "xml": _xml,
     "msgpack": _msgpack,
+    "flexbuffers": _flexbuffers,
     "bson": _bson,
     "ubjson": _ubjson,
     "hdf5": _hdf5,
+    "elf": _elf,
+    "protobuf-text": _protobuf_text,
 }
 
 

@@ -1,0 +1,54 @@
+{
+  "decoded_chunk_hex": "0100020003000400",
+  "restored": [
+    [
+      1,
+      2,
+      -7
+    ],
+    [
+      3,
+      4,
+      -7
+    ]
+  ],
+  "values": {
+    "0.0": {
+      "hex": "7801636460626066606100000030000b",
+      "sha256": "83b4d497504d42ae5542fd6020a15b5d169f86668cd094c46db575aae0eb7f4f",
+      "size": 16
+    },
+    "attrs": {
+      "json": {
+        "purpose": "research"
+      },
+      "sha256": "45c02056d4423a376929a309e68fde173e5ecb707354702363680c44e76256c2",
+      "size": 29
+    },
+    "meta": {
+      "json": {
+        "chunks": [
+          2,
+          2
+        ],
+        "compression": "zlib",
+        "compression_opts": 1,
+        "dtype": "<i2",
+        "fill_value": -7,
+        "order": "C",
+        "shape": [
+          2,
+          3
+        ],
+        "zarr_format": 1
+      },
+      "sha256": "65cbd21916924281cd6a8a66a425fe51615112e3161701af44eeb7ee41afd34d",
+      "size": 225
+    }
+  },
+  "versions": {
+    "numpy": "2.5.5",
+    "zarr": "1.1.0",
+    "zlib": "1.3.1"
+  }
+}

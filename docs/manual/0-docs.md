@@ -93,7 +93,11 @@ When writing a new parser, because of the iterative nature of pparse, we always 
 
 All parsers are expected to go through a scanning phase when initially loaded. The intention here is to grab enough of the structure data to give users something to dereference. Ideally this means all of the members of the first level map of the node tree. In the case of length delimited formats like MsgPack and Protobuf, this can be very efficient. For formats like JSON and Pickle, you are forced to traverse the entire format to get the top level map keys, which is not efficient.
 
-TODO: Consider how FlexBuffers will be processed since its encoded from leaf to root.
+FlexBuffers is the other way round: it is encoded from leaf to root, so its parser needs the end of the data and walks backwards from there (see below).
+
+## FlexBuffers Format
+
+FlexBuffers is the schema-less binary encoding of the FlatBuffers project. `thirdparty.pparse.lazy.flexbuffers` starts at the root trailer at the end of the data and follows backwards offsets, reading only what it is asked for, so it also works on the tail of a sparse file. It has no magic or extension and is mostly embedded in another file: use `Parser.from_reader` over that byte range. The `Flexbuffers` view (`pparse flexbuffers view PATH`) lists the located regions and the opaque rest. Details are in `docs/formats/FORMAT-flexbuffers.md`.
 
 ## MessagePack Format
 
@@ -107,9 +111,25 @@ BSON documents are length-prefixed lists of typed, named elements. `thirdparty.p
 
 UBJSON is a binary form of JSON with typed markers and packed typed arrays. `thirdparty.pparse.lazy.ubjson` parses a file into a list of top-level values and keeps each typed array as one byte range. The `Ubjson` view (`pparse ubjson view PATH`) lists typed arrays and byte coverage. Details are in `docs/formats/FORMAT-ubjson.md`.
 
+## Protocol Buffers Text Format
+
+`thirdparty.pparse.lazy.protobuf_text` reads `.pbtxt`, `.prototxt` and `.nntxt` documents. The
+`ProtobufText` view preserves repeated field occurrences and scalar spellings. Use
+`pparse protobuf-text view --print PATH` to print the tree.
+See [FORMAT-protobuf-text.md](../formats/FORMAT-protobuf-text.md) for the value layout and probe behavior.
+
+## ELF Format
+
+`thirdparty.pparse.lazy.elf` maps ELF32 and ELF64 libraries, objects and executables in either byte order.
+Use `pparse elf view PATH` to inspect the tree. The `Elf` view locates sections and symbols without executing
+the file. `symbol_reader("__tvm_dev_mblob")` returns a bounded reader for the TVM payload in a Linux library.
+`coverage()` counts bytes with known bounds. `regions(decoded=True)` shows the understood structures and
+names opaque payloads where their bounds are known. `decoded_coverage()` reports the corresponding byte totals.
+See [FORMAT-elf.md](../formats/FORMAT-elf.md) for supported structures and examples.
+
 ## HDF5 Format
 
-HDF5 is a container of groups, datasets and attributes that are linked by address, used by Keras, hickle, Caffe and NNabla weight files. `thirdparty.pparse.lazy.hdf5` parses old-style files (everything default h5py writes) and new-style files (`libver="latest"`: version 2 object headers with checksums, link messages, single-chunk, implicit and fixed-array chunk indexes) into one node per object and leaves dataset bytes and chunks unloaded; dense link and attribute storage and the other chunk indexes are reported with their byte ranges. The `Hdf5` view (`pparse hdf5 view PATH`) walks objects, reads attributes and datasets (gzip chunks included), and reports coverage, problems and unsupported parts. Details are in `docs/formats/FORMAT-hdf5.md`.
+HDF5 is a container of groups, datasets and attributes that are linked by address, used by Keras, hickle, Caffe and NNabla weight files. `thirdparty.pparse.lazy.hdf5` parses old-style files (everything default h5py writes) and new-style files (`libver="latest"`: version 2 object headers with checksums, link messages, dense link and attribute storage (fractal heap, version 2 B-trees), and the single-chunk, implicit, fixed-array, extensible-array and version 2 B-tree chunk indexes) into one node per object and leaves dataset bytes and chunks unloaded. The `Hdf5` view (`pparse hdf5 view PATH`) walks objects, reads attributes and datasets (gzip chunks included), and reports coverage, problems and unsupported parts. Details are in `docs/formats/FORMAT-hdf5.md`.
 
 ## Safetensors Format
 

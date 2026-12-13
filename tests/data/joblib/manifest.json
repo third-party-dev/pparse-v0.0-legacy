@@ -1,0 +1,175 @@
+{
+  "versions": {
+    "joblib": "1.6.0",
+    "numpy": "2.5.5",
+    "sklearn": "1.10.0",
+    "python": "3.12.12"
+  },
+  "samples": {
+    "arrays-p2.joblib": {
+      "protocol": 2,
+      "compress": null
+    },
+    "arrays-p3.joblib": {
+      "protocol": 3,
+      "compress": null
+    },
+    "arrays-p4.joblib": {
+      "protocol": 4,
+      "compress": null
+    },
+    "arrays-p5.joblib": {
+      "protocol": 5,
+      "compress": null
+    },
+    "arrays-zlib.joblib": {
+      "protocol": "default",
+      "compress": "zlib"
+    },
+    "arrays-gzip.joblib": {
+      "protocol": "default",
+      "compress": "gzip"
+    },
+    "arrays-bz2.joblib": {
+      "protocol": "default",
+      "compress": "bz2"
+    },
+    "arrays-xz.joblib": {
+      "protocol": "default",
+      "compress": "xz"
+    },
+    "arrays-lzma.joblib": {
+      "protocol": "default",
+      "compress": "lzma"
+    },
+    "arrays-lz4.joblib": {
+      "protocol": "default",
+      "compress": "lz4"
+    },
+    "small-default-compress3.joblib": {
+      "compress": "3 (default compressor)"
+    },
+    "linreg.joblib": {
+      "model": "LinearRegression",
+      "coef": [
+        -0.25000000000000006,
+        -0.25000000000000017
+      ],
+      "intercept": -1.4999999999999982
+    },
+    "bare-array.joblib": {
+      "root": "ndarray f4"
+    }
+  },
+  "arrays": {
+    "f4": {
+      "dtype": "float32",
+      "shape": [
+        5
+      ],
+      "fortran": false,
+      "nbytes": 20,
+      "hex": "000000000000803f000000400000404000008040"
+    },
+    "f8c": {
+      "dtype": "float64",
+      "shape": [
+        2,
+        3
+      ],
+      "fortran": false,
+      "nbytes": 48,
+      "hex": "0000000000000000000000000000f03f0000000000000040000000000000084000000000000010400000000000001440"
+    },
+    "f8f": {
+      "dtype": "float64",
+      "shape": [
+        2,
+        3
+      ],
+      "fortran": true,
+      "nbytes": 48,
+      "hex": "00000000000000000000000000000840000000000000f03f000000000000104000000000000000400000000000001440"
+    },
+    "i8": {
+      "dtype": "int64",
+      "shape": [
+        3
+      ],
+      "fortran": false,
+      "nbytes": 24,
+      "hex": "0100000000000000feffffffffffffff0300000000000000"
+    },
+    "u1": {
+      "dtype": "uint8",
+      "shape": [
+        3
+      ],
+      "fortran": false,
+      "nbytes": 3,
+      "hex": "0102ff"
+    },
+    "bool": {
+      "dtype": "bool",
+      "shape": [
+        3
+      ],
+      "fortran": false,
+      "nbytes": 3,
+      "hex": "010001"
+    },
+    "be": {
+      "dtype": ">f4",
+      "shape": [
+        2
+      ],
+      "fortran": false,
+      "nbytes": 8,
+      "hex": "3fc0000040200000"
+    },
+    "c8": {
+      "dtype": "complex64",
+      "shape": [
+        1
+      ],
+      "fortran": false,
+      "nbytes": 8,
+      "hex": "0000803f00000040"
+    },
+    "scalar": {
+      "dtype": "float64",
+      "shape": [],
+      "fortran": false,
+      "nbytes": 8,
+      "hex": "0000000000000a40"
+    },
+    "empty": {
+      "dtype": "float32",
+      "shape": [
+        0,
+        4
+      ],
+      "fortran": false,
+      "nbytes": 0,
+      "hex": ""
+    },
+    "obj": {
+      "dtype": "object",
+      "shape": [
+        3
+      ],
+      "fortran": false,
+      "nbytes": 24,
+      "hex": null
+    },
+    "str": {
+      "dtype": "<U3",
+      "shape": [
+        2
+      ],
+      "fortran": false,
+      "nbytes": 24,
+      "hex": "610000006200000000000000630000006400000065000000"
+    }
+  }
+}

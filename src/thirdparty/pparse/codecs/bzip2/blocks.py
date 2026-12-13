@@ -87,7 +87,7 @@ def decode_block(data: bytes, level: int, start_bit: int, end_bit: int) -> bytes
     """
     import bz2
 
-    from .exceptions import UnsupportedFormatException
+    from thirdparty.pparse.lib.exceptions import UnsupportedFormatException
 
     length = end_bit - start_bit
     block = bits(data, start_bit, length)

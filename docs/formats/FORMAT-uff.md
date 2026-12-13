@@ -2,7 +2,7 @@
 
 Status: identified   Updated: 2026-12-04
 (identified = one public 38-byte binary `.uff` and one public 536 KB `.pbtxt` checked against the Netron-derived layout; first/last 4 KiB only, see Inferences)
-Blocked: none for binary `.uff` (plain protobuf message; no official `.proto` found, schema must be written from the Netron decoder); text variant `.pbtxt` / `.uff.txt` needs pparse-cont: protobuf-text (TASK-18.2); no realistic-size binary sample found (see Samples)
+Blocked: none at the container level. The binary `.uff` schema and a realistic-size sample remain open. `lazy/protobuf_text` reads the text variant.
 Producer(s): NVIDIA `uff` Python package (`convert-to-uff`, TensorFlow/Keras to UFF), TensorRT UFF parser consumer (deprecated)        Extensions: .uff (binary), .pb (binary, ambiguous), .pbtxt / .uff.txt (text)        Backlog: TASK-68
 
 Resolution of the task text: "UFF" is **not** a TensorRT engine and not a
@@ -96,7 +96,7 @@ All from `uff-proto.js` (unconfirmed beyond the two samples; field numbers per d
 `MetaGraph.version`, `descriptor_core_version`, `descriptors[].id/version`, and the free-form `extra_fields` maps at MetaGraph, Graph and Node level (field 100). No producer string or timestamp was seen in the samples (both have `extra_fields` absent; text sample has none).
 
 ## Companion files and dependencies
-None: weights are inline (`referenced_data`). Protobuf-text variants need TASK-18.2 (pparse-cont: protobuf-text). Binary protobuf needs no new container parser. Note: sample distribution as `.zip`/`.tar.gz` is just a transport wrapper.
+Weights are inline (`referenced_data`). The `lazy/protobuf_text` and `lazy/protobuf` parsers cover the text and binary containers. Distribution archives may use ZIP or tar.
 
 ## Schemas
 None shipped yet. Plan (Phase D): write `data/proto/uff.proto` from the field numbers above, compile to `data/proto/uff.pb` (as for `onnx.pb`, `ge_ir.pb`); note `DataType` is an enum with non-contiguous values.

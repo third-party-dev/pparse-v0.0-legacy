@@ -10,7 +10,7 @@ from typing import List, Optional, Tuple
 import pytest
 
 import thirdparty.pparse.lib as pparse
-from thirdparty.pparse.lib.deflate_walk import WINDOW, Boundary, DeflateWalker, RestoreShifter
+from thirdparty.pparse.codecs.deflate.walk import WINDOW, Boundary, DeflateWalker, RestoreShifter
 
 STRATEGIES = {
     "default": zlib.Z_DEFAULT_STRATEGY,

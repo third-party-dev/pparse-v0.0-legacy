@@ -34,7 +34,7 @@ order; ``parent="nX"`` (cross-boundary parents) is the only forward reference
 and is resolved after the whole document is read.
 
 Both directions stream: the writer emits as it walks (no in-memory document),
-and the reader is a recursive-descent consumer of ``XMLPullParser`` events that
+and the reader consumes ``XMLPullParser`` events in document order and
 discards elements as soon as they are consumed.
 """
 
@@ -50,9 +50,12 @@ import os
 import struct
 import zlib
 import xml.etree.ElementTree as ET
-from collections import OrderedDict
+from collections import OrderedDict, deque
 from dataclasses import dataclass, field
-from typing import IO, Any, Callable, Dict, Iterator, List, Optional, Tuple, Union
+from typing import IO, Any, Callable, Deque, Dict, Iterator, List, Optional, Tuple, Union
+
+from thirdparty.pparse.steps import Steps
+from thirdparty.pparse.steps import drive as _drive
 
 from . import constants
 from .container import DirectoryExtraction, GroupExtraction
@@ -131,6 +134,20 @@ HOST_PATH_OPTIONS = ("pb_path", "json_schema_path")
 FIDELITIES = ("index", "values", "resume")
 
 
+# Default for ``ExportOptions.indent_max``: indentation stops growing at this many levels.
+XML_INDENT_MAX = 256
+
+_NESTED: Any = object()  # returned by XmlReader._read_leaf for a value element that has child elements
+
+
+def _safe_repr(value: Any) -> str:
+    """``repr(value)`` for messages; a value nested too deeply for ``repr`` is named by its type."""
+    try:
+        return repr(value)
+    except RecursionError:
+        return f"<{type(value).__name__}: too deeply nested to show>"
+
+
 # ----- errors -----
 
 
@@ -177,6 +194,12 @@ class ExportOptions:
             or ``"none"`` (only the frontier, which resume needs).
         checkpoint_inline_max: Budget for encoded checkpoint windows in one document;
             past it, windows are dropped from the largest streams first.
+        indent_max: Deepest indentation, in levels of two spaces. Elements nested
+            deeper than this stay at that column, so the size of a document grows
+            with the number of elements and not with the square of the nesting
+            depth. ``None``: no limit (every level is indented). ``0``: no
+            indentation (one element per line, at column 0). The setting changes
+            white space between elements only; documents load the same.
     """
 
     fidelity: str = "values"
@@ -188,6 +211,7 @@ class ExportOptions:
     compress: Optional[bool] = None
     checkpoints: str = "full"
     checkpoint_inline_max: int = 64 << 20
+    indent_max: Optional[int] = XML_INDENT_MAX
 
 
 @dataclass
@@ -300,9 +324,22 @@ class _Emitter:
     """Streaming, indented XML writer (no mixed content)."""
 
 
-    def __init__(self, out: IO[str]) -> None:
+    def __init__(self, out: IO[str], indent_max: Optional[int] = None) -> None:
         self.out = out
         self.depth = 0
+        self.indent_max = indent_max
+        # Line starts ("\n" + indentation) by depth, up to the limit.
+        self._pads: List[str] = ["\n"]
+
+
+    def _pad(self) -> str:
+        depth = self.depth
+        if self.indent_max is not None and depth > self.indent_max:
+            depth = self.indent_max
+        pads = self._pads
+        while len(pads) <= depth:
+            pads.append(pads[-1] + "  ")
+        return pads[depth]
 
 
     def _attrs(self, attrs: Attrs) -> str:
@@ -314,21 +351,21 @@ class _Emitter:
 
 
     def start(self, tag: str, attrs: Attrs = ()) -> None:  # type: ignore[assignment]
-        self.out.write(f"\n{'  ' * self.depth}<{tag}{self._attrs(list(attrs))}>")
+        self.out.write(f"{self._pad()}<{tag}{self._attrs(list(attrs))}>")
         self.depth += 1
 
 
     def end(self, tag: str) -> None:
         self.depth -= 1
-        self.out.write(f"\n{'  ' * self.depth}</{tag}>")
+        self.out.write(f"{self._pad()}</{tag}>")
 
 
     def leaf(self, tag: str, attrs: Attrs = (), text: Optional[str] = None) -> None:  # type: ignore[assignment]
         a = self._attrs(list(attrs))
         if text is None or text == "":
-            self.out.write(f"\n{'  ' * self.depth}<{tag}{a}/>")
+            self.out.write(f"{self._pad()}<{tag}{a}/>")
         else:
-            self.out.write(f"\n{'  ' * self.depth}<{tag}{a}>{_esc_text(text)}</{tag}>")
+            self.out.write(f"{self._pad()}<{tag}{a}>{_esc_text(text)}</{tag}>")
 
 
 # =====================================================================================
@@ -362,9 +399,12 @@ class XmlWriter:
         self.inline_max = (
             constants.INLINE_BUFFER_MAX if self.options.inline_buffer_max is None else self.options.inline_buffer_max
         )
+        indent_max = self.options.indent_max
+        if indent_max is not None and (isinstance(indent_max, bool) or not isinstance(indent_max, int) or indent_max < 0):
+            raise ValueError("indent_max must be None, 0 or a positive integer")
         self.registry = registry or default_registry()
         self.base_dir = self.options.relative_to or base_dir
-        self.em = _Emitter(out)
+        self.em = _Emitter(out, indent_max)
 
         self._ids: Dict[int, str] = {}
         self._keep: List[Any] = []  # keeps objects alive so id() stays unique
@@ -415,7 +455,7 @@ class XmlWriter:
         else:
             version = 2 if any(_needs_v2(e) for e in self._extractions) else 1
         self.em.start("pparse", [("version", version), ("generator", "thirdparty.pparse")])
-        self._write_extraction(root)
+        _drive(self._write_extraction(root))
 
         self.em.start("results")
         for extraction in self._extractions:
@@ -435,7 +475,7 @@ class XmlWriter:
                     continue
                 self.em.start("result", attrs)
                 self._path = [f"{extraction.name()}[{key!r}]"]
-                self._write_node(node, enclosing=None, parser=parser, extraction=extraction)
+                _drive(self._write_node(node, enclosing=None, parser=parser, extraction=extraction))
                 self.em.end("result")
         self.em.end("results")
 
@@ -447,7 +487,7 @@ class XmlWriter:
                 if id(node) in self._written:
                     continue
                 self._path = ["<detached>"]
-                self._write_node(node, enclosing=None, parser=None, extraction=None)
+                _drive(self._write_node(node, enclosing=None, parser=None, extraction=None))
                 pending.extend(n for n in self._pending_parents if id(n) not in self._written and n not in pending)
             self.em.end("detached")
 
@@ -532,7 +572,7 @@ class XmlWriter:
 
 
     # ----- extractions, data, parsers -----
-    def _write_extraction(self, extraction: Extraction) -> None:
+    def _write_extraction(self, extraction: Extraction) -> Steps:
         if isinstance(extraction, DirectoryExtraction):
             type_name = "DirectoryExtraction"
         elif isinstance(extraction, GroupExtraction):
@@ -569,7 +609,7 @@ class XmlWriter:
         if children:
             self.em.start("children")
             for child in children:
-                self._write_extraction(child)
+                yield self._write_extraction(child)
             self.em.end("children")
         self.em.end("extraction")
 
@@ -766,7 +806,9 @@ class XmlWriter:
             ],
         )
         self._path = [f"<parser {module}>.options"]
-        self._write_value("options", options, track=False)
+        step = self._write_value("options", options, track=False)
+        if step is not None:
+            _drive(step)
         self.em.end("parser")
 
 
@@ -802,7 +844,7 @@ class XmlWriter:
         raise self._fail("node reads data that belongs to no exported extraction")
 
 
-    def _write_node(self, node: Node, enclosing: Optional[Node], parser: Any, extraction: Optional[Extraction]) -> None:
+    def _write_node(self, node: Node, enclosing: Optional[Node], parser: Any, extraction: Optional[Extraction]) -> Steps:
         nid = self.id_for(node, "n")
         self._written.add(id(node))
         ctx = node._ctx
@@ -874,11 +916,13 @@ class XmlWriter:
         try:
             self.em.start("node", attrs)
             if not unload:
-                self._write_value("value", value)
+                step = self._write_value("value", value)
+                if step is not None:
+                    yield step
             if snapshot is not None:
-                self._write_snapshot(ctx, snapshot)
+                yield self._write_snapshot(ctx, snapshot)
             if write_context:
-                self._write_context(node)
+                yield self._write_context(node)
             self.em.end("node")
         finally:
             self._path.pop()
@@ -942,12 +986,14 @@ class XmlWriter:
         return False
 
 
-    def _write_states(self, states: List[Tuple[str, Dict[str, Any]]]) -> None:
+    def _write_states(self, states: List[Tuple[str, Dict[str, Any]]]) -> Steps:
         self.em.start("states")
         for name, fields in states:
             if fields:
                 self.em.start("state", [("name", name)])
-                self._write_value("fields", fields, track=False)
+                step = self._write_value("fields", fields, track=False)
+                if step is not None:
+                    yield step
                 self.em.end("state")
             else:
                 self.em.leaf("state", [("name", name)])
@@ -961,7 +1007,7 @@ class XmlWriter:
             raise self._fail(f"cannot encode context field: {e}") from None
 
 
-    def _write_snapshot(self, ctx: NodeContext, snap: InitSnapshot) -> None:
+    def _write_snapshot(self, ctx: NodeContext, snap: InitSnapshot) -> Steps:
         attrs: Attrs = [("pos", snap.pos), ("start", snap.start), ("end", snap.end), ("field_start", snap.field_start)]
         for prefix, bounds in (("r", snap.reader), ("nr", snap.node_reader)):
             if bounds is not None:
@@ -970,14 +1016,18 @@ class XmlWriter:
                 if kind == "range":
                     attrs += [(f"{prefix}start", start), (f"{prefix}length", _len_out(length))]
         self.em.start("init", attrs)
-        self._write_states([(cls.__name__, fields) for cls, fields in snap.states])
-        self._write_value("fields", self._encode_fields(ctx, snap.fields), track=False)
+        yield self._write_states([(cls.__name__, fields) for cls, fields in snap.states])
+        step = self._write_value("fields", self._encode_fields(ctx, snap.fields), track=False)
+        if step is not None:
+            yield step
         if snap.value is not UNLOADED_VALUE:
-            self._write_value("value", snap.value)
+            step = self._write_value("value", snap.value)
+            if step is not None:
+                yield step
         self.em.end("init")
 
 
-    def _write_context(self, node: Node) -> None:
+    def _write_context(self, node: Node) -> Steps:
         ctx = node._ctx
         assert ctx is not None
         self.em.start(
@@ -994,22 +1044,32 @@ class XmlWriter:
             ],
         )
         self.em.leaf("reader", self._reader_attrs(ctx._reader, with_pos=False))
-        self._write_states([(type(s).__name__, state_xml_fields(s)) for s in ctx._state_stack])
+        yield self._write_states([(type(s).__name__, state_xml_fields(s)) for s in ctx._state_stack])
         try:
             fields = ctx._xml_fields()  # already ref-encoded
         except (TypeError, KeyError) as e:
             raise self._fail(f"cannot encode context field: {e}") from None
-        self._write_value("fields", fields, track=False)
-        self._write_value("descendants", list(ctx._descendants), track=False)
+        step = self._write_value("fields", fields, track=False)
+        if step is not None:
+            yield step
+        step = self._write_value("descendants", list(ctx._descendants), track=False)
+        if step is not None:
+            yield step
         self.em.end("context")
 
 
     # ----- value codec -----
-    def _write_value(self, tag: str, value: Any, attrs: Optional[Attrs] = None, track: bool = True) -> None:
+    def _write_value(self, tag: str, value: Any, attrs: Optional[Attrs] = None, track: bool = True) -> Optional[Steps]:
         """Write ``value`` as element ``tag`` (``<value>``, ``<entry>``, ``<options>``, ...).
 
         ``track=False`` writes a top-level wrapper container (options, field maps)
         by value, without an id; containers nested inside it are still tracked.
+
+        Returns:
+            ``None`` when the element has been written (scalars, bytes, references,
+            empty containers). Otherwise the steps that write it, started but not
+            run: the caller must ``yield`` them (or pass them to ``_drive``)
+            before it writes anything else.
         """
         attrs = list(attrs or [])
         t = type(value)
@@ -1038,14 +1098,14 @@ class XmlWriter:
             if done is not None:
                 self.em.leaf(tag, attrs + [("type", "ref"), ("ref", done)])
             else:
-                self._write_node_entry(tag, attrs, value)
+                return self._write_node_entry(tag, attrs, value)
         elif t in annotated_types():
-            self._write_annotated(tag, attrs, value)
+            return self._write_annotated(tag, attrs, value)
         elif t is io.BytesIO:
             done = self._ids.get(id(value))
             if done is not None:
                 self.em.leaf(tag, attrs + [("type", "ref"), ("ref", done)])
-                return
+                return None
             raw = value.getvalue()
             if len(raw) > self.inline_max:
                 raise self._fail(
@@ -1060,54 +1120,68 @@ class XmlWriter:
             )
         elif t in (list, dict, set, OrderedDict) and not track:
             kind = {list: "list", dict: "map", set: "set", OrderedDict: "odict"}[t]
-            self._write_container(tag, attrs + [("type", kind)], value)
+            return self._write_container(tag, attrs + [("type", kind)], value)
         elif t in (list, dict, set, OrderedDict):
             done = self._ids.get(id(value))
             if done is not None:
                 self.em.leaf(tag, attrs + [("type", "ref"), ("ref", done)])
-                return
+                return None
             cid = self.id_for(value, "c")
             kind = {list: "list", dict: "map", set: "set", OrderedDict: "odict"}[t]
-            self._write_container(tag, attrs + [("type", kind), ("id", cid)], value)
+            return self._write_container(tag, attrs + [("type", kind), ("id", cid)], value)
         elif t in (tuple, frozenset):
-            self._write_container(tag, attrs + [("type", t.__name__)], value)
+            return self._write_container(tag, attrs + [("type", t.__name__)], value)
         else:
             raise self._fail(f"{t.__module__}.{t.__qualname__} is not a plain value (rule R1)")
+        return None
 
 
-    def _write_node_entry(self, tag: str, attrs: Attrs, node: Node) -> None:
+    def _write_node_entry(self, tag: str, attrs: Attrs, node: Node) -> Steps:
         self.em.start(tag, attrs + [("type", "node")])
         enclosing, parser, extraction = self._node_stack[-1] if self._node_stack else (None, None, None)
-        self._write_node(node, enclosing=enclosing, parser=parser, extraction=extraction)
+        yield self._write_node(node, enclosing=enclosing, parser=parser, extraction=extraction)
         self.em.end(tag)
 
 
-    def _write_container(self, tag: str, attrs: Attrs, value: Any) -> None:
+    def _write_container(self, tag: str, attrs: Attrs, value: Any) -> Optional[Steps]:
+        """Write a container; an empty one at once, otherwise as steps (see ``_write_value``)."""
         if len(value) == 0:
             self.em.leaf(tag, attrs)
-            return
+            return None
+        return self._write_items(tag, attrs, value)
+
+
+    def _write_items(self, tag: str, attrs: Attrs, value: Any) -> Steps:
         self.em.start(tag, attrs)
         if isinstance(value, dict):
             for k, v in value.items():
-                self._path.append(f"[{k!r}]")
+                self._path.append(f"[{_safe_repr(k)}]")
                 if type(k) is str and _xml_legal(k):
-                    self._write_value("entry", v, [("name", k)])
+                    step = self._write_value("entry", v, [("name", k)])
+                    if step is not None:
+                        yield step
                 else:
                     self.em.start("item")
-                    self._write_value("entry", k)
-                    self._write_value("entry", v)
+                    step = self._write_value("entry", k)
+                    if step is not None:
+                        yield step
+                    step = self._write_value("entry", v)
+                    if step is not None:
+                        yield step
                     self.em.end("item")
                 self._path.pop()
         else:
             items = sorted(value, key=_set_key) if isinstance(value, (set, frozenset)) else value
             for i, v in enumerate(items):
                 self._path.append(f"[{i}]")
-                self._write_value("entry", v)
+                step = self._write_value("entry", v)
+                if step is not None:
+                    yield step
                 self._path.pop()
         self.em.end(tag)
 
 
-    def _write_annotated(self, tag: str, attrs: Attrs, value: Any) -> None:
+    def _write_annotated(self, tag: str, attrs: Attrs, value: Any) -> Optional[Steps]:
         cls = type(value)
         attrs = attrs + [
             ("class", f"{cls.__module__}.{cls.__qualname__}"),
@@ -1115,9 +1189,9 @@ class XmlWriter:
         ]
         if isinstance(value, bytes):
             self._write_bytes(tag, attrs, bytes(value))
-        else:
-            base = tuple if isinstance(value, tuple) else list
-            self._write_container(tag, attrs + [("type", base.__name__)], base(value))
+            return None
+        base = tuple if isinstance(value, tuple) else list
+        return self._write_container(tag, attrs + [("type", base.__name__)], base(value))
 
 
     def _write_bytes(self, tag: str, attrs: Attrs, value: bytes) -> None:
@@ -1177,7 +1251,7 @@ class _Events:
     def __init__(self, stream: IO[bytes]) -> None:
         self.stream = stream
         self.parser = ET.XMLPullParser(events=("start", "end"))
-        self.pending: List[Tuple[str, ET.Element]] = []
+        self.pending: Deque[Tuple[str, ET.Element]] = deque()
         self.stack: List[ET.Element] = []
         self._dispose: Optional[ET.Element] = None
         self._tail = b""
@@ -1213,7 +1287,7 @@ class _Events:
         self._fill()
         if not self.pending:
             raise XmlImportError("unexpected end of document")
-        event, elem = self.pending.pop(0)
+        event, elem = self.pending.popleft()
         if event == "start":
             self.stack.append(elem)
         else:
@@ -1284,6 +1358,7 @@ class XmlReader:
         self.ids: Dict[str, Any] = {}
         self.deferred: List[Callable[[], None]] = []
         self._recorded_len: Dict[int, int] = {}
+        self._snapshot_raw: Dict[int, Tuple[Any, Any]] = {}  # id(node) -> recorded <init> bounds
         self._node_stack: List[Tuple[Node, Any, Extraction]] = []
         self.root: Optional[Extraction] = None
 
@@ -1324,15 +1399,15 @@ class XmlReader:
             if child.tag == "extraction":
                 if self.root is not None:
                     raise XmlImportError("document has more than one root <extraction>")
-                self.root = self._read_extraction(child, parent=None)
+                self.root = _drive(self._read_extraction(child, parent=None))
             elif child.tag == "results":
-                self._read_results(child)
+                _drive(self._read_results(child))
             elif child.tag == "detached":
                 while True:
                     node_el = self.ev.child_or_end(child)
                     if node_el is None:
                         break
-                    self._read_node(node_el, enclosing=None, parser=None, extraction=None)
+                    _drive(self._read_node(node_el, enclosing=None, parser=None, extraction=None))
             else:
                 raise XmlImportError(f"unexpected <{child.tag}> in <pparse>")
 
@@ -1398,13 +1473,20 @@ class XmlReader:
             raise XmlVerifyError(f"{label}: {algo} {got} != recorded {digest}")
 
 
-    def _range_length(self, data: Data, start: int, length: Optional[int]) -> Optional[int]:
-        """``length``, extended to the new end when the source grew and the range ended at the old end."""
+    def _range_length(self, data: Data, start: int, length: Optional[int], grow: bool = True) -> Optional[int]:
+        """``length``, extended to the new end when the source grew and the range ended at the old end.
+
+        A range that ended at the old end of the data usually means "to the end", so with
+        ``allow_append`` it follows the data. That is wrong for a node that had finished: its
+        range is its real extent. ``grow=False`` keeps the recorded length (``_read_node`` passes
+        it once it knows the node is done).
+        """
         recorded = self._recorded_len.get(id(data))
         if length is None:
             return None  # open-ended: runs to the end of the data anyway
         if (
-            self.options.allow_append
+            grow
+            and self.options.allow_append
             and recorded is not None
             and start + length == recorded
             and data.length is not None
@@ -1414,19 +1496,19 @@ class XmlReader:
         return length
 
 
-    def _range(self, data: Data, start: int, length: Optional[int]) -> Range:
+    def _range(self, data: Data, start: int, length: Optional[int], grow: bool = True) -> Range:
         """A Range over ``data`` (extended when the source grew, see ``_range_length``; open-ended if ``None``)."""
-        length = self._range_length(data, start, length)
+        length = self._range_length(data, start, length, grow)
         if length is None:
             return Range.open_ended(data.open(start))
         return Range(data.open(start), length)
 
 
-    def _reader(self, data: Data, attrs: Dict[str, str], pos: Optional[int]) -> Reader:
+    def _reader(self, data: Data, attrs: Dict[str, str], pos: Optional[int], grow: bool = True) -> Reader:
         kind = attrs.get("kind", "range")
         if kind == "range":
             start = int(attrs["start"])
-            reader: Reader = self._range(data, start, _len_in(attrs["length"]))
+            reader: Reader = self._range(data, start, _len_in(attrs["length"]), grow)
             reader.seek(start if pos is None else pos)
             return reader
         if kind == "cursor":
@@ -1435,7 +1517,7 @@ class XmlReader:
 
 
     # ----- extractions -----
-    def _read_extraction(self, elem: ET.Element, parent: Optional[Extraction]) -> Extraction:
+    def _read_extraction(self, elem: ET.Element, parent: Optional[Extraction]) -> Steps:
         xml_id = _req(elem, "id")
         type_name = elem.get("type", "BytesExtraction")
         cls = self.registry.type(type_name, base=Extraction)
@@ -1504,7 +1586,7 @@ class XmlReader:
                     sub = self.ev.child_or_end(child)
                     if sub is None:
                         break
-                    self._read_extraction(sub, extraction)
+                    yield self._read_extraction(sub, extraction)
             else:
                 raise XmlImportError(f"unexpected <{child.tag}> in <extraction>")
         return extraction
@@ -1788,7 +1870,7 @@ class XmlReader:
 
 
     # ----- results and nodes -----
-    def _read_results(self, elem: ET.Element) -> None:
+    def _read_results(self, elem: ET.Element) -> Steps:
         while True:
             res = self.ev.child_or_end(elem)
             if res is None:
@@ -1806,7 +1888,7 @@ class XmlReader:
             node_el = self.ev.child_or_end(res)
             if node_el is None or node_el.tag != "node":
                 raise XmlImportError("<result> must contain a <node> or have root=")
-            node = self._read_node(node_el, enclosing=None, parser=parser, extraction=extraction)
+            node = yield self._read_node(node_el, enclosing=None, parser=parser, extraction=extraction)
             if self.ev.child_or_end(res) is not None:
                 raise XmlImportError("<result> must contain exactly one <node>")
             extraction.add_result(key, node)
@@ -1814,7 +1896,7 @@ class XmlReader:
 
     def _read_node(
         self, elem: ET.Element, enclosing: Optional[Node], parser: Any, extraction: Optional[Extraction]
-    ) -> Node:
+    ) -> Steps:
         reg = self.registry
         if elem.get("parser"):
             parser = self.resolve(elem.get("parser"))
@@ -1828,9 +1910,11 @@ class XmlReader:
 
         data = extraction.data()
         offset = int(_req(elem, "offset"))
+        node_range: Optional[Tuple[int, Optional[int]]] = None
         if elem.get("length") is not None:
             start = _int(elem, "start", offset)
-            reader: Reader = self._range(data, start, _len_in(_req(elem, "length")))
+            node_range = (start, _len_in(_req(elem, "length")))
+            reader: Reader = self._range(data, start, node_range[1])
             reader.seek(offset)
         else:
             reader = Cursor(data, offset)
@@ -1866,11 +1950,14 @@ class XmlReader:
                 if child is None:
                     break
                 if child.tag == "value":
-                    node._value = self._read_value(child)
+                    value = self._read_leaf(child)
+                    if value is _NESTED:
+                        value = yield self._read_nested(child)
+                    node._value = value
                 elif child.tag == "init":
-                    self._read_snapshot(child, node, parser)
+                    yield self._read_snapshot(child, node, parser)
                 elif child.tag == "context":
-                    self._read_context(child, node, parser, data)
+                    yield self._read_context(child, node, parser, data)
                     has_context = True
                 else:
                     raise XmlImportError(f"unexpected <{child.tag}> in <node>")
@@ -1880,10 +1967,30 @@ class XmlReader:
         # nodes are exported unloaded, or with their context at resume fidelity).
         if node._ctx is not None and not has_context and node._value is not UNLOADED_VALUE:
             node._ctx._done = True
+        if node._ctx is not None and node._ctx._done:
+            self._keep_finished_extent(node, data, node_range)
         return node
 
 
-    def _read_states(self, elem: ET.Element, parser: Any) -> List[Tuple[type, Dict[str, Any]]]:
+    def _keep_finished_extent(self, node: Node, data: Data, node_range: Optional[Tuple[int, Optional[int]]]) -> None:
+        """Undo the ``allow_append`` extension for a node that had finished (see ``_range_length``).
+
+        Whether a node is done is only known after its ``<context>`` was read, so its ranges
+        are first built like any other and corrected here.
+        """
+        if node_range is not None and node_range[1] is not None:
+            start, length = node_range
+            if self._range_length(data, start, length) != length:
+                at = node._reader.tell()
+                node._reader = Range(data.open(start), length)
+                node._reader.seek(at)
+        snap = node._ctx._init_snapshot
+        raw = self._snapshot_raw.pop(id(node), None)
+        if snap is not None and raw is not None:
+            snap.reader, snap.node_reader = raw
+
+
+    def _read_states(self, elem: ET.Element, parser: Any) -> Steps:
         states = []
         while True:
             st = self.ev.child_or_end(elem)
@@ -1899,7 +2006,9 @@ class XmlReader:
             fields: Dict[str, Any] = {}
             f_el = self.ev.child_or_end(st)
             if f_el is not None:
-                fields = self._read_value(f_el)
+                fields = self._read_leaf(f_el)
+                if fields is _NESTED:
+                    fields = yield self._read_nested(f_el)
                 if self.ev.child_or_end(st) is not None:
                     raise XmlImportError("unexpected element in <state>")
             states.append((cls, fields))
@@ -1915,11 +2024,11 @@ class XmlReader:
             try:
                 out[name] = ctx._xml_decode_field(name, value)
             except (KeyError, TypeError, NotImplementedError) as e:
-                raise XmlImportError(f"{type(ctx).__name__}.{name}: cannot resolve {value!r}: {e}") from None
+                raise XmlImportError(f"{type(ctx).__name__}.{name}: cannot resolve {_safe_repr(value)}: {e}") from None
         return out
 
 
-    def _read_snapshot(self, elem: ET.Element, node: Node, parser: Any) -> None:
+    def _read_snapshot(self, elem: ET.Element, node: Node, parser: Any) -> Steps:
         ctx = node._ctx
         if ctx is None:
             raise XmlImportError("<init> on a synthetic node")
@@ -1934,24 +2043,36 @@ class XmlReader:
             if child is None:
                 break
             if child.tag == "states":
-                states = self._read_states(child, parser)
+                states = yield self._read_states(child, parser)
             elif child.tag == "fields":
-                fields = self._decode_fields(ctx, self._read_value(child))
+                raw = self._read_leaf(child)
+                if raw is _NESTED:
+                    raw = yield self._read_nested(child)
+                fields = self._decode_fields(ctx, raw)
             elif child.tag == "value":
-                value = self._read_value(child)
+                value = self._read_leaf(child)
+                if value is _NESTED:
+                    value = yield self._read_nested(child)
             else:
                 raise XmlImportError(f"unexpected <{child.tag}> in <init>")
         bounds = []
+        raw_bounds = []  # as recorded, for a node that turns out to be finished
         data = node._reader.data()
         for prefix in ("r", "nr"):
             kind = attrs.get(f"{prefix}kind")
             if kind is None:
                 bounds.append(None)
+                raw_bounds.append(None)
             elif kind == "range":
                 start = int(attrs[f"{prefix}start"])
-                bounds.append(("range", start, self._range_length(data, start, _len_in(attrs[f"{prefix}length"]))))
+                length = _len_in(attrs[f"{prefix}length"])
+                bounds.append(("range", start, self._range_length(data, start, length)))
+                raw_bounds.append(("range", start, length))
             else:
                 bounds.append(("cursor", 0, -1))
+                raw_bounds.append(("cursor", 0, -1))
+        if raw_bounds != bounds:
+            self._snapshot_raw[id(node)] = tuple(raw_bounds)
         ctx._init_snapshot = InitSnapshot(
             pos=int(attrs["pos"]),
             start=int(attrs["start"]),
@@ -1965,7 +2086,7 @@ class XmlReader:
         )
 
 
-    def _read_context(self, elem: ET.Element, node: Node, parser: Any, data: Data) -> None:
+    def _read_context(self, elem: ET.Element, node: Node, parser: Any, data: Data) -> Steps:
         ctx = node._ctx
         if ctx is None:
             raise XmlImportError("<context> on a synthetic node")
@@ -1986,18 +2107,24 @@ class XmlReader:
             if child.tag == "reader":
                 attrs = dict(child.attrib)
                 self.ev.text(child)
-                ctx._reader = self._reader(data, attrs, pos)
+                ctx._reader = self._reader(data, attrs, pos, grow=not ctx._done)
             elif child.tag == "states":
                 stack = []
-                for cls, fields in self._read_states(child, parser):
+                for cls, fields in (yield self._read_states(child, parser)):
                     state = cls()
                     state_xml_restore(state, fields)
                     stack.append(state)
                 ctx._state_stack = stack
             elif child.tag == "fields":
-                ctx._xml_restore(self._read_value(child))
+                raw = self._read_leaf(child)
+                if raw is _NESTED:
+                    raw = yield self._read_nested(child)
+                ctx._xml_restore(raw)
             elif child.tag == "descendants":
-                ctx._descendants = list(self._read_value(child))
+                raw = self._read_leaf(child)
+                if raw is _NESTED:
+                    raw = yield self._read_nested(child)
+                ctx._descendants = list(raw)
             else:
                 raise XmlImportError(f"unexpected <{child.tag}> in <context>")
         ctx._reader.seek(pos)
@@ -2005,7 +2132,18 @@ class XmlReader:
 
     # ----- value codec -----
     def _read_value(self, elem: ET.Element) -> Any:
-        """Read a value element (``<value>``, ``<entry>``, ``<options>``, ...)."""
+        """Read a value element (``<value>``, ``<entry>``, ``<options>``, ...). Not for use inside a step."""
+        value = self._read_leaf(elem)
+        return _drive(self._read_nested(elem)) if value is _NESTED else value
+
+
+    def _read_leaf(self, elem: ET.Element) -> Any:
+        """Read a value element that has no child elements.
+
+        Returns:
+            The value, or ``_NESTED`` (nothing consumed) when the element holds a
+            node or a container: the caller then yields ``_read_nested(elem)``.
+        """
         t = elem.get("type", "map")
         enc = elem.get("encoding")
 
@@ -2048,12 +2186,20 @@ class XmlReader:
             buf = io.BytesIO(_unb64(self.ev.text(elem)))
             buf.seek(_int(elem, "pos", 0) or 0)
             return self.register(elem.get("id"), buf)
+        if t in ("node", "list", "tuple", "set", "frozenset", "map", "odict"):
+            return _NESTED
+        raise XmlImportError(f"unknown value type {t!r}")
+
+
+    def _read_nested(self, elem: ET.Element) -> Steps:
+        """Steps that read a node entry or a container (see ``_read_leaf``) and return its value."""
+        t = elem.get("type", "map")
         if t == "node":
             node_el = self.ev.child_or_end(elem)
             if node_el is None or node_el.tag != "node":
                 raise XmlImportError('<entry type="node"> must contain a <node>')
             enclosing, parser, extraction = self._node_stack[-1] if self._node_stack else (None, None, None)
-            node = self._read_node(node_el, enclosing=enclosing, parser=parser, extraction=extraction)
+            node = yield self._read_node(node_el, enclosing=enclosing, parser=parser, extraction=extraction)
             if self.ev.child_or_end(elem) is not None:
                 raise XmlImportError('<entry type="node"> must contain exactly one <node>')
             return node
@@ -2065,7 +2211,9 @@ class XmlReader:
                 child = self.ev.child_or_end(elem)
                 if child is None:
                     break
-                v = self._read_value(child)
+                v = self._read_leaf(child)
+                if v is _NESTED:
+                    v = yield self._read_nested(child)
                 if isinstance(mutable, set):
                     mutable.add(v)
                 else:
@@ -2086,11 +2234,16 @@ class XmlReader:
                     k_el = self.ev.child_or_end(child)
                     if k_el is None:
                         raise XmlImportError("<item> must contain a key and a value")
-                    k = self._read_value(k_el)
+                    k = self._read_leaf(k_el)
+                    if k is _NESTED:
+                        k = yield self._read_nested(k_el)
                     v_el = self.ev.child_or_end(child)
                     if v_el is None:
                         raise XmlImportError("<item> must contain a key and a value")
-                    mapping[k] = self._read_value(v_el)
+                    v = self._read_leaf(v_el)
+                    if v is _NESTED:
+                        v = yield self._read_nested(v_el)
+                    mapping[k] = v
                     if self.ev.child_or_end(child) is not None:
                         raise XmlImportError("<item> must contain exactly two entries")
                 else:
@@ -2099,7 +2252,10 @@ class XmlReader:
                         raise XmlImportError("map entry is missing name=")
                     if name in mapping:
                         raise XmlImportError(f"duplicate map entry {name!r}")
-                    mapping[name] = self._read_value(child)
+                    v = self._read_leaf(child)
+                    if v is _NESTED:
+                        v = yield self._read_nested(child)
+                    mapping[name] = v
             return mapping
         raise XmlImportError(f"unknown value type {t!r}")
 

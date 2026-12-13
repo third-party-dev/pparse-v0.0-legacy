@@ -123,9 +123,9 @@ Not covered in breadth pass. ENNC: `description` string (sample: `ExyNova ENNC v
 `model_name`.
 
 ## Companion files and dependencies
-None known. Containers without a pparse parser: none needed (FlatBuffers parser exists; the FlexBuffers custom
-options and the DeepCABAC arithmetic codec are encodings, not container types, so no `pparse-cont:` task was
-written).
+None known. Containers without a pparse parser: none needed (FlatBuffers and FlexBuffers parsers exist, the
+latter for the custom options, see [FORMAT-flexbuffers.md](FORMAT-flexbuffers.md); the DeepCABAC arithmetic
+codec is an encoding, not a container type).
 
 ## Schemas
 None shipped. Candidate: reuse `data/fbs/tflite/schema.fbs` with identifier `ENNC` once a real vendor file shows

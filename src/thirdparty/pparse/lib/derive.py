@@ -161,9 +161,9 @@ def sniff_codec(head: bytes, confirm: int = 1024) -> Optional[str]:
     """The codec a byte field starts with (PLAN-checkpoints-3-paths §5), confirmed by decoding.
 
     Magic: gzip ``1f 8b 08``, zlib (``78`` with a valid header check), bzip2 ``BZh1-9`` then the
-    block magic ``1AY&SY``, xz ``FD 37 7A 58 5A 00``. A hit counts only when ``head`` (up to
+    block magic ``1AY&SY``, xz ``FD 37 7A 58 5A 00``, lz4 ``04 22 4D 18`` (frame descriptor and header checksum checked by decoding). A hit counts only when ``head`` (up to
     64 KiB of the field) decodes to at least ``confirm`` bytes, or to its end, without error;
-    zlib's two-byte header alone is weak. bzip2 and xz have long magic and emit nothing
+    zlib's two-byte header alone is weak. bzip2, xz and lz4 have long magic and emit nothing
     before a whole block, so for them decoding without error is enough. Recognised codecs without an engine (zstd) are
     returned by name, unconfirmed.
 
@@ -183,6 +183,8 @@ def sniff_codec(head: bytes, confirm: int = 1024) -> Optional[str]:
         name = "bzip2"
     elif head[:6] == b"\xfd7zXZ\x00":
         name = "xz"
+    elif head[:4] == b"\x04\x22\x4d\x18":
+        name = "lz4"
     else:
         return None
     try:
@@ -190,6 +192,6 @@ def sniff_codec(head: bytes, confirm: int = 1024) -> Optional[str]:
         out = dec.decompress(bytes(head[: 64 * 1024]), confirm)
     except Exception:  # noqa: BLE001 (any decoder complaint means "not this codec")
         return None
-    if name in ("bzip2", "xz"):
+    if name in ("bzip2", "xz", "lz4"):
         return name  # long magic, and no output before a whole block: decoding without error is enough
     return name if len(out) >= confirm or getattr(dec, "eof", False) else None

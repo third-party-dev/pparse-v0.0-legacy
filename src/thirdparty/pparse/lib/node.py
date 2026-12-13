@@ -18,6 +18,7 @@ from .state import VALID_RESULTS
 
 # TODO: Dumper should not be using thirdparty.pparse.lib if called here.
 from thirdparty.pparse.dump import Dumper
+from thirdparty.pparse.steps import drive as _drive_dump
 
 if TYPE_CHECKING:
     from .parser import Parser
@@ -708,17 +709,28 @@ class Node:
     def dump(self, depth: int = 0, step: int = 2, dumper: Any = None) -> None:
         """Render this node to the given dumper for debugging or serialization.
 
+        Nesting depth adds no Python call depth: the work is the steps returned by
+        ``_dump_steps``, run by a loop. A subclass changes what is printed by
+        overriding ``_dump_steps``, not this method.
+
         Args:
             depth: Current indentation depth passed to the dumper.
             step: Number of spaces per indentation level.
             dumper: A ``Dumper`` instance; ``Dumper.default()`` is used when
                 this is ``None``.
         """
+        steps = self._dump_steps(depth, step, dumper)
+        if steps is not None:
+            _drive_dump(steps)
+
+
+    def _dump_steps(self, depth: int = 0, step: int = 2, dumper: Any = None) -> Any:
+        """Print this node, or return the steps that do (see ``Dumper._dispatch``)."""
         node_attrs = [f'off="{self.tell()}"']
 
         if not dumper:
             dumper = Dumper.default()
-        dumper.dump("Node", self._value, ' '.join(node_attrs), depth=depth, step=step)
+        return dumper._dispatch("Node", self._value, ' '.join(node_attrs), depth=depth, step=step)
 
 
 def _find_node(value: Any, offset: int, cls: type) -> Optional[Node]:

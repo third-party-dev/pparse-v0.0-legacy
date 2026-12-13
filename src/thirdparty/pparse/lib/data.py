@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import io
 import os
+import sys
 from collections import OrderedDict
 import stat
 from typing import Any, Optional
 
+from . import sparse
 from .exceptions import EndOfDataException, UnsupportedFormatException
 from .reader import (
     Cursor,
@@ -51,6 +53,31 @@ class Data:
         return Cursor(self, offset)
 
     DIGEST_ALGOS = ("sha256-sampled", "sha256")
+
+
+    def data_extent(self, offset: int) -> Optional[tuple]:
+        """The run ``(start, end)`` of stored data holding ``offset``, or ``None`` in a hole.
+
+        Only file-backed data knows about holes (sparse files); everything else
+        answers that all of it is stored.
+        """
+        length = getattr(self, "length", None)
+        return (0, sys.maxsize if length is None else length)
+
+
+    def _file_extent(self, fd: int, offset: int) -> Optional[tuple]:
+        """``data_extent`` for an open file, remembering the last stored run until the file grows."""
+        try:
+            size = os.fstat(fd).st_size
+        except OSError:
+            return Data.data_extent(self, offset)
+        cached = self.__dict__.get("_extent_cache")
+        if cached is not None and cached[0] == size and cached[1] <= offset < cached[2]:
+            return (cached[1], cached[2])
+        found = sparse.extent(fd, offset, size)
+        if found is not None:
+            self._extent_cache = (size, found[0], found[1])
+        return found
 
 
     @staticmethod
@@ -557,6 +584,16 @@ class FileData(Data):
         return self._path
 
 
+    def data_extent(self, offset: int) -> Optional[tuple]:
+        found = self._file_extent(self._fobj.fileno(), offset)
+        size = os.fstat(self._fobj.fileno()).st_size
+        if found != (0, size):
+            # A sparse file may get its holes filled: drop bytes buffered from one
+            # (a seek far outside the buffer discards it).
+            self._fobj.seek(size + (1 << 24), os.SEEK_SET)
+        return found
+
+
     # Read data ahead without progressing cursor.
     def peek(self, cursor: Cursor, length: int) -> bytes:
         """Seek the file to the cursor's position and read ``length`` bytes.
@@ -677,6 +714,15 @@ class LazyFileData(Data):
             pass
 
 
+    def data_extent(self, offset: int) -> Optional[tuple]:
+        fobj = self._file()
+        found = self._file_extent(fobj.fileno(), offset)
+        size = os.fstat(fobj.fileno()).st_size
+        if found != (0, size):
+            fobj.seek(size + (1 << 24), os.SEEK_SET)  # as FileData.data_extent
+        return found
+
+
     def peek(self, cursor: Cursor, length: int) -> bytes:
         fobj = self._file()
         fobj.seek(cursor.tell(), os.SEEK_SET)
@@ -746,6 +792,10 @@ class FileMmapData(Data):
 
         if stat.S_ISREG(st.st_mode):
             self.length = st.st_size
+
+
+    def data_extent(self, offset: int) -> Optional[tuple]:
+        return self._file_extent(self._fobj.fileno(), offset)
 
 
     # Read data ahead without progressing cursor.
@@ -1155,7 +1205,7 @@ class DerivedData(Data):
                 idx.add_checkpoint(type(cp)(cp.in_bit, cp.out, cp.window, cp.verify, cp.verify_len, cp.extra, True))
             return
         from .checkpoints import VERIFY_LEN
-        from .deflate_walk import WINDOW
+        from thirdparty.pparse.codecs.deflate.walk import WINDOW
 
         stream._wanted.add(in_bit)
         stream._restore(max(0, b_out - WINDOW))
@@ -1519,7 +1569,7 @@ class _DecodeWindow:
 
 
     def _window_ready(self, out: int) -> bool:
-        from .deflate_walk import WINDOW
+        from thirdparty.pparse.codecs.deflate.walk import WINDOW
 
         return self.win_start <= max(0, out - WINDOW)
 
@@ -1527,7 +1577,7 @@ class _DecodeWindow:
     def _take(self, in_bit: int, out: int, pinned: bool = False) -> Any:
         """A checkpoint at a boundary whose window and verify bytes are in ``win`` (``None`` if not possible)."""
         from .checkpoints import VERIFY_LEN, Checkpoint, verify_digest
-        from .deflate_walk import WINDOW
+        from thirdparty.pparse.codecs.deflate.walk import WINDOW
 
         extra: dict = {}
         if self.data.codec.name == "gzip":
@@ -1574,7 +1624,7 @@ class _DecodeWindow:
 
 
     def _admit_window(self) -> None:
-        from .deflate_walk import WINDOW
+        from thirdparty.pparse.codecs.deflate.walk import WINDOW
         from .memory import MemoryBudgetExceeded, admit
 
         try:

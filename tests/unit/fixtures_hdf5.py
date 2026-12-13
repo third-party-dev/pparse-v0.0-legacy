@@ -15,6 +15,10 @@ from typing import Any, Dict, List, Optional
 DATA = Path(__file__).parent.parent / "data" / "hdf5"
 OLD_STYLE = ["compact.h5", "earliest.h5", "earliest-many.h5", "userblock.h5"]
 NEW_STYLE = ["new-v18.h5", "new-v110.h5", "new-latest.h5", "times.h5", "paged.h5", "earliest-extlink.h5"]
+# Dense link and attribute storage, extensible array and version 2 B-tree chunk indexes (TASK-18.1.3).
+DENSE_STYLE = ["dense-v110.h5", "dense-latest.h5", "latest.h5", "v110.h5"]
+# Larger samples that are not in git: written by tests/labs/hdf5/gen.py, with their own oracle.json.
+LAB = Path(__file__).parent.parent / "labs" / "hdf5" / "samples"
 UNDEF = (1 << 64) - 1
 SIGNATURE = b"\x89HDF\r\n\x1a\n"
 
@@ -31,6 +35,13 @@ def sample(name: str) -> bytes:
 @lru_cache(maxsize=None)
 def oracle() -> Dict[str, Any]:
     return json.loads((DATA / "oracle.json").read_text())
+
+
+@lru_cache(maxsize=None)
+def lab_oracle() -> Dict[str, Any]:
+    """The oracle of the lab samples; empty when they are not there."""
+    path = LAB / "oracle.json"
+    return json.loads(path.read_text()) if path.exists() else {}
 
 
 def patch(data: bytes, offset: int, new: bytes) -> bytes:

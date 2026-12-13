@@ -232,14 +232,38 @@ def test_xml_round_trip(fidelity: str) -> None:
 
 
 def test_nesting_adds_no_recursion() -> None:
-    """No function in the parser package calls itself."""
+    """No function in the parser package, the view or the test encoder calls itself."""
+    import fixtures_msgpack
     import thirdparty.pparse.lazy.msgpack as package
+    import thirdparty.pparse.view.msgpack as view_module
 
-    for source in Path(package.__file__).parent.glob("*.py"):
+    sources = [*Path(package.__file__).parent.glob("*.py"), Path(view_module.__file__), Path(fixtures_msgpack.__file__)]
+    assert len(sources) >= 6
+    for source in sources:
         for func in ast.walk(ast.parse(source.read_text())):
-            if isinstance(func, ast.FunctionDef):
-                calls = {n.func.id for n in ast.walk(func) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+            if isinstance(func, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                calls = set()
+                for n in ast.walk(func):
+                    if not isinstance(n, ast.Call):
+                        continue
+                    if isinstance(n.func, ast.Name):
+                        calls.add(n.func.id)
+                    elif isinstance(n.func, ast.Attribute) and isinstance(n.func.value, ast.Name):
+                        if n.func.value.id in ("self", "cls"):  # not struct.pack() or super().__init__()
+                            calls.add(n.func.attr)
                 assert func.name not in calls, (source.name, func.name)
+
+
+def test_encoder_adds_no_call_depth() -> None:
+    """pack() of 100,000 nested arrays, and of maps nested as keys, at the default recursion limit."""
+    depth = 100_000
+    arrays: Any = 1
+    maps: Any = 1
+    for _ in range(depth):
+        arrays = [arrays]
+        maps = Pairs([(maps, 2)])
+    assert pack(arrays) == b"\x91" * depth + b"\x01"
+    assert pack(maps) == b"\x81" * depth + b"\x01" + b"\x02" * depth
 
 
 def test_deep_nesting() -> None:

@@ -1,0 +1,26 @@
+verification disabled for datasource FileData (/tmp/tmp2llb9j17/bench.json)
+verification disabled for datasource FileData (/tmp/tmp2llb9j17/bench.json)
+verification disabled for datasource FileData (/tmp/tmp2llb9j17/bench.json)
+verification disabled for datasource FileData (/tmp/tmp2llb9j17/bench.json)
+verification disabled for datasource FileData (/tmp/tmp2llb9j17/bench.json)
+verification disabled for datasource FileData (/tmp/tmp2llb9j17/bench.json)
+verification disabled for datasource FileData (/tmp/tmp2llb9j17/bench.json)
+verification disabled for datasource FileData (/tmp/tmp2llb9j17/bench.json)
+verification disabled for datasource FileData (/tmp/tmp2llb9j17/bench.json)
+verification disabled for datasource FileData (/tmp/tmpu2hx17ko/bench.json)
+verification disabled for datasource FileData (/tmp/tmpu2hx17ko/bench.json)
+verification disabled for datasource FileData (/tmp/tmpu2hx17ko/bench.json)
+verification disabled for datasource FileData (/tmp/tmpu2hx17ko/bench.json)
+verification disabled for datasource FileData (/tmp/tmpu2hx17ko/bench.json)
+verification disabled for datasource FileData (/tmp/tmpu2hx17ko/bench.json)
+verification disabled for datasource FileData (/tmp/tmpu2hx17ko/bench.json)
+verification disabled for datasource FileData (/tmp/tmpu2hx17ko/bench.json)
+verification disabled for datasource FileData (/tmp/tmpu2hx17ko/bench.json)
+wide 20k records   index  save  1.590s  load  2.536s    61550187 bytes
+wide 20k records   values save  1.662s  load  3.785s    61550187 bytes
+wide 20k records   resume save  2.551s  load  5.466s    97761913 bytes
+wide 20k records   dump    0.339s  500004 lines
+100 nested arrays  index  save  0.002s  load  0.003s      532441 bytes
+100 nested arrays  values save  0.002s  load  0.003s      532441 bytes
+100 nested arrays  resume save  0.003s  load  0.005s      898040 bytes
+100 nested arrays  dump    0.000s  401 lines

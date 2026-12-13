@@ -11,6 +11,8 @@ import gen
 
 out = sys.argv[1]
 os.makedirs(out, exist_ok=True)
+# ``fixtures.py DIR --lab``: only write DIR/oracle.json, for every .h5 file in DIR (the lab samples).
+LAB = "--lab" in sys.argv
 
 
 def write(name, fill, **kw):
@@ -125,8 +127,35 @@ def times(f):
 def paged(f): f["x"] = np.arange(3)
 
 
+def dense(f):
+    """Dense storage and the remaining chunk indexes (TASK-18.1.3), small."""
+    f.attrs["backend"] = "tensorflow"
+    t = f.create_dataset("target", data=np.arange(4, dtype="<i4"))
+    m = f.create_group("many")
+    for n in range(1200): m[f"l{n:04d}"] = t                                       # name tree of depth 2
+    k = f.create_group("tracked", track_order=True)                                # creation-order trees (types 6 and 9)
+    for n in range(12): k[f"s{n}"] = h5py.SoftLink(f"/many/l{n:04d}"); k.attrs[f"a{n}"] = np.arange(3, dtype="<i2") + n
+    k["ext"] = h5py.ExternalLink("o.h5", "/x"); k["sub"] = f.create_group("g")
+    a = f.create_dataset("attrs", data=np.float32(1.5))
+    for n in range(40): a.attrs[f"a{n:02d}"] = n
+    a.attrs["text"] = "x" * 300; a.attrs["fixed"] = np.bytes_("2.5.0"); a.attrs["names"] = np.array([b"dense", b"dense_1"])
+    a.attrs["huge"] = np.arange(1100, dtype="<f4")                                 # past the heap's largest managed object
+    i = f.create_group("idx")
+    i.create_dataset("ea", data=np.arange(600, dtype="u1"), maxshape=(None,), chunks=(1,))          # data and super blocks
+    i.create_dataset("ea_gz", data=np.arange(5000, dtype="<f4"), maxshape=(None,), chunks=(50,), compression="gzip", shuffle=True, fletcher32=True)
+    i.create_dataset("ea_last", data=np.arange(30, dtype="<i2").reshape(3, 10), maxshape=(3, None), chunks=(1, 2))
+    i.create_dataset("ea_sparse", shape=(40,), dtype="<i2", maxshape=(None,), chunks=(2,), fillvalue=7)[30:32] = [1, 2]
+    i.create_dataset("bt2", data=np.arange(900, dtype="u1").reshape(30, 30), maxshape=(None, None), chunks=(2, 2))
+    i.create_dataset("bt2_gz", data=np.arange(1600, dtype="<f4").reshape(40, 40), maxshape=(None, None), chunks=(10, 10), compression="gzip", shuffle=True, fletcher32=True)
+
+
+if LAB:
+    names = sorted(n[:-3] for n in os.listdir(out) if n.endswith(".h5"))
+    json.dump({n + ".h5": oracle(n) for n in names}, open(f"{out}/oracle.json", "w"), sort_keys=True, separators=(",", ":"))
+    for n in names: print(n, os.path.getsize(f"{out}/{n}.h5"))
+    sys.exit()
 write("earliest", lambda f: gen.build(f, 0, ext=False), libver="earliest")
-write("earliest-many", lambda f: gen.build(f, int(sys.argv[2]) if len(sys.argv) > 2 else 150, ext=False), libver="earliest")
+write("earliest-many", lambda f: gen.build(f, 150, ext=False), libver="earliest")
 write("compact", compact, libver="earliest")
 write("userblock", user, userblock_size=512)
 write("earliest-extlink", extlink, libver="earliest")
@@ -137,6 +166,8 @@ write("new-v110", new, libver=("v110", "v110"))
 write("new-latest", new, libver="latest")
 write("times", times, libver="latest", track_order=True)
 write("paged", paged, libver="latest", fs_strategy="page", fs_persist=True)
-names = ["earliest", "earliest-many", "compact", "userblock", "earliest-extlink", "latest", "v110", "new-v18", "new-v110", "new-latest", "times", "paged"]
+write("dense-v110", dense, libver=("v110", "v110"))
+write("dense-latest", dense, libver="latest")
+names = ["dense-v110", "dense-latest", "earliest", "earliest-many", "compact", "userblock", "earliest-extlink", "latest", "v110", "new-v18", "new-v110", "new-latest", "times", "paged"]
 json.dump({n + ".h5": oracle(n) for n in names}, open(f"{out}/oracle.json", "w"), sort_keys=True, separators=(",", ":"))
 for n in names: print(n, os.path.getsize(f"{out}/{n}.h5"))

@@ -72,6 +72,9 @@ VIEWS: Dict[str, FormatCommands] = {
     "7z": FormatCommands(
         "7z", "7z command", (ViewCommand("view", "7z view command", "thirdparty.pparse.view.sevenzip:SevenZip", "7z"),)
     ),
+    "rar": FormatCommands(
+        "rar", "rar command", (ViewCommand("view", "rar view command", "thirdparty.pparse.view.rar:Rar", "rar"),)
+    ),
     "xz": FormatCommands(
         "xz", "xz command", (ViewCommand("view", "xz view command", "thirdparty.pparse.view.xz:Xz", "xz"),)
     ),
@@ -100,6 +103,33 @@ VIEWS: Dict[str, FormatCommands] = {
                 "bson",
                 locals=lambda obj: {"documents": obj.documents, "document": obj.document},
                 hints=("Example:", "  list(obj.payloads())", "  obj.coverage()"),
+            ),
+        ),
+    ),
+    "protobuf-text": FormatCommands(
+        "protobuf-text",
+        "Protocol Buffers text format",
+        (
+            ViewCommand(
+                "view",
+                "Inspect protobuf text fields",
+                "thirdparty.pparse.view.protobuf_text:ProtobufText",
+                "protobuf text",
+                hints=("  list(obj.fields('node'))", "  obj.to_python()"),
+            ),
+        ),
+    ),
+    "elf": FormatCommands(
+        "elf",
+        "ELF command",
+        (
+            ViewCommand(
+                "view",
+                "ELF byte ranges and symbols",
+                "thirdparty.pparse.view.elf:Elf",
+                "elf",
+                locals=lambda obj: {"header": obj.header},
+                hints=("  obj.sections(); obj.segments(); obj.coverage()", "  obj.symbol('__tvm_dev_mblob')"),
             ),
         ),
     ),
@@ -133,6 +163,20 @@ VIEWS: Dict[str, FormatCommands] = {
                 "ubjson",
                 locals=lambda obj: {"values": obj.values, "document": obj.document},
                 hints=("Example:", "  list(obj.typed_arrays())", "  obj.coverage()"),
+            ),
+        ),
+    ),
+    "flexbuffers": FormatCommands(
+        "flexbuffers",
+        "flexbuffers command",
+        (
+            ViewCommand(
+                "view",
+                "flexbuffers view command",
+                "thirdparty.pparse.view.flexbuffers:Flexbuffers",
+                "flexbuffers",
+                locals=lambda obj: {"document": obj.document},
+                hints=("Example:", "  obj.to_python(load=True)", "  obj.coverage()"),
             ),
         ),
     ),
@@ -301,10 +345,11 @@ def _load_view_class(spec: str) -> Any:
 
 def add_view_command(format_subparsers: Any, cmd: ViewCommand) -> Any:
     """Add one generated view command to a format's subparsers."""
-    from thirdparty.pparse.cli.xmlstate import add_save_xml_args
+    from thirdparty.pparse.cli.xmlstate import add_dump_indent_arg, add_save_xml_args
 
     parser = format_subparsers.add_parser(cmd.name, help=cmd.help)
     parser.add_argument("--print", action="store_true", help="print to stdout")
+    add_dump_indent_arg(parser)
     for flags, kwargs in cmd.args:
         parser.add_argument(*flags, **kwargs)
     parser.add_argument("path", help="file path or http(s) URL")
@@ -330,7 +375,7 @@ def view_command(command: str, name: str = "view") -> ViewCommand:
 
 def run_view(cmd: ViewCommand, args: Any) -> Any:
     """Run a generated view command; return the view object (or ``None`` if it could not be created)."""
-    from thirdparty.pparse.cli.xmlstate import save_xml_from_args
+    from thirdparty.pparse.cli.xmlstate import dump_indent_from_args, save_xml_from_args
     from thirdparty.pparse.utils import activate_logging
 
     activate_logging(args)
@@ -354,7 +399,8 @@ def run_view(cmd: ViewCommand, args: Any) -> Any:
         obj.print_errors()
         save_xml_from_args(args, obj)
         if getattr(args, "print", False):
-            obj.root_node().dump()
+            with dump_indent_from_args(args):
+                obj.root_node().dump()
     except Exception as e:
         print(e)
         traceback.print_exc()

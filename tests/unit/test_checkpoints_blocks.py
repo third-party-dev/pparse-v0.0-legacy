@@ -16,9 +16,9 @@ import pytest
 from pparse_fixtures import bytes_extraction
 
 import thirdparty.pparse.lib as pparse
-from thirdparty.pparse.lib import bzipblocks as bb
+from thirdparty.pparse.codecs.bzip2 import blocks as bb
 from thirdparty.pparse.lib.audit import audit
-from thirdparty.pparse.lib.blockdec import Bzip2BlockDecoder
+from thirdparty.pparse.codecs.bzip2.blockdec import Bzip2BlockDecoder
 from thirdparty.pparse.lib.checkpoints import CheckpointPolicy
 from thirdparty.pparse.lib.data import DerivedData
 
@@ -254,7 +254,7 @@ def test_max_windows_does_not_thin_block_checkpoints() -> None:
 import lzma  # noqa: E402
 from fixtures_xz import xz_bytes  # noqa: E402
 
-from thirdparty.pparse.lib.blockdec import XzBlockDecoder  # noqa: E402
+from thirdparty.pparse.codecs.xz.blockdec import XzBlockDecoder  # noqa: E402
 
 PIECES = [TEXT[i : i + (128 << 10)] for i in range(0, len(TEXT), 128 << 10)]  # 8 blocks
 XZ_ONE = xz_bytes(PIECES, check=4)

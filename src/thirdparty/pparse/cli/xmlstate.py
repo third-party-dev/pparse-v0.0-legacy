@@ -13,14 +13,83 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
-from typing import Any, Dict, List
+from typing import Any, Dict, Iterator, List, Optional
 
 log = logging.getLogger(__name__)
 
 
+_NOT_GIVEN: Any = object()
+
+
+def indent_limit(text: str) -> Optional[int]:
+    """Parse an indentation limit argument: a count, ``0`` (no indentation) or ``none`` (no limit)."""
+    if text.strip().lower() == "none":
+        return None
+    try:
+        value = int(text)
+    except ValueError:
+        value = -1
+    if value < 0:
+        raise ValueError(f"expected a number (0 or more) or 'none', got {text!r}")
+    return value
+
+
+def add_xml_indent_arg(parser: Any) -> None:
+    """Add ``--xml-indent-max`` (used with ``--save-xml``)."""
+    from thirdparty.pparse.lib.xmlio import XML_INDENT_MAX
+
+    parser.add_argument(
+        "--xml-indent-max",
+        metavar="N",
+        type=indent_limit,
+        default=_NOT_GIVEN,
+        help="--save-xml: stop indenting deeper than N levels; 0 = no indentation, none = no limit (default: %d)"
+        % XML_INDENT_MAX,
+    )
+
+
+def add_dump_indent_arg(parser: Any) -> None:
+    """Add ``--dump-indent-max`` (used with ``--print``)."""
+    import thirdparty.pparse.lib  # noqa: F401  (must be imported before dump)
+    from thirdparty.pparse.dump import DUMP_INDENT_MAX
+
+    parser.add_argument(
+        "--dump-indent-max",
+        metavar="N",
+        type=indent_limit,
+        default=_NOT_GIVEN,
+        help="--print: stop indenting wider than N columns; 0 = no indentation, none = no limit (default: %d)"
+        % DUMP_INDENT_MAX,
+    )
+
+
+def xml_indent_options(args: Any) -> Dict[str, Any]:
+    """The ``save_xml`` options for ``--xml-indent-max`` (empty when it was not given)."""
+    value = getattr(args, "xml_indent_max", _NOT_GIVEN)
+    return {} if value is _NOT_GIVEN else {"indent_max": value}
+
+
+@contextlib.contextmanager
+def dump_indent_from_args(args: Any) -> Iterator[None]:
+    """Apply ``--dump-indent-max`` to every ``Node.dump`` made inside the block."""
+    from thirdparty.pparse.dump import Dumper
+
+    value = getattr(args, "dump_indent_max", _NOT_GIVEN)
+    if value is _NOT_GIVEN:
+        yield
+        return
+    saved = Dumper.default_indent_max
+    Dumper.default_indent_max = value
+    try:
+        yield
+    finally:
+        Dumper.default_indent_max = saved
+
+
 def add_save_xml_args(parser: Any) -> None:
-    """Add ``--save-xml``/``--fidelity``/``--hash`` to a ``view`` subcommand."""
+    """Add ``--save-xml``/``--fidelity``/``--hash``/``--xml-indent-max`` to a ``view`` subcommand."""
     parser.add_argument("--save-xml", metavar="PATH", help="save the parse state as pparse XML (.gz compresses)")
     parser.add_argument(
         "--fidelity",
@@ -31,6 +100,7 @@ def add_save_xml_args(parser: Any) -> None:
     parser.add_argument(
         "--hash", choices=["sampled", "full"], default="sampled", help="data hash for --save-xml (default: sampled)"
     )
+    add_xml_indent_arg(parser)
 
 
 def save_xml_from_args(args: Any, obj: Any) -> None:
@@ -49,7 +119,7 @@ def save_xml_from_args(args: Any, obj: Any) -> None:
     if extraction is None:
         print("Nothing to save: the parse did not create an extraction.")
         return
-    pparse.save_xml(extraction, path, fidelity=args.fidelity, verify=args.hash)
+    pparse.save_xml(extraction, path, fidelity=args.fidelity, verify=args.hash, **xml_indent_options(args))
     print(f"Saved {args.fidelity} state to {path}")
 
 
@@ -73,6 +143,7 @@ def register_pparse_xmlstate(subparsers: Any) -> None:
     load_parser.add_argument("--allow-append", action="store_true", help="accept data that grew since the save")
     load_parser.add_argument("--resume", action="store_true", help="continue loading every result after import")
     load_parser.add_argument("--print", action="store_true", help="dump the result trees to stdout")
+    add_dump_indent_arg(load_parser)
     load_parser.set_defaults(func=xmlstate_load)
 
     def doc_args(p: Any) -> None:
@@ -158,8 +229,9 @@ def xmlstate_load(args: Any) -> None:
                 print(f"{key}: stopped again: {e}")
 
     if args.print:
-        for node in results.values():
-            node.dump()
+        with dump_indent_from_args(args):
+            for node in results.values():
+                node.dump()
 
     if hasattr(args, "breakpoint") and args.breakpoint:
         print(f"Locals: {list(locals().keys())}")

@@ -26,6 +26,9 @@ dev = [
 # Unit tests only; tests/labs holds exploratory scripts, not tests.
 testpaths = ["tests/unit"]
 pythonpath = ["src"]
+# Slow tests (very deep trees, hundreds of MB of output) are left out by default; run them with: pytest -m slow
+markers = ["slow: needs minutes, or hundreds of MB of memory or temporary files"]
+addopts = "-m 'not slow'"
 
 [tool.setuptools.dynamic]
 version = {file = "VERSION"}
@@ -115,6 +118,19 @@ pparse = "thirdparty.pparse.cli:main"
 # Register pparse as a yannt subcommand
 pparse = "thirdparty.pparse.cli.yannt_plugin:register_pparse"
 
+# Codecs: the name is the codec's own name (Codec.name). After changing this list, reinstall (pip install -e .).
+[project.entry-points."thirdparty.pparse.codecs"]
+stored = "thirdparty.pparse.codecs.stored:StoredCodec"
+deflate-raw = "thirdparty.pparse.codecs.deflate:DeflateRawCodec"
+zlib = "thirdparty.pparse.codecs.deflate:ZlibCodec"
+gzip = "thirdparty.pparse.codecs.deflate:GzipCodec"
+bzip2 = "thirdparty.pparse.codecs.bzip2:Bzip2Codec"
+xz = "thirdparty.pparse.codecs.xz:XzCodec"
+lzma-alone = "thirdparty.pparse.codecs.xz:LzmaAloneCodec"
+7z-folder = "thirdparty.pparse.codecs.sevenzip:SevenZipFolderCodec"
+rar-run = "thirdparty.pparse.codecs.rar:RarRunCodec"
+lz4 = "thirdparty.pparse.codecs.lz4:Lz4Codec"
+
 [project.entry-points."pparse_command"]
 
 # Register flatbuffers as a pparse subcommand
@@ -129,11 +145,16 @@ json = "thirdparty.pparse.cli.pparse_json:register_pparse_json"
 # Register mnn as a pparse subcommand
 mnn = "thirdparty.pparse.cli.pparse_mnn:register_pparse_mnn"
 
+elf = "thirdparty.pparse.cli.pparse_elf:register_pparse_elf"
+
 # Register hdf5 as a pparse subcommand
 hdf5 = "thirdparty.pparse.cli.pparse_hdf5:register_pparse_hdf5"
 
 # Register bson as a pparse subcommand
 bson = "thirdparty.pparse.cli.pparse_bson:register_pparse_bson"
+
+# Register flexbuffers as a pparse subcommand
+flexbuffers = "thirdparty.pparse.cli.pparse_flexbuffers:register_pparse_flexbuffers"
 
 # Register msgpack as a pparse subcommand
 msgpack = "thirdparty.pparse.cli.pparse_msgpack:register_pparse_msgpack"
@@ -152,6 +173,7 @@ pickle = "thirdparty.pparse.cli.pparse_pickle:register_pparse_pickle"
 
 # Register protobuf as a pparse subcommand
 protobuf = "thirdparty.pparse.cli.pparse_protobuf:register_pparse_protobuf"
+protobuf-text = "thirdparty.pparse.cli.pparse_protobuf_text:register_pparse_protobuf_text"
 
 # Register pytorch as a pparse subcommand
 pytorch = "thirdparty.pparse.cli.pparse_pytorch:register_pparse_pytorch"
@@ -176,6 +198,9 @@ bzip2 = "thirdparty.pparse.cli.pparse_bzip2:register_pparse_bzip2"
 
 # Register tar as a pparse subcommand
 tar = "thirdparty.pparse.cli.pparse_tar:register_pparse_tar"
+
+# Register rar as a pparse subcommand
+rar = "thirdparty.pparse.cli.pparse_rar:register_pparse_rar"
 
 # Register gzip as a pparse subcommand
 gzip = "thirdparty.pparse.cli.pparse_gzip:register_pparse_gzip"

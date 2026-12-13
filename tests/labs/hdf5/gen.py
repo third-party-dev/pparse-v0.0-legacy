@@ -47,5 +47,32 @@ def write_all(out):
     with h5py.File(f"{out}/earliest-extlink.h5", "w", libver="earliest") as f:
         f["x"] = np.arange(3); f["ext"] = h5py.ExternalLink("o.h5", "/x")
 
+def deep(f):
+    """Dense storage past one level (TASK-18.1.3): a depth 2 name tree, nested indirect heap blocks, huge heap objects."""
+    g = f.create_group("links")
+    for i in range(3000): g[f"{i:05d}" + "n" * 200] = h5py.SoftLink(f"/t/{i}")      # 630 KB of link messages
+    d = f.create_dataset("attrs", data=np.float32(1.5))
+    for i in range(800): d.attrs[f"a{i:04d}"] = i                                    # attribute name tree of depth 2
+    d.attrs["huge"] = np.arange(20000, dtype="<f4")                                  # 80 KB: a huge heap object
+    d.attrs["big"] = np.arange(1100, dtype="<f4")
+    t = f.create_group("tracked", track_order=True)                                  # creation-order trees (types 6, 9)
+    for i in range(40): t[f"n{i}"] = h5py.SoftLink("/attrs"); t.attrs[f"a{i}"] = i
+def earray(f):
+    """Extensible array chunk indexes: data blocks, super blocks, pages (written sparsely), filtered, unlimited dimension last."""
+    f.create_dataset("full", data=np.arange(3000, dtype="u1"), maxshape=(None,), chunks=(1,))
+    s = f.create_dataset("sparse", shape=(140000,), dtype="u1", maxshape=(None,), chunks=(1,), fillvalue=9)
+    s[5] = 1; s[131100] = 2; s[139000] = 3                                           # the last two are in paged data blocks
+    f.create_dataset("gz", data=np.arange(20000, dtype="<f4"), maxshape=(None,), chunks=(50,), compression="gzip", shuffle=True)
+    f.create_dataset("last", data=np.arange(300, dtype="<i2").reshape(3, 100), maxshape=(3, None), chunks=(1, 2))
+def btree2(f):
+    """Version 2 B-tree chunk indexes: depth 2, and filtered records."""
+    f.create_dataset("plain", data=np.arange(10000, dtype="u1").reshape(100, 100), maxshape=(None, None), chunks=(1, 1))
+    f.create_dataset("gz", data=np.arange(40000, dtype="<f4").reshape(200, 200), maxshape=(None, None), chunks=(10, 10), compression="gzip", fletcher32=True)
+def write_phase3(out):
+    for name, fill in {"deep": deep, "earray": earray, "btree2": btree2}.items():
+        for lib, kw in {"v110": dict(libver=("v110", "v110")), "latest": dict(libver="latest")}.items():
+            with h5py.File(f"{out}/{name}-{lib}.h5", "w", **kw) as f: fill(f)
+
 if __name__ == "__main__":
+    if len(sys.argv) > 2 and sys.argv[2] == "phase3": write_phase3(sys.argv[1]); sys.exit()
     write_all(sys.argv[1])

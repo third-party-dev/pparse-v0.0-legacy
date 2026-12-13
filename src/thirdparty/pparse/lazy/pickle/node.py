@@ -37,7 +37,7 @@ def try_decode_and_strip(val: Any) -> str:
 class NodeVmContext(pparse.NodeContext):
     """Context of a pickle stream node: the state of the (safe) pickle VM."""
 
-    XML_FIELDS = ("proto", "current_op", "stack", "memo", "next_memo", "history")
+    XML_FIELDS = ("proto", "current_op", "stack", "memo", "next_memo", "history", "joblib_pending", "nested")
 
 
     def __init__(self, parent: Optional[pparse.Node], reader: pparse.Range, parser: pparse.Parser) -> None:
@@ -55,15 +55,20 @@ class NodeVmContext(pparse.NodeContext):
         #       (Disable with the pickle parser option keep_history=False.)
         self.history: list[Any] = []
 
+        # joblib (TASK-101): the array wrapper whose inline bytes are being read, and the saved
+        # outer VM state while a nested pickle (an object array) is interpreted.
+        self.joblib_pending: Optional[dict[str, Any]] = None
+        self.nested: list[dict[str, Any]] = []
+
 
 class Node(pparse.Node):
 
 
-    def dump(self, depth: int = 0, step: int = 2, dumper: Optional[PickleDumper] = None) -> None:
+    def _dump_steps(self, depth: int = 0, step: int = 2, dumper: Optional[PickleDumper] = None) -> Any:
         if not dumper:
             dumper = PickleDumper()
         # TODO: Consider the ReduceCall dict AND _value.
-        dumper.dump("Node", self._value, '', depth=depth, step=step)
+        return dumper._dispatch("Node", self._value, '', depth=depth, step=step)
 
 
 class PickleNode(Node):
@@ -217,8 +222,8 @@ class PersistentNode(PickleNode):
         return "".join(res)
 
 
-    def dump(self, depth: int = 0, step: int = 2, dumper: Optional[PickleDumper] = None) -> None:
-        (dumper or PickleDumper())._dump_persidcall_wrapper(obj=self, depth=depth, step=step)
+    def _dump_steps(self, depth: int = 0, step: int = 2, dumper: Optional[PickleDumper] = None) -> Any:
+        return (dumper or PickleDumper())._dump_persidcall_wrapper(obj=self, depth=depth, step=step)
 
 
 class CallNode(PickleNode):
@@ -360,8 +365,8 @@ class ReduceNode(CallNode):
     _repr_name = "REDUCE_CALL"
 
 
-    def dump(self, depth: int = 0, step: int = 2, dumper: Optional[PickleDumper] = None) -> None:
-        (dumper or PickleDumper())._dump_reducecall_wrapper(obj=self, depth=depth, step=step)
+    def _dump_steps(self, depth: int = 0, step: int = 2, dumper: Optional[PickleDumper] = None) -> Any:
+        return (dumper or PickleDumper())._dump_reducecall_wrapper(obj=self, depth=depth, step=step)
 
 
 class NewNode(CallNode):
@@ -370,8 +375,38 @@ class NewNode(CallNode):
     _repr_name = "NEW_CALL"
 
 
-    def dump(self, depth: int = 0, step: int = 2, dumper: Optional[PickleDumper] = None) -> None:
-        (dumper or PickleDumper())._dump_newcall_wrapper(obj=self, depth=depth, step=step)
+    def _dump_steps(self, depth: int = 0, step: int = 2, dumper: Optional[PickleDumper] = None) -> Any:
+        return (dumper or PickleDumper())._dump_newcall_wrapper(obj=self, depth=depth, step=step)
+
+
+class JoblibArrayNode(PickleNode):
+    """A numpy array joblib wrote inline after its ``NumpyArrayWrapper`` (TASK-101).
+
+    The node's reader covers the array bytes (raw data, or the nested pickle of an object
+    array); they are not read while parsing. ``_value`` holds ``wrapper`` (the wrapper call
+    node), ``dtype``, ``type`` (registry name or None), ``byteorder``, ``itemsize``, ``shape``,
+    ``order``, ``elem_count``, ``nbytes``, ``offset``, ``alignment``, ``pad`` (region dict or
+    None), ``hasobject``, ``object_data`` (the nested pickle's result for object arrays) and a
+    few wrapper fields (``subclass``, ``allow_mmap``, ``structured``, ``has_alignment_field``).
+    """
+
+
+    @classmethod
+    def create(cls, ctx: pparse.NodeContext, offset: int, length: int, value: Dict[str, Any]) -> JoblibArrayNode:
+        cursor = ctx.reader().cursor()
+        cursor.seek(offset)
+        return cls.synthetic(cursor, value, length)  # type: ignore[return-value]
+
+
+    def data(self, limit: Optional[int] = None) -> bytes:
+        """Read the array bytes (at most ``limit``) on demand."""
+        n = self.length() if limit is None else min(limit, self.length())
+        return bytes(self._reader.dup().peek(n)) if n else b""
+
+
+    def __repr__(self) -> str:
+        v = self._value
+        return f"JOBLIB_ARRAY(dtype={v.get('dtype')}, shape={v.get('shape')}, order={v.get('order')}, nbytes={v.get('nbytes')})"
 
 
 class PickleDumper(Dumper):
@@ -403,8 +438,9 @@ class PickleDumper(Dumper):
         super().__init__(dumpers=self.dumpers, cb=cb, dst=dst)
 
 
-    def _dump_call(self, tag: str, obj: CallNode, depth: int, step: int, empty_dict_closed: bool) -> None:
-        spacer = " " * depth
+    def _dump_call(self, tag: str, obj: CallNode, depth: int, step: int, empty_dict_closed: bool) -> Any:
+        """Steps (a generator, see ``Dumper``) that print a call node."""
+        spacer = self._spacer(depth)
         attrs = ' '.join(
             [
                 f'mod="{obj.module}"',
@@ -414,47 +450,47 @@ class PickleDumper(Dumper):
         self.cb(self.dst, f'{spacer}<{tag} {attrs}>')
 
         if obj.arg is None or len(obj.arg) == 0:
-            self.cb(self.dst, f'{spacer}{" " * step}<args is_empty="y" />')
+            self.cb(self.dst, f'{self._spacer(depth + step)}<args is_empty="y" />')
         else:
-            self.cb(self.dst, f'{spacer}{" " * step}<args count="{len(obj.arg)}">')
-            self._dump_list(obj.arg, depth + (step * 2))
-            self.cb(self.dst, f'{spacer}{" " * step}</args>')
+            self.cb(self.dst, f'{self._spacer(depth + step)}<args count="{len(obj.arg)}">')
+            yield self._dump_list(obj.arg, depth + (step * 2))
+            self.cb(self.dst, f'{self._spacer(depth + step)}</args>')
 
         if obj.state is None:
-            self.cb(self.dst, f'{spacer}{" " * step}<state is_empty="y" />')
+            self.cb(self.dst, f'{self._spacer(depth + step)}<state is_empty="y" />')
         else:
-            self.cb(self.dst, f'{spacer}{" " * step}<state key_count="{len(obj.state)}">')
-            self._dump_dict(obj.state, depth + (step * 2))
-            self.cb(self.dst, f'{spacer}{" " * step}</state>')
+            self.cb(self.dst, f'{self._spacer(depth + step)}<state key_count="{len(obj.state)}">')
+            yield self._dump_dict(obj.state, depth + (step * 2))
+            self.cb(self.dst, f'{self._spacer(depth + step)}</state>')
 
         if len(obj) == 0:
             # Note: Historical output differs between NewCall and ReduceCall here.
             close = ' /' if empty_dict_closed else ''
-            self.cb(self.dst, f'{spacer}{" " * step}<dict is_empty="y"{close}>')
+            self.cb(self.dst, f'{self._spacer(depth + step)}<dict is_empty="y"{close}>')
         else:
-            self.cb(self.dst, f'{spacer}{" " * step}<dict key_count="{len(obj)}">')
-            self._dump_dict(dict(obj.entries), depth + (step * 2))
-            self.cb(self.dst, f'{spacer}{" " * step}</dict>')
+            self.cb(self.dst, f'{self._spacer(depth + step)}<dict key_count="{len(obj)}">')
+            yield self._dump_dict(dict(obj.entries), depth + (step * 2))
+            self.cb(self.dst, f'{self._spacer(depth + step)}</dict>')
 
         self.cb(self.dst, f'{spacer}</{tag}>')
 
 
     def _dump_newcall_wrapper(
         self, elem_name: str = "NewCall", obj: Any = None, attrs: str = '', depth: int = 0, step: int = 2
-    ) -> None:
-        self._dump_call("NewCall", obj, depth, step, empty_dict_closed=False)
+    ) -> Any:
+        return self._dump_call("NewCall", obj, depth, step, empty_dict_closed=False)
 
 
     def _dump_reducecall_wrapper(
         self, elem_name: str = "ReduceCall", obj: Any = None, attrs: str = '', depth: int = 0, step: int = 2
-    ) -> None:
-        self._dump_call("ReduceCall", obj, depth, step, empty_dict_closed=True)
+    ) -> Any:
+        return self._dump_call("ReduceCall", obj, depth, step, empty_dict_closed=True)
 
 
     def _dump_persidcall_wrapper(
         self, elem_name: str = "PersistentCall", obj: Any = None, attrs: str = '', depth: int = 0, step: int = 2
-    ) -> None:
-        spacer = " " * depth
+    ) -> Any:
+        spacer = self._spacer(depth)
         attrs = ' '.join(
             [
                 f'id="{obj.id}"',
@@ -462,9 +498,9 @@ class PickleDumper(Dumper):
         )
         self.cb(self.dst, f'{spacer}<PersistentCall {attrs}>')
 
-        self.cb(self.dst, f'{spacer}{" " * step}<args>')
-        # self.cb(self.dst, f'{spacer}{" " * step}{obj.arg}')
-        self._dump_list(obj.arg, depth + (step * 2))
-        self.cb(self.dst, f'{spacer}{" " * step}</args>')
+        self.cb(self.dst, f'{self._spacer(depth + step)}<args>')
+        # self.cb(self.dst, f'{self._spacer(depth + step)}{obj.arg}')
+        yield self._dump_list(obj.arg, depth + (step * 2))
+        self.cb(self.dst, f'{self._spacer(depth + step)}</args>')
 
         self.cb(self.dst, f'{spacer}</PersistentCall>')

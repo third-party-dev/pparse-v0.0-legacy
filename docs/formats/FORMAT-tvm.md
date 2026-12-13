@@ -8,10 +8,10 @@ Resolution: "tvm" = Apache TVM artifacts. It is **not one file format** but a fa
 The task text (".json, .params") and ident/extensions.py (l.818-830: exts `.json`, `.params`; note "`.so` / compiled runtime modules + relay IR") are right but incomplete: `.json` is far too generic to claim by extension, `.params` is also used by MXNet (see FORMAT-mxnet.md, magic `0x112`, different) and the notes miss the Relax VM executable and the tensor-cache layout. Also, ident/extensions.py says "relay IR": **Relay itself was deleted from TVM in v0.20.0** (GitHub contents API: `src/relay` is 200 at v0.19.0, 404 at v0.20.0; `src/runtime/graph_executor` 404 at v0.20.0 and main; fetched 2026-12-04); the artifacts above are still produced by <= v0.19 and persist in the wild.
 
 Status: researched   Updated: 2026-12-04
-Blocked: none for tiers 1-2 (JSON parser `lazy/json` exists; params is a new hand-written sequential reader). Tier 3 needs a new container `pparse-cont: ELF` (also Mach-O/PE for other OS builds). `.tar` is covered by `lazy/tar`.
+Blocked: none for tiers 1–2 or for Linux libraries in tier 3. `lazy/elf` locates the TVM symbol bytes in Linux libraries. Tier 3 still needs Mach-O and PE readers for macOS and Windows. `.tar` is covered by `lazy/tar`.
 Producer(s): TVM `relay.build` / `tvmc compile` / `export_library` (<= v0.19), `relax.build` + `VMExecutable.export_library` (>= v0.18), MLC-LLM (tensor-cache)        Extensions: .json, .params, .so, .tar, .o (+ `.dylib`/`.dll`)        Backlog: TASK-67
 
-Priority note: Phase A: status=researched schema=none netron=yes samples=none blockers=container:ELF family=none(sequential binary NDArray list + JSON graph companion; compiled module in native library) effort=M
+Priority note: Phase A: status=researched schema=none netron=yes samples=none blockers=container:Mach-O/PE family=none(sequential binary NDArray list + JSON graph companion; compiled module in native library) effort=M
 
 ## Sources
 Access date for all web sources and the local Netron checkout: 2026-12-04. Netron = local checkout at commit dd82f5d. TVM line numbers are from raw files at tag `v0.18.0` (Relay era) unless marked `main` (fetched 2026-12-04, main last pushed 2026-12-02). All TVM sources are Apache-2.0 (GitHub API `license.spdx_id: Apache-2.0`); we record facts only.
@@ -55,7 +55,7 @@ No local samples (searched PKG/tests by name for `*.params`, `*tvm*`, `*relay*`:
 ## Schema and family
 - Schema: **none**. Graph JSON is dmlc `JSONReader` hand-written (field list in Sources); params/VM executable are C++ stream code only. Nothing to ship; hand-written layout.
 - Netron reader: yes (`source/tvm.js`; `tvm-metadata.json` missing from the checkout).
-- Family (SKILL §4): none fits cleanly. Graph JSON + params pair = "Companion-file sets" (scanner `Claim`, `lib/identify.py`; Netron pairs by replacing the extension, tvm.js:35,46) with `lazy/json` for the graph; the params blob is a sequential un-indexed binary stream (same shape as MXNet `.params`, see FORMAT-mxnet.md, which is the closest sibling and also the template: one reader style, hand-written, `lazy/om` as the closest versioned-record parser); the tvmc `.tar` = "Compressed/archived wrapper" (`lazy/tar`); the `.so` = native library (needs ELF container) plus an embedded TVM blob.
+- Family (SKILL §4): none fits cleanly. Graph JSON + params pair = "Companion-file sets" (scanner `Claim`, `lib/identify.py`; Netron pairs by replacing the extension, tvm.js:35,46) with `lazy/json` for the graph; the params blob is a sequential un-indexed binary stream (same shape as MXNet `.params`, see FORMAT-mxnet.md, which is the closest sibling and also the template: one reader style, hand-written, `lazy/om` as the closest versioned-record parser); the tvmc `.tar` = "Compressed/archived wrapper" (`lazy/tar`); the `.so` = native library (ELF on Linux) plus an embedded TVM blob.
 
 ## Identification
 - Params blob: bytes `B7 9C 04 05 4F 8D E5 F7` at 0 = u64le `0xF7E58D4F05049CB7` (file_utils.h:107; Netron tvm.js:17). Then u64 reserved at 8 (file_utils.cc:218-220; tvm.js:294). (E5 from two sources, no sample yet, so E0 on bytes.) Name collision check: MXNet `.params` begins `12 01 00 00 00 00 00 00` (FORMAT-mxnet.md), PaddleLite/others not checked.
@@ -64,7 +64,7 @@ No local samples (searched PKG/tests by name for `*.params`, `*tvm*`, `*relay*`:
 - Compiled module `.so`: ELF `7F 45 4C 46` (Mach-O/PE on other OS); TVM-specific proof is the dynamic symbol `__tvm_dev_mblob` (module.h:288), plus `TVMGetFuncPtr`-style exported symbols (not verified). `.tar` from export_library is a tar of object files (`lib0.o`, `devc.o`, ... names unverified).
 - Relax VM executable: u64le `0xD225DE2F4214151D` (V1) or `...1E` (V2) at 0, then a string `"0.14"` (executable.cc:43-44, 163-179).
 - Distinguish from: MXNet params (magic `12 01 ..`), MXNet symbol JSON (no `tvm_op`), generic JSON, ONNX/TorchScript `.so`-free formats. For `.so` do not claim on extension alone.
-- Probe design: Rank.MAGIC for params (8-byte magic), Rank.MAGIC for VM executable; Rank.STRUCTURE for graph JSON (keys + `tvm_op`), never Rank.EXTENSION for `.json`; `.so` only via ELF symbol lookup (needs container parser). Weak signals: companion `.json`/`.params` with same stem, `mod.*` / `deploy_*` names.
+- Probe design: Rank.MAGIC for params (8-byte magic), Rank.MAGIC for VM executable; Rank.STRUCTURE for graph JSON (keys + `tvm_op`), never Rank.EXTENSION for `.json`; `.so` only via `Elf.symbol_reader("__tvm_dev_mblob")`. Weak signals: companion `.json`/`.params` with same stem, `mod.*` / `deploy_*` names.
 
 ## File map
 not covered in breadth pass (layouts above are from sources, unconfirmed).
@@ -92,7 +92,7 @@ Graph JSON optional top-level `metadata` key (loader breaks at it, graph_executo
 
 ## Companion files and dependencies
 - `.json` <-> `.params` pair, found by swapping the extension (Netron tvm.js:35, 46); in tvmc `.tar` as `mod.json` + `mod.params` + `mod.so`/`mod.tar` (tvmc model.py:253-254, 424-452).
-- Containers without a pparse parser: ELF (and Mach-O/PE) for `.so`/`.dylib`/`.dll` -> task `pparse-cont: ELF` (see Backlog note); `tar` exists (`lazy/tar`); JSON exists (`lazy/json`).
+- Container parsers are available for ELF (`lazy/elf`), tar (`lazy/tar`) and JSON (`lazy/json`). Mach-O and PE readers are still needed for `.dylib` and `.dll` files.
 - Embedded: device modules inside `__tvm_dev_mblob` (CUDA PTX/cubin, OpenCL source, Vulkan SPIR-V, metadata): `embedded:<format>` regions, formats keyed by `tkey` (not enumerated).
 
 ## Schemas

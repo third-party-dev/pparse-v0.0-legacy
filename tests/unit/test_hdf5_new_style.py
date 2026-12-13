@@ -22,28 +22,14 @@ import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.lazy.hdf5 import meta, state
 from thirdparty.pparse.lib.audit import audit
 
-# Per fixture: objects reached / objects in the file, and what is reported as not parsed.
-DENSE = [
-    ("/dense", "dense link storage"),
-    ("/dense", "dense link storage: fractal heap header"),
-    ("/dense", "dense link storage: version 2 B-tree header"),
-    ("/attrs", "dense attribute storage"),
-    ("/attrs", "dense attribute storage: fractal heap header"),
-    ("/attrs", "dense attribute storage: version 2 B-tree header"),
-]
-INDEXES = [
-    ("/idx/resizable", "data layout version 4 (chunked, extensible_array index)"),
-    ("/idx/resizable", "extensible_array chunk index header"),
-    ("/idx/btree2", "data layout version 4 (chunked, btree_v2 index)"),
-    ("/idx/btree2", "btree_v2 chunk index header"),
-]
-EXPECTED: Dict[str, Tuple[int, int, List[Tuple[str, str]]]] = {
-    "new-v18.h5": (18, 28, DENSE),
-    "new-v110.h5": (19, 29, INDEXES + DENSE),
-    "new-latest.h5": (19, 29, INDEXES + DENSE),
-    "times.h5": (2, 2, []),
-    "paged.h5": (2, 2, [("", "superblock extension")]),
-    "earliest-extlink.h5": (2, 2, []),
+# Per fixture: objects in the file, and what is reported as not parsed.
+EXPECTED: Dict[str, Tuple[int, List[Tuple[str, str]]]] = {
+    "new-v18.h5": (28, []),
+    "new-v110.h5": (29, []),
+    "new-latest.h5": (29, []),
+    "times.h5": (2, []),
+    "paged.h5": (2, [("", "superblock extension")]),
+    "earliest-extlink.h5": (2, []),
 }
 # Signature of the header each reported range must hold.
 SIGNATURES = {"fractal heap header": b"FRHP", "B-tree header": b"BTHD", "extensible_array chunk index header": b"EAHD"}
@@ -56,29 +42,44 @@ def _signature(what: str) -> bytes:
 @pytest.mark.parametrize("name", NEW_STYLE)
 def test_matches_the_oracle(name: str) -> None:
     data, expected = sample(name), oracle()[name]["objects"]
-    reached, total, unsupported = EXPECTED[name]
+    total, unsupported = EXPECTED[name]
     obj = view(data, defer_bytes=64)
     assert obj.complete and obj.problems() == []
     assert [(path, what) for path, what, _, _ in obj.unsupported()] == unsupported
-    unread = {path for path, what in unsupported if "index" in what}
-    dense_links = {path for path, what in unsupported if what == "dense link storage"}
-    dense_attrs = {path for path, what in unsupported if what == "dense attribute storage"}
+    assert len(expected) == total
+    compare(obj, expected)
 
+
+def compare(obj: Any, expected: Dict[str, Any], loose: Any = ()) -> None:
+    """Compare every object of the file with what h5py read from it (``expected``: path -> object).
+
+    Objects are matched by address: an object with several hard links has one
+    node, under whichever of its links the parser met first, and a group in
+    dense storage lists its links by name hash, not by name. Every path h5py
+    has must still resolve to the object it names.
+    """
     found = {path: node for path, node in obj.walk()}
-    assert (len(found), len(expected)) == (reached, total)
-    # What was not reached is below a group whose links are in dense storage.
-    assert all(path.rsplit("/", 1)[0] in dense_links for path in set(expected) - set(found))
-    _compare(obj, found, expected, unread, dense_links, dense_attrs)
+    by_address: Dict[int, Any] = {}
+    for path in sorted(expected):
+        by_address.setdefault(expected[path]["address"], expected[path])
+        node = obj.get(path)
+        assert node is not None and node.ctx().address == expected[path]["address"], path
+    assert sorted(node.ctx().address for node in found.values()) == sorted(by_address)
+    _compare(obj, found, {path: by_address[node.ctx().address] for path, node in found.items()}, loose)
 
 
-def _compare(obj: Any, found: Dict[str, Any], expected: Dict[str, Any], unread: Any, dense_links: Any, dense_attrs: Any) -> None:
-    """Compare every object of ``found`` (path -> node) with what h5py read from it."""
+def _compare(obj: Any, found: Dict[str, Any], expected: Dict[str, Any], loose: Any = ()) -> None:
+    """Compare every object of ``found`` (path -> node) with what h5py read from it.
+
+    For the datasets at the paths in ``loose`` the chunks are compared by where
+    they are stored only, not by their place in the dataset.
+    """
     for path, node in found.items():
         want, value = expected[path], node.value
         assert (value["kind"], value["address"]) == (want["kind"], want["address"]), path
-        assert obj.attrs(path) == ({} if path in dense_attrs else want["attrs"]), path
+        assert obj.attrs(path) == want["attrs"], path
         if want["kind"] == "group":
-            assert set(value["links"]) == (set() if path in dense_links else set(want["links"])), path
+            assert set(value["links"]) == set(want["links"]), path
             for link, got in value["links"].items():
                 target = want["links"][link]
                 if "address" in target:
@@ -89,58 +90,22 @@ def _compare(obj: Any, found: Dict[str, Any], expected: Dict[str, Any], unread: 
             continue
         assert (value["shape"], value["maxshape"]) == (want["shape"], want["maxshape"]), path
         assert _dtype_matches(value["dtype"], want["dtype"]), (path, value["dtype"])
-        assert value["layout"]["class"] == want["layout"], path
+        assert value["layout"]["class"] == want["layout"] and value["layout"]["supported"], path
         assert [item["id"] for item in value["filters"]] == want["filters"], path
-        if path in unread:
-            assert value["data"] is None and not value["layout"]["supported"], path
-            with pytest.raises(pparse.UnsupportedFormatException):
-                obj.read(path)
-            continue
         if want["layout"] == "contiguous":
             assert want["offset"] is None or value["data"].tell() == want["offset"], path
         if want["layout"] == "chunked":
             assert value["layout"]["chunk"] == want["chunk"], path
             chunks = [] if value["data"] is None else value["data"].value
             got = sorted([c.ctx().offset, c.ctx().mask, c.tell(), c.ctx().size] for c in chunks)
-            assert got == want["chunks"], path
+            if path in loose:
+                assert sorted(item[1:] for item in got) == sorted(item[1:] for item in want["chunks"]), path
+            else:
+                assert got == want["chunks"], path
             assert all(c._value is pparse.UNLOADED_VALUE for c in chunks), path
         if want["sha256"] is not None:
             raw = obj.read(path)
             assert len(raw) == want["nbytes"] and hashlib.sha256(raw).hexdigest() == want["sha256"], path
-
-
-@pytest.mark.parametrize("name", ["latest.h5", "v110.h5"])
-def test_objects_below_a_dense_root_match_the_oracle(name: str) -> None:
-    # The root of these files has 16 links, in dense storage, which is not read yet. Each object the
-    # root links to is parsed at the address h5py gives for it and hung where its link would be, so
-    # everything below the root (compact groups, datasets, chunk indexes) is compared as usual.
-    data, expected = sample(name), oracle()[name]["objects"]
-    obj = view(data, defer_bytes=64)
-    root = obj.root
-    assert root.value["links"] == {} and obj.attrs("/") == expected["/"]["attrs"]
-    seen = set()
-    for link, target in sorted(expected["/"]["links"].items()):
-        address = target.get("address")
-        if address is None:
-            root.value["links"][link] = target
-        elif address in seen:
-            root.value["links"][link] = {"hard": address}
-        else:
-            seen.add(address)
-            root.value["links"][link] = state._child(root, address, state=state.Hdf5ParsingObject, kind="object")
-    found: Dict[str, Any] = {}
-    while len(found) < len(list(obj.walk())):  # load level by level: the new nodes are not queued
-        found = {path: node for path, node in obj.walk()}
-        for node in found.values():
-            node.load()
-    assert len(found) == len(expected) == 18
-    _compare(obj, found, expected, {"/resizable"}, set(), set())
-    assert [text for _, text in obj.problems()] == []
-    layouts = {path: found[path].value["layout"] for path in ("/chunked", "/gz", "/resizable")}
-    assert layouts["/chunked"]["index"] == layouts["/gz"]["index"] == "fixed_array"
-    assert layouts["/gz"]["version"] == (5 if name == "latest.h5" else 4) and layouts["/resizable"]["index"] == "extensible_array"
-    assert found["/cplx"].value["dtype"]["version"] == found["/bools"].value["dtype"]["version"] == (5 if name == "latest.h5" else 3)
-    assert obj.get("/soft") is obj.get("/hard") is found["/chunked"] and obj.get("/ext") == {"external": ["o.h5", "/x"]}
 
 
 def test_every_chunk_index_kind_is_read() -> None:
@@ -217,41 +182,44 @@ def test_links_and_headers() -> None:
     assert converted.read("/x") == struct.pack("<3q", 0, 1, 2)
 
 
-def test_root_with_dense_links_reports_them() -> None:
-    data = sample("latest.h5")
-    obj = view(data)
-    assert obj.complete and obj.problems() == [] and obj.superblock["checksum_ok"]
-    assert obj.attrs("/") == oracle()["latest.h5"]["objects"]["/"]["attrs"]
-    assert obj.root.value["kind"] == "group" and obj.root.value["links"] == {}
-    assert [(path, what) for path, what, _, _ in obj.unsupported()] == [("/", what) for _, what in DENSE[:3]]
+def _unfiltered_edges(data: bytes, path: str) -> bytes:
+    """``data`` with bit 0 of the Data Layout flags of ``path`` set: its edge chunks are then not filtered, which is not read."""
+    layout, _ = _message(data, path, meta.MSG_LAYOUT)
+    return patch(data, layout + 2, bytes([data[layout + 2] | 1]))
 
 
-@pytest.mark.parametrize("name", ["new-v18.h5", "new-latest.h5", "latest.h5"])
-def test_unsupported_parts_have_their_byte_ranges(name: str) -> None:
-    data = sample(name)
+@pytest.mark.parametrize("path,index", [("/idx/ea_gz", "extensible_array"), ("/idx/bt2_gz", "btree_v2")])
+def test_unsupported_parts_have_their_byte_ranges(path: str, index: str) -> None:
+    data = _unfiltered_edges(sample("dense-latest.h5"), path)
     obj = view(data)
     reported = obj.unsupported()
-    assert reported
-    for path, what, offset, length in reported:
-        assert 0 < length and offset + length <= len(data), (path, what)
+    assert [(where, what) for where, what, _, _ in reported] == [
+        (path, f"data layout version 5 (chunked, {index} index)"),
+        (path, f"{index} chunk index header"),
+    ]
+    for _, what, offset, length in reported:
+        assert 0 < length and offset + length <= len(data), what
         block = data[offset : offset + length]
         if what.endswith("header"):
-            assert block[:4] == _signature(what) and meta.checksum_ok(block), (path, what)
+            assert block[:4] == _signature(what) and meta.checksum_ok(block), what
         else:
             # A header message: it is listed among the object's messages.
-            assert [offset, length] in [message[2:] for message in node_at(obj, path).value["messages"]], (path, what)
-    # None of it is counted as parsed.
+            assert [offset, length] in [message[2:] for message in node_at(obj, path).value["messages"]], what
+    # None of it is counted as parsed, and the dataset has no data.
     located = {(offset, length) for offset, length, _ in obj.regions()}
     assert not any((offset, length) in located for _, what, offset, length in reported if what.endswith("header"))
+    value = node_at(obj, path).value
+    assert value["data"] is None and not value["layout"]["supported"]
+    with pytest.raises(pparse.UnsupportedFormatException):
+        obj.read(path)
 
 
 def test_a_header_that_is_not_confirmed_has_no_length() -> None:
-    data = sample("new-latest.h5")
-    clean = view(data)
-    heap = next(offset for _, what, offset, _ in clean.unsupported() if what == "dense link storage: fractal heap header")
-    for damaged in (patch(data, heap, b"XXXX"), patch(data, heap + 20, b"\xff")):  # signature, then checksum
-        found = {what: length for path, what, _, length in view(damaged).unsupported() if path == "/dense"}
-        assert found["dense link storage: fractal heap header"] == 0 and found["dense link storage"] == 18
+    data = _unfiltered_edges(sample("dense-latest.h5"), "/idx/ea_gz")
+    header = next(offset for _, what, offset, _ in view(data).unsupported() if what.endswith("header"))
+    for damaged in (patch(data, header, b"XXXX"), patch(data, header + 20, b"\xff")):  # signature, then checksum
+        found = {what: length for _, what, _, length in view(damaged).unsupported()}
+        assert found["extensible_array chunk index header"] == 0 and found["data layout version 5 (chunked, extensible_array index)"] > 0
 
 
 # ----- checksums -----
@@ -289,7 +257,7 @@ def test_a_checksum_mismatch_is_reported_on_its_node() -> None:
 
     superblock = view(_flip(data, 47))
     assert superblock.problems() == [("", "superblock checksum does not match")]
-    assert superblock.superblock["checksum_ok"] is False and len(list(superblock.walk())) == 19
+    assert superblock.superblock["checksum_ok"] is False and len(list(superblock.walk())) == 29
     # A damaged byte inside the structure is found the same way.
     inside = view(_flip(data, _region(clean, "/g", "object header")[0] + 30))
     assert ("/g", "object header checksum at 288 does not match") in inside.problems()
@@ -395,7 +363,7 @@ def test_coverage() -> None:
         assert all(region["kind"] == "opaque" and region["name"] == "unknown" for region in regions)
         for offset, length, _ in obj.regions():
             assert 0 <= offset and offset + length <= len(data)
-    assert view(sample("new-latest.h5")).coverage()["parsed"] == 30893
+    assert view(sample("new-latest.h5")).coverage()["parsed"] == 39045
 
 
 # ----- hostile input -----
@@ -445,7 +413,7 @@ def test_links_that_form_a_cycle_end() -> None:
     for target in (group.ctx().address, 48):
         obj = view(patch(data, link + length - 8, u64(target)))
         assert obj.complete and node_at(obj, "/g").value["links"] == {"sub": {"hard": target}}
-        assert len(list(obj.walk())) == 17 and obj.get("/g/sub/sub/sub" if target != 48 else "/g/sub/g/sub") is not None
+        assert len(list(obj.walk())) == 27 and obj.get("/g/sub/sub/sub" if target != 48 else "/g/sub/g/sub") is not None
 
 
 def test_bad_fixed_arrays() -> None:

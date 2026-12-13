@@ -118,18 +118,16 @@ def _decode_element(node: pparse.Node) -> None:
         _add(node, child)
         return
 
-    if total > _CHECK_FIRST:
+    deferred = head.kind in ("str", "bin") and head.body_len > parser.defer_bytes
+    if deferred or total > _CHECK_FIRST:
         _need(ctx, total)
-    if head.kind in ("str", "bin") and head.body_len > parser.defer_bytes:
+    if deferred:
         # Large payload: leave its node unloaded; `.value` reads it later.
-        _need(ctx, total)
         value: Any = _payload_node(node, head, head.kind)
         ctx.skip(total)
         _add(node, value)
         return
 
-    if total > _CHECK_FIRST:
-        _need(ctx, total)
     data = ctx.peek_exact(total, "MessagePack element")
     body = data[head.header_len :]
 

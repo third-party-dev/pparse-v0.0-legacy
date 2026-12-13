@@ -31,8 +31,12 @@ from typing import Any, Callable, Dict, List, NamedTuple
 
 import pytest
 from fixtures_7z import sevenzip_bytes
+from fixtures_elf import sample as elf_sample
 from fixtures_bson import Bin, doc as bson_doc
+from fixtures_flexbuffers import Indirect as FlexIndirect, Typed as FlexTyped, encode as flex
 from fixtures_msgpack import Ext, Pairs, pack
+from fixtures_protobuf_text import GRAPH
+from fixtures_rar import file4, file5, rar4, rar5
 from fixtures_tar import tar_bytes
 from fixtures_hdf5 import sample as hdf5_sample
 from fixtures_ubjson import Typed, ubj
@@ -141,11 +145,26 @@ SCRIPTS: Dict[str, Case] = {
 
 CASES: Dict[str, Case] = {
     **SCRIPTS,
+    "protobuf-text": Case(LAZY + "protobuf_text", "protobuf_text", "graph.pbtxt", GRAPH),
+    "elf": Case(LAZY + "elf", "elf", "d.elf", elf_sample()[0]),
     "json": Case(
         LAZY + "json", "json", "d.json", b'{"a": [1, 22, {"b": "text", "n": null}], "c": {"d": [true, 3.25e2]}}'
     ),
     "json-nested": Case(LAZY + "json", "json", "d.json", _json_nested(12)),
     "json-scalar": Case(LAZY + "json", "json", "d.json", b"12345"),
+    "flexbuffers": Case(
+        LAZY + "flexbuffers",
+        "flexbuffers",
+        "d.flexbuffers",
+        flex({"a": [1, 22, {"b": "text", "n": None}], "c": [[True], FlexIndirect("int", 5), FlexTyped("float", [1.5])], "d": {}}),
+    ),
+    "flexbuffers-deferred": Case(
+        LAZY + "flexbuffers",
+        "flexbuffers",
+        "d.flexbuffers",
+        flex({"long string": [b"0123456789", FlexTyped("int", list(range(8)))], "k": [1]}),
+        {"defer_bytes": 4},
+    ),
     "msgpack": Case(
         LAZY + "msgpack",
         "msgpack",
@@ -175,6 +194,7 @@ CASES: Dict[str, Case] = {
     "hdf5": Case(LAZY + "hdf5", "hdf5", "d.h5", hdf5_sample("compact.h5")),
     "hdf5-tree": Case(LAZY + "hdf5", "hdf5", "d.h5", hdf5_sample("earliest.h5"), {"defer_bytes": 64}),
     "hdf5-new": Case(LAZY + "hdf5", "hdf5", "d.h5", hdf5_sample("new-latest.h5"), {"defer_bytes": 64}),
+    "hdf5-dense": Case(LAZY + "hdf5", "hdf5", "d.h5", hdf5_sample("dense-latest.h5"), {"defer_bytes": 64}),
     "xml": Case(LAZY + "xml", "xml", "d.xml", XML_DOC),
     "xml-nested": Case(LAZY + "xml", "xml", "d.xml", XML_NESTED),
     "pickle": Case(
@@ -218,6 +238,15 @@ CASES: Dict[str, Case] = {
             "ustar",
         ),
     ),
+    "rar5": Case(
+        LAZY + "rar",
+        "rar",
+        "d.rar",
+        rar5([file5("a.txt", b"x" * 700), file5("d", is_dir=True, crc=None), file5("d/b", b"y" * 10), file5("c")]),
+    ),
+    "rar4": Case(
+        LAZY + "rar", "rar", "d.rar", rar4([file4("a.txt", b"x" * 700), file4("d/b", b"y" * 10), file4("c")])
+    ),
     "7z": Case(
         LAZY + "sevenzip", "7z", "d.7z", sevenzip_bytes({"a.txt": b"hello " * 40, "d/b.bin": bytes(range(200))})
     ),
@@ -255,6 +284,8 @@ RECURSION_SPECS: Dict[str, Dict[str, Any]] = {
 # skips nodes the two drivers differ on purpose for these cases, and the live driver is
 # checked on its own (here and in test_load_limits.py).
 HAS_REQUIRED_CHILDREN = {
+    "protobuf-text",
+    "elf",
     "json",
     "json-nested",
     "msgpack",
@@ -272,6 +303,8 @@ HAS_REQUIRED_CHILDREN = {
     "pytorch",
     "safetensors",
     "tar",
+    "rar5",
+    "rar4",
     "gzip",
 }
 # Controls that skip nothing: the drivers must agree under these for every case.

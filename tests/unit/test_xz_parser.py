@@ -223,8 +223,13 @@ def test_probe_container_and_scanner(tmp_path: Path) -> None:
     def p(name: str, data: bytes) -> Any:
         return probe(ProbeInput(name, name, len(data), data[:4096]))
 
-    assert p("a.xz", raw).rank == Rank.STRUCTURE and p("a.lzma", alone).rank == Rank.MAGIC
-    assert p("a.bin", alone) is None and p("a.xz", b"\xfd7zXZ\x00\x00\x04\x00\x00\x00\x00") is None
+    assert p("a.xz", raw).rank == Rank.STRUCTURE
+    # TASK-18.14 (deliberate change): an LZMA_Alone stream that decodes is STRUCTURE with any name;
+    # the header and the suffix alone stay MAGIC; no suffix and no proof stays None.
+    assert p("a.lzma", alone).rank == Rank.STRUCTURE and p("a.bin", alone).rank == Rank.STRUCTURE
+    assert p("a.lzma", alone[:13] + bytes(range(1, 60))).rank == Rank.MAGIC
+    assert p("a.bin", alone[:13] + bytes(range(1, 60))) is None and p("a.bin", alone[:-5]) is None
+    assert p("a.xz", b"\xfd7zXZ\x00\x00\x04\x00\x00\x00\x00") is None
     assert p("a.xz", b"PK\x03\x04") is None
     ex = bytes_extraction(raw, "d.json.xz")
     c = XzContainer()
@@ -278,3 +283,101 @@ def test_identify_style_load_reads_only_the_stream_header() -> None:
     data.peek = lambda cursor, n: (seen.append((cursor.tell(), n)), real(cursor, n))[1]  # type: ignore[method-assign]
     parse_with(MODULE, ex, "xz")
     assert all(off < 16 and n <= 64 for off, n in seen), seen
+
+
+# ----- TASK-18.14: lzma-alone without a .lzma name -----
+
+
+def test_lzma_alone_probe_has_no_false_structure_matches() -> None:
+    """20,000 random buffers behind a plausible LZMA_Alone header: none may decode."""
+    import struct
+
+    rng = random.Random(1814)
+    hits = 0
+    for _ in range(20_000):
+        size = rng.choice([(1 << 64) - 1, rng.randrange(1, 1 << 20)])
+        head = bytes([rng.choice([0x5D, 0x00, 0x2C, 0x5E])]) + struct.pack("<IQ", 1 << rng.randrange(16, 27), size)
+        buf = head + bytes(rng.getrandbits(8) for _ in range(rng.choice((64, 512, 4096))))
+        m = probe(ProbeInput("blob.bin", "blob.bin", len(buf) * 4, buf))
+        hits += m is not None and m.rank == Rank.STRUCTURE
+    assert hits == 0
+
+
+def test_lzma_alone_without_suffix_is_scanned(tmp_path: Path) -> None:
+    import pickle
+
+    from fixtures_tar import tar_bytes
+
+    from thirdparty.pparse.scan.scanner import ScanConfig, Scanner
+
+    (tmp_path / "model.joblib").write_bytes(lzma.compress(pickle.dumps({"w": [1, 2]}, protocol=2), lzma.FORMAT_ALONE))
+    (tmp_path / "bundle").write_bytes(lzma.compress(tar_bytes([{"path": "in/e.json", "data": b'{"a": 1}'}]), lzma.FORMAT_ALONE))
+    result = Scanner(ScanConfig()).scan(str(tmp_path))
+    names = list(result.extractions)
+    pkl = next(result.extractions[n] for n in names if n.endswith("model.joblib/model.joblib.out"))
+    assert "pkl" in pkl.results()  # the pickle parser's result key
+    assert any(n.endswith("in/e.json") for n in names), names
+
+
+@pytest.mark.parametrize("known_size", [True, False])
+@pytest.mark.parametrize("tail,kind", [(b"", None), (bytes(40), "zero"), (b"junk here", "garbage")])
+def test_lzma_alone_stream_end_records_trailing_bytes(known_size: bool, tail: bytes, kind: Any) -> None:
+    payload = _text(50_000)
+    raw = lzma.compress(payload, lzma.FORMAT_ALONE)
+    if known_size:  # rewrite the size field: then the stream has no end marker requirement
+        filt = [{"id": lzma.FILTER_LZMA1, "preset": 6}]
+        comp = lzma.LZMACompressor(lzma.FORMAT_RAW, filters=filt)
+        body = comp.compress(payload) + comp.flush()
+        raw = raw[:5] + len(payload).to_bytes(8, "little") + body
+    ex = bytes_extraction(raw + tail, "d.bin.lzma")
+    root = parse_with(MODULE, ex, "xz")
+    assert ex.children()[0].open().peek(len(payload) + 1) == payload
+    node = root.value["stream_end"]
+    node.load()
+    end = unwrap(node)
+    assert end["payload_length"] == len(payload) and end["stream_length"] == len(raw)
+    assert end["trailing_bytes"] == len(tail) and end["trailing_kind"] == kind
+
+
+def test_lzma_alone_stream_end_truncation_and_corruption() -> None:
+    raw = lzma.compress(_text(20_000), lzma.FORMAT_ALONE)
+    root = parse_with(MODULE, bytes_extraction(raw[: len(raw) // 2], "d.lzma"), "xz")
+    with pytest.raises(pparse.EndOfDataException):
+        root.value["stream_end"].load()
+    bad = bytearray(raw)
+    bad[40] ^= 0xFF
+    root = parse_with(MODULE, bytes_extraction(bytes(bad), "d.lzma"), "xz")
+    with pytest.raises(pparse.UnsupportedFormatException):
+        root.value["stream_end"].load()
+
+
+@pytest.mark.parametrize("fidelity", ["index", "values", "resume"])
+def test_lzma_alone_xml_round_trip_and_audit(fidelity: str) -> None:
+    from thirdparty.pparse.lib.audit import audit
+
+    raw = lzma.compress(_text(30_000), lzma.FORMAT_ALONE) + b"tail"
+    ex = bytes_extraction(raw, "d.bin")
+    root = parse_with(MODULE, ex, "xz")
+    root.value["stream_end"].load()
+    ex.children()[0].open().peek(100)
+    first, imported, second = roundtrip(ex, fidelity=fidelity)
+    assert first == second
+    assert {k: deep(x) for k, x in imported.results().items()} == {k: deep(x) for k, x in ex.results().items()}
+    report = audit(ex)
+    assert report.ok, str(report)
+
+
+def test_lzma_alone_ratio_limits_bound_a_bomb() -> None:
+    from thirdparty.pparse.lib import checkpoints
+
+    raw = lzma.compress(bytes(8 << 20), lzma.FORMAT_ALONE)  # 8 MiB of zeros in about 1 KiB
+    old = checkpoints.set_default_policy(checkpoints.CheckpointPolicy(max_ratio={"lzma-alone": 10}))
+    try:
+        ex = bytes_extraction(raw, "zeros.bin")
+        root = parse_with(MODULE, ex, "xz")
+        with pytest.raises(pparse.UnsupportedFormatException, match="ratio"):
+            root.value["stream_end"].load()
+        with pytest.raises(pparse.UnsupportedFormatException, match="10:1"):
+            ex.children()[0].open().peek(8 << 20)
+    finally:
+        checkpoints.set_default_policy(old)

@@ -4,17 +4,17 @@ Resolution: "nnabla" is Sony's Neural Network Libraries (NNabla, Apache-2.0). Th
 
 1. **NNP family (the NNabla interchange format)**: one protobuf schema (`NNablaProtoBuf`, root message) stored in up to four physical shapes.
    - `.nnp` = a plain ZIP archive ("Neural Network Pack") holding `nnp_version.txt`, `network.nntxt` and `parameter.h5` *or* `parameter.protobuf` (nnabla `nnp_format.py:17-31`, `get_file_handle.py:455-457`). Not a separate binary format: a container for the next three.
-   - `.nntxt` (also `.prototxt`) = text-format protobuf of `NNablaProtoBuf` (network, executors, optimizers, monitors, datasets; parameters only if the user saved them inline). Needs the **protobuf-text** container (TASK-18.2).
+   - `.nntxt` (also `.prototxt`) holds `NNablaProtoBuf` in text format, which `lazy/protobuf_text` reads. The message describes networks, executors, optimizers, monitors and datasets, and may hold inline parameters.
    - `parameter.protobuf` = binary protobuf of `NNablaProtoBuf` carrying only `parameter` messages (float32 data).
    - `parameter.h5` = HDF5 file, one dataset per parameter name (`/`-separated group path), attrs `need_grad` and `index`. Needs the **HDF5** container (TASK-18.1). The nnabla docstring says h5 "Will be obsolete soon" (`nnp_format.py:30`) but `save()` still defaults to `.h5` (`save.py:364`).
 2. **NNB** (`.nnb`, "NNabla C Runtime binary"): an unrelated, headerless-magic, C-struct-based binary produced from an NNP by `nnabla_cli convert in.nnp out.nnb` (nnabla `converter/README.md:5-6,16-23`; `commands.py:149`) for the NNabla C Runtime (`sony/nnabla-c-runtime`). Inference-only, optionally fixed-point quantized. Not an NNP shape; separate parser needed.
 
 Status: identified   Updated: 2026-12-04
 (identified = fingerprint check on the public `lenet_010000.nnp` (87 KB) from `sony/nnabla`: ZIP structure, member list, stored (uncompressed) members and the tiling of member data against the central directory matched the NNP description; first and last 4 KiB only. NNB and `.h5` parameter variants: sources only, nothing confirmed on bytes.)
-Blocked: none for `.nnp` with `parameter.protobuf`, `.nntxt`, `.nnb`; `.nnp`/standalone with `parameter.h5` needs pparse-cont: HDF5 (TASK-18.1); human-readable `.nntxt` needs pparse-cont: protobuf-text (TASK-18.2)
+Blocked: none for `.nnp` with `parameter.protobuf`, `.nntxt` or `.nnb`. The `parameter.h5` variant is tracked under pparse-cont: HDF5 (TASK-18.1).
 Producer(s): NNabla Python (`nnabla.utils.save.save`, `nnabla.utils.nnp_format`), Neural Network Console (Sony GUI, exports `.nnp`), `nnabla_cli convert` (nnabla file format converter, produces `.nnp`/`.nnb`/ONNX/TFLite/C source); `nnp_version.txt` content `0.1` in the sample        Extensions: .nnp, .nntxt, .prototxt (alias), .protobuf and .h5 (members), .nnb        Backlog: TASK-51
 
-Priority note: Phase A: status=identified schema=official netron=yes samples=public blockers=container:HDF5,protobuf-text family=Protobuf graph (+ weights inside or beside) effort=M
+Priority note: Phase A: status=identified schema=official netron=yes samples=public blockers=container:HDF5 family=Protobuf graph (+ weights inside or beside) effort=M
 
 ## Sources
 
@@ -80,7 +80,7 @@ Not covered in breadth pass for NNB or the protobuf members. `.nnp` outer map (s
 | 0x0000 | 30+15 | local header `nnp_version.txt` | zip, method 0 (stored) | E4 | zip parser (existing) |
 | 0x002d | 4 | data of `nnp_version.txt` | text `0.1\n` | E4 | |
 | 0x0031 | 30+13 | local header `network.nntxt` | zip, stored | E4 | |
-| 0x005c | 5517 (0x158d) | data of `network.nntxt` | embedded: protobuf-text | E4 | needs TASK-18.2 |
+| 0x005c | 5517 (0x158d) | data of `network.nntxt` | embedded protobuf text | E4 | `lazy/protobuf_text` |
 | 0x15e9 | 30+18 | local header `parameter.protobuf` | zip, stored | E4 | |
 | 0x1619 | 81023 (0x13c7f) | data of `parameter.protobuf` | embedded: protobuf-binary | E4 | lazy/protobuf |
 | 0x15298 | 0xb8 | central directory (3 entries) | zip | E4 | |
@@ -116,7 +116,7 @@ NNB structures (`network.h`, `nnb.py`; all u32/i32; byte order of the file not s
 ## Companion files and dependencies
 
 - `.nntxt` alone has the graph but only weights if inline; Netron looks for sibling files `nnp_version.txt`, `parameter.protobuf`, `parameter.h5` in the same directory/archive (`nnabla.js:24-27`); in an `.nnp` they are members.
-- Containers without a pparse parser: **HDF5** (`parameter.h5`, TASK-18.1) and **protobuf-text** (`.nntxt`, TASK-18.2). ZIP (incl. zip64) and binary protobuf already exist (`lazy/zip`, `lazy/protobuf`).
+- Container parsers include `lazy/protobuf_text` for `.nntxt`, `lazy/zip` including ZIP64, and `lazy/protobuf` for binary protobuf. The `parameter.h5` variant is tracked under TASK-18.1.
 - Optimizer solver-state members (`*_optimizer.h5`/`.protobuf`) and dataset caches may travel beside an `.nnp` (unconfirmed).
 
 ## Schemas

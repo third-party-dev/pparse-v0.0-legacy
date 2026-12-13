@@ -5,7 +5,29 @@ from __future__ import annotations
 import json
 import logging
 import sys
-from typing import Any
+from typing import Any, Dict, Optional
+
+import thirdparty.pparse.lib as pparse
+
+_NOT_GIVEN: Any = object()
+
+
+def _indent_limit(text: str) -> Optional[int]:
+    """Parse ``--xml-indent-max``: a count, ``0`` (no indentation) or ``none`` (no limit)."""
+    if text.strip().lower() == "none":
+        return None
+    try:
+        value = int(text)
+    except ValueError:
+        value = -1
+    if value < 0:
+        raise ValueError(f"expected a number (0 or more) or 'none', got {text!r}")
+    return value
+
+
+def _xml_indent_options(args: Any) -> Dict[str, Any]:
+    value = getattr(args, "xml_indent_max", _NOT_GIVEN)
+    return {} if value is _NOT_GIVEN else {"indent_max": value}
 
 log = logging.getLogger(__name__)
 
@@ -25,6 +47,14 @@ def register_pparse_scan(subparsers: Any) -> None:
     parser.add_argument("--report", metavar="PATH", help="write the JSONL report here")
     parser.add_argument("--save-xml", metavar="PATH", help="save the scan tree as pparse XML (.gz compresses)")
     parser.add_argument("--fidelity", choices=["index", "values", "resume"], default="index")
+    parser.add_argument(
+        "--xml-indent-max",
+        metavar="N",
+        type=_indent_limit,
+        default=_NOT_GIVEN,
+        help="--save-xml: stop indenting deeper than N levels; 0 = no indentation, none = no limit (default: %d)"
+        % pparse.XML_INDENT_MAX,
+    )
     parser.add_argument("--print", action="store_true", help="print every report record")
     parser.set_defaults(func=scan_command)
 
@@ -60,7 +90,7 @@ def scan_command(args: Any) -> None:
         for record in result.report:
             print(json.dumps(record, default=str, sort_keys=True))
     if args.save_xml:
-        result.save_xml(args.save_xml, fidelity=args.fidelity)
+        result.save_xml(args.save_xml, fidelity=args.fidelity, **_xml_indent_options(args))
         print(f"Saved {args.fidelity} scan to {args.save_xml}", file=sys.stderr)
     print(json.dumps(result.summary(), indent=2, sort_keys=True))
 

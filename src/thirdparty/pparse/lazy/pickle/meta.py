@@ -149,7 +149,7 @@ class PklOp:
         0x69: ins_def("INST", fmt="R"),
         0x70: ins_def("PUT", fmt="R"),
         # Static Sized Params
-        0x47: ins_def("BINFLOAT", pbytes=8, fmt="<d"),
+        0x47: ins_def("BINFLOAT", pbytes=8, fmt=">d"),  # big-endian (pickle spec)
         0x4A: ins_def("BININT", pbytes=4, fmt="<i"),
         0x4B: ins_def("BININT1", pbytes=1, fmt="B"),
         0x4D: ins_def("BININT2", pbytes=2, fmt="<H"),

@@ -56,28 +56,40 @@ def test_plain_values_match_stdlib(protocol: int) -> None:
     assert unwrap(top(parse_pickle(data))) == pickle.loads(data)
 
 
-# ----- Known pickle VM bugs (pre-existing; outside Plan 1). Strict: fixing one flips the test. -----
+# ----- Formerly known pickle VM bugs, fixed in TASK-101 (joblib and protocol 4 pickles need them). -----
 
 
-@pytest.mark.xfail(strict=True, reason="TUPLE2/TUPLE3 build tuples in reverse order")
-def test_known_bug_tuple2_order() -> None:
+def test_tuple2_and_tuple3_order() -> None:
     assert unwrap(top(parse_pickle(pickle.dumps((1, 2), protocol=2)))) == (1, 2)
+    assert unwrap(top(parse_pickle(pickle.dumps((1, 2, 3), protocol=2)))) == (1, 2, 3)
 
 
-@pytest.mark.xfail(strict=True, reason="BINFLOAT decoded little-endian; pickle stores big-endian")
-def test_known_bug_binfloat() -> None:
+def test_binfloat_is_big_endian() -> None:
     assert unwrap(top(parse_pickle(pickle.dumps(1.5, protocol=2)))) == 1.5
 
 
-@pytest.mark.xfail(strict=True, reason="SETITEMS inserts keys in reverse order")
-def test_known_bug_setitems_order() -> None:
+def test_setitems_order() -> None:
     value = unwrap(top(parse_pickle(pickle.dumps({"a": 1, "b": 2}, protocol=2))))
     assert list(value) == ["a", "b"]
 
 
-@pytest.mark.xfail(strict=True, raises=pparse.UnsupportedFormatException, reason="SHORT_BINBYTES (protocol >= 3 bytes) is not implemented")
-def test_known_bug_short_binbytes() -> None:
-    assert unwrap(top(parse_pickle(pickle.dumps(b"\x00", protocol=3)))) == b"\x00"
+def test_bytes_opcodes() -> None:
+    for proto in (3, 4, 5):
+        assert unwrap(top(parse_pickle(pickle.dumps(b"\x00", protocol=proto)))) == b"\x00"
+    assert unwrap(top(parse_pickle(pickle.dumps(b"x" * 300, protocol=3)))) == b"x" * 300  # BINBYTES
+
+
+def test_stack_global_names_module_then_class() -> None:
+    node = top(parse_pickle(pickle.dumps(collections.OrderedDict(a=1), protocol=4)))
+    assert (node.module, node.function) == ("collections", "OrderedDict")
+
+
+def test_list_dict_pop_and_dup_opcodes() -> None:
+    assert unwrap(top(parse_pickle(b"(K\x01K\x02l."))) == [1, 2]  # protocol 0 style LIST
+    assert unwrap(top(parse_pickle(b"(X\x01\x00\x00\x00aK\x01d."))) == {"a": 1}  # DICT
+    assert unwrap(top(parse_pickle(b"K\x01K\x020."))) == 1  # POP
+    assert unwrap(top(parse_pickle(b"K\x072\x86."))) == (7, 7)  # DUP + TUPLE2
+    assert unwrap(top(parse_pickle(b"K\x01(K\x02K\x031."))) == 1  # POP_MARK
 
 
 def test_memo_sharing_is_identity() -> None:

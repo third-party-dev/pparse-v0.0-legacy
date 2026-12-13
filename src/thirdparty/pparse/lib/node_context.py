@@ -686,6 +686,22 @@ class NodeContext:
         )
 
 
+    def in_hole(self, offset: int, length: int) -> bool:
+        """Whether any of the ``length`` data bytes at ``offset`` is in a hole of a sparse file.
+
+        ``offset`` is a position in this context's data (as ``tell()``). A hole is
+        missing data: it reads as zeros but was never stored.
+        """
+        data = self._reader.data()
+        end = offset + length
+        while offset < end:
+            found = data.data_extent(offset)
+            if found is None or found[1] <= offset:
+                return True
+            offset = found[1]
+        return False
+
+
     def peek_exact(self, n: int, what: str = "") -> bytes:
         """Return exactly ``n`` bytes at the current position without moving.
 

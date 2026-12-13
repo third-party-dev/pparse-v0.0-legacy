@@ -148,7 +148,7 @@ None in NPY or NPZ (no producer string; NumPy's header carries no version). In t
 
 - `.npz` depends on zip (exists, incl. zip64). No new `pparse-cont:` task needed (checked `lazy/` and the zip commit log: zip64 done).
 - Object arrays depend on `lazy/pickle` (exists; gaps listed above).
-- Related but separate formats named here and not tasked: **joblib** (`.joblib`, `.pkl`, `.pkl.z`, `.gz`): a pickle whose `NumpyArrayWrapper` objects are followed *inline* by raw array bytes, optionally preceded by a 1-byte pad count and `0xFF` padding to 16-byte alignment (joblib>=1.2: `numpy_pickle.py:61, 119-157`), and optionally compressed as a whole with zlib `78`, gzip `1f 8b`, bz2 `BZ`, xz `fd 37 7a 58 5a`, lzma `5d 00`, lz4 `04 22 4d 18`, or legacy `ZF` (`compressor.py:37-45`). The pparse pickle parser would treat those raw bytes as opcodes, so a joblib-aware step is needed before `.joblib`/sklearn pickles can be covered. Not part of TASK-54 as written; flagged for the owner of sklearn/joblib tasks (no task created by this pass).
+- Related but separate formats named here and not tasked: **joblib** (`.joblib`, `.pkl`, `.pkl.z`, `.gz`): a pickle whose `NumpyArrayWrapper` objects are followed *inline* by raw array bytes, optionally preceded by a 1-byte pad count and `0xFF` padding to 16-byte alignment (joblib>=1.2: `numpy_pickle.py:61, 119-157`), and optionally compressed as a whole with zlib `78`, gzip `1f 8b`, bz2 `BZ`, xz `fd 37 7a 58 5a`, lzma `5d 00`, lz4 `04 22 4d 18`, or legacy `ZF` (`compressor.py:37-45`). The pparse pickle parser would treat those raw bytes as opcodes, so a joblib-aware step is needed before `.joblib`/sklearn pickles can be covered. Not part of TASK-54 as written. **Update 2026-12-10:** handled by TASK-101 (joblib option of `lazy/pickle`, default on); layout confirmed on joblib 1.6.0 samples, see `FORMAT-joblib.md`.
 - MegEngine `.mge` and Hailo/Keras/MXNet npz usages: [FORMAT-megengine.md](FORMAT-megengine.md), [FORMAT-hailo.md](FORMAT-hailo.md), [FORMAT-mxnet.md](FORMAT-mxnet.md) (its l.115 already points to TASK-54), [FORMAT-keras.md](FORMAT-keras.md).
 
 ## Schemas
@@ -174,7 +174,7 @@ None to ship.
 - Hostile input: huge `shape` products (numpy uses int64 reduce, l.834) vs file size; check `data length == file_size - data_offset` for non-object dtypes and report mismatch as truncated/trailing opaque region; zero-size dims and `itemsize == 0` (`V0`, `U0`) need care (l.749-750).
 - Empty npz (`PK\x05\x06` first) and npz whose members are not all `.npy`: confirm the zip claim/ranking when `lazy/zip` is probed first.
 - Whether the Keras 3 `model.weights.npz` and Hailo npz layouts need a numpy "layer grouping" view or just member listing (Netron groups by `/`; `numpy.js:49-63`).
-- Joblib siblings (pickle + inline raw array, 16-byte alignment pad, whole-file compression): no task exists; note for planning. `.model`/`.model2` meaning is unknown.
+- Joblib siblings (pickle + inline raw array, 16-byte alignment pad, whole-file compression): TASK-101 (done in `lazy/pickle`, see `FORMAT-joblib.md`). `.model`/`.model2` meaning is unknown.
 - bfloat16/float8/other ml_dtypes arrays in `.npy` (what `descr` they write): unconfirmed.
 
 ## Test vectors

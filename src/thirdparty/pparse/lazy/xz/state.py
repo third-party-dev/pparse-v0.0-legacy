@@ -57,7 +57,37 @@ class XzParsingAloneHeader(XzParsingState):
             raise pparse.UnsupportedFormatException("not an xz or lzma file", offset=node.tell())
         ctx.skip(13)
         node._value.update({"format": "lzma-alone", **header})
+        # Loaded on demand: the lzma-alone codec stops at the stream's end silently, so what follows
+        # would otherwise be unaccounted for (TASK-18.14).
+        node._value["stream_end"] = ctx.parser().new_node(node, state=XzParsingAloneEnd)
         ctx._next_state(XzParsingPayload)
+        return pparse.AGAIN
+
+
+class XzParsingAloneEnd(XzParsingState):
+    """Find where the LZMA_Alone stream ends and record the bytes after it (loaded on demand)."""
+
+
+    def parse_data(self, node: pparse.Node) -> int:
+        ctx = node.ctx()
+        if node._value is UNLOADED_VALUE:
+            node._value = {}
+        win = SourceWindow(ctx.parser().source())
+        stream_length, out_length = meta.alone_extent(win.data, win.start, win.end())
+        at = win.start + stream_length
+        remaining = win.remaining(at)
+        sample = win.read(at, min(remaining if remaining is not None else 4096, 1 << 20))
+        trailing = remaining if remaining is not None else len(sample)
+        node._value.update(
+            {
+                "stream_length": stream_length,
+                "payload_length": out_length,
+                "trailing_bytes": trailing,
+                "trailing_kind": None if not trailing else ("zero" if not sample.strip(b"\0") else "garbage"),
+            }
+        )
+        ctx.seek(at)
+        ctx._next_state(XzParsingComplete)
         return pparse.AGAIN
 
 

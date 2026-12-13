@@ -8,7 +8,7 @@ from typing import Iterator, Optional
 
 import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.lazy.gzip import meta
-from thirdparty.pparse.lib.codecs import gzip_header_length
+from thirdparty.pparse.codecs.deflate import gzip_header_length
 from thirdparty.pparse.lib.container import Container, EntryDesc
 from thirdparty.pparse.lib.derive import SourceWindow
 from thirdparty.pparse.lib.derive import derive_payload as _derive

@@ -31,12 +31,16 @@ BUILTIN_PARSER_MODULES: List[str] = [
     "thirdparty.pparse.lazy.tar",
     "thirdparty.pparse.lazy.bzip2",
     "thirdparty.pparse.lazy.xz",
+    "thirdparty.pparse.lazy.zlib",
+    "thirdparty.pparse.lazy.lz4",
     "thirdparty.pparse.lazy.sevenzip",
+    "thirdparty.pparse.lazy.rar",
     "thirdparty.pparse.lazy.pickle",
     "thirdparty.pparse.lazy.pytorch",
     "thirdparty.pparse.lazy.safetensors",
     "thirdparty.pparse.lazy.safetensors.index",
     "thirdparty.pparse.lazy.protobuf",
+    "thirdparty.pparse.lazy.protobuf_text",
     "thirdparty.pparse.lazy.om",
     "thirdparty.pparse.lazy.flatbuffers",
     "thirdparty.pparse.lazy.gguf",
@@ -44,7 +48,9 @@ BUILTIN_PARSER_MODULES: List[str] = [
     "thirdparty.pparse.lazy.msgpack",
     "thirdparty.pparse.lazy.bson",
     "thirdparty.pparse.lazy.hdf5",
+    "thirdparty.pparse.lazy.elf",
     "thirdparty.pparse.lazy.ubjson",
+    "thirdparty.pparse.lazy.flexbuffers",
 ]
 
 

@@ -218,12 +218,14 @@ def _unload_tree(root: Any) -> bool:
     """Unload ``root`` if it can be re-parsed, else its re-parseable descendants."""
     if root is None:
         return False
-    if root.can_reparse():
-        if root.is_loaded():
-            root.unload()
-            return True
-        return False
     freed = False
-    for child in root.child_nodes():
-        freed |= _unload_tree(child)
+    pending = [root]  # a work list: the depth of the tree is chosen by the data
+    while pending:
+        node = pending.pop()
+        if node.can_reparse():
+            if node.is_loaded():
+                node.unload()
+                freed = True
+            continue
+        pending.extend(reversed(list(node.child_nodes())))
     return freed

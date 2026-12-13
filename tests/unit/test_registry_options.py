@@ -19,11 +19,15 @@ OPTIONS: Dict[str, Dict[str, Any]] = {
     "thirdparty.pparse.lazy.tar": {},
     "thirdparty.pparse.lazy.bzip2": {},
     "thirdparty.pparse.lazy.xz": {},
+    "thirdparty.pparse.lazy.zlib": {},
+    "thirdparty.pparse.lazy.lz4": {},
     "thirdparty.pparse.lazy.sevenzip": {},
+    "thirdparty.pparse.lazy.rar": {"max_sfx": 4096},
     "thirdparty.pparse.lazy.pickle": {"keep_history": False},
     "thirdparty.pparse.lazy.pytorch": {},
     "thirdparty.pparse.lazy.safetensors": {},
     "thirdparty.pparse.lazy.safetensors.index": {},
+    "thirdparty.pparse.lazy.protobuf_text": {},
     "thirdparty.pparse.lazy.protobuf": {
         "ext_list": [".onnx"],
         "init_msgtype": ".onnx.ModelProto",
@@ -35,9 +39,11 @@ OPTIONS: Dict[str, Dict[str, Any]] = {
     "thirdparty.pparse.lazy.gguf": {},
     "thirdparty.pparse.lazy.xml": {},
     "thirdparty.pparse.lazy.msgpack": {"defer_bytes": 64},
+    "thirdparty.pparse.lazy.flexbuffers": {"defer_bytes": 64, "max_nodes": 100},
     "thirdparty.pparse.lazy.bson": {"defer_bytes": 64},
     "thirdparty.pparse.lazy.ubjson": {"defer_bytes": 64},
     "thirdparty.pparse.lazy.hdf5": {"defer_bytes": 64},
+    "thirdparty.pparse.lazy.elf": {},
 }
 
 

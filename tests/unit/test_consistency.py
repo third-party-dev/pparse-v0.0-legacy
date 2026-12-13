@@ -249,12 +249,12 @@ def test_all_format_clis_register_generated_views() -> None:
     from thirdparty.pparse.cli.formats import VIEWS
 
     modules = {
-        "json": "pparse_json", "zip": "pparse_zip", "gzip": "pparse_gzip", "tar": "pparse_tar", "bzip2": "pparse_bzip2", "xz": "pparse_xz", "7z": "pparse_7z", "pickle": "pparse_pickle", "xml": "pparse_xml", "om": "pparse_om",
+        "json": "pparse_json", "zip": "pparse_zip", "gzip": "pparse_gzip", "tar": "pparse_tar", "bzip2": "pparse_bzip2", "xz": "pparse_xz", "7z": "pparse_7z", "rar": "pparse_rar", "pickle": "pparse_pickle", "xml": "pparse_xml", "om": "pparse_om",
         "onnx": "pparse_onnx", "tflite": "pparse_tflite", "mnn": "pparse_mnn", "flatbuffers": "pparse_flatbuffers",
-        "protobuf": "pparse_protobuf", "msgpack": "pparse_msgpack", "bson": "pparse_bson", "ubjson": "pparse_ubjson", "hdf5": "pparse_hdf5", "safetensors": "pparse_safetensors", "pytorch": "pparse_pytorch",
+        "protobuf": "pparse_protobuf", "protobuf-text": "pparse_protobuf_text", "msgpack": "pparse_msgpack", "flexbuffers": "pparse_flexbuffers", "bson": "pparse_bson", "ubjson": "pparse_ubjson", "hdf5": "pparse_hdf5", "elf": "pparse_elf", "safetensors": "pparse_safetensors", "pytorch": "pparse_pytorch",
     }  # fmt: skip
     assert set(modules) == set(VIEWS)
-    registrars = [getattr(importlib.import_module(f"thirdparty.pparse.cli.{m}"), f"register_pparse_{f}") for f, m in modules.items()]
+    registrars = [getattr(importlib.import_module(f"thirdparty.pparse.cli.{m}"), "register_pparse_" + f.replace("-", "_")) for f, m in modules.items()]
     parser = _cli(*registrars)
     args = parser.parse_args(["pytorch", "view", "--force_traverse", "x.pt", "--save-xml", "s.xml"])
     assert args.force_traverse and args.save_xml == "s.xml" and callable(args.func)
@@ -343,7 +343,7 @@ def test_no_breakpoint_calls_in_parsers() -> None:
 @pytest.mark.parametrize(
     "module,data,match",
     [
-        ("thirdparty.pparse.lazy.pickle", b"\x80\x02N0.", r"pickle opcode POP is not supported yet \(offset 4\)"),
+        ("thirdparty.pparse.lazy.pickle", b"\x80\x04(\x91.", r"pickle opcode FROZENSET is not supported yet \(offset 4\)"),
         ("thirdparty.pparse.lazy.zip", b"XXXXXXXX", r"invalid zip record signature \(offset 4\) \[data: 58 58 58 58\]"),
         ("thirdparty.pparse.lazy.xml", b"\xff\xfe<\x00a\x00/\x00>\x00", "UTF-16LE XML is not supported yet"),
     ],

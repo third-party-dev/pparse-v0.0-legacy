@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" viewBox="0 0 960 740" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" fill="#1c1c1c">
+  <title>Every piece of data knows where its bytes came from</title>
+  <desc>An extraction tree for photos.tar.gz. Each extraction is an envelope with a postmark (provenance) saying how its bytes arrived: Root, Slice, Derived, or File. A group treats companion files as one unit.</desc>
+  <sodipodi:namedview pagecolor="#ffffff" bordercolor="#666666" borderopacity="1" inkscape:pageopacity="0" inkscape:pageshadow="2" inkscape:document-units="px"/>
+  <defs>
+    <pattern id="hatch-part" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="9" height="9" fill="#c9ebd2"/>
+      <line x1="0" y1="0" x2="0" y2="9" stroke="#2e7d45" stroke-width="3" stroke-opacity="0.55"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5a5a5a"/>
+    </marker>
+    <marker id="arrow-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1c1c1c"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#c0392b"/>
+    </marker>
+  </defs>
+  <g id="layer-background" inkscape:groupmode="layer" inkscape:label="background">
+    <rect id="page" x="0.0" y="0.0" width="960.0" height="740.0" rx="0" fill="#ffffff" stroke="none" stroke-width="0"/>
+  </g>
+  <g id="layer-bytes" inkscape:groupmode="layer" inkscape:label="bytes">
+    <rect id="env-photos.tar.gz" x="40.0" y="108.0" width="230.0" height="46.0" rx="10" fill="#ffffff" stroke="#1c1c1c" stroke-width="2.2"/>
+    <rect x="54.0" y="123.0" width="24" height="16" rx="2" fill="#fff" stroke="#5a5a5a" stroke-width="1.8"/><polyline points="54.0,123.0 66.0,132.0 78.0,123.0" fill="none" stroke="#5a5a5a" stroke-width="1.8" stroke-linejoin="round"/>
+    <rect id="env-photos.tar" x="86.0" y="170.0" width="230.0" height="46.0" rx="10" fill="#ffffff" stroke="#1c1c1c" stroke-width="2.2"/>
+    <rect x="100.0" y="185.0" width="24" height="16" rx="2" fill="#fff" stroke="#5a5a5a" stroke-width="1.8"/><polyline points="100.0,185.0 112.0,194.0 124.0,185.0" fill="none" stroke="#5a5a5a" stroke-width="1.8" stroke-linejoin="round"/>
+    <rect id="env-notes.txt" x="132.0" y="232.0" width="230.0" height="46.0" rx="10" fill="#ffffff" stroke="#1c1c1c" stroke-width="2.2"/>
+    <rect x="146.0" y="247.0" width="24" height="16" rx="2" fill="#fff" stroke="#5a5a5a" stroke-width="1.8"/><polyline points="146.0,247.0 158.0,256.0 170.0,247.0" fill="none" stroke="#5a5a5a" stroke-width="1.8" stroke-linejoin="round"/>
+    <rect id="env-photos.zip" x="132.0" y="294.0" width="230.0" height="46.0" rx="10" fill="#ffffff" stroke="#1c1c1c" stroke-width="2.2"/>
+    <rect x="146.0" y="309.0" width="24" height="16" rx="2" fill="#fff" stroke="#5a5a5a" stroke-width="1.8"/><polyline points="146.0,309.0 158.0,318.0 170.0,309.0" fill="none" stroke="#5a5a5a" stroke-width="1.8" stroke-linejoin="round"/>
+    <rect id="env-cat.jpg" x="178.0" y="356.0" width="230.0" height="46.0" rx="10" fill="#ffffff" stroke="#1c1c1c" stroke-width="2.2"/>
+    <rect x="192.0" y="371.0" width="24" height="16" rx="2" fill="#fff" stroke="#5a5a5a" stroke-width="1.8"/><polyline points="192.0,371.0 204.0,380.0 216.0,371.0" fill="none" stroke="#5a5a5a" stroke-width="1.8" stroke-linejoin="round"/>
+    <rect id="env-dog.jpg" x="178.0" y="418.0" width="230.0" height="46.0" rx="10" fill="#ffffff" stroke="#1c1c1c" stroke-width="2.2"/>
+    <rect x="192.0" y="433.0" width="24" height="16" rx="2" fill="#fff" stroke="#5a5a5a" stroke-width="1.8"/><polyline points="192.0,433.0 204.0,442.0 216.0,433.0" fill="none" stroke="#5a5a5a" stroke-width="1.8" stroke-linejoin="round"/>
+  </g>
+  <g id="layer-arrows" inkscape:groupmode="layer" inkscape:label="arrows">
+    <line x1="278.0" y1="131.0" x2="490.0" y2="131.0" stroke="#c4c4c4" stroke-width="1.6" stroke-dasharray="2 5"/>
+    <line x1="324.0" y1="193.0" x2="490.0" y2="193.0" stroke="#c4c4c4" stroke-width="1.6" stroke-dasharray="2 5"/>
+    <line x1="370.0" y1="255.0" x2="490.0" y2="255.0" stroke="#c4c4c4" stroke-width="1.6" stroke-dasharray="2 5"/>
+    <line x1="370.0" y1="317.0" x2="490.0" y2="317.0" stroke="#c4c4c4" stroke-width="1.6" stroke-dasharray="2 5"/>
+    <line x1="416.0" y1="379.0" x2="490.0" y2="379.0" stroke="#c4c4c4" stroke-width="1.6" stroke-dasharray="2 5"/>
+    <line x1="416.0" y1="441.0" x2="490.0" y2="441.0" stroke="#c4c4c4" stroke-width="1.6" stroke-dasharray="2 5"/>
+    <path d="M62,154.0 V193.0 H86" fill="none" stroke="#5a5a5a" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M108,216.0 V255.0 H132" fill="none" stroke="#5a5a5a" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M108,216.0 V317.0 H132" fill="none" stroke="#5a5a5a" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M154,340.0 V379.0 H178" fill="none" stroke="#5a5a5a" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M154,340.0 V441.0 H178" fill="none" stroke="#5a5a5a" stroke-width="2" stroke-linejoin="round"/>
+  </g>
+  <g id="layer-labels" inkscape:groupmode="layer" inkscape:label="labels">
+    <text x="480.0" y="44.0" font-size="24" font-weight="700" fill="#1c1c1c" text-anchor="middle">Every piece of data knows where its bytes came from</text>
+    <text x="480.0" y="70.0" font-size="16" font-weight="normal" fill="#5a5a5a" text-anchor="middle">Each piece is an envelope (Extraction). Its postmark (provenance) says how its bytes arrived.</text>
+    <text x="90.0" y="137.0" font-size="17" font-weight="700" fill="#1c1c1c" text-anchor="start">photos.tar.gz</text>
+    <text x="554.0" y="128.0" font-size="16" font-weight="700" fill="#1c1c1c" text-anchor="start">Root: handed to us</text>
+    <text x="554.0" y="148.0" font-size="14" font-weight="normal" fill="#5a5a5a" text-anchor="start">A file, web address or memory buffer given to pparse.</text>
+    <text x="136.0" y="199.0" font-size="17" font-weight="700" fill="#1c1c1c" text-anchor="start">photos.tar</text>
+    <text x="554.0" y="190.0" font-size="16" font-weight="700" fill="#1c1c1c" text-anchor="start">Derived: computed</text>
+    <text x="554.0" y="210.0" font-size="14" font-weight="normal" fill="#5a5a5a" text-anchor="start">The gzip codec applied to the whole file above.</text>
+    <text x="182.0" y="261.0" font-size="17" font-weight="700" fill="#1c1c1c" text-anchor="start">notes.txt</text>
+    <text x="554.0" y="252.0" font-size="16" font-weight="700" fill="#1c1c1c" text-anchor="start">Slice: a section of the parent</text>
+    <text x="554.0" y="272.0" font-size="14" font-weight="normal" fill="#5a5a5a" text-anchor="start">Bytes 512 to 1023 of the tar. No copy, no decoding.</text>
+    <text x="182.0" y="323.0" font-size="17" font-weight="700" fill="#1c1c1c" text-anchor="start">photos.zip</text>
+    <text x="554.0" y="314.0" font-size="16" font-weight="700" fill="#1c1c1c" text-anchor="start">Slice: a section of the parent</text>
+    <text x="554.0" y="334.0" font-size="14" font-weight="normal" fill="#5a5a5a" text-anchor="start">Bytes 1536 to 48127 of the tar.</text>
+    <text x="228.0" y="385.0" font-size="17" font-weight="700" fill="#1c1c1c" text-anchor="start">cat.jpg</text>
+    <text x="554.0" y="376.0" font-size="16" font-weight="700" fill="#1c1c1c" text-anchor="start">Derived: computed</text>
+    <text x="554.0" y="396.0" font-size="14" font-weight="normal" fill="#5a5a5a" text-anchor="start">Deflate applied to a section of photos.zip.</text>
+    <text x="228.0" y="447.0" font-size="17" font-weight="700" fill="#1c1c1c" text-anchor="start">dog.jpg</text>
+    <text x="554.0" y="438.0" font-size="16" font-weight="700" fill="#1c1c1c" text-anchor="start">Slice: a section of the parent</text>
+    <text x="554.0" y="458.0" font-size="14" font-weight="normal" fill="#5a5a5a" text-anchor="start">Stored uncompressed, so just a section of photos.zip.</text>
+    <text x="480.0" y="706.0" font-size="14" font-weight="normal" fill="#1c1c1c" text-anchor="middle" font-style="italic">Because every piece records how its bytes arrived, pparse can rebuild any of them from its parent,</text>
+    <text x="480.0" y="726.0" font-size="14" font-weight="normal" fill="#1c1c1c" text-anchor="middle" font-style="italic">without running a parser again.</text>
+  </g>
+  <g id="layer-callouts" inkscape:groupmode="layer" inkscape:label="callouts">
+    <circle cx="520.0" cy="131.0" r="21" fill="#cfe0f5" stroke="#2b5c9e" stroke-width="2.4" stroke-dasharray="4 3"/><path d="M513.0,121.0 h9 l6,6 v14 h-15 z" fill="#fff" stroke="#2b5c9e" stroke-width="2" stroke-linejoin="round"/><path d="M522.0,121.0 v6 h6" fill="none" stroke="#2b5c9e" stroke-width="1.8"/>
+    <circle cx="520.0" cy="193.0" r="21" fill="#fde6c8" stroke="#b85c00" stroke-width="2.4" stroke-dasharray="4 3"/><circle cx="520.0" cy="193.0" r="7" fill="none" stroke="#b85c00" stroke-width="2.2"/><circle cx="520.0" cy="193.0" r="2" fill="#b85c00"/><path d="M527.5,193.0 L530.5,193.0 M525.3,198.3 L527.4,200.4 M520.0,200.5 L520.0,203.5 M514.7,198.3 L512.6,200.4 M512.5,193.0 L509.5,193.0 M514.7,187.7 L512.6,185.6 M520.0,185.5 L520.0,182.5 M525.3,187.7 L527.4,185.6" stroke="#b85c00" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="520.0" cy="255.0" r="21" fill="#ffffff" stroke="#2b5c9e" stroke-width="2.4" stroke-dasharray="4 3"/><rect x="510.0" y="250.0" width="20" height="10" fill="#fff" stroke="#2b5c9e" stroke-width="1.8"/><rect x="517.0" y="250.0" width="9" height="10" fill="#2b5c9e"/>
+    <circle cx="520.0" cy="317.0" r="21" fill="#ffffff" stroke="#2b5c9e" stroke-width="2.4" stroke-dasharray="4 3"/><rect x="510.0" y="312.0" width="20" height="10" fill="#fff" stroke="#2b5c9e" stroke-width="1.8"/><rect x="517.0" y="312.0" width="9" height="10" fill="#2b5c9e"/>
+    <circle cx="520.0" cy="379.0" r="21" fill="#fde6c8" stroke="#b85c00" stroke-width="2.4" stroke-dasharray="4 3"/><circle cx="520.0" cy="379.0" r="7" fill="none" stroke="#b85c00" stroke-width="2.2"/><circle cx="520.0" cy="379.0" r="2" fill="#b85c00"/><path d="M527.5,379.0 L530.5,379.0 M525.3,384.3 L527.4,386.4 M520.0,386.5 L520.0,389.5 M514.7,384.3 L512.6,386.4 M512.5,379.0 L509.5,379.0 M514.7,373.7 L512.6,371.6 M520.0,371.5 L520.0,368.5 M525.3,373.7 L527.4,371.6" stroke="#b85c00" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="520.0" cy="441.0" r="21" fill="#ffffff" stroke="#2b5c9e" stroke-width="2.4" stroke-dasharray="4 3"/><rect x="510.0" y="436.0" width="20" height="10" fill="#fff" stroke="#2b5c9e" stroke-width="1.8"/><rect x="517.0" y="436.0" width="9" height="10" fill="#2b5c9e"/>
+    <rect x="40.0" y="512.0" width="880.0" height="164.0" rx="12" fill="#fafafa" stroke="#c4c4c4" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="60.0" y="542.0" font-size="17" font-weight="700" fill="#1c1c1c" text-anchor="start">Postmarks also cross file boundaries</text>
+    <rect x="60.0" y="564.0" width="270.0" height="46.0" rx="10" fill="#ffffff" stroke="#1c1c1c" stroke-width="2.2"/>
+    <rect x="74.0" y="579.0" width="24" height="16" rx="2" fill="#fff" stroke="#5a5a5a" stroke-width="1.8"/><polyline points="74.0,579.0 86.0,588.0 98.0,579.0" fill="none" stroke="#5a5a5a" stroke-width="1.8" stroke-linejoin="round"/>
+    <text x="110.0" y="592.0" font-size="14" font-weight="700" fill="#1c1c1c" text-anchor="start">model.safetensors.index.json</text>
+    <rect x="420.0" y="564.0" width="270.0" height="46.0" rx="10" fill="#ffffff" stroke="#1c1c1c" stroke-width="2.2"/>
+    <rect x="434.0" y="579.0" width="24" height="16" rx="2" fill="#fff" stroke="#5a5a5a" stroke-width="1.8"/><polyline points="434.0,579.0 446.0,588.0 458.0,579.0" fill="none" stroke="#5a5a5a" stroke-width="1.8" stroke-linejoin="round"/>
+    <text x="470.0" y="592.0" font-size="14" font-weight="700" fill="#1c1c1c" text-anchor="start">model-00001.safetensors</text>
+    <line x1="334.0" y1="587.0" x2="417.0" y2="587.0" stroke="#5a5a5a" stroke-width="2.2" marker-end="url(#arrow)"/>
+    <circle cx="367.0" cy="587" r="21" fill="#eceff3" stroke="#3d4856" stroke-width="2.4" stroke-dasharray="4 3"/><rect x="355.0" y="582" width="14" height="10" rx="5" fill="none" stroke="#3d4856" stroke-width="2.2"/><rect x="365.0" y="582" width="14" height="10" rx="5" fill="none" stroke="#3d4856" stroke-width="2.2"/>
+    <text x="60.0" y="640.0" font-size="14" font-weight="normal" fill="#5a5a5a" text-anchor="start">File: the bytes live in a separate file that a parser found and opened.</text>
+    <text x="60.0" y="660.0" font-size="14" font-weight="normal" fill="#5a5a5a" text-anchor="start">Group: companion files that belong together, such as an index and its shards, handled as one unit.</text>
+  </g>
+</svg>

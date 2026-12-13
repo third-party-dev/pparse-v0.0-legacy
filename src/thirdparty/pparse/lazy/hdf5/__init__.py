@@ -3,8 +3,11 @@
 Old-style files (everything default h5py writes): superblock 0 and 1, version 1
 object headers, symbol-table groups, compact, contiguous and chunked (version 1
 B-tree) datasets. New-style files (``libver="latest"``): superblock 2 and 3,
-version 2 object headers with their checksums, link messages, and the single
-chunk, implicit and fixed array chunk indexes of Data Layout version 4 and 5.
+version 2 object headers with their checksums, link messages, dense link and
+attribute storage (a fractal heap indexed by version 2 B-trees: a group with
+more than 8 links, an object with more than 8 attributes), and every chunk
+index of Data Layout version 4 and 5 (single chunk, implicit, fixed array,
+extensible array, version 2 B-tree).
 
 Value layout:
 
@@ -28,7 +31,13 @@ Value layout:
 - An attribute value is decoded for integers, floats, strings, enumerations of
   integers and arrays of these (nested lists for a simple dataspace). Other
   types are ``{"dtype", "shape", "raw"}``. A variable-length string longer than
-  ``defer_bytes`` is an unloaded node.
+  ``defer_bytes`` is an unloaded node. An attribute in dense storage whose
+  message is longer than ``defer_bytes`` is ``{"dtype", "shape", "raw"}`` with
+  an unloaded node over its bytes as ``raw``, whatever its type; the view's
+  ``attrs()`` decodes it.
+- Links and attributes in dense storage are in the same ``links`` and
+  ``attributes`` as those of header messages. A dense group lists its links
+  by name hash, not by name.
 
 Addresses in values count from the base address (``superblock["offset"]``);
 ``Node.tell()`` is the offset in the data.
@@ -38,15 +47,14 @@ found and not parsed (``unsupported``) and what was wrong (``problems``). A bad
 address or count never stops the parse, and neither does a checksum that does
 not match: it is a problem on the node whose structure it is.
 
-Not parsed yet: dense link and attribute storage (fractal heap, version 2
-B-tree: a group with more than 8 links, an object with more than 8 attributes)
-and the extensible array and version 2 B-tree chunk indexes. They are reported
-in ``unsupported`` with the message and the header each address points at.
+Not parsed, and reported in ``unsupported`` with their byte ranges: a filtered
+fractal heap, shared messages, filtered chunks whose edge chunks are not
+filtered, virtual and external storage, Data Layout versions 1 and 2.
 
 Options:
 
-- ``defer_bytes`` (default 64 KiB): longest variable-length attribute string
-  read during the parse.
+- ``defer_bytes`` (default 64 KiB): longest variable-length attribute string,
+  and longest attribute message of dense storage, read during the parse.
 """
 
 from __future__ import annotations
@@ -58,6 +66,7 @@ from thirdparty.pparse.lib.derive import SourceWindow
 from thirdparty.pparse.lib.identify import LoadPolicy, Match, ParserInfo, ProbeInput, Rank
 from thirdparty.pparse.lazy.hdf5 import meta
 from thirdparty.pparse.lazy.hdf5.node import NodeContext as Hdf5Context
+from thirdparty.pparse.lazy.hdf5 import state as states
 from thirdparty.pparse.lazy.hdf5.state import Hdf5ParsingState, Hdf5ParsingSuperblock
 
 # Region names of the structures a walk may enter only once.
@@ -68,6 +77,15 @@ _ONCE = (
     "chunk B-tree node",
     "fixed array header",
     "fixed array data block",
+    states.HEAP_HEADER,
+    states.HEAP_DIRECT,
+    states.HEAP_INDIRECT,
+    states.TREE2_HEADER,
+    states.TREE2_NODE,
+    states.ARRAY_HEADER,
+    states.ARRAY_INDEX,
+    states.ARRAY_SUPER,
+    states.ARRAY_DATA,
 )
 # Global heap collections kept decoded.
 _HEAP_CACHE = 256

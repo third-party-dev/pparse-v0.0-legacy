@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" viewBox="0 0 960 726" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" fill="#1c1c1c">
+  <title>Sparse files: holes that look like zeros</title>
+  <desc>A sparse file reports a length of 1000 MB but only 500 MB is really stored. Reading a hole returns zeros, exactly like reading stored zeros, so reading cannot tell them apart. pparse asks the filesystem which parts are really stored.</desc>
+  <sodipodi:namedview pagecolor="#ffffff" bordercolor="#666666" borderopacity="1" inkscape:pageopacity="0" inkscape:pageshadow="2" inkscape:document-units="px"/>
+  <defs>
+    <pattern id="hatch-part" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="9" height="9" fill="#c9ebd2"/>
+      <line x1="0" y1="0" x2="0" y2="9" stroke="#2e7d45" stroke-width="3" stroke-opacity="0.55"/>
+    </pattern>
+    <pattern id="hatch-derived" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="9" height="9" fill="#fde6c8"/>
+      <line x1="0" y1="0" x2="0" y2="9" stroke="#b85c00" stroke-width="3" stroke-opacity="0.5"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5a5a5a"/>
+    </marker>
+    <marker id="arrow-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1c1c1c"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#c0392b"/>
+    </marker>
+  </defs>
+  <g id="layer-background" inkscape:groupmode="layer" inkscape:label="background">
+    <rect id="page" x="0.0" y="0.0" width="960.0" height="726.0" rx="0" fill="#ffffff" stroke="none" stroke-width="0"/>
+  </g>
+  <g id="layer-bytes" inkscape:groupmode="layer" inkscape:label="bytes">
+    <rect x="60.0" y="128.0" width="210.0" height="56.0" rx="0" fill="#cfe0f5" stroke="#2b5c9e" stroke-width="2"/>
+    <rect x="270.0" y="128.0" width="294.0" height="56.0" rx="0" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="2" stroke-dasharray="6 4"/>
+    <rect x="564.0" y="128.0" width="84.0" height="56.0" rx="0" fill="#cfe0f5" stroke="#2b5c9e" stroke-width="2"/>
+    <rect x="648.0" y="128.0" width="126.0" height="56.0" rx="0" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="2" stroke-dasharray="6 4"/>
+    <rect x="774.0" y="128.0" width="126.0" height="56.0" rx="0" fill="#cfe0f5" stroke="#2b5c9e" stroke-width="2"/>
+    <line x1="60.0" y1="184.0" x2="60.0" y2="193.0" stroke="#5a5a5a" stroke-width="1.8"/>
+    <line x1="270.0" y1="184.0" x2="270.0" y2="193.0" stroke="#5a5a5a" stroke-width="1.8"/>
+    <line x1="480.0" y1="184.0" x2="480.0" y2="193.0" stroke="#5a5a5a" stroke-width="1.8"/>
+    <line x1="690.0" y1="184.0" x2="690.0" y2="193.0" stroke="#5a5a5a" stroke-width="1.8"/>
+    <line x1="900.0" y1="184.0" x2="900.0" y2="193.0" stroke="#5a5a5a" stroke-width="1.8"/>
+    <rect x="328.8" y="316.0" width="168.0" height="44.0" rx="8" fill="#ffffff" stroke="#1c1c1c" stroke-width="2.2"/>
+    <rect x="522.0" y="316.0" width="168.0" height="44.0" rx="8" fill="#ffffff" stroke="#1c1c1c" stroke-width="2.2"/>
+  </g>
+  <g id="layer-arrows" inkscape:groupmode="layer" inkscape:label="arrows">
+    <line x1="412.8" y1="312.0" x2="412.8" y2="187.0" stroke="#1c1c1c" stroke-width="2.6" marker-end="url(#arrow-ink)"/>
+    <line x1="606.0" y1="312.0" x2="606.0" y2="187.0" stroke="#1c1c1c" stroke-width="2.6" marker-end="url(#arrow-ink)"/>
+  </g>
+  <g id="layer-labels" inkscape:groupmode="layer" inkscape:label="labels">
+    <text x="480.0" y="44.0" font-size="24" font-weight="700" fill="#1c1c1c" text-anchor="middle">Holes that look like zeros</text>
+    <text x="480.0" y="70.0" font-size="16" font-weight="normal" fill="#5a5a5a" text-anchor="middle">A sparse file says it is 1000 MB long, but only 500 MB of it is really stored.</text>
+    <text x="165.0" y="161.0" font-size="16" font-weight="600" fill="#1c1c1c" text-anchor="middle">stored</text>
+    <text x="417.0" y="161.0" font-size="16" font-weight="normal" fill="#5a5a5a" text-anchor="middle" font-style="italic">hole: never written</text>
+    <text x="606.0" y="154.0" font-size="16" font-weight="600" fill="#1c1c1c" text-anchor="middle">stored</text>
+    <text x="606.0" y="172.0" font-size="16" font-weight="600" fill="#1c1c1c" text-anchor="middle">zeros</text>
+    <text x="711.0" y="161.0" font-size="16" font-weight="normal" fill="#5a5a5a" text-anchor="middle" font-style="italic">hole</text>
+    <text x="837.0" y="161.0" font-size="16" font-weight="600" fill="#1c1c1c" text-anchor="middle">stored</text>
+    <text x="60.0" y="212.0" font-size="14" font-weight="normal" fill="#5a5a5a" text-anchor="middle">0</text>
+    <text x="270.0" y="212.0" font-size="14" font-weight="normal" fill="#5a5a5a" text-anchor="middle">250 MB</text>
+    <text x="480.0" y="212.0" font-size="14" font-weight="normal" fill="#5a5a5a" text-anchor="middle">500 MB</text>
+    <text x="690.0" y="212.0" font-size="14" font-weight="normal" fill="#5a5a5a" text-anchor="middle">750 MB</text>
+    <text x="900.0" y="212.0" font-size="14" font-weight="normal" fill="#5a5a5a" text-anchor="middle">1000 MB</text>
+    <text x="40.0" y="262.0" font-size="19" font-weight="700" fill="#1c1c1c" text-anchor="start">1. Just reading cannot tell them apart</text>
+    <text x="424.8" y="296.0" font-size="14" font-weight="700" fill="#1c1c1c" text-anchor="start">read byte 420</text>
+    <text x="412.8" y="344.0" font-size="15" font-family="'DejaVu Sans Mono', monospace" fill="#1c1c1c" text-anchor="middle">00 00 00 00</text>
+    <text x="412.8" y="380.0" font-size="14" font-weight="normal" fill="#5a5a5a" text-anchor="middle">(a hole)</text>
+    <text x="618.0" y="296.0" font-size="14" font-weight="700" fill="#1c1c1c" text-anchor="start">read byte 650</text>
+    <text x="606.0" y="344.0" font-size="15" font-family="'DejaVu Sans Mono', monospace" fill="#1c1c1c" text-anchor="middle">00 00 00 00</text>
+    <text x="606.0" y="380.0" font-size="14" font-weight="normal" fill="#5a5a5a" text-anchor="middle">(stored zeros)</text>
+    <text x="480.0" y="412.0" font-size="17" font-weight="700" fill="#c0392b" text-anchor="middle">Both read as zeros. Is it real data, or nothing at all?</text>
+    <text x="40.0" y="470.0" font-size="19" font-weight="700" fill="#1c1c1c" text-anchor="start">2. Ask the filesystem instead</text>
+  </g>
+  <g id="layer-callouts" inkscape:groupmode="layer" inkscape:label="callouts">
+    <line x1="40.0" y1="438.0" x2="920.0" y2="438.0" stroke="#dcdcdc" stroke-width="1.5"/>
+    <rect x="40.0" y="490.0" width="262.0" height="78.0" rx="10" fill="#ffffff" stroke="#1c1c1c" stroke-width="2.2"/>
+    <text x="56.0" y="520.0" font-size="14" font-weight="normal" fill="#5a5a5a" text-anchor="start">pparse asks:</text>
+    <text x="56.0" y="542.0" font-size="16" font-weight="700" fill="#1c1c1c" text-anchor="start">“Which parts are</text>
+    <text x="56.0" y="560.0" font-size="16" font-weight="700" fill="#1c1c1c" text-anchor="start">really stored?”</text>
+    <line x1="306.0" y1="529.0" x2="344.0" y2="529.0" stroke="#1c1c1c" stroke-width="2.6" marker-end="url(#arrow-ink)"/>
+    <rect x="348.0" y="490.0" width="136.0" height="78.0" rx="8" fill="#eceff3" stroke="#3d4856" stroke-width="2.2"/>
+    <rect x="366" y="525" width="24" height="14" rx="2" fill="#fff" stroke="#3d4856" stroke-width="2"/><path d="M366,530 h24" stroke="#3d4856" stroke-width="2"/><rect x="371" y="517" width="14" height="9" rx="1.5" fill="#cfe0f5" stroke="#2b5c9e" stroke-width="1.6"/>
+    <text x="396.0" y="534.0" font-size="14" font-weight="700" fill="#1c1c1c" text-anchor="start">Filesystem</text>
+    <line x1="488.0" y1="529.0" x2="526.0" y2="529.0" stroke="#1c1c1c" stroke-width="2.6" marker-end="url(#arrow-ink)"/>
+    <rect x="530.0" y="490.0" width="390.0" height="78.0" rx="10" fill="#ffffff" stroke="#2e7d45" stroke-width="2.2"/>
+    <text x="546.0" y="518.0" font-size="16" font-weight="700" fill="#1c1c1c" text-anchor="start">Stored: 0 to 250 MB, 600 to 700 MB,</text>
+    <text x="546.0" y="539.0" font-size="16" font-weight="700" fill="#1c1c1c" text-anchor="start">and 850 to 1000 MB.</text>
+    <text x="546.0" y="559.0" font-size="14" font-weight="normal" fill="#5a5a5a" text-anchor="start">Everything else is a hole.</text>
+    <rect x="40.0" y="596.0" width="440.0" height="98.0" rx="10" fill="#c9ebd2" stroke="#2e7d45" stroke-width="1.8"/>
+    <text x="56.0" y="622.0" font-size="16" font-weight="700" fill="#1c1c1c" text-anchor="start">Why it matters</text>
+    <text x="56.0" y="642.0" font-size="14" font-weight="normal" fill="#1c1c1c" text-anchor="start">A parser can tell “never written” from “really zeros”,</text>
+    <text x="56.0" y="659.0" font-size="14" font-weight="normal" fill="#1c1c1c" text-anchor="start">for example in a download that reserved its</text>
+    <text x="56.0" y="676.0" font-size="14" font-weight="normal" fill="#1c1c1c" text-anchor="start">full size first and filled it in over time.</text>
+    <rect x="500.0" y="596.0" width="420.0" height="98.0" rx="10" fill="#eceff3" stroke="#3d4856" stroke-width="1.8"/>
+    <text x="516.0" y="622.0" font-size="16" font-weight="700" fill="#1c1c1c" text-anchor="start">Safe by design</text>
+    <text x="516.0" y="642.0" font-size="14" font-weight="normal" fill="#1c1c1c" text-anchor="start">If the filesystem cannot answer, pparse treats</text>
+    <text x="516.0" y="659.0" font-size="14" font-weight="normal" fill="#1c1c1c" text-anchor="start">the whole file as stored. A failed question</text>
+    <text x="516.0" y="676.0" font-size="14" font-weight="normal" fill="#1c1c1c" text-anchor="start">never makes a parse fail.</text>
+  </g>
+</svg>

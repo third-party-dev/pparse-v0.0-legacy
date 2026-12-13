@@ -21,9 +21,14 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
     Options:
         keep_history: Record every opcode (as an ``OpNode``) in each stream
             context's ``history`` (default ``True``). Disable for large pickles.
+        joblib: Read the numpy arrays joblib writes inline after a
+            ``joblib.numpy_pickle.NumpyArrayWrapper`` (default ``True``; TASK-101). The
+            wrapper is recognised by its module and class name only: nothing is imported or
+            called. With ``False`` such files stop at the first array, as before.
     """
 
     keep_history = bool(kwargs.get('keep_history', True))
+    joblib = bool(kwargs.get('joblib', True))
 
     class Parser(pparse.Parser):
 
@@ -57,6 +62,7 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
         def __init__(self, source: pparse.Extraction, id: str = "pkl") -> None:
             super().__init__(source, id, PickleParsingState)
             self.keep_history = keep_history
+            self.joblib = joblib
 
 
         @staticmethod
@@ -113,6 +119,7 @@ INFO = ParserInfo(
 def register(registry: pparse.TypeRegistry) -> None:
     """Register the pickle parser and its classes with ``registry``."""
     from thirdparty.pparse.lazy.pickle.node import (
+        JoblibArrayNode,
         MarkNode,
         NewNode,
         NodeVmContext,
@@ -123,6 +130,6 @@ def register(registry: pparse.TypeRegistry) -> None:
     )
 
     registry.register_parser("thirdparty.pparse.lazy.pickle", configure_pparser, INFO)
-    for cls in (Node, PickleNode, OpNode, MarkNode, PersistentNode, ReduceNode, NewNode, NodeVmContext):
+    for cls in (Node, PickleNode, OpNode, MarkNode, JoblibArrayNode, PersistentNode, ReduceNode, NewNode, NodeVmContext):
         registry.register_type(cls)
     registry.register_type(PickleParsingState)

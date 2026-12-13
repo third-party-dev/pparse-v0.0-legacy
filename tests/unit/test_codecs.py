@@ -6,10 +6,12 @@ import bz2
 import gzip
 import random
 import zlib
+from typing import Any
 
 import pytest
 
 import thirdparty.pparse.lib as pparse
+from thirdparty.pparse.codecs.deflate import gzip_header_length
 from thirdparty.pparse.lib import codecs
 
 
@@ -26,7 +28,7 @@ def _raw_deflate(data: bytes) -> bytes:
 def test_aliases_resolve_to_canonical() -> None:
     assert codecs.codec("zip-inflate") is codecs.codec("deflate-raw")
     assert codecs.codec("zip-stored") is codecs.codec("stored")
-    assert set(codecs.CODEC_NAMES) == {"stored", "deflate-raw", "zlib", "gzip", "bzip2", "xz", "lzma-alone", "7z-folder"}
+    assert set(codecs.CODEC_NAMES) == {"stored", "deflate-raw", "zlib", "gzip", "bzip2", "xz", "lzma-alone", "7z-folder", "rar-run", "lz4"}
 
 
 def test_unknown_codec_is_refused() -> None:
@@ -75,9 +77,9 @@ def test_gzip_header_flags() -> None:
     with gzip.GzipFile(filename="model.tar", fileobj=buf, mode="wb", mtime=0) as f:
         f.write(b"hello")
     raw = buf.getvalue()
-    assert codecs.gzip_header_length(raw) == 10 + len(b"model.tar") + 1
+    assert gzip_header_length(raw) == 10 + len(b"model.tar") + 1
     with pytest.raises(pparse.UnsupportedFormatException):
-        codecs.gzip_header_length(b"\x1f\x8b\x08\xe0" + b"\0" * 6)
+        gzip_header_length(b"\x1f\x8b\x08\xe0" + b"\0" * 6)
 
 
 def test_gzip_corrupt_crc_is_unsupported() -> None:
@@ -103,7 +105,7 @@ def test_gzip_header_with_name_works_on_a_memoryview(tmp_path) -> None:
     data = _data()
     raw = gzip.compress(data, mtime=0)
     named = raw[:3] + bytes([raw[3] | 0x08]) + raw[4:10] + b"model.bin\0" + raw[10:]
-    assert codecs.gzip_header_length(memoryview(named)) == 10 + len(b"model.bin\0")
+    assert gzip_header_length(memoryview(named)) == 10 + len(b"model.bin\0")
     assert codecs.codec("gzip").decompress(memoryview(named)) == data
     path = tmp_path / "named.gz"
     path.write_bytes(named)
@@ -143,3 +145,106 @@ def test_truncated_raw_deflate_raises_end_of_data() -> None:
     raw = _raw_deflate(_data())
     with pytest.raises(pparse.EndOfDataException):
         codecs.codec("deflate-raw").decompress(raw[:-10])
+
+
+def test_codecs_come_from_entry_points(tmp_path: Any) -> None:
+    """A codec another distribution declares is registered; it cannot take a name that exists, or lie about its name."""
+    import os
+    import subprocess
+    import sys
+    import textwrap
+
+    import thirdparty.pparse.lib as lib
+
+    src = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(lib.__file__)))))
+    (tmp_path / "demo_codecs.py").write_text(
+        textwrap.dedent(
+            """
+            from thirdparty.pparse.lib.codecs import Codec
+
+            class Reverse(Codec):
+                name = "demo-reverse"
+                aliases = ("demo-rev",)
+                def decompress(self, raw, params=None):
+                    return bytes(raw)[::-1]
+
+            class Hijack(Codec):
+                name = "gzip"
+                def decompress(self, raw, params=None):
+                    return b"hijacked"
+            """
+        )
+    )
+    info = tmp_path / "demo_codecs-1.0.dist-info"
+    info.mkdir()
+    (info / "METADATA").write_text("Metadata-Version: 2.1\nName: demo-codecs\nVersion: 1.0\n")
+    (info / "entry_points.txt").write_text(
+        "[thirdparty.pparse.codecs]\n"
+        "demo-reverse = demo_codecs:Reverse\n"
+        "gzip = demo_codecs:Hijack\n"
+        "other-name = demo_codecs:Reverse\n"
+        "missing = demo_codecs:Nothing\n"
+        "broken = no_such_module:Thing\n"
+    )
+    script = textwrap.dedent(
+        """
+        import gzip
+        from thirdparty.pparse.lib import codecs
+        from thirdparty.pparse.lib.provenance import RECIPES
+        assert codecs.codec("demo-reverse").decompress(b"abc") == b"cba"
+        assert codecs.codec("demo-rev") is codecs.codec("demo-reverse")
+        assert "demo-reverse" in codecs.ALL_NAMES and "demo-rev" in RECIPES and "demo-rev" not in codecs.CODEC_NAMES
+        assert codecs.codec("gzip").decompress(gzip.compress(b"real")) == b"real"
+        for name in ("other-name", "missing", "broken"):
+            assert name not in codecs.ALL_NAMES
+        assert len(codecs.CODEC_NAMES) == 11 and codecs.CODEC_NAMES[10:] == ("demo-reverse",)
+        print("ok")
+        """
+    )
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join([src, str(tmp_path)])}
+    done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, env=env)
+    assert done.stdout.strip() == "ok", done.stderr
+
+
+def test_registered_codecs_are_the_ones_pyproject_declares() -> None:
+    """Fails when the installed metadata is older than pyproject.toml: reinstall (pip install -e .)."""
+    import importlib
+    import os
+
+    import thirdparty.pparse.lib as lib
+
+    tomllib = pytest.importorskip("tomllib")
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(lib.__file__))))))
+    with open(os.path.join(root, "pyproject.toml"), "rb") as f:
+        declared = tomllib.load(f)["project"]["entry-points"][codecs.GROUP]
+    for name, target in declared.items():
+        module, _, attr = target.partition(":")
+        assert getattr(importlib.import_module(module), attr).name == name
+    assert set(codecs.CODEC_NAMES) == set(declared)
+    assert {name: target for name, target, dist in codecs.declared() if dist == codecs.DISTRIBUTION} == declared
+
+
+def test_without_metadata_there_are_no_codecs(tmp_path: Any) -> None:
+    import os
+    import shutil
+    import subprocess
+    import sys
+
+    import thirdparty.pparse.lib as lib
+
+    package = os.path.dirname(os.path.dirname(os.path.abspath(lib.__file__)))  # .../thirdparty/pparse
+    # A copy of the code with no metadata beside it.
+    shutil.copytree(package, tmp_path / "thirdparty" / "pparse", ignore=shutil.ignore_patterns("data", "external", "__pycache__"))
+    script = "from thirdparty.pparse.lib import codecs\nprint(tuple(codecs.ALL_NAMES))\ncodecs.codec('gzip')"
+    done = subprocess.run([sys.executable, "-I", "-c", f"import sys; sys.path.insert(0, {str(tmp_path)!r})\n{script}"], capture_output=True, text=True)
+    assert done.stdout.strip() == "()" and "no codecs are registered" in done.stderr, done.stderr
+
+
+def test_the_codec_namespace_has_no_init_file() -> None:
+    import os
+
+    import thirdparty.pparse.codecs as namespace
+
+    assert getattr(namespace, "__file__", None) is None
+    for path in namespace.__path__:
+        assert not os.path.exists(os.path.join(path, "__init__.py"))

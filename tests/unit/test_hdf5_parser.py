@@ -195,10 +195,10 @@ def test_every_byte_is_located_or_reported_as_unknown(name: str) -> None:
 
 
 def test_unknown_regions_record_what_their_bytes_are() -> None:
-    data = sample("latest.h5")
+    data = sample("paged.h5")
     obj = view(data)
-    assert obj.coverage()["unparsed"] > 10000  # everything below the root's dense links
-    assert {region["zero"] for region in obj.gap_regions()} == {False}
+    assert obj.coverage()["unparsed"] == 7721  # the superblock extension and the paged file space are not read
+    assert [(r["offset"], r["length"], r["zero"]) for r in obj.gap_regions()] == [(48, 156, False), (603, 3493, False), (4120, 4072, True)]
     marked = view(patch(sample("userblock.h5"), 2000, b"x"))
     assert [(r["kind"], r["offset"], r["length"], r["zero"]) for r in marked.gap_regions()] == [("opaque", 1912, 648, False)]
     cut = view(sample("earliest.h5")[:4096])
@@ -540,6 +540,23 @@ def test_other_filters_and_shared_messages_are_reported() -> None:
     assert node_at(obj, "/scalar").value["data"] is None
     with pytest.raises(pparse.UnsupportedFormatException):
         obj.read("/scalar")
+
+
+def test_virtual_and_external_storage_are_reported() -> None:
+    # No sample has either: a layout is patched to the virtual class, an empty message to External Data Files.
+    data = sample("earliest.h5")
+    layout, length = _message(data, "/scalar", meta.MSG_LAYOUT)
+    assert data[layout : layout + 2] == b"\x03\x01"  # version 3, contiguous
+    obj = view(patch(data, layout + 1, b"\x03"))
+    assert obj.complete and obj.problems() == []
+    assert obj.unsupported() == [("/scalar", "data layout version 3 (virtual)", layout, length)]
+    assert node_at(obj, "/scalar").value["data"] is None
+    with pytest.raises(pparse.UnsupportedFormatException):
+        obj.read("/scalar")
+
+    empty, length = _message(data, "/scalar", 0)
+    obj = view(patch(data, empty - 8, struct.pack("<H", meta.MSG_EXTERNAL_FILES)))
+    assert obj.complete and obj.unsupported() == [("/scalar", "external_files message", empty, length)]
 
 
 def test_damaged_chunks_are_detected() -> None:

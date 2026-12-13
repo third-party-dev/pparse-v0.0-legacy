@@ -19,6 +19,11 @@ MAX_FILTERS = 32
 MAX_TYPE_DEPTH = 32
 # Largest page-bits value of a fixed array taken as real (the HDF5 library writes 10).
 MAX_PAGE_BITS = 32
+# Deepest version 2 B-tree walked, and its largest node (the HDF5 library writes nodes of 512 and 2048 bytes).
+MAX_TREE_DEPTH = 16
+MAX_TREE_NODE = 1 << 24
+# Rows of a fractal heap indirect block: a row doubles the block size, so more cannot be addressed with 64 bits.
+MAX_HEAP_ROWS = 66
 # Past this, a user block would be larger than any probe head; the HDF5 library has no limit.
 MAX_SIGNATURE_OFFSET = 1 << 30
 DEFAULT_CHUNK_K = 32
@@ -538,7 +543,7 @@ def datatype(buf: bytes, pos: int = 0, depth: int = 0) -> Tuple[Dict[str, Any], 
 
 
 CHUNK_INDEXES = {1: "single", 2: "implicit", 3: "fixed_array", 4: "extensible_array", 5: "btree_v2"}
-# Signature of the header a chunk index address points at, for the indexes that are not read.
+# Signature of the header a chunk index address points at, for an index that is reported and not read.
 INDEX_HEADERS = {"extensible_array": b"EAHD", "btree_v2": b"BTHD"}
 
 
@@ -546,14 +551,15 @@ def layout(body: bytes, o: int, n: int) -> Dict[str, Any]:
     """Data Layout message.
 
     ``supported`` is false for the forms this parser does not read (versions 1
-    and 2, the extensible array and version 2 B-tree chunk indexes, virtual
-    storage); the message's bytes are then all that is reported.
+    and 2, virtual storage, a chunk index type that is not known); the
+    message's bytes are then all that is reported.
 
     A chunked layout has ``chunk`` (the chunk's dimensions), ``element_size``,
     ``index`` and ``address`` (of the index; of the chunk for ``single``; of the
     first chunk for ``implicit``). Version 4 and 5 add ``flags`` and, by index,
     ``filtered_size`` and ``filter_mask`` (a filtered single chunk) or
-    ``page_bits`` (fixed array).
+    ``page_bits`` (fixed array), ``earray`` (the five extensible array
+    parameters, in the message's order) or ``node_size`` (version 2 B-tree).
     """
     version = uint(body, 0, 1)
     out: Dict[str, Any] = {"version": version, "supported": False}
@@ -594,12 +600,14 @@ def layout(body: bytes, o: int, n: int) -> Dict[str, Any]:
             out["page_bits"] = uint(body, pos, 1)
             pos += 1
         elif index == 4:
+            out["earray"] = [uint(body, pos + i, 1) for i in range(5)]
             pos += 5
         elif index == 5:
+            out["node_size"] = uint(body, pos, 4)
             pos += 6
         elif index != 2:
             return out
-        out.update(supported=index in (1, 2, 3), address=address(body, pos, o))
+        out.update(supported=True, address=address(body, pos, o))
     return out
 
 
@@ -674,8 +682,310 @@ def btree2_header_size(o: int, n: int) -> int:
     return 22 + o + n
 
 
+def enc_size(value: int) -> int:
+    """Bytes the HDF5 library uses for a field that must hold ``value``."""
+    return (max(value.bit_length(), 1) - 1) // 8 + 1
+
+
+def _log2(value: int, what: str) -> int:
+    if value < 1 or value & (value - 1):
+        raise ValueError(f"{what} {value} is not a power of two")
+    return value.bit_length() - 1
+
+
+# ----- version 2 B-tree -----
+
+# Record types: huge heap objects (1-4), link name and creation order (5, 6), attribute name and
+# creation order (8, 9), chunks without and with filters (10, 11).
+TREE_HUGE = (1, 2, 3, 4)
+TREE_LINK_NAME, TREE_LINK_ORDER = 5, 6
+TREE_ATTRIBUTE_NAME, TREE_ATTRIBUTE_ORDER = 8, 9
+TREE_CHUNK, TREE_CHUNK_FILTERED = 10, 11
+
+
+class Tree2(NamedTuple):
+    """A version 2 B-tree header (``BTHD``)."""
+
+    type: int
+    node_size: int
+    record_size: int
+    depth: int
+    root: Optional[int]
+    root_records: int
+    total: int
+    checksum_ok: bool
+
+
+def btree2_header(buf: bytes, o: int, n: int) -> Tree2:
+    size = btree2_header_size(o, n)
+    need(buf, size)
+    if buf[:4] != b"BTHD":
+        raise ValueError("no BTHD signature at a version 2 B-tree address")
+    if buf[4] != 0:
+        raise ValueError(f"version 2 B-tree version {buf[4]} is not supported")
+    return Tree2(
+        buf[5],
+        uint(buf, 6, 4),
+        uint(buf, 10, 2),
+        uint(buf, 12, 2),
+        address(buf, 16, o),
+        uint(buf, 16 + o, 2),
+        uint(buf, 18 + o, n),
+        checksum_ok(buf[:size]),
+    )
+
+
+def btree2_levels(node_size: int, record_size: int, depth: int, o: int) -> List[List[int]]:
+    """Per level, from the leaves (0) up: ``[most records in a node, bytes of a child's record count, bytes of a child's total count]``.
+
+    The two widths are those of the pointers in a node of that level (0 for a leaf).
+    """
+    if not record_size:
+        raise ValueError("version 2 B-tree record size is 0")
+    if node_size > MAX_TREE_NODE:
+        raise ValueError(f"version 2 B-tree node size {node_size} is more than {MAX_TREE_NODE}")
+    if depth > MAX_TREE_DEPTH:
+        raise ValueError(f"version 2 B-tree depth {depth} is more than {MAX_TREE_DEPTH}")
+    most = (node_size - 10) // record_size
+    if most < 1:
+        raise ValueError(f"version 2 B-tree node of {node_size} bytes holds no record of {record_size}")
+    # One width for every 'records in the child' field of the tree: that of a full leaf.
+    count_width = enc_size(most)
+    levels = [[most, 0, 0]]
+    total, total_width = most, 0
+    for _ in range(depth):
+        pointer = o + count_width + total_width
+        most = (node_size - 10 - pointer) // (record_size + pointer)
+        if most < 1:
+            raise ValueError(f"version 2 B-tree node of {node_size} bytes holds no record and two children")
+        levels.append([most, count_width, total_width])
+        total = (most + 1) * total + most
+        total_width = enc_size(total)
+    return levels
+
+
+def btree2_node_size(records: int, level: int, record_size: int, o: int, count_width: int, total_width: int) -> int:
+    """Bytes used by a node of ``records`` records (its checksum included)."""
+    children = (records + 1) * (o + count_width + total_width) if level else 0
+    return 6 + records * record_size + children + 4
+
+
+def btree2_node(
+    buf: bytes, kind: int, level: int, records: int, record_size: int, o: int, count_width: int, total_width: int
+) -> Tuple[List[bytes], List[Tuple[Optional[int], int]], bool]:
+    """A leaf (``BTLF``, level 0) or internal (``BTIN``) node: its records, ``(address, records)`` of each child, and whether its checksum matches."""
+    size = btree2_node_size(records, level, record_size, o, count_width, total_width)
+    need(buf, size)
+    signature = b"BTIN" if level else b"BTLF"
+    if buf[:4] != signature:
+        raise ValueError(f"no {signature.decode()} signature at a version 2 B-tree node address")
+    if buf[4] != 0 or buf[5] != kind:
+        raise ValueError(f"version 2 B-tree node of version {buf[4]} and type {buf[5]} in a tree of type {kind}")
+    found = [buf[6 + i * record_size : 6 + (i + 1) * record_size] for i in range(records)]
+    children: List[Tuple[Optional[int], int]] = []
+    if level:
+        pos = 6 + records * record_size
+        for _ in range(records + 1):
+            children.append((address(buf, pos, o), uint(buf, pos + o, count_width)))
+            pos += o + count_width + total_width
+    return found, children, checksum_ok(buf[:size])
+
+
+# ----- fractal heap -----
+
+
+class Heap(NamedTuple):
+    """A fractal heap header (``FRHP``) and what follows from it.
+
+    Attributes:
+        offset_size: Bytes of a heap offset (in an ID and in a block header).
+        length_size: Bytes of the length in the ID of a managed object.
+        direct_rows: Rows of an indirect block that hold direct blocks; later rows hold indirect blocks.
+        block_header: Bytes before the data of a direct block.
+    """
+
+    id_length: int
+    filter_length: int
+    flags: int
+    max_managed: int
+    huge_tree: Optional[int]
+    width: int
+    start: int
+    max_direct: int
+    max_bits: int
+    root: Optional[int]
+    rows: int
+    length: int
+    checksum_ok: bool
+    offset_size: int
+    length_size: int
+    direct_rows: int
+    block_header: int
+
+
+def fractal_heap_header(buf: bytes, o: int, n: int) -> Heap:
+    need(buf, 9)
+    if buf[:4] != b"FRHP":
+        raise ValueError("no FRHP signature at a fractal heap address")
+    if buf[4] != 0:
+        raise ValueError(f"fractal heap version {buf[4]} is not supported")
+    length = fractal_heap_header_size(buf, o, n)
+    need(buf, length)
+    pos = 14 + 10 * n + 2 * o
+    width, start, most = uint(buf, pos, 2), uint(buf, pos + 2, n), uint(buf, pos + 2 + n, n)
+    bits = uint(buf, pos + 2 + 2 * n, 2)
+    flags = buf[9]
+    _log2(width, "fractal heap table width")
+    if bits > 64 or not bits:
+        raise ValueError(f"fractal heap of {bits} address bits")
+    if _log2(most, "fractal heap direct block size") < _log2(start, "fractal heap starting block size"):
+        raise ValueError("fractal heap starting block is larger than its largest direct block")
+    offset_size = (bits + 7) // 8
+    max_managed = uint(buf, 10, 4)
+    return Heap(
+        id_length=uint(buf, 5, 2),
+        filter_length=uint(buf, 7, 2),
+        flags=flags,
+        max_managed=max_managed,
+        huge_tree=address(buf, 14 + n, o),
+        width=width,
+        start=start,
+        max_direct=most,
+        max_bits=bits,
+        root=address(buf, pos + 6 + 2 * n, o),
+        rows=uint(buf, pos + 6 + 2 * n + o, 2),
+        length=length,
+        checksum_ok=checksum_ok(buf[:length]),
+        offset_size=offset_size,
+        length_size=min((_log2(most, "") + 7) // 8, enc_size(max_managed)),
+        direct_rows=_log2(most, "") - _log2(start, "") + 2,
+        block_header=5 + o + offset_size + (4 if flags & 2 else 0),
+    )
+
+
+def heap_row(start: int, width: int, row: int) -> Tuple[int, int]:
+    """``(heap offset of the row inside its indirect block, size of each of its blocks)``."""
+    if row == 0:
+        return 0, start
+    return (start * width) << (row - 1), start << (row - 1)
+
+
+def heap_child_rows(start: int, width: int, size: int) -> int:
+    """Rows of the indirect block that stands for a block of ``size`` bytes."""
+    return _log2(size, "block size") - _log2(start, "") - _log2(width, "") + 1
+
+
+def heap_id(ident: bytes, heap: List[int], o: int, n: int) -> Tuple[Any, ...]:
+    """Decode a fractal heap ID.
+
+    ``heap`` is ``[id length, offset size, length size, filtered]``. Returns
+    ``("managed", offset, length)``, ``("tiny", start, length)`` (the object is
+    ``ident[start : start + length]``), ``("huge", address, length)`` or
+    ``("key", number)`` (the ID of a record in the heap's huge-object B-tree).
+    """
+    id_length, offset_size, length_size, filtered = heap
+    if len(ident) < id_length or id_length < 1:
+        raise ValueError("fractal heap ID is shorter than the heap's ID length")
+    if ident[0] >> 6:
+        raise ValueError(f"fractal heap ID version {ident[0] >> 6} is not known")
+    kind = (ident[0] >> 4) & 3
+    room = id_length - 1
+    if kind == 0:
+        return ("managed", uint(ident, 1, offset_size), uint(ident, 1 + offset_size, length_size))
+    if kind == 2:
+        if room <= 17:
+            start, length = 1, (ident[0] & 15) + 1
+        else:
+            start, length = 2, (((ident[0] & 15) << 8) | ident[1]) + 1
+        if start + length > id_length:
+            raise ValueError("tiny heap object is longer than its ID")
+        return ("tiny", start, length)
+    if kind == 1:
+        if filtered:
+            raise ValueError("huge object of a filtered fractal heap is not supported")
+        if room >= o + n:
+            where = address(ident, 1, o)
+            if where is None:
+                raise ValueError("huge heap object at the undefined address")
+            return ("huge", where, uint(ident, 1 + o, n))
+        return ("key", uint(ident, 1, min(room, 8)))
+    raise ValueError("fractal heap ID type 3 is not known")
+
+
+# ----- extensible array -----
+
+
 def extensible_array_header_size(o: int, n: int) -> int:
     return 16 + 6 * n + o
+
+
+class ExtensibleArray(NamedTuple):
+    """An extensible array header (``EAHD``).
+
+    Attributes:
+        index_elements: Elements held in the index block.
+        min_elements: Elements of the smallest data block.
+        min_pointers: Data block addresses of the first super block that is a block of its own.
+        offset_size: Bytes of the block offset in a super block and a data block.
+        blocks: Data block addresses held in the index block.
+        first_super: Number of the first super block that has a block; the earlier ones are the index block's data blocks.
+        supers: Super blocks in all.
+    """
+
+    client: int
+    entry_size: int
+    max_bits: int
+    index_elements: int
+    min_elements: int
+    min_pointers: int
+    page_bits: int
+    index_address: Optional[int]
+    checksum_ok: bool
+    offset_size: int
+    blocks: int
+    first_super: int
+    supers: int
+
+
+def extensible_array_header(buf: bytes, o: int, n: int) -> ExtensibleArray:
+    size = extensible_array_header_size(o, n)
+    need(buf, size)
+    if buf[:4] != b"EAHD":
+        raise ValueError("no EAHD signature at an extensible array address")
+    if buf[4] != 0:
+        raise ValueError(f"extensible array version {buf[4]} is not supported")
+    client, entry, bits, index, low, pointers, page = buf[5], buf[6], buf[7], buf[8], buf[9], buf[10], buf[11]
+    if client > 1:
+        raise ValueError(f"extensible array client {client} is not known")
+    if (entry != o) if client == 0 else not o + 4 < entry <= o + 12:
+        raise ValueError(f"extensible array entry size {entry} does not fit client {client}")
+    if page > MAX_PAGE_BITS:
+        raise ValueError(f"extensible array page bits {page} is out of range")
+    low_bits = _log2(low, "extensible array data block size")
+    first = 2 * _log2(pointers, "extensible array pointer count")
+    if bits > 64 or bits < low_bits or pointers < 2:
+        raise ValueError("extensible array parameters are out of range")
+    supers = 1 + bits - low_bits
+    return ExtensibleArray(
+        client,
+        entry,
+        bits,
+        index,
+        low,
+        pointers,
+        page,
+        address(buf, 12 + 6 * n, o),
+        checksum_ok(buf[:size]),
+        (bits + 7) // 8,
+        2 * (pointers - 1),
+        first,
+        supers,
+    )
+
+
+def extensible_array_super(number: int, min_elements: int) -> Tuple[int, int, int]:
+    """Super block ``number``: ``(data blocks, elements of each, elements before it past the index block's)``."""
+    return 1 << (number // 2), min_elements << ((number + 1) // 2), ((1 << number) - 1) * min_elements
 
 
 class FixedArray(NamedTuple):

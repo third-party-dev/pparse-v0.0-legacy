@@ -3,8 +3,7 @@
 Date: 2026-12-07. Container tasks are subtasks of TASK-18 (`pparse cont`).
 Format-level view: [FORMAT-IDENT-OVERVIEW.md](FORMAT-IDENT-OVERVIEW.md).
 
-None of these containers has been researched yet. The order and the model / effort choices are estimates
-from the nature of each format; revisit them if research turns up something harder.
+The order and model and effort choices are planning estimates.
 
 | Order | Container | Task | Unblocks | Research and plan | Implement | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -12,12 +11,12 @@ from the nature of each format; revisit them if research turns up something hard
 | 2 | UBJSON | TASK-18.10 | xgboost (`.ubj`, `.model`) | Sonnet / medium | Sonnet / medium | Follows the msgpack pattern |
 | 3 | BSON | TASK-18.3 | flux | Sonnet / medium | Sonnet / medium | Follows the msgpack pattern |
 | 4 | HDF5 | TASK-18.1 | keras, hickle, parts of nnabla and caffe | Opus / high | Opus / medium | Biggest payoff and biggest job; offset-linked structures, several versions |
-| 5 | protobuf-text | TASK-18.2 | text forms of caffe, caffe2, mediapipe, nnabla, paddle, uff, tf | Opus / medium | Sonnet / high | Text grammar; field types depend on the schema |
-| 6 | tf-table + Snappy | TASK-18.6 | TensorFlow checkpoints | Opus / medium | Sonnet / high | Footer-first reading and block decompression; needs a Snappy codec |
-| Later | tensorstore-ocdbt | TASK-18.5 | newer flax checkpoints | Opus / high | Opus / medium | Multi-file database layout |
-| Later | tfrecord | TASK-18.7 | tf event files | Sonnet / medium | Sonnet / medium | Very simple record framing |
-| Later | ELF | TASK-18.8 | tvm compiled `.so` | Sonnet / medium | Sonnet / medium | Well documented; only the section map is needed |
-| Later | Java serialization | TASK-18.9 | weka | Opus / high | Opus / medium | Custom `writeObject` data and back-references; no weka sample yet |
+| Implemented | [protobuf-text](FORMAT-protobuf-text.md) | TASK-18.2 | text forms of Caffe, Caffe2, MediaPipe, NNabla, Paddle, UFF and TensorFlow | Opus / medium | Sonnet / high | Ordered fields and scalar tokens available to schema-aware callers |
+| 6 | [tf-table + Snappy](FORMAT-tf-table.md) | yannt-5bv.6 | TensorFlow checkpoints | Opus / medium | Sonnet / high | Footer and handles verified. Compressed blocks need raw Snappy. |
+| Later | [tensorstore-ocdbt](FORMAT-tensorstore-ocdbt.md) | yannt-5bv.5 | newer flax checkpoints | Opus / high | Opus / medium | Both public manifests match v0 and CRC32C. Compressed objects need Zstandard integration. |
+| Later | [tfrecord](FORMAT-tfrecord.md) | yannt-5bv.7 | tf event files and datasets | Sonnet / medium | Sonnet / medium | Both frame CRCs verified on a public event file. |
+| Implemented | [ELF](FORMAT-elf.md) | TASK-18.8 | TVM compiled `.so` | Sonnet / medium | Sonnet / medium | ELF32 and ELF64, section and symbol ranges, including shared objects with stripped section headers |
+| Later | [Java serialization](FORMAT-java-serialization.md) | yannt-5bv.9 | weka | Opus / high | Opus / medium | JDK fixture header verified. Weka class data and custom object boundaries remain open. |
 
 Models are Opus 5.5 and Sonnet 5.5. After each implementation phase, run `/code-review` on Opus, mainly to
 check hostile-input handling and resume of truncated files.

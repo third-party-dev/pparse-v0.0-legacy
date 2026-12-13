@@ -4,7 +4,7 @@ Resolution: "caffe" here means BVLC Caffe (the original, `caffe.proto`, package 
 
 Status: identified   Updated: 2026-12-04
 (identified = fingerprint check on two tiny public `.caffemodel` samples matched; nothing else confirmed on bytes)
-Blocked: none for `.caffemodel` (schema-driven protobuf, `lazy/protobuf` exists); `.prototxt` needs a protobuf text-format reader that pparse does not have yet (no existing parser; see "Companion files and dependencies"). Optional HDF5 weight variant needs pparse-cont: HDF5.
+Blocked: none for `.caffemodel` or `.prototxt`. The readers are `lazy/protobuf` and `lazy/protobuf_text`. The optional HDF5 weight variant is tracked under pparse-cont: HDF5.
 Producer(s): Caffe (BVLC, C++ `caffe train`, pycaffe `net.save`), forks and converters (OpenCV test-data generator, others unconfirmed)        Extensions: .caffemodel, .prototxt (also .pbtxt, .pt, .txt, .binaryproto, .solverstate, .caffemodel.h5)        Backlog: TASK-23
 
 Priority note: Phase A: status=identified schema=official netron=yes samples=public blockers=none family=Protobuf graph (+ weights inside or beside) effort=S
@@ -116,7 +116,7 @@ Not covered in breadth pass. Sources show only `NetParameter.name` (field 1), `s
 ## Companion files and dependencies
 
 - A `.prototxt` (net definition, no weights) usually accompanies a `.caffemodel`, but each is self-contained: the `.caffemodel` also stores the full layer list (confirmed on samples, where layers with `input_param`, `convolution_param` appear in the binary). Name-based pairing (`foo.prototxt` + `foo.caffemodel`) is by convention only (unconfirmed). Solver `.prototxt` points to a net by `net` / `train_net` path or embeds `net_param` (Netron `caffe.js:88-110`). Mean files `.binaryproto` as a bare `BlobProto` is unconfirmed (from memory of Caffe usage, not from a fetched source).
-- Text format: `.prototxt` is protobuf text format (S2). pparse has no protobuf text-format reader (grep of `src/thirdparty/pparse` for prototxt/pbtxt only hits `ident/extensions.py`). This is a parser to write (tokenizer: `name: value`, `name { ... }`, `#` comments, repeated fields by repetition, enum names), not a container. Also needed by Caffe2 and TF GraphDef text (`.pbtxt`), so it is shared work. No Backlog task was created for it (not a container).
+- Text format: `lazy/protobuf_text` reads `.prototxt` field occurrences, nested messages and scalar tokens. The Caffe reader will interpret those fields as `NetParameter` or `SolverParameter`.
 - Optional HDF5 variant: `SolverParameter.snapshot_format = HDF5` makes Caffe write weights in HDF5 (S1/S4); file naming (`.caffemodel.h5`) and internal layout were not checked. pparse has no HDF5 parser: noted on the `pparse-cont: HDF5` task.
 - No compression/encryption; no nested container.
 
@@ -145,7 +145,7 @@ Negative findings: none against the sources. The V2 layers in these files includ
 3. Check whether any common model-zoo file uses unpacked repeated floats or `double_data`.
 4. Confirm license of `opencv_extra` test files and of `caffe.proto` for shipping (SPDX not reported by GitHub for Caffe).
 5. HDF5 snapshot (`.caffemodel.h5`) layout, and the real file naming Caffe uses for HDF5 snapshots: not checked.
-6. Decide the text-format protobuf reader scope (shared with Caffe2 / TF GraphDef `.pbtxt`), and whether `.prototxt` weights-free files should yield a Graph with no tensors.
+6. Decide whether the Caffe graph view should yield a graph without tensors for a weights-free `.prototxt`.
 7. Check forks (e.g. NVIDIA Caffe, Ristretto) for extra `BlobProto`/`LayerParameter` fields (fp16, quantization): not researched.
 8. In-place layer name resolution rule (edges when `top == bottom`): derive the versioning rule from Caffe's net construction, not just Netron's presentation.
 

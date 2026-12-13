@@ -7,11 +7,14 @@ import logging
 log = logging.getLogger(__name__)
 
 import struct
+from typing import Any
 
 import thirdparty.pparse.lib as pparse
+from thirdparty.pparse.lazy.pickle import joblib
 from thirdparty.pparse.lazy.pickle.meta import PklOp
 from thirdparty.pparse.lazy.pickle.node import (
     CallNode,
+    JoblibArrayNode,
     MarkNode,
     NewNode,
     Node,
@@ -29,6 +32,17 @@ def _record(ctx: pparse.NodeContext, op: pparse.Node) -> None:
 
 
 # from thirdparty.pparse.lazy.pickle.node import NodePickle, NodePickleArray
+
+
+def _pop_to_mark(ctx: pparse.NodeContext, op: Any, node: pparse.Node) -> list[Any]:
+    """Pop the items above the topmost MARK (and the MARK) and return them in stack order."""
+    for i in range(len(ctx.stack) - 1, -1, -1):
+        if isinstance(ctx.stack[i], MarkNode):
+            items = ctx.stack[i + 1 :]
+            del ctx.stack[i:]
+            return items
+    pparse.unexpected(f"{op.alias} without a MARK", node)
+    return []
 
 
 class PickleParsingState(pparse.State):
@@ -132,6 +146,15 @@ class PickleInterpreter(PickleParsingState):
         PklOp.LONG1,  # signed
         PklOp.LONG4,  # signed
     ]
+    value_push_ops: list[int] = [
+        PklOp.SHORT_BINBYTES,
+        PklOp.BINBYTES,
+        PklOp.BINBYTES8,
+        PklOp.BYTEARRAY8,
+        PklOp.SHORT_BINSTRING,
+        PklOp.BINSTRING,
+        PklOp.BINUNICODE8,
+    ]
 
 
     def parse_data(self, node: pparse.Node) -> int:
@@ -217,7 +240,8 @@ class PickleInterpreter(PickleParsingState):
         if op.opcode == PklOp.TUPLE3:
             if len(ctx.stack) < 3:
                 pparse.unexpected("TUPLE3 with fewer than 3 stack items", node)
-            value = (ctx.stack.pop(), ctx.stack.pop(), ctx.stack.pop())
+            value = tuple(ctx.stack[-3:])  # in stack order (the last item pushed is the last element)
+            del ctx.stack[-3:]
             ctx.stack.append(value)
             _record(ctx, op)
             return pparse.AGAIN
@@ -225,7 +249,8 @@ class PickleInterpreter(PickleParsingState):
         if op.opcode == PklOp.TUPLE2:
             if len(ctx.stack) < 2:
                 raise Exception("Missing TUPLE2 arguments.")
-            value = (ctx.stack.pop(), ctx.stack.pop())
+            value = tuple(ctx.stack[-2:])
+            del ctx.stack[-2:]
             ctx.stack.append(value)
             _record(ctx, op)
             return pparse.AGAIN
@@ -314,6 +339,8 @@ class PickleInterpreter(PickleParsingState):
             obj.state = state
 
             _record(ctx, op)
+            if ctx.parser().joblib and joblib.wrapper_kind(obj) == "array":
+                _joblib_start(ctx, node, obj)
             return pparse.AGAIN
 
         if op.opcode == PklOp.SETITEMS:
@@ -338,11 +365,13 @@ class PickleInterpreter(PickleParsingState):
             if not isinstance(dict_obj, (dict, CallNode)):
                 pparse.unexpected(f"SETITEMS on a {type(dict_obj).__name__} is not supported yet", node)
 
-            # Roll up stack into dictionary up to MARK
-            while len(ctx.stack) > mark_index + 1:
-                value = ctx.stack.pop()
-                key = ctx.stack.pop()
-                dict_obj[key] = value
+            # Roll up the key/value pairs above the MARK into the dictionary, in stream order.
+            items = ctx.stack[mark_index + 1 :]
+            if len(items) % 2:
+                pparse.unexpected("SETITEMS with an odd number of items", node)
+            del ctx.stack[mark_index + 1 :]
+            for i in range(0, len(items), 2):
+                dict_obj[items[i]] = items[i + 1]
 
             # if isinstance(dict_obj, ReduceNode):
             #     breakpoint()
@@ -400,8 +429,9 @@ class PickleInterpreter(PickleParsingState):
             return pparse.AGAIN
 
         if op.opcode == PklOp.STACK_GLOBAL:
-            mod = ctx.stack.pop()
+            # The stack holds [..., module, qualname]: the name is on top (pickle STACK_GLOBAL).
             name = ctx.stack.pop()
+            mod = ctx.stack.pop()
             # TODO: Track this import better?
             ctx.stack.append((mod, name))
             _record(ctx, op)
@@ -412,7 +442,122 @@ class PickleInterpreter(PickleParsingState):
             _record(ctx, op)
             return pparse.AGAIN
 
+        if op.opcode in PickleInterpreter.value_push_ops:
+            # Byte and string payloads (joblib object arrays and sklearn states use SHORT_BINBYTES).
+            ctx.stack.append(op.param)
+            _record(ctx, op)
+            return pparse.AGAIN
+
+        if op.opcode == PklOp.POP:
+            if not ctx.stack:
+                pparse.unexpected("POP on an empty stack", node)
+            ctx.stack.pop()
+            _record(ctx, op)
+            return pparse.AGAIN
+
+        if op.opcode == PklOp.DUP:
+            if not ctx.stack:
+                pparse.unexpected("DUP on an empty stack", node)
+            ctx.stack.append(ctx.stack[-1])
+            _record(ctx, op)
+            return pparse.AGAIN
+
+        if op.opcode in (PklOp.POP_MARK, PklOp.LIST, PklOp.DICT):
+            items = _pop_to_mark(ctx, op, node)
+            if op.opcode == PklOp.LIST:
+                ctx.stack.append(items)
+            elif op.opcode == PklOp.DICT:
+                if len(items) % 2:
+                    pparse.unexpected("DICT with an odd number of items", node)
+                ctx.stack.append({items[i]: items[i + 1] for i in range(0, len(items), 2)})
+            _record(ctx, op)
+            return pparse.AGAIN
+
         pparse.unexpected(f"pickle opcode {op.alias} is not supported yet", node)
+
+
+def _joblib_start(ctx: Any, node: pparse.Node, wrapper: CallNode) -> None:
+    """After a NumpyArrayWrapper's BUILD: read the inline array next (TASK-101)."""
+    info = joblib.describe(wrapper, node)
+    ctx.joblib_pending = {"info": info, "pad": None}
+    if info["hasobject"]:
+        # An object array is a complete nested pickle: interpret it with a fresh VM, keep the outer one.
+        ctx.nested.append(
+            {
+                "proto": ctx.proto,
+                "stack": ctx.stack,
+                "memo": ctx.memo,
+                "next_memo": ctx.next_memo,
+                "pending": ctx.joblib_pending,
+                "start": ctx.tell(),
+            }
+        )
+        ctx.proto, ctx.stack, ctx.memo, ctx.next_memo, ctx.joblib_pending = None, [], {}, 0, None
+        if len(ctx.nested) > 32:
+            raise pparse.UnsupportedFormatException("joblib object arrays nested too deeply", offset=ctx.tell())
+        ctx._next_state(PickleParsingOpCode)
+    elif info["alignment"] is not None:
+        ctx._next_state(JoblibArrayPad)
+    else:
+        ctx._next_state(JoblibArrayData)
+
+
+def _joblib_replace(ctx: Any, arr: JoblibArrayNode) -> None:
+    """Put the array where the wrapper was on the VM stack, as joblib's load_build does."""
+    if not ctx.stack or joblib.wrapper_kind(ctx.stack[-1]) != "array":
+        raise pparse.UnsupportedFormatException("joblib array wrapper is no longer on the stack", offset=ctx.tell())
+    arr._value["wrapper"] = ctx.stack[-1]
+    ctx.stack[-1] = arr
+    _record(ctx, arr)
+
+
+class JoblibArrayPad(PickleParsingState):
+    """The pad-count byte and the fill before a joblib array (count byte + fill read together)."""
+
+
+    def parse_data(self, node: pparse.Node) -> int:
+        ctx = node.ctx()
+        offset = ctx.tell()
+        count = ctx.peek_exact(1, "joblib pad count")[0]
+        raw = ctx.peek_exact(1 + count, "joblib alignment fill")
+        base = ctx.parser().source().open().tell()
+        ctx.joblib_pending["pad"] = joblib.pad_region(offset, raw, base, ctx.joblib_pending["info"]["alignment"])
+        ctx.skip(1 + count)
+        ctx._next_state(JoblibArrayData)
+        return pparse.AGAIN
+
+
+class JoblibArrayData(PickleParsingState):
+    """The raw bytes of a joblib array: bounded by the remaining data, skipped, never read."""
+
+
+    def parse_data(self, node: pparse.Node) -> int:
+        ctx = node.ctx()
+        pending = ctx.joblib_pending
+        nbytes = pending["info"]["nbytes"]
+        left = ctx.left()
+        if nbytes > left:
+            raise ctx.not_enough(nbytes, left, "joblib array data")
+        offset = ctx.tell()
+        value = {**pending["info"], "offset": offset, "pad": pending["pad"], "object_data": None}
+        arr = JoblibArrayNode.create(ctx, offset, nbytes, value)
+        ctx.skip(nbytes)
+        ctx.joblib_pending = None
+        _joblib_replace(ctx, arr)
+        ctx._next_state(PickleParsingOpCode)
+        return pparse.AGAIN
+
+
+def _joblib_end_nested(ctx: Any, op: OpNode) -> None:
+    """STOP of an object array's nested pickle: restore the outer VM and replace the wrapper."""
+    result = ctx.stack[-1] if ctx.stack else None
+    saved = ctx.nested.pop()
+    ctx.proto, ctx.stack, ctx.memo, ctx.next_memo = saved["proto"], saved["stack"], saved["memo"], saved["next_memo"]
+    ctx.joblib_pending = None
+    start = saved["start"]
+    info = saved["pending"]["info"]
+    value = {**info, "offset": start, "pad": None, "object_data": result}
+    _joblib_replace(ctx, JoblibArrayNode.create(ctx, start, ctx.tell() - start, value))
 
 
 class PickleParsingOpCode(PickleParsingState):
@@ -432,6 +577,10 @@ class PickleParsingOpCode(PickleParsingState):
         if PklOp.no_params(data[0]):
             if op.opcode == PklOp.STOP:
                 op.set_length(1)
+                if ctx.nested:
+                    _joblib_end_nested(ctx, op)
+                    ctx._next_state(PickleParsingOpCode)
+                    return pparse.AGAIN
                 # End of the Pickle stream, pop it.
                 node._value = ctx.stack
                 ctx.finish(node)

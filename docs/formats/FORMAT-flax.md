@@ -2,7 +2,7 @@
 
 Status: identified   Updated: 2026-12-04
 (identified = identification confirmed on one sample's first 4 KiB (HTTP Range read, 8 KiB total fetched); structures from sources only)
-Blocked: none for msgpack state-dicts (the msgpack parser is TASK-18.4, see FORMAT-msgpack.md); Orbax/TensorStore directory checkpoints additionally need pparse-cont: tensorstore-ocdbt (TASK-18.5)
+Blocked: none for msgpack state-dicts (see FORMAT-msgpack.md). Orbax/TensorStore directory checkpoints need [OCDBT](FORMAT-tensorstore-ocdbt.md) (`yannt-5bv.5`) for key-value access and Zarr (`yannt-5bv.16`) for array reconstruction.
 Producer(s): `flax.serialization.to_bytes` / `msgpack_serialize` (Flax 0.12.12 at repo head), `flax.training.checkpoints.save_checkpoint` (legacy), Hugging Face `transformers` `FlaxPreTrainedModel.save_pretrained` (v4.x), Orbax (`orbax-checkpoint`)        Extensions: `.msgpack` (also extensionless `checkpoint_<step>`)        Backlog: TASK-36
 
 Resolution: "Flax" is a neural-network library on JAX, not one file format.
@@ -119,7 +119,7 @@ None in the msgpack file (no producer string, no version, no timestamps). Flax c
 - HF sharded: `flax_model.msgpack.index.json` (`weight_map` name -> shard file, `/`-joined keys; `metadata.total_size`), shards `flax_model-00001-of-0000N.msgpack`. Each shard is a nested msgpack map again (unflattened from `/` keys; `modeling_flax_utils.py:1200-1201`). Model: claim by index file name (companion-file set) and parse shards individually.
 - Legacy Flax checkpoint dir: `checkpoint_<step>` files and optionally `checkpoint_<step>_gda/` directories for multiprocess arrays (TensorStore data) with the main file holding placeholder strings `//GDAPlaceholder:<subpath>` (`checkpoints.py:68-71,174-183,296-334`).
 - Orbax dir: see Resolution item 3; TensorStore OCDBT/zarr data in `d/` and `ocdbt.process_N/` (needs pparse-cont tasks below).
-- Containers: **msgpack** (needed for everything in this doc) is parsed by `lazy/msgpack`; **TensorStore OCDBT** (Orbax) has no pparse parser. zarr v2 `.zarray` / zarr3 `zarr.json` metadata are JSON (`lazy/json` exists) but whether the Orbax arrays are zarr2 or zarr3 is mixed in the Orbax doc (`use_zarr3: False` vs `driver: zarr3` example).
+- Containers: `lazy/msgpack` handles Flax state-dict framing. The [verified OCDBT checkpoint](FORMAT-tensorstore-ocdbt.md#companion-files-and-logical-values) stores Zarr v2 `.zarray` JSON inline and points to separate chunks. A [CPU Orbax v3 checkpoint](FORMAT-zarr.md#file-map) also verified Zarr v3 metadata and indexed Zstandard shards under the merged OCDBT keys.
 
 ## Schemas
 none (nothing shipped).
@@ -133,7 +133,7 @@ none (nothing shipped).
 1. Does `flax.serialization.to_bytes` always emit maps (never arrays) at the root? `target` passes through `to_state_dict`; root `list` becomes a dict by `_list_state_dict`, so a root array would only come from `msgpack_serialize` of a raw list (Netron handles it, `flax.js:83-86`). Not verified on bytes.
 2. Which dtype names occur in practice (bf16/ML-dtypes, int4, float8, bool, complex, string arrays rejected?). Check `_dtype_from_name` (l.262-267) vs files from newer JAX.
 3. Whether the Flax encoding changed over time (npscalar ext, chunking); find an old (2020-2021) public file. The 2022 HF sample matches current code.
-4. Orbax: formats of `_sharding`, `_strings.json`, `array_metadatas/process_*`, and `_CHECKPOINT_METADATA` fields were not described in the docs; zarr2 vs zarr3 under OCDBT; confirm OCDBT magic values on a raw spec/sample (summary only here). Need a tiny Orbax sample (generate with `orbax-checkpoint` out of tree).
+4. The [Zarr lab](FORMAT-zarr.md#samples) generated and verified the arrays in a tiny Orbax v3 checkpoint. The checkpoint reader still needs byte maps for `_sharding`, `_strings.json`, `array_metadatas/process_*`, `_CHECKPOINT_METADATA`, and the PyTree metadata.
 5. Orbax `checkpoint` file (ORBAX_CKPT_FILENAME, `checkpoints.py:79`) vs `_METADATA`: which Flax-level checkpoints produce which; how they relate to the `PyTreeCheckpointer` directory layout.
 6. `.msgpack` collision: other tools use `.msgpack` for generic MessagePack. Need a discriminator in `probe` (ext-1 triple) and a policy for tiny files without arrays.
 7. Hugging Face dropped Flax from transformers `main`; effect on `flax_model.msgpack` prevalence not checked (files remain on the Hub).

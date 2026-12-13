@@ -1,0 +1,910 @@
+{
+  "variables.index": {
+    "size": 172,
+    "sha256": "1cded4ed5eab13961b20ac906f3a72583d5d9fd3996023310c3463583b3b1a62",
+    "meta": [
+      92,
+      8
+    ],
+    "index": [
+      105,
+      14
+    ],
+    "pad_start": 128,
+    "blocks": [
+      {
+        "kind": "data",
+        "start": 0,
+        "payload": 87,
+        "end": 92,
+        "compression": 1,
+        "crc": "1d3eda03",
+        "decoded": 100,
+        "restarts": [
+          0
+        ],
+        "entry_end": 92,
+        "entries": [
+          {
+            "key": "",
+            "value": "08011a020801",
+            "entry": 0,
+            "shared": 0,
+            "value_start": 3,
+            "value_size": 6
+          },
+          {
+            "key": "61",
+            "value": "080112002804350638271f",
+            "entry": 9,
+            "shared": 0,
+            "value_start": 13,
+            "value_size": 11
+          },
+          {
+            "key": "6132",
+            "value": "0801120020042804350638271f",
+            "entry": 24,
+            "shared": 1,
+            "value_start": 28,
+            "value_size": 13
+          },
+          {
+            "key": "62",
+            "value": "08011200200828043510fd784f",
+            "entry": 41,
+            "shared": 0,
+            "value_start": 45,
+            "value_size": 13
+          },
+          {
+            "key": "63",
+            "value": "08011200200c280435efd682c3",
+            "entry": 58,
+            "shared": 0,
+            "value_start": 62,
+            "value_size": 13
+          },
+          {
+            "key": "6332",
+            "value": "080112002010280435efd682c3",
+            "entry": 75,
+            "shared": 1,
+            "value_start": 79,
+            "value_size": 13
+          }
+        ]
+      },
+      {
+        "kind": "metaindex",
+        "start": 92,
+        "payload": 8,
+        "end": 105,
+        "compression": 0,
+        "crc": "b0a1f2c0",
+        "decoded": 8,
+        "restarts": [
+          0
+        ],
+        "entry_end": 0,
+        "entries": []
+      },
+      {
+        "kind": "index",
+        "start": 105,
+        "payload": 14,
+        "end": 124,
+        "compression": 0,
+        "crc": "879cf775",
+        "decoded": 14,
+        "restarts": [
+          0
+        ],
+        "entry_end": 6,
+        "entries": [
+          {
+            "key": "64",
+            "value": "0057",
+            "entry": 0,
+            "shared": 0,
+            "value_start": 4,
+            "value_size": 2
+          }
+        ]
+      }
+    ],
+    "holes": [],
+    "shard": {
+      "file": "variables.data-00000-of-00001",
+      "size": 20,
+      "sha256": "00185e5097160bd18bab7d6bd641cd1d81a54dd83086d48069d3687b6c71a17a"
+    }
+  },
+  "v1-sliced.ckpt": {
+    "size": 218,
+    "sha256": "c6c87028d1106045c579dd0959125883e70d02f0df0e895dbda87f11fa92f9f0",
+    "meta": [
+      137,
+      8
+    ],
+    "index": [
+      150,
+      15
+    ],
+    "pad_start": 176,
+    "blocks": [
+      {
+        "kind": "data",
+        "start": 0,
+        "payload": 132,
+        "end": 137,
+        "compression": 0,
+        "crc": "55e30986",
+        "decoded": 132,
+        "restarts": [
+          0
+        ],
+        "entry_end": 124,
+        "entries": [
+          {
+            "key": "",
+            "value": "0a2b0a250a0573706c697412081202080412020802180322060a0210020a0022080a04080210020a0012020801",
+            "entry": 0,
+            "shared": 0,
+            "value_start": 3,
+            "value_size": 45
+          },
+          {
+            "key": "0073706c6974000101028082807f",
+            "value": "12170a0573706c697412060a0210020a001a063a0400010203",
+            "entry": 48,
+            "shared": 0,
+            "value_start": 65,
+            "value_size": 25
+          },
+          {
+            "key": "0073706c6974000101028282807f",
+            "value": "12190a0573706c697412080a04080210020a001a063a0404050607",
+            "entry": 90,
+            "shared": 10,
+            "value_start": 97,
+            "value_size": 27
+          }
+        ]
+      },
+      {
+        "kind": "metaindex",
+        "start": 137,
+        "payload": 8,
+        "end": 150,
+        "compression": 0,
+        "crc": "b0a1f2c0",
+        "decoded": 8,
+        "restarts": [
+          0
+        ],
+        "entry_end": 0,
+        "entries": []
+      },
+      {
+        "kind": "index",
+        "start": 150,
+        "payload": 15,
+        "end": 170,
+        "compression": 0,
+        "crc": "a2864119",
+        "decoded": 15,
+        "restarts": [
+          0
+        ],
+        "entry_end": 7,
+        "entries": [
+          {
+            "key": "01",
+            "value": "008401",
+            "entry": 0,
+            "shared": 0,
+            "value_start": 4,
+            "value_size": 3
+          }
+        ]
+      }
+    ],
+    "holes": [],
+    "tensorflow_restore": {
+      "split": {
+        "shape": [
+          4,
+          2
+        ],
+        "dtype": "int32",
+        "value": [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ]
+      }
+    }
+  },
+  "v1.ckpt": {
+    "size": 330,
+    "sha256": "2554905c0caa17f2d08613755a7c06d815717c6cc6a4ff954c45bc5e96e8802d",
+    "meta": [
+      249,
+      8
+    ],
+    "index": [
+      262,
+      15
+    ],
+    "pad_start": 288,
+    "blocks": [
+      {
+        "kind": "data",
+        "start": 0,
+        "payload": 244,
+        "end": 249,
+        "compression": 0,
+        "crc": "ff35610c",
+        "decoded": 244,
+        "restarts": [
+          0
+        ],
+        "entry_end": 236,
+        "entries": [
+          {
+            "key": "",
+            "value": "0a570a130a0b73636f70652f636f756e741200180922000a210a0d73636f70652f7765696768747312081202080212020802180122040a000a000a190a0b73636f70652f776f726473120412020803180722020a0012020801",
+            "entry": 0,
+            "shared": 0,
+            "value_start": 3,
+            "value_size": 89
+          },
+          {
+            "key": "0073636f70652f636f756e74000100",
+            "value": "12140a0b73636f70652f636f756e7412001a03520107",
+            "entry": 92,
+            "shared": 0,
+            "value_start": 110,
+            "value_size": 22
+          },
+          {
+            "key": "0073636f70652f7765696768747300010102807f807f",
+            "value": "12290a0d73636f70652f7765696768747312040a000a001a122a100000a03f0000204000007040000080c0",
+            "entry": 132,
+            "shared": 7,
+            "value_start": 150,
+            "value_size": 43
+          },
+          {
+            "key": "0073636f70652f776f72647300010101807f",
+            "value": "121c0a0b73636f70652f776f72647312020a001a09420161420042026263",
+            "entry": 193,
+            "shared": 8,
+            "value_start": 206,
+            "value_size": 30
+          }
+        ]
+      },
+      {
+        "kind": "metaindex",
+        "start": 249,
+        "payload": 8,
+        "end": 262,
+        "compression": 0,
+        "crc": "b0a1f2c0",
+        "decoded": 8,
+        "restarts": [
+          0
+        ],
+        "entry_end": 0,
+        "entries": []
+      },
+      {
+        "kind": "index",
+        "start": 262,
+        "payload": 15,
+        "end": 282,
+        "compression": 0,
+        "crc": "2c616757",
+        "decoded": 15,
+        "restarts": [
+          0
+        ],
+        "entry_end": 7,
+        "entries": [
+          {
+            "key": "01",
+            "value": "00f401",
+            "entry": 0,
+            "shared": 0,
+            "value_start": 4,
+            "value_size": 3
+          }
+        ]
+      }
+    ],
+    "holes": [],
+    "tensorflow_restore": {
+      "scope/count": {
+        "shape": [],
+        "dtype": "int64",
+        "value": 7
+      },
+      "scope/weights": {
+        "shape": [
+          2,
+          2
+        ],
+        "dtype": "float32",
+        "value": [
+          [
+            1.25,
+            2.5
+          ],
+          [
+            3.75,
+            -4.0
+          ]
+        ]
+      },
+      "scope/words": {
+        "shape": [
+          3
+        ],
+        "dtype": "string",
+        "value": [
+          {
+            "hex": "61"
+          },
+          {
+            "hex": ""
+          },
+          {
+            "hex": "6263"
+          }
+        ]
+      }
+    }
+  },
+  "v2-sliced.ckpt.index": {
+    "size": 204,
+    "sha256": "518250d425ea2cf9664c24ce9a421c894ef88ff9d78fe8a6f71523228e268be2",
+    "meta": [
+      124,
+      8
+    ],
+    "index": [
+      137,
+      14
+    ],
+    "pad_start": 161,
+    "blocks": [
+      {
+        "kind": "data",
+        "start": 0,
+        "payload": 119,
+        "end": 124,
+        "compression": 0,
+        "crc": "22137cd0",
+        "decoded": 119,
+        "restarts": [
+          0
+        ],
+        "entry_end": 111,
+        "entries": [
+          {
+            "key": "",
+            "value": "08011a020801",
+            "entry": 0,
+            "shared": 0,
+            "value_start": 3,
+            "value_size": 6
+          },
+          {
+            "key": "0073706c6974000101028082807f",
+            "value": "0803120812020802120208022810358ef1dd1d",
+            "entry": 9,
+            "shared": 0,
+            "value_start": 26,
+            "value_size": 19
+          },
+          {
+            "key": "0073706c6974000101028282807f",
+            "value": "080312081202080212020802201028103526a0b486",
+            "entry": 45,
+            "shared": 10,
+            "value_start": 52,
+            "value_size": 21
+          },
+          {
+            "key": "73706c6974",
+            "value": "0803120812020804120208023a060a0210020a003a080a04080210020a00",
+            "entry": 73,
+            "shared": 0,
+            "value_start": 81,
+            "value_size": 30
+          }
+        ]
+      },
+      {
+        "kind": "metaindex",
+        "start": 124,
+        "payload": 8,
+        "end": 137,
+        "compression": 0,
+        "crc": "b0a1f2c0",
+        "decoded": 8,
+        "restarts": [
+          0
+        ],
+        "entry_end": 0,
+        "entries": []
+      },
+      {
+        "kind": "index",
+        "start": 137,
+        "payload": 14,
+        "end": 156,
+        "compression": 0,
+        "crc": "8330ee99",
+        "decoded": 14,
+        "restarts": [
+          0
+        ],
+        "entry_end": 6,
+        "entries": [
+          {
+            "key": "74",
+            "value": "0077",
+            "entry": 0,
+            "shared": 0,
+            "value_start": 4,
+            "value_size": 2
+          }
+        ]
+      }
+    ],
+    "holes": [],
+    "shard": {
+      "file": "v2-sliced.ckpt.data-00000-of-00001",
+      "size": 32,
+      "sha256": "ff1f6ee5d67458cfac950f62e93042e21fcb867e2234dcc8721801231064ad40"
+    },
+    "tensorflow_restore": {
+      "split": {
+        "shape": [
+          4,
+          2
+        ],
+        "dtype": "int32",
+        "value": [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ]
+      }
+    }
+  },
+  "v2.ckpt.index": {
+    "size": 182,
+    "sha256": "d5189aaed3e37229506148729699107e18d3522c7e625993a34da7ae2821f4b7",
+    "meta": [
+      102,
+      8
+    ],
+    "index": [
+      115,
+      14
+    ],
+    "pad_start": 138,
+    "blocks": [
+      {
+        "kind": "data",
+        "start": 0,
+        "payload": 97,
+        "end": 102,
+        "compression": 0,
+        "crc": "a15f301a",
+        "decoded": 97,
+        "restarts": [
+          0
+        ],
+        "entry_end": 89,
+        "entries": [
+          {
+            "key": "",
+            "value": "08011a020801",
+            "entry": 0,
+            "shared": 0,
+            "value_start": 3,
+            "value_size": 6
+          },
+          {
+            "key": "73636f70652f636f756e74",
+            "value": "08091200280835bbd79f11",
+            "entry": 9,
+            "shared": 0,
+            "value_start": 23,
+            "value_size": 11
+          },
+          {
+            "key": "73636f70652f77656967687473",
+            "value": "08011208120208021202080220082810359cb1c85b",
+            "entry": 34,
+            "shared": 6,
+            "value_start": 44,
+            "value_size": 21
+          },
+          {
+            "key": "73636f70652f776f726473",
+            "value": "08071204120208032018280a3550eaf255",
+            "entry": 65,
+            "shared": 7,
+            "value_start": 72,
+            "value_size": 17
+          }
+        ]
+      },
+      {
+        "kind": "metaindex",
+        "start": 102,
+        "payload": 8,
+        "end": 115,
+        "compression": 0,
+        "crc": "b0a1f2c0",
+        "decoded": 8,
+        "restarts": [
+          0
+        ],
+        "entry_end": 0,
+        "entries": []
+      },
+      {
+        "kind": "index",
+        "start": 115,
+        "payload": 14,
+        "end": 134,
+        "compression": 0,
+        "crc": "477163c9",
+        "decoded": 14,
+        "restarts": [
+          0
+        ],
+        "entry_end": 6,
+        "entries": [
+          {
+            "key": "74",
+            "value": "0061",
+            "entry": 0,
+            "shared": 0,
+            "value_start": 4,
+            "value_size": 2
+          }
+        ]
+      }
+    ],
+    "holes": [],
+    "shard": {
+      "file": "v2.ckpt.data-00000-of-00001",
+      "size": 34,
+      "sha256": "e3013ba098132818997a3935bab88bcfcfedb06f7d1b429392c346eb389b3700"
+    },
+    "tensorflow_restore": {
+      "scope/count": {
+        "shape": [],
+        "dtype": "int64",
+        "value": 7
+      },
+      "scope/weights": {
+        "shape": [
+          2,
+          2
+        ],
+        "dtype": "float32",
+        "value": [
+          [
+            1.25,
+            2.5
+          ],
+          [
+            3.75,
+            -4.0
+          ]
+        ]
+      },
+      "scope/words": {
+        "shape": [
+          3
+        ],
+        "dtype": "string",
+        "value": [
+          {
+            "hex": "61"
+          },
+          {
+            "hex": ""
+          },
+          {
+            "hex": "6263"
+          }
+        ]
+      }
+    }
+  },
+  "000005.ldb": {
+    "size": 4006,
+    "sha256": "fe760fabb17623c88fe61ee27a67ff50e43bdcecae71ce5e275127fe5f94f974",
+    "meta": [
+      3793,
+      48
+    ],
+    "index": [
+      3846,
+      107
+    ],
+    "pad_start": 3964,
+    "blocks": [
+      {
+        "kind": "data",
+        "start": 0,
+        "payload": 1045,
+        "end": 1050,
+        "compression": 0,
+        "crc": "2020f410",
+        "decoded": 1045,
+        "restarts": [
+          0,
+          136,
+          282,
+          428,
+          574,
+          720,
+          867
+        ],
+        "entry_end": 1013,
+        "entry_count": 14,
+        "first_and_last_entries": [
+          {
+            "key": "0101000000000000",
+            "value": "636f6e74726f6c2f78787878787878787878787878787878787878787878787878787878787878787878787878787878",
+            "entry": 0,
+            "shared": 0,
+            "value_start": 11,
+            "value_size": 48
+          },
+          {
+            "key": "73636f70652f313132010e000000000000",
+            "value": "636f6e74726f6c2f73636f70652f31313278787878787878787878787878787878787878787878787878787878787878787878787878787878",
+            "entry": 944,
+            "shared": 8,
+            "value_start": 956,
+            "value_size": 57
+          }
+        ]
+      },
+      {
+        "kind": "data",
+        "start": 1050,
+        "payload": 1055,
+        "end": 2110,
+        "compression": 0,
+        "crc": "2bae7874",
+        "decoded": 1055,
+        "restarts": [
+          0,
+          146,
+          292,
+          438,
+          585,
+          731,
+          877
+        ],
+        "entry_end": 1023,
+        "entry_count": 14,
+        "first_and_last_entries": [
+          {
+            "key": "73636f70652f313133010f000000000000",
+            "value": "636f6e74726f6c2f73636f70652f31313378787878787878787878787878787878787878787878787878787878787878787878787878787878",
+            "entry": 0,
+            "shared": 0,
+            "value_start": 20,
+            "value_size": 57
+          },
+          {
+            "key": "73636f70652f313236011c000000000000",
+            "value": "636f6e74726f6c2f73636f70652f31323678787878787878787878787878787878787878787878787878787878787878787878787878787878",
+            "entry": 954,
+            "shared": 8,
+            "value_start": 966,
+            "value_size": 57
+          }
+        ]
+      },
+      {
+        "kind": "data",
+        "start": 2110,
+        "payload": 1056,
+        "end": 3171,
+        "compression": 0,
+        "crc": "0d119bab",
+        "decoded": 1056,
+        "restarts": [
+          0,
+          146,
+          293,
+          439,
+          585,
+          731,
+          877
+        ],
+        "entry_end": 1024,
+        "entry_count": 14,
+        "first_and_last_entries": [
+          {
+            "key": "73636f70652f313237011d000000000000",
+            "value": "636f6e74726f6c2f73636f70652f31323778787878787878787878787878787878787878787878787878787878787878787878787878787878",
+            "entry": 0,
+            "shared": 0,
+            "value_start": 20,
+            "value_size": 57
+          },
+          {
+            "key": "73636f70652f313430012a000000000000",
+            "value": "636f6e74726f6c2f73636f70652f31343078787878787878787878787878787878787878787878787878787878787878787878787878787878",
+            "entry": 954,
+            "shared": 7,
+            "value_start": 967,
+            "value_size": 57
+          }
+        ]
+      },
+      {
+        "kind": "data",
+        "start": 3171,
+        "payload": 535,
+        "end": 3711,
+        "compression": 0,
+        "crc": "ac12fc40",
+        "decoded": 535,
+        "restarts": [
+          0,
+          146,
+          292,
+          438
+        ],
+        "entry_end": 515,
+        "entry_count": 7,
+        "first_and_last_entries": [
+          {
+            "key": "73636f70652f313431012b000000000000",
+            "value": "636f6e74726f6c2f73636f70652f31343178787878787878787878787878787878787878787878787878787878787878787878787878787878",
+            "entry": 0,
+            "shared": 0,
+            "value_start": 20,
+            "value_size": 57
+          },
+          {
+            "key": "73636f70652f3134370131000000000000",
+            "value": "636f6e74726f6c2f73636f70652f31343778787878787878787878787878787878787878787878787878787878787878787878787878787878",
+            "entry": 438,
+            "shared": 0,
+            "value_start": 458,
+            "value_size": 57
+          }
+        ]
+      },
+      {
+        "kind": "filter",
+        "start": 3711,
+        "payload": 77,
+        "end": 3793,
+        "compression": 0,
+        "crc": "7aed21c9",
+        "decoded": 77,
+        "array_offset": 64,
+        "base_lg": 11
+      },
+      {
+        "kind": "metaindex",
+        "start": 3793,
+        "payload": 48,
+        "end": 3846,
+        "compression": 0,
+        "crc": "1ed6e626",
+        "decoded": 48,
+        "restarts": [
+          0
+        ],
+        "entry_end": 40,
+        "entries": [
+          {
+            "key": "66696c7465722e6c6576656c64622e4275696c74696e426c6f6f6d46696c74657232",
+            "value": "ff1c4d",
+            "entry": 0,
+            "shared": 0,
+            "value_start": 37,
+            "value_size": 3
+          }
+        ]
+      },
+      {
+        "kind": "index",
+        "start": 3846,
+        "payload": 107,
+        "end": 3958,
+        "compression": 0,
+        "crc": "bb236df4",
+        "decoded": 107,
+        "restarts": [
+          0,
+          23,
+          47,
+          71
+        ],
+        "entry_end": 87,
+        "entries": [
+          {
+            "key": "73636f70652f313132010e000000000000",
+            "value": "009508",
+            "entry": 0,
+            "shared": 0,
+            "value_start": 20,
+            "value_size": 3
+          },
+          {
+            "key": "73636f70652f313236011c000000000000",
+            "value": "9a089f08",
+            "entry": 23,
+            "shared": 0,
+            "value_start": 43,
+            "value_size": 4
+          },
+          {
+            "key": "73636f70652f313430012a000000000000",
+            "value": "be10a008",
+            "entry": 47,
+            "shared": 0,
+            "value_start": 67,
+            "value_size": 4
+          },
+          {
+            "key": "7401ffffffffffffff",
+            "value": "e3189704",
+            "entry": 71,
+            "shared": 0,
+            "value_start": 83,
+            "value_size": 4
+          }
+        ]
+      }
+    ],
+    "holes": []
+  }
+}

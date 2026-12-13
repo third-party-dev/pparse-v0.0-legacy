@@ -28,7 +28,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, NamedTuple, Optional
 
-from .exceptions import UnsupportedFormatException
+from thirdparty.pparse.lib.exceptions import UnsupportedFormatException
 
 WINDOW = 32768
 
@@ -437,7 +437,7 @@ class RestoreShifter:
 
     def feed(self, chunk: bytes, final: bool = False) -> bytes:
         """Return the restored bytes for ``chunk`` (the first call needs two bytes, or ``final``)."""
-        from .bits import BitShifter
+        from thirdparty.pparse.lib.bits import BitShifter
 
         if self._stored is None:
             self._head += bytes(chunk)

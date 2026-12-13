@@ -43,6 +43,10 @@ Every format `view` command accepts these options:
 - `--save-xml PATH`
 - `--fidelity index|values|resume`
 - `--hash sampled|full`
+- `--xml-indent-max N|0|none` (see [Deep trees and indentation](#deep-trees-and-indentation))
+- `--dump-indent-max N|0|none` (for `--print`)
+
+`pparse scan` accepts `--save-xml`, `--fidelity` and `--xml-indent-max`.
 
 `pparse xmlstate load` accepts these options:
 
@@ -52,6 +56,7 @@ Every format `view` command accepts these options:
 - `--allow-append`
 - `--resume`
 - `--print`
+- `--dump-indent-max N|0|none`
 
 ## Fidelity
 
@@ -66,6 +71,47 @@ expensive: `BytesIO` buffers, bytes longer than `inline_buffer_max` (64 KiB),
 or very long sequences. At `index` fidelity the threshold is much lower. On
 import, such a node re-parses the first time its `.value` is read. Only the
 bytes it needs are read.
+
+## Deep trees and indentation
+
+The depth of a parsed tree is chosen by the data. Saving, loading and
+`Node.dump()` do not use one Python call per level, so a tree that is 100,000
+levels deep is saved, loaded and printed with Python's default recursion
+limit.
+
+A document is indented two spaces per level. Indentation that grows with the
+depth would make a deep document grow with the square of its depth, so the
+writer stops adding indentation after a limit:
+
+| `indent_max` | Result |
+|---|---|
+| a number N | Levels deeper than N are written at the indentation of level N. The default is `pparse.XML_INDENT_MAX` (256 levels). |
+| `0` | No indentation. Every element still starts on its own line. |
+| `None` (`none` on the command line) | No limit. Do not use it for deep trees. |
+
+```python
+pparse.save_xml(extraction, "state.xml", indent_max=32)
+```
+
+The setting changes only the white space at the start of lines. A document
+loads to the same tree with any setting, and a document that is shallower
+than the limit is the same byte for byte.
+
+`Node.dump()` has the same setting, counted in columns:
+`Dumper(indent_max=...)` for one dumper, `Dumper.default_indent_max` for all
+of them (default `DUMP_INDENT_MAX`, 256 columns), and `--dump-indent-max` on
+the command line.
+
+A deep document is still large, because every line below the limit carries
+the full indentation. Measured for 100,000 nested JSON arrays:
+
+| `indent_max` | `index` or `values` | `resume` |
+|---|---|---|
+| 256 (default) | 870 MB | 1,466 MB |
+| 64 | 256 MB | 430 MB |
+| 0 | 51 MB | 84 MB |
+
+Use a small limit or `0` for trees that are thousands of levels deep.
 
 ## Resuming a parse on a truncated file
 

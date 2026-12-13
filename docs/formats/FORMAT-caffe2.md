@@ -2,7 +2,7 @@
 
 Status: identified   Updated: 2026-12-04
 (identified = Phase A breadth pass from sources plus a first/last-4-KiB fingerprint check of two public samples; nothing else confirmed on bytes)
-Blocked: none for binary `.pb` (schema is available); text-format `.pbtxt`/`.prototxt` needs `pparse-cont: protobuf-text` (see Companion files)
+Blocked: none at the container level. The binary schema is available, and `lazy/protobuf_text` reads `.pbtxt` and `.prototxt`.
 Producer(s): Caffe2 (Facebook/Meta, merged into PyTorch), `caffe2.python.caffe_translator`, `caffe2.python.onnx` backend/`caffe2.python.predictor`, Detectron/Detectron2 `export` tools, `torch.onnx` (caffe2 export mode, historical)   Extensions: `.pb`, `.pbtxt`, `.prototxt`   Backlog: TASK-24
 
 Resolution of the task name: "caffe2" is a family of protobuf messages from one
@@ -97,7 +97,7 @@ All from `caffe2.proto` v2.3.0 (field numbers); unconfirmed on bytes except wher
 
 ## Companion files and dependencies
 - `predict_net.pb` + `init_net.pb` pair: Netron joins them by file name (caffe2.js:58-148): `init_net` <-> `predict_net` substitution, `<base>_init.pb` <-> `<base>.pb`, `.pbtxt` predict with `.pb` init; extensions tried `pb`, `pbtxt`. Newer zoo downloads may name the init file `exec_net.pb` (folklore, unconfirmed). Either file alone is accepted by Netron (init-only has no graph, predict-only has no weights). `value_info.json` is an optional sidecar. In pparse the scanner `Claim` mechanism (`lib/identify.py`) is the place for pair claiming.
-- Text format: `.pbtxt`/`.prototxt` NetDef needs a protobuf-text parser; pparse has none (the `lazy/protobuf` parser is binary only). Tracked as `pparse-cont: protobuf-text` (see the Backlog task ids in the Phase A note).
+- Text format: `lazy/protobuf_text` reads the fields of `.pbtxt` and `.prototxt` NetDef messages for the Caffe2 reader.
 - Containers/embedded: none for binary `.pb`; checkpoint DBs (minidb/leveldb/lmdb) holding serialized `BlobProto` values are out of scope here (no pparse parser, no sample; open question).
 
 ## Schemas

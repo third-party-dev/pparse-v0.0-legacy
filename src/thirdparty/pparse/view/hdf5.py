@@ -192,10 +192,34 @@ class Hdf5(View):
             item = holder[key]
             if isinstance(item, pparse.Node):
                 holder[key] = item.value
+            elif isinstance(item, dict) and isinstance(item.get("raw"), pparse.Node):
+                holder[key] = self._deferred(item)
             elif isinstance(item, list):
                 holder[key] = list(item)
                 work.extend((holder[key], index) for index in range(len(item)))
         return out
+
+
+    def _deferred(self, item: Dict[str, Any]) -> Any:
+        """The value of an attribute whose bytes the parser left unloaded (a long attribute in dense storage)."""
+        dtype, shape = item["dtype"], item["shape"]
+        raw = bytes(item["raw"].value)
+        if shape is None:
+            return None
+        if meta.decodable(dtype) and not any(part["class"] == "vlen" for part in self._types(dtype)):
+            flat = meta.decode(dtype, raw, meta.element_count(shape), self.root_node().ctx().parser().geometry().o)
+            return meta.nest(flat, shape) if shape else flat[0]
+        return {"dtype": dtype, "shape": shape, "raw": raw}
+
+
+    @staticmethod
+    def _types(dtype: Dict[str, Any]) -> Iterator[Dict[str, Any]]:
+        """``dtype`` and the base types it is made of (enumeration, array)."""
+        for _ in range(meta.MAX_TYPE_DEPTH + 1):
+            yield dtype
+            if "base" not in dtype:
+                return
+            dtype = dtype["base"]
 
 
     # ----- datasets -----

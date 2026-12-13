@@ -56,7 +56,7 @@ Access date for all: 2026-12-04. Upstream Weka source = `https://raw.githubuserc
 | Weka version | `weka/core/version.txt`, `Version.java:42,86` (MAJOR.MINOR.REVISION) | Not recorded in the binary stream except indirectly via class UIDs (unconfirmed); XML serialization records it in the `version` attribute of `object` (XMLSerialization.java:180). | none local |
 
 ## Samples
-No local samples: `find` by name for `*.model`, `*.arff` and `*weka*` under `tests/` found nothing. Public samples were not downloaded in this pass.
+The initial breadth pass had no local samples. The [Java serialization investigation](FORMAT-java-serialization.md#samples) later generated a small Weka 3.8.6 J48 model, the same model paired with a training header, a gzip-wrapped copy, and a populated Instances `.bsi`.
 | File | sha256 | Size | Version | Source | License | Produced by (tool + command) |
 | --- | --- | --- | --- | --- | --- | --- |
 | (none) | - | - | - | A tiny sample can be produced locally with Weka (`java -cp weka.jar weka.classifiers.trees.J48 -t iris.arff -d j48.model`) or the Explorer "Save model"; the `-d` option and the Explorer are stated in the wiki page and ClassifierPanel.java:2802-2820. The command line itself is unconfirmed. | Weka GPL-3; iris.arff ships with Weka (unconfirmed license of the data) | Weka Explorer / CLI |
@@ -67,15 +67,15 @@ No local samples: `find` by name for `*.model`, `*.arff` and `*weka*` under `tes
 - Family (§4 catalog): none fits cleanly. Closest: "Zip of pickles + `data/<n>` blobs" through `lazy/pickle` (self-describing object stream with class names and references, `lazy/pickle/node.py`, `calls.py`) for the object-graph walking idea, and "Compressed/archived wrapper" for the optional gzip layer (`lazy/gzip`). The container, however, is a new "serialized object graph" type.
 
 ## Identification
-- Magic / signature: `AC ED 00 05` at offset 0 (Oracle spec, plus weka.js:13-15,53-60). Evidence: E5 for the rule (published spec), not seen on a sample here.
-- Gzip wrapper: `1F 8B` at offset 0 (standard gzip, pparse already identifies it); after decompression the first four bytes are `AC ED 00 05` (unconfirmed on a real Weka file). Explorer load/save decides gzip by the file name ending in `.gz`, not by magic (ClassifierPanel.java:2810,2865), so magic-based sniffing is better than extension logic.
-- Cheap structural checks (<=4 KiB head): after the 4-byte header, the next byte should be `TC_OBJECT 0x73` (weka.js:72); then `TC_CLASSDESC 0x72`, a u16 name length and a UTF class name beginning `weka.` (e.g. `weka.classifiers.trees.J48`; the `weka.` prefix is the Weka package convention, class names unconfirmed on a sample), then an 8-byte serialVersionUID, a flag byte, a u16 field count. These give a Weka-specific signal over generic Java.
+- Magic / signature: `AC ED 00 05` at offset 0, verified in the Weka 3.8.6 lab fixtures against the published grammar (E5 for the stream header).
+- Gzip wrapper: `1F 8B` at offset 0. The lab's gzip-wrapped Weka model expands to the same `AC ED 00 05` stream as the paired model. Explorer load/save checks the `.gz` filename suffix (ClassifierPanel.java:2810,2865).
+- Cheap structural checks (<=4 KiB head): the paired model has `TC_OBJECT`, `TC_CLASSDESC`, a u16 name length, the modified UTF-8 name `weka.classifiers.trees.J48` and the descriptor SUID, flags and field count. The `weka.` class prefix supplies evidence for a Weka-specific match.
 - Tail: a Weka Explorer model ends with the end of the second root object (the header `weka.core.Instances`), a `TC_ENDBLOCKDATA 0x78` is common for custom `writeObject` classes (spec); no fixed trailer (unconfirmed).
 - Distinguish from: generic Java serialization (same magic; Weka only by `weka.` class names, e.g. KNIME/Spark/DL4J/BigDL streams); other `.model` formats (xgboost, sentencepiece protobuf, pickle `80 04` / `80 05` (pickle protocol markers, unconfirmed), cntk, darknet text); `.arff` (text, starts with `%` comment or `@relation`, E1 by Instances.java:92); Weka XML (`<?xml` then `<!DOCTYPE object`, unconfirmed beyond XMLSerialization.java:167-180).
 - Probe design: Rank.MAGIC on `AC ED 00 05` for the container (claimed by a future `java` serialization parser), with a Weka-specific view on top (Rank.STRUCTURE on the first class name `weka.*`); gzip handled by the existing wrapper. `.model` as a weak signal only.
 
 ## File map
-not covered in breadth pass (no sample). From the Explorer save path the expected order is: stream header (`AC ED 00 05`), root object 1 = classifier (`TC_OBJECT`...), root object 2 = training header `Instances` (optional), end of file (ClassifierPanel.java:2813-2818). Unconfirmed on bytes. Everything beyond the object grammar is per-class: custom `writeObject` implementations emit `TC_BLOCKDATA` chunks terminated by `TC_ENDBLOCKDATA` (spec), which a generic walker can skip but cannot interpret.
+The generated pair has a header at `[0,4)`, the J48 root at `[4,3162)`, and the Instances training header at `[3162,3208)`. The classifier-only file matches the first 3162 bytes exactly. Custom `writeObject` slots can include raw default fields as well as tagged block data. See the [container file map and custom layouts](FORMAT-java-serialization.md#file-map).
 
 ## Structures
 not covered in breadth pass. Structure of the container is the Oracle spec grammar (see Sources); Weka class structure is given by class descriptors in the stream.
@@ -99,17 +99,16 @@ Weka version is not stored as a field; per-class `serialVersionUID`s identify th
 none.
 
 ## Inferences
-- None on bytes (no sample in this pass; Status stays researched).
+- The second root reuses the Instances descriptor from inside the classifier and shares the same handle namespace (E3). See the [Java serialization investigation](FORMAT-java-serialization.md#custom-class-slots).
 
 ## Open questions / next session
-- Obtain a tiny public `.model` (e.g. a J48 on iris, < 5 MB) or generate one with Weka; fingerprint the first and last 4 KiB; confirm `AC ED 00 05 73 72 00 1A "weka.classifiers.trees.J48"` or similar and whether files in the wild are gzipped (`.model.gz`).
-- Confirm the second object (header `Instances`) in real files and what `stringFreeStructure()` leaves behind.
+- Compare an Explorer-produced model with the API-generated pair. Verify what `stringFreeStructure()` retains and whether externally produced models use gzip.
 - Decide the scope of the Java-serialization container parser: class descriptors, object graph with handle table, `TC_BLOCKDATA` skipping, `TC_ARRAY` of primitives as tensor-like regions, `TC_RESET`, `TC_LONGSTRING`, `TC_ENUM`, proxy classes, externalizable classes (no field data, needs class knowledge).
-- Decision-1 (opaque regions/coverage): `SC_WRITE_METHOD` classes (ArrayList, HashMap, Hashtable, others) put their data in block-data chunks whose meaning depends on the class's `writeObject`; mark as `opaque` or known-class decoded.
+- Verify custom class layouts before following their token boundaries. The lab's JDK collections write raw default fields followed by tagged annotations. Keep the block payloads opaque.
 - Which Weka learners hold numeric arrays worth exposing as tensors (Logistic, SMO, MultilayerPerceptron, SimpleLinearRegression) - read the Weka classes for `double[]` fields.
 - Weka XML / KOML / XStream serializations: any real samples? `.xml` is not enforced (XMLSerialization.java:1811-1832 is a test main); KOML/XStream need third-party jars. Treat as out of scope unless samples appear.
 - Siblings with no task and not created here: none. (BigDL legacy Java serialization and DL4J `objects/*` would reuse the same Java-serialization parser: FORMAT-bigdl.md:128, FORMAT-dl4j.md:144.)
 - Netron: could extend `weka.js` only for `TC_ARRAY` etc.; not needed.
 
 ## Test vectors
-none (no sample).
+See the [container test vectors](FORMAT-java-serialization.md#test-vectors) for root offsets, fixture sizes and expected coverage.

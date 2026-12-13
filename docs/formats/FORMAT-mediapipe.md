@@ -2,7 +2,7 @@
 
 Status: identified   Updated: 2026-12-04
 (identified = magic/structure confirmed on the first and last 4 KiB of two public samples; nothing else confirmed on bytes)
-Blocked: none for `.task` / `.tflite` (zip and flatbuffers parsers exist); `.pbtxt` needs pparse-cont: protobuf-text (TASK-18.2); `.binarypb` needs a shippable `CalculatorGraphConfig` descriptor set (not a container problem)
+Blocked: `.binarypb` needs a shippable `CalculatorGraphConfig` descriptor set. Parsers are available for the ZIP and FlatBuffers containers and for protobuf text.
 Producer(s): MediaPipe (Google, `google-ai-edge/mediapipe`): `mediapipe_binary_graph` / `text_to_binary_graph` (graphs), `mediapipe.tasks.python.metadata.metadata_writers` (`.task` bundles, tflite metadata), TFLite Metadata Writer / Model Maker        Extensions: .task, .binarypb, .pbtxt, .tflite (+ zip with `.tflite`/`.binarypb` members)        Backlog: TASK-44
 
 Resolution: "MediaPipe" is **not one file format**. The task text ("MediaPipe
@@ -126,7 +126,7 @@ not covered in breadth pass. Pointers: zip structures are handled by `lazy/zip`;
 ## Companion files and dependencies
 - `.task` members are the companions, in-file. `.tflite` may have a zip with associated files (labels etc.) appended: needs the zip parser to cope with a zip at the end of a flatbuffers file (how offsets inside that appended zip are based is not checked: open question).
 - Graph `.pbtxt`/`.binarypb` reference models by option paths and subgraphs by name.
-- Containers without a pparse parser: **protobuf text** (`.pbtxt`): pparse-cont task TASK-18.2 updated. Zip, flatbuffers, protobuf-binary exist.
+- Container parsers include `lazy/protobuf_text` for `.pbtxt` and the existing ZIP, FlatBuffers and binary protobuf parsers.
 
 ## Schemas
 none shipped yet. Candidates: `calculator.proto` closure (+ `bundle_manifest.proto`) under `data/proto/mediapipe/`, `metadata_schema.fbs` under `data/fbs/tflite_metadata/`.

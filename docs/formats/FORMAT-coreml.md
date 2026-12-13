@@ -2,7 +2,7 @@
 
 Status: identified   Updated: 2026-12-04
 (identified = Phase A sources plus a first/last 4 KiB fingerprint check on public samples; nothing beyond that confirmed on bytes)
-Blocked: none for plain `.mlmodel` / `.mlpackage` / unencrypted `.mlmodelc`; needs pparse-cont: protobuf-text (TASK-18.2) only for `.pbtxt`; encrypted `.mlmodelc` is a stop-at-header case (see Companion files)
+Blocked: none at the container level for plain `.mlmodel`, `.mlpackage`, unencrypted `.mlmodelc`, and `.pbtxt`. Encrypted `.mlmodelc` remains a stop-at-header case.
 Producer(s): coremltools (latest on PyPI 9.0, BSD; 7.2 .. 9.0 tags exist), Xcode / `coremlc` (compiler, `.mlmodel`/`.mlpackage` -> `.mlmodelc`)        Extensions: .mlmodel, .mlpackage (directory), .mlmodelc (directory), plus the in-bundle names Manifest.json, weight.bin, metadata.json, featuredescriptions.json, model.mil, coremldata.bin        Backlog: TASK-29
 
 Resolution: "coreml" is Apple Core ML. It is not one file format but four related artifacts, all rooted in one protobuf schema (`CoreML.Specification.Model`, `Model.proto`):
@@ -128,7 +128,7 @@ Compiled files: `model.mil` is text (`program(1.3)`, `[buildInfo = dict<string,s
 - `.mlmodel` alone (legacy): self-contained. mlProgram `.mlmodel` alone without `weight.bin`: graph readable, tensor data unavailable (Netron degrades the same way, `coreml.js:132-142`).
 - `.mlmodelc` compiled: `model.mil` references `@model_path/weights/weight.bin`; neural-network models compile to Espresso triple (TASK-34). Netron does not support the compiled form (`coreml.js:194-199`); structure of `coremldata.bin` is unknown.
 - Encryption: Core ML model encryption exists since spec 5 (`Model.proto` comment) and is applied to compiled models with the `--encrypt <key file>` compiler flag (Apple docs). Encrypted `.mlmodelc` content is expected to be opaque; a third-party write-up claims magic `LMNE`, `encryptioninfo` folder and an AES-128 key/IV delivered from Apple's servers (unverified). Plan: identify, map clear files, mark encrypted regions `encrypted`, no key recovery (SKILL §3). Case noted on TASK-8.
-- Containers without a pparse parser: protobuf text (`.pbtxt` accepted by Netron when it has `specificationVersion` and `description`, `coreml.js:23-27`) -> TASK-18.2 updated. Embedded formats: none. JSON (`lazy/json`) and protobuf (`lazy/protobuf`) exist. The `.mil` program text has no parser (open question; it is not a container but a small expression language).
+- Container parsers include `lazy/protobuf_text` for `.pbtxt`, `lazy/protobuf` for binary protobuf, and `lazy/json` for JSON. Netron identifies Core ML `.pbtxt` by `specificationVersion` and `description` (`coreml.js:23-27`). Parsing the `.mil` expression language remains open.
 
 ## Schemas
 not covered in breadth pass. Plan: copy the 35 `.proto` files from `mlmodel/format/` (BSD-3-Clause, keep headers) into `data/proto/coreml/`, build the descriptor like the other protos; record coremltools tag/commit used (9.0 is the latest PyPI release seen 2026-12-04).
