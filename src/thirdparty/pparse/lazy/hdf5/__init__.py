@@ -308,6 +308,11 @@ def probe(sample: ProbeInput) -> Optional[Match]:
         # The end-of-file address counts from the start of the file, user block included.
         fits = end is None or sample.size is None or offset <= end <= sample.size
         if fits and fields.get("checksum_ok", True):
+            from thirdparty.pparse.view.hickle import probe_hdf5_head
+
+            hickle_version = probe_hdf5_head(head)
+            if hickle_version is not None:
+                return Match(Rank.STRUCTURE, f"HDF5 with Hickle {hickle_version} root attributes", "Hickle")
             return Match(Rank.STRUCTURE, f"HDF5 superblock v{fields['version']}", "HDF5 data")
         break
     if head.startswith(meta.SIGNATURE):

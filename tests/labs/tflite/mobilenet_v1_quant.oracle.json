@@ -1,0 +1,2550 @@
+{
+ "description": "TOCO Converted.",
+ "metadata": [],
+ "n_buffers": 90,
+ "name": "mobilenet_v1_quant",
+ "operator_codes": [
+  {
+   "builtin": null,
+   "custom": null,
+   "deprecated": 1
+  },
+  {
+   "builtin": null,
+   "custom": null,
+   "deprecated": 3
+  },
+  {
+   "builtin": null,
+   "custom": null,
+   "deprecated": 4
+  },
+  {
+   "builtin": null,
+   "custom": null,
+   "deprecated": 25
+  },
+  {
+   "builtin": null,
+   "custom": null,
+   "deprecated": 22
+  }
+ ],
+ "sha256": "ecc3a67c47c5a609ec35f6a58a7d97532834e43df4cb7d3f1204a8164b7d20dd",
+ "signatures": [],
+ "size": 4276352,
+ "subgraphs": [
+  {
+   "inputs": [
+    88
+   ],
+   "name": null,
+   "operators": [
+    {
+     "inputs": [
+      88,
+      8,
+      6
+     ],
+     "opcode_index": 1,
+     "options_type": "Conv2DOptions",
+     "outputs": [
+      7
+     ]
+    },
+    {
+     "inputs": [
+      7,
+      35,
+      34
+     ],
+     "opcode_index": 2,
+     "options_type": "DepthwiseConv2DOptions",
+     "outputs": [
+      33
+     ]
+    },
+    {
+     "inputs": [
+      33,
+      38,
+      36
+     ],
+     "opcode_index": 1,
+     "options_type": "Conv2DOptions",
+     "outputs": [
+      37
+     ]
+    },
+    {
+     "inputs": [
+      37,
+      41,
+      40
+     ],
+     "opcode_index": 2,
+     "options_type": "DepthwiseConv2DOptions",
+     "outputs": [
+      39
+     ]
+    },
+    {
+     "inputs": [
+      39,
+      44,
+      42
+     ],
+     "opcode_index": 1,
+     "options_type": "Conv2DOptions",
+     "outputs": [
+      43
+     ]
+    },
+    {
+     "inputs": [
+      43,
+      47,
+      46
+     ],
+     "opcode_index": 2,
+     "options_type": "DepthwiseConv2DOptions",
+     "outputs": [
+      45
+     ]
+    },
+    {
+     "inputs": [
+      45,
+      50,
+      48
+     ],
+     "opcode_index": 1,
+     "options_type": "Conv2DOptions",
+     "outputs": [
+      49
+     ]
+    },
+    {
+     "inputs": [
+      49,
+      53,
+      52
+     ],
+     "opcode_index": 2,
+     "options_type": "DepthwiseConv2DOptions",
+     "outputs": [
+      51
+     ]
+    },
+    {
+     "inputs": [
+      51,
+      56,
+      54
+     ],
+     "opcode_index": 1,
+     "options_type": "Conv2DOptions",
+     "outputs": [
+      55
+     ]
+    },
+    {
+     "inputs": [
+      55,
+      59,
+      58
+     ],
+     "opcode_index": 2,
+     "options_type": "DepthwiseConv2DOptions",
+     "outputs": [
+      57
+     ]
+    },
+    {
+     "inputs": [
+      57,
+      62,
+      60
+     ],
+     "opcode_index": 1,
+     "options_type": "Conv2DOptions",
+     "outputs": [
+      61
+     ]
+    },
+    {
+     "inputs": [
+      61,
+      65,
+      64
+     ],
+     "opcode_index": 2,
+     "options_type": "DepthwiseConv2DOptions",
+     "outputs": [
+      63
+     ]
+    },
+    {
+     "inputs": [
+      63,
+      68,
+      66
+     ],
+     "opcode_index": 1,
+     "options_type": "Conv2DOptions",
+     "outputs": [
+      67
+     ]
+    },
+    {
+     "inputs": [
+      67,
+      71,
+      70
+     ],
+     "opcode_index": 2,
+     "options_type": "DepthwiseConv2DOptions",
+     "outputs": [
+      69
+     ]
+    },
+    {
+     "inputs": [
+      69,
+      74,
+      72
+     ],
+     "opcode_index": 1,
+     "options_type": "Conv2DOptions",
+     "outputs": [
+      73
+     ]
+    },
+    {
+     "inputs": [
+      73,
+      77,
+      76
+     ],
+     "opcode_index": 2,
+     "options_type": "DepthwiseConv2DOptions",
+     "outputs": [
+      75
+     ]
+    },
+    {
+     "inputs": [
+      75,
+      80,
+      78
+     ],
+     "opcode_index": 1,
+     "options_type": "Conv2DOptions",
+     "outputs": [
+      79
+     ]
+    },
+    {
+     "inputs": [
+      79,
+      83,
+      82
+     ],
+     "opcode_index": 2,
+     "options_type": "DepthwiseConv2DOptions",
+     "outputs": [
+      81
+     ]
+    },
+    {
+     "inputs": [
+      81,
+      86,
+      84
+     ],
+     "opcode_index": 1,
+     "options_type": "Conv2DOptions",
+     "outputs": [
+      85
+     ]
+    },
+    {
+     "inputs": [
+      85,
+      11,
+      10
+     ],
+     "opcode_index": 2,
+     "options_type": "DepthwiseConv2DOptions",
+     "outputs": [
+      9
+     ]
+    },
+    {
+     "inputs": [
+      9,
+      14,
+      12
+     ],
+     "opcode_index": 1,
+     "options_type": "Conv2DOptions",
+     "outputs": [
+      13
+     ]
+    },
+    {
+     "inputs": [
+      13,
+      17,
+      16
+     ],
+     "opcode_index": 2,
+     "options_type": "DepthwiseConv2DOptions",
+     "outputs": [
+      15
+     ]
+    },
+    {
+     "inputs": [
+      15,
+      20,
+      18
+     ],
+     "opcode_index": 1,
+     "options_type": "Conv2DOptions",
+     "outputs": [
+      19
+     ]
+    },
+    {
+     "inputs": [
+      19,
+      23,
+      22
+     ],
+     "opcode_index": 2,
+     "options_type": "DepthwiseConv2DOptions",
+     "outputs": [
+      21
+     ]
+    },
+    {
+     "inputs": [
+      21,
+      26,
+      24
+     ],
+     "opcode_index": 1,
+     "options_type": "Conv2DOptions",
+     "outputs": [
+      25
+     ]
+    },
+    {
+     "inputs": [
+      25,
+      29,
+      28
+     ],
+     "opcode_index": 2,
+     "options_type": "DepthwiseConv2DOptions",
+     "outputs": [
+      27
+     ]
+    },
+    {
+     "inputs": [
+      27,
+      32,
+      30
+     ],
+     "opcode_index": 1,
+     "options_type": "Conv2DOptions",
+     "outputs": [
+      31
+     ]
+    },
+    {
+     "inputs": [
+      31
+     ],
+     "opcode_index": 0,
+     "options_type": "Pool2DOptions",
+     "outputs": [
+      0
+     ]
+    },
+    {
+     "inputs": [
+      0,
+      3,
+      2
+     ],
+     "opcode_index": 1,
+     "options_type": "Conv2DOptions",
+     "outputs": [
+      1
+     ]
+    },
+    {
+     "inputs": [
+      1,
+      5
+     ],
+     "opcode_index": 4,
+     "options_type": "ReshapeOptions",
+     "outputs": [
+      4
+     ]
+    },
+    {
+     "inputs": [
+      4
+     ],
+     "opcode_index": 3,
+     "options_type": "SoftmaxOptions",
+     "outputs": [
+      87
+     ]
+    }
+   ],
+   "outputs": [
+    87
+   ],
+   "tensors": [
+    {
+     "buffer": 60,
+     "name": "MobilenetV1/Logits/AvgPool_1a/AvgPool",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      1,
+      1,
+      1024
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 64,
+     "name": "MobilenetV1/Logits/Conv2d_1c_1x1/BiasAdd",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       31.392752
+      ],
+      "min": [
+       -10.962548
+      ],
+      "scale": [
+       0.166099
+      ],
+      "zero_point": [
+       66
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      1,
+      1,
+      1001
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 2,
+     "name": "MobilenetV1/Logits/Conv2d_1c_1x1/Conv2D_bias",
+     "nbytes": 4004,
+     "quantization": {
+      "scale": [
+       0.000117
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "09fdde9004d747ebfa2e027e5dcbcc12bdb0177327d1112e5138556c24bdbd85",
+     "shape": [
+      1001
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 63,
+     "name": "MobilenetV1/Logits/Conv2d_1c_1x1/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 1025024,
+     "quantization": {
+      "max": [
+       0.902575
+      ],
+      "min": [
+       -0.364022
+      ],
+      "scale": [
+       0.004987
+      ],
+      "zero_point": [
+       74
+      ]
+     },
+     "sha256": "0b9984f3e920bd53e7be5c4d19d3be6a47aa3739e14c7cc04b9bc0bc5e97981d",
+     "shape": [
+      1001,
+      1,
+      1,
+      1024
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 86,
+     "name": "MobilenetV1/Logits/SpatialSqueeze",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       31.392752
+      ],
+      "min": [
+       -10.962548
+      ],
+      "scale": [
+       0.166099
+      ],
+      "zero_point": [
+       66
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      1001
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 1,
+     "name": "MobilenetV1/Logits/SpatialSqueeze_shape",
+     "nbytes": 8,
+     "quantization": {},
+     "sha256": "4203bf019bb39e17d41af5772e25baf551c48997138102bfc92e3cef6bf29624",
+     "shape": [
+      2
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 23,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_0/Conv2D_Fold_bias",
+     "nbytes": 128,
+     "quantization": {
+      "scale": [
+       0.000171
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "3e554c6a3eb4c3409738d3bbe319b7c0b66ba19726ea38fde2ac4e4bc40f251d",
+     "shape": [
+      32
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 45,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_0/Relu6",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      112,
+      112,
+      32
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 66,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_0/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 864,
+     "quantization": {
+      "max": [
+       2.277978
+      ],
+      "min": [
+       -3.265998
+      ],
+      "scale": [
+       0.021827
+      ],
+      "zero_point": [
+       151
+      ]
+     },
+     "sha256": "7619e55090e36361c9e4de1ac24f5f1f9d5503baddf2a55b783d7f73ea0aa92f",
+     "shape": [
+      32,
+      3,
+      3,
+      3
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 57,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_10_depthwise/Relu6",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      14,
+      14,
+      512
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 9,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_10_depthwise/depthwise_Fold_bias",
+     "nbytes": 2048,
+     "quantization": {
+      "scale": [
+       0.000572
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "9c6c5be65e888f12986856cbec5c941cc16d3a59dbe1823c5878aa2525498bf2",
+     "shape": [
+      512
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 39,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_10_depthwise/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 4608,
+     "quantization": {
+      "max": [
+       2.935182
+      ],
+      "min": [
+       -3.244498
+      ],
+      "scale": [
+       0.024329
+      ],
+      "zero_point": [
+       134
+      ]
+     },
+     "sha256": "fb31130f5933a31ef11661862085fa4f33c061ff3541359c521ae41be92fc101",
+     "shape": [
+      1,
+      3,
+      3,
+      512
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 71,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_10_pointwise/Conv2D_Fold_bias",
+     "nbytes": 2048,
+     "quantization": {
+      "scale": [
+       0.000227
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "c5ab2a17798bd118d060d6ff73f365f285aa5ea33dbb51805c12bbde46937cf1",
+     "shape": [
+      512
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 37,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_10_pointwise/Relu6",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      14,
+      14,
+      512
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 88,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_10_pointwise/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 262144,
+     "quantization": {
+      "max": [
+       1.507007
+      ],
+      "min": [
+       -0.94629
+      ],
+      "scale": [
+       0.009659
+      ],
+      "zero_point": [
+       99
+      ]
+     },
+     "sha256": "4ba0e75f44e6429b1f1d12c6934c5ec2901c16312631dc09d6f7c955b0540471",
+     "shape": [
+      512,
+      1,
+      1,
+      512
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 49,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_11_depthwise/Relu6",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      14,
+      14,
+      512
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 8,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_11_depthwise/depthwise_Fold_bias",
+     "nbytes": 2048,
+     "quantization": {
+      "scale": [
+       0.000456
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "ba1d6038487935108faa1eb64ec83fe10cc65524b439679470784bf7fb4b95ed",
+     "shape": [
+      512
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 54,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_11_depthwise/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 4608,
+     "quantization": {
+      "max": [
+       2.879658
+      ],
+      "min": [
+       -2.039512
+      ],
+      "scale": [
+       0.019367
+      ],
+      "zero_point": [
+       106
+      ]
+     },
+     "sha256": "5ee2f6c3908bd14d06b12906e4eb10ff5ffa35c863b609bef566b6d48ab3375b",
+     "shape": [
+      1,
+      3,
+      3,
+      512
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 7,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_11_pointwise/Conv2D_Fold_bias",
+     "nbytes": 2048,
+     "quantization": {
+      "scale": [
+       0.000128
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "055955f6bd216f3b3135ccc432bf7e5640b5f6d41969fb1b03d79186424ad5a7",
+     "shape": [
+      512
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 89,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_11_pointwise/Relu6",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      14,
+      14,
+      512
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 85,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_11_pointwise/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 262144,
+     "quantization": {
+      "max": [
+       0.555947
+      ],
+      "min": [
+       -0.827589
+      ],
+      "scale": [
+       0.005447
+      ],
+      "zero_point": [
+       153
+      ]
+     },
+     "sha256": "aeb527c8682cc628ad87f61049d988c02b7ca76adac61b1aea4db5ec7da7cac8",
+     "shape": [
+      512,
+      1,
+      1,
+      512
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 59,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_12_depthwise/Relu6",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      7,
+      7,
+      512
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 6,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_12_depthwise/depthwise_Fold_bias",
+     "nbytes": 2048,
+     "quantization": {
+      "scale": [
+       0.000184
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "dbce79eed32dda162a644b67f213dc80ec1f9a239a4fc3a74436e25ced737b17",
+     "shape": [
+      512
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 75,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_12_depthwise/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 4608,
+     "quantization": {
+      "max": [
+       1.013303
+      ],
+      "min": [
+       -0.976939
+      ],
+      "scale": [
+       0.007836
+      ],
+      "zero_point": [
+       126
+      ]
+     },
+     "sha256": "935018fab60635babefdd797199ad155a84f4a5bab5b59e71c5207ddcf53f2f2",
+     "shape": [
+      1,
+      3,
+      3,
+      512
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 5,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_12_pointwise/Conv2D_Fold_bias",
+     "nbytes": 4096,
+     "quantization": {
+      "scale": [
+       0.000192
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "6af9e7ef1ac286bc63f9566660a1652e9e01c5ab0867ccdddba99442630296c5",
+     "shape": [
+      1024
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 52,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_12_pointwise/Relu6",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      7,
+      7,
+      1024
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 51,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_12_pointwise/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 524288,
+     "quantization": {
+      "max": [
+       1.024531
+      ],
+      "min": [
+       -1.052993
+      ],
+      "scale": [
+       0.008179
+      ],
+      "zero_point": [
+       130
+      ]
+     },
+     "sha256": "2032eb691e4adc5d932cb90ae55053b062ca749fc2c14c4466f03c65484337e6",
+     "shape": [
+      1024,
+      1,
+      1,
+      512
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 26,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_13_depthwise/Relu6",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      7,
+      7,
+      1024
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 4,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_13_depthwise/depthwise_Fold_bias",
+     "nbytes": 4096,
+     "quantization": {
+      "scale": [
+       0.002969
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "5a4591f48c32cbc15d055868d930409364fa150c0d0e757b7c2bdf9f68ea5b14",
+     "shape": [
+      1024
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 32,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_13_depthwise/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 9216,
+     "quantization": {
+      "max": [
+       5.557255
+      ],
+      "min": [
+       -26.489742
+      ],
+      "scale": [
+       0.126169
+      ],
+      "zero_point": [
+       211
+      ]
+     },
+     "sha256": "246c60da6e31f4efdb8177381ad5040c6e48af04cfc4bfd712548240782b8eaf",
+     "shape": [
+      1,
+      3,
+      3,
+      1024
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 3,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_13_pointwise/Conv2D_Fold_bias",
+     "nbytes": 4096,
+     "quantization": {
+      "scale": [
+       0.000425
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "b84ed37bd66105a9bc508a40c7390589b2e20cbb87b8bd45c17bffe5e101409a",
+     "shape": [
+      1024
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 62,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_13_pointwise/Relu6",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      7,
+      7,
+      1024
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 87,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_13_pointwise/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 1048576,
+     "quantization": {
+      "max": [
+       2.891465
+      ],
+      "min": [
+       -1.692766
+      ],
+      "scale": [
+       0.018048
+      ],
+      "zero_point": [
+       95
+      ]
+     },
+     "sha256": "3d3edf82da3e774587558da33d15b5914d19476baf49cbcf06f33d1d6cdc5f4f",
+     "shape": [
+      1024,
+      1,
+      1,
+      1024
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 36,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_1_depthwise/Relu6",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      112,
+      112,
+      32
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 22,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_1_depthwise/depthwise_Fold_bias",
+     "nbytes": 128,
+     "quantization": {
+      "scale": [
+       0.006875
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "3a11170f24ef3861fde4c90714133cb4f9a58d71f90879a2a568af0696974434",
+     "shape": [
+      32
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 69,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_1_depthwise/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 288,
+     "quantization": {
+      "max": [
+       42.290516
+      ],
+      "min": [
+       -31.928064
+      ],
+      "scale": [
+       0.292199
+      ],
+      "zero_point": [
+       110
+      ]
+     },
+     "sha256": "ce34b8b096df67273af1f01752c31f7df799f58bb365842da96e3f80a140747c",
+     "shape": [
+      1,
+      3,
+      3,
+      32
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 21,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_1_pointwise/Conv2D_Fold_bias",
+     "nbytes": 256,
+     "quantization": {
+      "scale": [
+       0.000716
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "d088cf04304982bdddb30750ad05388c8b94e8f154ee016cbffff0ad747b8cb6",
+     "shape": [
+      64
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 31,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_1_pointwise/Relu6",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      112,
+      112,
+      64
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 46,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_1_pointwise/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 2048,
+     "quantization": {
+      "max": [
+       4.065395
+      ],
+      "min": [
+       -3.661526
+      ],
+      "scale": [
+       0.030421
+      ],
+      "zero_point": [
+       121
+      ]
+     },
+     "sha256": "0db89fe2bfe9422a78d04bb89b79e9a4d2d8e8ba61c760bb413afb3df7b7b591",
+     "shape": [
+      64,
+      1,
+      1,
+      32
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 35,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_2_depthwise/Relu6",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      56,
+      56,
+      64
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 20,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_2_depthwise/depthwise_Fold_bias",
+     "nbytes": 256,
+     "quantization": {
+      "scale": [
+       0.009477
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "707d83a50d0ae301dbb8a8452d2e99850c92ec9eed90593ca7a240065f456e24",
+     "shape": [
+      64
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 70,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_2_depthwise/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 576,
+     "quantization": {
+      "max": [
+       50.198902
+      ],
+      "min": [
+       -52.1054
+      ],
+      "scale": [
+       0.402773
+      ],
+      "zero_point": [
+       130
+      ]
+     },
+     "sha256": "1ee68e20dbc144d7de7e408d1b7b3717803d0e9cb355e0a62798b7ec79a7f5af",
+     "shape": [
+      1,
+      3,
+      3,
+      64
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 19,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_2_pointwise/Conv2D_Fold_bias",
+     "nbytes": 512,
+     "quantization": {
+      "scale": [
+       0.000356
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "c2bf492d0debb75328274101b7645e54f9777408ae69c94d5086e3415e286b43",
+     "shape": [
+      128
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 42,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_2_pointwise/Relu6",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      56,
+      56,
+      128
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 43,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_2_pointwise/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 8192,
+     "quantization": {
+      "max": [
+       2.287212
+      ],
+      "min": [
+       -1.560426
+      ],
+      "scale": [
+       0.015148
+      ],
+      "zero_point": [
+       104
+      ]
+     },
+     "sha256": "1d65b84b4aac3d58fe4badf764e542a0eb814b214954c69720c2eec69d385a2c",
+     "shape": [
+      128,
+      1,
+      1,
+      64
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 29,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_3_depthwise/Relu6",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      56,
+      56,
+      128
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 18,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_3_depthwise/depthwise_Fold_bias",
+     "nbytes": 512,
+     "quantization": {
+      "scale": [
+       0.001424
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "9663b1e8a4b22e0bb7366b2b293454d691f46f9592761330e4bba1d414dcdd09",
+     "shape": [
+      128
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 72,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_3_depthwise/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 1152,
+     "quantization": {
+      "max": [
+       5.78029
+      ],
+      "min": [
+       -9.596185
+      ],
+      "scale": [
+       0.060537
+      ],
+      "zero_point": [
+       160
+      ]
+     },
+     "sha256": "9be4c7090b55e97fe12ae15ac0a9bc3ba7867093e637376811810e6605e9848a",
+     "shape": [
+      1,
+      3,
+      3,
+      128
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 61,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_3_pointwise/Conv2D_Fold_bias",
+     "nbytes": 512,
+     "quantization": {
+      "scale": [
+       0.000324
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "b018e32be98473de67293a3f9dc32bbca1a0993f1df8f1a4c6717bf080cc67fe",
+     "shape": [
+      128
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 40,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_3_pointwise/Relu6",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      56,
+      56,
+      128
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 74,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_3_pointwise/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 16384,
+     "quantization": {
+      "max": [
+       2.213901
+      ],
+      "min": [
+       -1.279986
+      ],
+      "scale": [
+       0.013755
+      ],
+      "zero_point": [
+       94
+      ]
+     },
+     "sha256": "12947f8822e164b34361bdcea96e096db39338b7be0abefce62fd56496d0defb",
+     "shape": [
+      128,
+      1,
+      1,
+      128
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 84,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_4_depthwise/Relu6",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      28,
+      28,
+      128
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 24,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_4_depthwise/depthwise_Fold_bias",
+     "nbytes": 512,
+     "quantization": {
+      "scale": [
+       0.000394
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "3aadbb044b2f18b9d5b544f480bac6079641305e81b41815b76271a0abae2fdc",
+     "shape": [
+      128
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 25,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_4_depthwise/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 1152,
+     "quantization": {
+      "max": [
+       2.203818
+      ],
+      "min": [
+       -2.052733
+      ],
+      "scale": [
+       0.016758
+      ],
+      "zero_point": [
+       123
+      ]
+     },
+     "sha256": "8168cd0ae8e6ad3d3fe86c3cc7ab178abae3d12f290692d703b1e20961bf4178",
+     "shape": [
+      1,
+      3,
+      3,
+      128
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 17,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_4_pointwise/Conv2D_Fold_bias",
+     "nbytes": 1024,
+     "quantization": {
+      "scale": [
+       0.000179
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "6ae9b45d1bed938c29dbe897784bf47d9b0a862326a56da8227db9456392a95f",
+     "shape": [
+      256
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 44,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_4_pointwise/Relu6",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      28,
+      28,
+      256
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 50,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_4_pointwise/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 32768,
+     "quantization": {
+      "max": [
+       0.787664
+      ],
+      "min": [
+       -1.143205
+      ],
+      "scale": [
+       0.007602
+      ],
+      "zero_point": [
+       151
+      ]
+     },
+     "sha256": "446e3dc82f5b1cb8ab8b178b11265d8d6b493aa58f31cd521daa56bba18481b2",
+     "shape": [
+      256,
+      1,
+      1,
+      128
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 81,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_5_depthwise/Relu6",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      28,
+      28,
+      256
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 16,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_5_depthwise/depthwise_Fold_bias",
+     "nbytes": 1024,
+     "quantization": {
+      "scale": [
+       0.000966
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "c0e5cea03db15d12800f3b8ea578fe0f74583dd6ca6cb9b54cdb0ec41cd7121b",
+     "shape": [
+      256
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 53,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_5_depthwise/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 2304,
+     "quantization": {
+      "max": [
+       5.165794
+      ],
+      "min": [
+       -5.262244
+      ],
+      "scale": [
+       0.041055
+      ],
+      "zero_point": [
+       129
+      ]
+     },
+     "sha256": "34cc15670b1383c071100ebb64622998b0f4469f3619da49dd695f9a228f4d2e",
+     "shape": [
+      1,
+      3,
+      3,
+      256
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 15,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_5_pointwise/Conv2D_Fold_bias",
+     "nbytes": 1024,
+     "quantization": {
+      "scale": [
+       0.000151
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "05bfdb6caf2d8743fdacf02fdad8c76c201aae2f6edc9f427508079882200c93",
+     "shape": [
+      256
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 58,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_5_pointwise/Relu6",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      28,
+      28,
+      256
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 38,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_5_pointwise/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 65536,
+     "quantization": {
+      "max": [
+       0.857272
+      ],
+      "min": [
+       -0.776358
+      ],
+      "scale": [
+       0.006432
+      ],
+      "zero_point": [
+       122
+      ]
+     },
+     "sha256": "280846c20abf7de8af4e6d0f60727216eed1eb6921cb538fbcfdb4dd5c2e7fba",
+     "shape": [
+      256,
+      1,
+      1,
+      256
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 76,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_6_depthwise/Relu6",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      14,
+      14,
+      256
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 34,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_6_depthwise/depthwise_Fold_bias",
+     "nbytes": 1024,
+     "quantization": {
+      "scale": [
+       0.000317
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "a177dbbe54ee9738b28d8bbafed7068b025022f33c15ac997a12603ec68883c3",
+     "shape": [
+      256
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 77,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_6_depthwise/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 2304,
+     "quantization": {
+      "max": [
+       1.790842
+      ],
+      "min": [
+       -1.628199
+      ],
+      "scale": [
+       0.013461
+      ],
+      "zero_point": [
+       122
+      ]
+     },
+     "sha256": "baa25c1d4d18c51b3711d042ca19f9ce2bc376b6101101b7b3551ac78a5c28ee",
+     "shape": [
+      1,
+      3,
+      3,
+      256
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 14,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_6_pointwise/Conv2D_Fold_bias",
+     "nbytes": 2048,
+     "quantization": {
+      "scale": [
+       0.000216
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "09642db5b79c6110ebf15173262dcf8a5343d358e41ef52917436694e760ee90",
+     "shape": [
+      512
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 28,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_6_pointwise/Relu6",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      14,
+      14,
+      512
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 41,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_6_pointwise/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 131072,
+     "quantization": {
+      "max": [
+       1.341524
+      ],
+      "min": [
+       -0.987965
+      ],
+      "scale": [
+       0.009171
+      ],
+      "zero_point": [
+       109
+      ]
+     },
+     "sha256": "8e91a73202182a7c2c3fcca9e4340f6d5ccccb9ab206bf7ac3aad6d45e4644fa",
+     "shape": [
+      512,
+      1,
+      1,
+      256
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 30,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_7_depthwise/Relu6",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      14,
+      14,
+      512
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 13,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_7_depthwise/depthwise_Fold_bias",
+     "nbytes": 2048,
+     "quantization": {
+      "scale": [
+       0.000869
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "7e8137b5db8007134f04c6f72355096b41775a94853d8e2f833d3c7106a93228",
+     "shape": [
+      512
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 79,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_7_depthwise/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 4608,
+     "quantization": {
+      "max": [
+       4.535556
+      ],
+      "min": [
+       -4.845872
+      ],
+      "scale": [
+       0.036935
+      ],
+      "zero_point": [
+       132
+      ]
+     },
+     "sha256": "28089a2a3a552fe37c84585edd3da1571a3856f9596e9a4e644265fa1d285485",
+     "shape": [
+      1,
+      3,
+      3,
+      512
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 67,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_7_pointwise/Conv2D_Fold_bias",
+     "nbytes": 2048,
+     "quantization": {
+      "scale": [
+       0.000125
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "049f4679b1303175db37c4aeddcbbbc33f179654750af1e5829d6296d341401e",
+     "shape": [
+      512
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 33,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_7_pointwise/Relu6",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      14,
+      14,
+      512
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 78,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_7_pointwise/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 262144,
+     "quantization": {
+      "max": [
+       0.610484
+      ],
+      "min": [
+       -0.735728
+      ],
+      "scale": [
+       0.0053
+      ],
+      "zero_point": [
+       140
+      ]
+     },
+     "sha256": "af14e7299fe61bc1a2b9ec7570a4c809ea82c920139c362bb52163765434e09c",
+     "shape": [
+      512,
+      1,
+      1,
+      512
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 27,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_8_depthwise/Relu6",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      14,
+      14,
+      512
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 12,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_8_depthwise/depthwise_Fold_bias",
+     "nbytes": 2048,
+     "quantization": {
+      "scale": [
+       0.001003
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "6da2edbcdf8e9eb831997d43364eafc262dadffdc3fd1de73a49e013c908ea90",
+     "shape": [
+      512
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 80,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_8_depthwise/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 4608,
+     "quantization": {
+      "max": [
+       6.873577
+      ],
+      "min": [
+       -3.949329
+      ],
+      "scale": [
+       0.04261
+      ],
+      "zero_point": [
+       94
+      ]
+     },
+     "sha256": "8b85bddf010358eff21d97bebcd2590396072ff64850d5892ca39977026965e1",
+     "shape": [
+      1,
+      3,
+      3,
+      512
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 68,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_8_pointwise/Conv2D_Fold_bias",
+     "nbytes": 2048,
+     "quantization": {
+      "scale": [
+       0.000117
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "f92b58f5b8f7323aa3b341141119ad6cbd17b807d5ecaf66cf01d93c13dde756",
+     "shape": [
+      512
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 55,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_8_pointwise/Relu6",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      14,
+      14,
+      512
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 82,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_8_pointwise/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 262144,
+     "quantization": {
+      "max": [
+       0.633968
+      ],
+      "min": [
+       -0.626706
+      ],
+      "scale": [
+       0.004963
+      ],
+      "zero_point": [
+       127
+      ]
+     },
+     "sha256": "0e09c633ed469e150a758655ddf3eb90bc801d1190efd8032c994a3ab536408f",
+     "shape": [
+      512,
+      1,
+      1,
+      512
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 48,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_9_depthwise/Relu6",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      14,
+      14,
+      512
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 11,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_9_depthwise/depthwise_Fold_bias",
+     "nbytes": 2048,
+     "quantization": {
+      "scale": [
+       0.000667
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "6b41cb7f63bb06e1ae8f16de73f850a53e013c858afdba4dbe6d165c2776abc4",
+     "shape": [
+      512
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 73,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_9_depthwise/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 4608,
+     "quantization": {
+      "max": [
+       3.628272
+      ],
+      "min": [
+       -3.574878
+      ],
+      "scale": [
+       0.028359
+      ],
+      "zero_point": [
+       127
+      ]
+     },
+     "sha256": "78a430d2d0ec3fcc7d240d2868c919323b839ec826640b671c7043d4c1bd9ff4",
+     "shape": [
+      1,
+      3,
+      3,
+      512
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 10,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_9_pointwise/Conv2D_Fold_bias",
+     "nbytes": 2048,
+     "quantization": {
+      "scale": [
+       0.000183
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": "524edf722edb23c3ba7469ef27ddef48433f958c928e7ddf88264c44a29db324",
+     "shape": [
+      512
+     ],
+     "type": "INT32"
+    },
+    {
+     "buffer": 56,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_9_pointwise/Relu6",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       5.999762
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.023528
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      14,
+      14,
+      512
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 83,
+     "name": "MobilenetV1/MobilenetV1/Conv2d_9_pointwise/weights_quant/FakeQuantWithMinMaxVars",
+     "nbytes": 262144,
+     "quantization": {
+      "max": [
+       1.292953
+      ],
+      "min": [
+       -0.680854
+      ],
+      "scale": [
+       0.007771
+      ],
+      "zero_point": [
+       89
+      ]
+     },
+     "sha256": "e3d370030b91ea132e1b9dee83d56bbcca252f1b70e2f2261e0b9c3b93aba909",
+     "shape": [
+      512,
+      1,
+      1,
+      512
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 65,
+     "name": "MobilenetV1/Predictions/Reshape_1",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       0.996094
+      ],
+      "min": [
+       0.0
+      ],
+      "scale": [
+       0.003906
+      ],
+      "zero_point": [
+       0
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      1001
+     ],
+     "type": "UINT8"
+    },
+    {
+     "buffer": 47,
+     "name": "input",
+     "nbytes": 0,
+     "quantization": {
+      "max": [
+       0.992188
+      ],
+      "min": [
+       -1.0
+      ],
+      "scale": [
+       0.007812
+      ],
+      "zero_point": [
+       128
+      ]
+     },
+     "sha256": null,
+     "shape": [
+      1,
+      224,
+      224,
+      3
+     ],
+     "type": "UINT8"
+    }
+   ]
+  }
+ ],
+ "version": 3
+}

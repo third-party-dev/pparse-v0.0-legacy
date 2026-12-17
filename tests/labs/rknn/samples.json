@@ -1,0 +1,46 @@
+{
+  "f4bcf33a67e4f9099a9e774ddee80f5c60381f6d1668976e1040470762d701d2": {
+    "id": "dual_residual_custom",
+    "path": "rknpu2/examples/rknn_custom_op_demo/rknn_custom_pytorch_op_demo/model/RK3576/dual_residual_custom.rknn"
+  },
+  "fc5440ecd2c22b2ffb2224ce8a816be535f56831272ec00e2a6a49bd40607f5c": {
+    "id": "legacy",
+    "path": "rknn-toolkit-lite/examples/inference_with_lite/resnet18_rk180x.rknn"
+  },
+  "87658fdd5fba7c72ba6a959cb0604b49b2f68bd1d5ee070a88e897880c962c68": {
+    "id": "mobilenet_v2",
+    "path": "rknpu2/examples/rknn_dynamic_shape_input_demo/model/RK3562/mobilenet_v2.rknn"
+  },
+  "cc00eeb834546a3894244aa93d7b296ec277786e8659888dfbf64e33c321be5f": {
+    "id": "mobilenet_v2_for_rk3562",
+    "path": "rknn-toolkit-lite2/examples/dynamic_shape/mobilenet_v2_for_rk3562.rknn"
+  },
+  "8af21e6c468f243252d340741d6a86f982e07c337fc19ddc0eb2c285b43eda5f": {
+    "id": "multiple_input_demo",
+    "path": "rknpu2/examples/rknn_multiple_input_demo/model/RK3562/multiple_input_demo.rknn"
+  },
+  "7de88260b13db3f6de2ac1aab2c7499e8821f53963ca63bac78a46faecfb3148": {
+    "id": "resize",
+    "path": "examples/common_function_demos/custom_op/rknn_custom_op_resize/resize_area.rknn"
+  },
+  "95b9f69dbcbf30ea74b93d8e57366a84a00b4e9b219e3b7c6a0ee820a3613daa": {
+    "id": "v2",
+    "path": "rknpu2/examples/librknn_api_android_demo/model/RK3566_RK3568/mobilenet_v1.rknn"
+  },
+  "ba510cd89d89d7678648f664279c93f3086b358daa118b7b5700ae60f2b7dbb6": {
+    "id": "v4099",
+    "path": "rknpu2/examples/RV1106_RV1103/rknn_yolov5_demo/model/RV1106_RV1103/yolov5s-640-640.rknn"
+  },
+  "b03873805aa9a799d318ad4d10c3cdf956093d65b3f29d7e9a22ab6b5f5f3293": {
+    "id": "v4100",
+    "path": "rknpu2/examples/RV1106_RV1103/rknn_mobilenet_demo/model/RV1106_RV1103/mobilenet_v1.rknn"
+  },
+  "c951c50c9143702ec05577977c0b3082eebf4ccc98aa436975b37fb3ab95bfa7": {
+    "id": "v6",
+    "path": "rknpu2/examples/rknn_custom_op_demo/rknn_custom_pytorch_op_demo/model/RK3562/dual_residual_custom.rknn"
+  },
+  "00cbb6dd2564e8149a41fafc0f38fed758517e1fee6bef23e4910fde91edb20f": {
+    "id": "vad",
+    "path": "vad/silero-vad-v4-rk3566.rknn"
+  }
+}

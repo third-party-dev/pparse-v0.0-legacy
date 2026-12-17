@@ -1,98 +1,145 @@
-#!/usr/bin/env python3
-
 from __future__ import annotations
 
-import logging
-
-log = logging.getLogger(__name__)
+from pathlib import Path
 
 import thirdparty.pparse.lib as pparse
+from thirdparty.pparse.lib.derive import source_window
+from thirdparty.pparse.lazy.safetensors.meta import MAX_INDEX_SIZE, index_weight_map, parse_object
+from thirdparty.pparse.lazy.safetensors.state import json_node, region
 
 
 class SafetensorsIndexParsingState(pparse.State):
-    """Base class of safetensors index parser states."""
+    """Base class of Safetensors index parser states."""
 
 
 class SafetensorsIndexParsingComplete(SafetensorsIndexParsingState, pparse.CompleteState):
-    """Terminal state: the node is complete."""
+    """Terminal state."""
 
 
-class SafetensorsIndexParsingTensors(SafetensorsIndexParsingState):
-
-
+class SafetensorsIndexParsingIndex(SafetensorsIndexParsingState):
     def parse_data(self, node: pparse.Node) -> int:
         ctx = node.ctx()
-        # parser = ctx.parser()
+        _, _, size = source_window(ctx.parser().source())
+        if size is not None and size > MAX_INDEX_SIZE:
+            raise pparse.UnsupportedFormatException("Safetensors index exceeds the 64 MiB read limit")
+        if size is None:
+            raw = ctx.peek(MAX_INDEX_SIZE + 1)
+            if len(raw) > MAX_INDEX_SIZE:
+                raise pparse.UnsupportedFormatException("Safetensors index exceeds the 64 MiB read limit")
+        else:
+            raw = ctx.peek_exact(size, "Safetensors index JSON")
+        try:
+            index = parse_object(raw)
+            mapping = index_weight_map(index)
+        except ValueError as exc:
+            raise pparse.UnsupportedFormatException(f"Invalid Safetensors index: {exc}") from exc
 
-        node._value['tensors'] = {}
-        for stfname in node._value['stfiles']:
-            tensors = node._value['stfiles'][stfname].value['header'].value.value
-            tensor_data = node._value['stfiles'][stfname]._value['tensors']
-            for tname in tensors:
-                if tname == "__metadata__":
-                    continue
-                node._value['tensors'][tname] = {}
-                node._value['tensors'][tname]['header'] = tensors[tname]
-                node._value['tensors'][tname]['data'] = tensor_data[tname]
+        reader = ctx.reader()
+        node._value.update(
+            index=pparse.Node.synthetic(reader, json_node(reader, index)),
+            weight_map=mapping,
+            metadata=index.get("metadata"),
+        )
+        ctx.skip(len(raw))
+        ctx._next_state(SafetensorsIndexParsingShards)
+        return pparse.AGAIN
 
-        ctx._next_state(SafetensorsIndexParsingComplete)
-        return pparse.ASCEND
+
+def _weight_map(node: pparse.Node) -> dict[str, str]:
+    if "weight_map" not in node.value:
+        # Checkpoints from the JSON-backed index parser already hold a decoded
+        # index child, but did not copy its mapping and metadata to the root.
+        index = node.value["index"].value.value
+        mapping = index.get("weight_map")
+        metadata = index.get("metadata")
+        try:
+            mapping = index_weight_map({"weight_map": mapping.value if isinstance(mapping, pparse.Node) else mapping})
+        except ValueError as exc:
+            raise pparse.UnsupportedFormatException(f"Invalid Safetensors index: {exc}") from exc
+        node._value.update(
+            weight_map=mapping, metadata=metadata.value if isinstance(metadata, pparse.Node) else metadata
+        )
+    return node.value["weight_map"]
 
 
 class SafetensorsIndexParsingShards(SafetensorsIndexParsingState):
-
-
     def parse_data(self, node: pparse.Node) -> int:
-        ctx = node.ctx()
-        # parser = ctx.parser()
-
         from thirdparty.pparse.lazy.safetensors import configure_pparser
 
-        from pathlib import Path
+        ctx = node.ctx()
+        parser = ctx.parser()
+        members = parser.members()
+        data, start, size = source_window(parser.source())
+        path = getattr(data, "path", None)
+        directory = None
+        if not members and callable(path) and start == 0 and size == data.length:
+            directory = Path(path()).absolute().parent.resolve()
 
-        # In a scan group the shards are handed in as members (role = weight_map file name);
-        # otherwise they are opened relative to the index file.
-        members = node.ctx().parser().members()
-        prefix = None if members else Path(node.ctx().parser().source().data().path()).parent
-
-        weight_map = node.value['index'].value.value['weight_map'].value
-        for tname in weight_map:
-            shard = weight_map[tname]
-            if members:
-                member = members[shard]
-                data = member.data()
-                st_fpath = data.path() if hasattr(data, "path") else member.name()
+        factory = configure_pparser()
+        shards = {}
+        for shard in dict.fromkeys(_weight_map(node).values()):
+            if shard in members:
+                extraction = members[shard]
+                existing = extraction.results().get("safetensors")
+                root = existing if existing is not None else factory(extraction).new_result_root(parent=node)
+            elif directory is not None:
+                try:
+                    candidate = (directory / shard).resolve()
+                    if candidate.parent != directory or not candidate.is_file():
+                        continue
+                    root = factory.from_fpath(str(candidate), parent=node).new_result_root(parent=node)
+                except (OSError, RuntimeError, ValueError):
+                    continue
             else:
-                st_fpath = str(prefix / shard)
-            if st_fpath in node._value.get('stfiles', {}):
-                # weight_map lists every tensor; open and parse each shard only once.
                 continue
-            if members:
-                st_parser = configure_pparser()(member, "safetensors")
-            else:
-                st_parser = configure_pparser().from_fpath(st_fpath, parent=node)
 
-            node._value.setdefault('stfiles', {})[st_fpath] = st_parser.new_result_root(parent=node)
-            ctx.queue(node._value['stfiles'][st_fpath], required=True)
+            shards[shard] = root
+            if not root.is_complete():
+                ctx.queue(root, required=True)
 
+        node._value["stfiles"] = shards
         ctx._next_state(SafetensorsIndexParsingTensors)
         return pparse.AGAIN
 
 
-class SafetensorsIndexParsingIndex(SafetensorsIndexParsingState):
-
-
+class SafetensorsIndexParsingTensors(SafetensorsIndexParsingState):
     def parse_data(self, node: pparse.Node) -> int:
         ctx = node.ctx()
-        # parser = ctx.parser()
+        tensors = {}
+        shards = node._value["stfiles"]
+        if "weight_map" not in node.value:
+            shards = {Path(path).name: root for path, root in shards.items()}
+        for name, shard in _weight_map(node).items():
+            root = shards.get(shard)
+            record = {
+                "name": name,
+                "data_file": shard,
+                "type": None,
+                "shape": None,
+                "elem_count": None,
+                "offset": None,
+                "nbytes": None,
+                "header": None,
+            }
+            if root is None:
+                reason = "missing or inaccessible Safetensors sibling"
+            else:
+                value = root.value
+                header = value["header"].value.value
+                record["header"] = header.get(name) if name != "__metadata__" else None
+                if record["header"] is None:
+                    reason = "tensor not found in its designated shard"
+                else:
+                    record.update(value.get("tensor_info", {}).get(name, {}))
+                    data_node = value["tensors"].get(name)
+                    if data_node is not None:
+                        record["data"] = data_node
+                        tensors[name] = record
+                        continue
+                    reason = record.get("error", "tensor data unavailable")
+            record["data"] = region("missing", shard, record["offset"], record["nbytes"], reason)
+            tensors[name] = record
 
-        from thirdparty.pparse.lazy.json import configure_pparser
-
-        json_parser = configure_pparser().from_reader(node.ctx().reader(), parent=node, name="index.json")
-
-        node._value['index'] = json_parser.new_result_root(parent=node)
-        node.ctx().queue(node._value['index'], required=True)
-
-        ctx._next_state(SafetensorsIndexParsingShards)
-
-        return pparse.AGAIN
+        node._value["tensors"] = tensors
+        ctx._next_state(SafetensorsIndexParsingComplete)
+        return pparse.ASCEND

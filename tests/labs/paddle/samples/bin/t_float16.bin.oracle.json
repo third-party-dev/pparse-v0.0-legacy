@@ -1,0 +1,27 @@
+{
+ "end": 38,
+ "kind": "P2 DenseTensor stream",
+ "records": [
+  {
+   "data_offset": 26,
+   "desc_offset": 20,
+   "desc_size": 6,
+   "dims": [
+    2,
+    3
+   ],
+   "dtype": "FP16",
+   "index": 0,
+   "lod": [],
+   "lod_level": 0,
+   "nbytes": 12,
+   "offset": 0,
+   "sha256": "77a8786460d746828615fecedade38a1ad421cd6150788e75ac48cede8e7bd5b",
+   "tensor_version": 0,
+   "version": 0
+  }
+ ],
+ "sha256": "9b15e0946414fd36f3507ccbba38845888077e56ee933bbd35be949009ec2ccd",
+ "size": 38,
+ "tiles": true
+}

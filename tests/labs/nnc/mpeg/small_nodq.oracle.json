@@ -1,0 +1,17 @@
+{
+ "a.weight": {
+  "dtype": "float32",
+  "shape": [
+   4,
+   3
+  ],
+  "sha256": "e4389e03ab51bcc9910f6a44be1845cf826248b896b053aa660737fe998c5f7d"
+ },
+ "a.bias": {
+  "dtype": "float32",
+  "shape": [
+   4
+  ],
+  "sha256": "ce4b0ae3524fb1677243752948b08af2aa7ab4885dabb20c84cbb92021211c6c"
+ }
+}

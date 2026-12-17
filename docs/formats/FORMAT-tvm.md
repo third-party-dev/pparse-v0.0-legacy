@@ -7,7 +7,7 @@ Resolution: "tvm" = Apache TVM artifacts. It is **not one file format** but a fa
 4. **Relax VM executable** (current TVM main; Relay/graph executor removed in v0.20.0): binary bytecode file with its own magic `0xD225DE2F4214151D/E`, plus MLC-style `tensor-cache.json` + shard `.bin` weights.
 The task text (".json, .params") and ident/extensions.py (l.818-830: exts `.json`, `.params`; note "`.so` / compiled runtime modules + relay IR") are right but incomplete: `.json` is far too generic to claim by extension, `.params` is also used by MXNet (see FORMAT-mxnet.md, magic `0x112`, different) and the notes miss the Relax VM executable and the tensor-cache layout. Also, ident/extensions.py says "relay IR": **Relay itself was deleted from TVM in v0.20.0** (GitHub contents API: `src/relay` is 200 at v0.19.0, 404 at v0.20.0; `src/runtime/graph_executor` 404 at v0.20.0 and main; fetched 2026-12-04); the artifacts above are still produced by <= v0.19 and persist in the wild.
 
-Status: researched   Updated: 2026-12-04
+Status: graph   Updated: 2026-12-16
 Blocked: none for tiers 1–2 or for Linux libraries in tier 3. `lazy/elf` locates the TVM symbol bytes in Linux libraries. Tier 3 still needs Mach-O and PE readers for macOS and Windows. `.tar` is covered by `lazy/tar`.
 Producer(s): TVM `relay.build` / `tvmc compile` / `export_library` (<= v0.19), `relax.build` + `VMExecutable.export_library` (>= v0.18), MLC-LLM (tensor-cache)        Extensions: .json, .params, .so, .tar, .o (+ `.dylib`/`.dll`)        Backlog: TASK-67
 
@@ -46,11 +46,8 @@ Access date for all web sources and the local Netron checkout: 2026-12-04. Netro
 | `__tvm_dev_mblob` | <= v0.18.0 verified | on main the symbol/loader lives in tvm-ffi (not checked) | none |
 
 ## Samples
-No local samples (searched PKG/tests by name for `*.params`, `*tvm*`, `*relay*`: none; tests/data/*.json are unrelated). One WebSearch for public deploy_*.json/.params/.so sets found tutorials only, no downloadable tiny sample (2026-12-04). Fingerprint check not done. To produce small ones: with TVM <= v0.19 installed (`pip install apache-tvm`, unconfirmed wheel availability for current Pythons): `tvm.runtime.save_param_dict({"w": tvm.nd.array(np.ones((2,3),"float32"))})` for a params blob; `relay.build(mod, target="llvm")` then `lib.export_library("m.so")`, `lib.get_graph_json()`, `lib.get_params()` for the trio; `tvmc compile --target llvm model.onnx -o m.tar` for a tar (tvmc model.py l.253-254). Hand-writing a params blob from the layout below is also trivial (no TVM needed).
-
-| File | sha256 | Size | Version | Source | License | Produced by |
-| --- | --- | --- | --- | --- | --- | --- |
-| none yet | | | | | | |
+Small CPU producer fixtures and their hashes appear under Byte confirmation.
+The generation scripts live in `tests/labs/tvm/`.
 
 ## Schema and family
 - Schema: **none**. Graph JSON is dmlc `JSONReader` hand-written (field list in Sources); params/VM executable are C++ stream code only. Nothing to ship; hand-written layout.
@@ -98,18 +95,58 @@ Graph JSON optional top-level `metadata` key (loader breaks at it, graph_executo
 ## Schemas
 none (no schema to ship).
 
-## Inferences
-None yet: nothing was confirmed on bytes (no sample). Next: build a tiny params blob and graph by hand or with TVM <= v0.19, and run the fingerprint checks above.
+## Byte confirmation and test vectors (2026-12-16)
+
+| Fixture | Bytes | SHA-256 | Evidence |
+| --- | ---: | --- | --- |
+| legacy.params | 122 | 1cbd364c997e459647e704e6463f90981d77849c747682d64178f09a0f9c8dcb | TVM 0.15.dev118, one F32 array named p0, data [98,122), E5 |
+| legacy.json | 1081 | 47d05384d942d5a2c4bfbb5f14ffcff4fdcab83a4eaf27339c96be95fc2b257b | same Relay build, two argument entries, one fused add, one output, E5 |
+| modern.params | 121 | fd0fcbb0e6ec906085d1ec1aeeb131c782ed04c5903fab86b509f8aa37e6da28 | TVM 0.25.0 + FFI 0.1.12, one F32 array named w, data [97,121), E5 |
+| constant.ro | 331 | e2c7fef40fef9a67882997bb5cf7addf243552f3ab4a375c2a47816a302d1187 | TVM 0.25.0 Relax VM V2, format string 0.14, function and packed import, one tensor constant, Call and Ret, E5 |
+| cache/tensor-cache.json | see fixture | 7c58c07dd3f39d4b4f6088a328d8c0804b9f7d2dfa61a6c587ab263e01a81d1e | TVM 0.25.0, logical float32 w [2,3] stored as 12 bytes BF16, E5 |
+| legacy.so (lab-only) | 21016 | f72c4c84ec653407c7aaaa314361b141ddfa226216919233d1cc96c21431b843 | same Relay build, readelf and pparse ELF resolve file offset 13172, symbol length 1334, E5 |
+
+The params streams tile completely (100%), with no padding or trailer.
+On the Relay build, node_row_ptr = [0,1,2,3] agrees with all three per-entry
+attribute arrays. Parameter p0 binds by name to node 1. Data bytes are
+float32 values 0 through 5 in both produced streams. Identifiers carry no
+explicit version on the legacy graph or parameter stream.
+
+[TVM 0.25 executable source](https://github.com/apache/tvm/blob/v0.25.0/src/runtime/vm/executable.cc)
+and bytecode.h (Apache-2.0, accessed 2026-12-16): VM 0.14 uses u64 length
+prefixed strings/vectors. A function is i32 kind, string name, four i64
+(start/end PC, argument count, register count) and vector of parameter
+names. Memory scopes in V2 are u64 count and pairs of i64 constant index
+and string scope. Constants use i32 tag 70 tensor, 69 shape, 65 string,
+1 i64, 3 double, 5 four-byte DLDataType. Code is u64-counted i64 word-offset
+and instruction-word vectors. Opcodes 1 Call, 2 Ret, 3 Goto, 4 If, as in
+the published decoder. In constant.ro the tensor data is [219,243),
+the code offset vector starts at 243, and code storage ends at 331 (E4).
+
+[TVM cache writer](https://github.com/apache/tvm/blob/v0.25.0/python/tvm/contrib/tvmjs.py)
+(Apache-2.0, accessed 2026-12-16) confirms f32-to-bf16 is applied only to
+float32. `tensor-cache-b16.json` declares the same shard as raw bfloat16.
+The shard and record spans are separate. The sample shard has 12/12 bytes
+addressed by its only record. Shards referenced by basename are eligible
+for companion claims, with unavailable or out-of-bounds ranges reported.
+
+On the ELF oracle, the u64 payload size equals symbol length minus 8.
+The first module is GraphExecutorFactory, then _lib and _import_tree.
+The factory begins with a length-prefixed JSON string, whose bytes equal
+legacy.json, followed by a u64 parameter count, counted names, NDArray
+records and a factory name. The import tree has CSR row pointers [0,1,1]
+and child index [1]. These agree with the CPU producer and
+[factory serializer](https://github.com/apache/tvm/blob/v0.15.0/src/runtime/graph_executor/graph_executor_factory.cc)
+(E4/E5). Whole ELF code remains within the ELF parser's coverage.
 
 ## Open questions / next session
-- Obtain or generate a sample trio (see Samples); confirm the params record layout on bytes (esp. i32 widths of device/ndim, `data_byte_size` vs lanes, padding) and on a TVM main-built blob (per-record `SaveTensor` is in the tvm-ffi submodule, not read).
-- Does the graph JSON written by `GraphExecutorCodegen` include a version or `metadata`? (loader tolerates `metadata`, graph_executor.h:412; writer not read.)
-- `__tvm_dev_mblob` on main (tvm-ffi era) and the `.tar` object names (`lib0.o`, `devc.o`), `tkey` list per backend, how `nbytes` is encoded (little endian u64, library_module.cc:142-145).
-- Relax VM executable: field widths, string encoding, section layouts, opcode table; `VMExecutable.export_library` embedding in `.so` vs the standalone `.ro`/bytecode file (extension not determined).
-- Model Library Format (`mlf`) tar: layout (`metadata.json`, `codegen/host/...`, `parameters/*.params`) not read.
-- MLC `tensor-cache.json` older name `ndarray-cache.json` and the `format` enum.
-- Siblings with no task (not created): MindIR, IREE, TOSA, MXNet (TASK-49, FORMAT-mxnet.md shares the NDArray-list concept and the nnvm JSON ancestry).
-- Friction notes (Phase A report): decision-1: `.so` is mostly opaque code regions around a small blob (ELF section/segment map needed for coverage); decision-2: dtype is `{code,bits,lanes}` with lanes>1 and sub-byte widths; decision-3: graph executor JSON is a flat DAG of fused `tvm_op` kernels (no subgraphs), Relax VM is a bytecode program (control flow).
 
-## Test vectors
-none (no sample).
+- Obtain GPU and newer FFI module-blob samples to verify backend-private
+  module records. Preserve the tail from the first unknown type key.
+- Find a native VM 0.14 V1 producer fixture, and historical VM streams
+  with differing version strings. V1 omits the memory-scope vector.
+- Mach-O and PE need their own readers before TVM symbols can be resolved.
+- Add a modern large multi-shard cache oracle and older tensor-cache names
+  with distinct layouts if encountered.
+
+Container follow-ups: yannt-5bv.17 (Mach-O), yannt-5bv.18 (PE). Non-ELF and backend module records: yannt-41y.

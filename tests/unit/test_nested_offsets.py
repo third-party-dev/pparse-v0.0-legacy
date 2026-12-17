@@ -12,6 +12,9 @@ import struct
 from typing import Any, Callable
 
 import pytest
+from fixtures_numpy import npy_bytes
+from fixtures_mlnet import linear_bytes as mlnet_linear
+from fixtures_nnabla import nnb_bytes
 from pparse_fixtures import bytes_extraction, om_bytes, parse_with, safetensors_bytes, unwrap
 
 import thirdparty.pparse.lib as pparse
@@ -39,15 +42,13 @@ def _gguf_bytes() -> bytes:
 
 
 CASES = [
+    pytest.param("thirdparty.pparse.lazy.mlnet", "mlnet", mlnet_linear, id="mlnet-model"),
+    pytest.param("thirdparty.pparse.lazy.nnabla", "nnabla", nnb_bytes, id="nnabla-nnb"),
+    pytest.param("thirdparty.pparse.lazy.numpy", "numpy", npy_bytes, id="numpy"),
     pytest.param("thirdparty.pparse.lazy.safetensors", "safetensors", lambda: safetensors_bytes({"x": (3, 4), "y": (5,)}), id="safetensors"),
-    pytest.param(
-        "thirdparty.pparse.lazy.gguf",
-        "gguf",
-        _gguf_bytes,
-        id="gguf",
-        marks=pytest.mark.xfail(raises=NameError, strict=True, reason="pre-existing gguf bug: n_blocks undefined (ruff F821)"),
-    ),
+    pytest.param("thirdparty.pparse.lazy.gguf", "gguf", _gguf_bytes, id="gguf"),
     pytest.param("thirdparty.pparse.lazy.om", "om", om_bytes, id="om"),
+    pytest.param("thirdparty.pparse.lazy.mlir", "mlir", lambda: __import__("fixtures_mlir").mlir_fixture("resource.v6.mlirbc"), id="mlir"),
 ]
 
 

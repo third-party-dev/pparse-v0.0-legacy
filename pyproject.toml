@@ -39,14 +39,24 @@ where = ["src"]
 namespaces = true
 
 [tool.setuptools.package-data]
+"thirdparty.pparse.data" = ["fbs/rknn/*.fbs", "fbs/rknn/*.json", "fbs/rknn/*.bfbs"]
 "thirdparty_pparse" = [
     "data/proto/*.pb",
     "data/proto/*.proto",
     "data/proto/*.proto3",
+    "data/proto/paddle/*",
+    "data/proto/sentencepiece/*",
+    "data/proto/LICENSE-bigdl.txt",
+    "data/proto/LICENSE-hailort.txt",
+    "data/proto/LICENSE-xmodel.txt",
     "data/fbs/tflite/*.fbs",
     "data/fbs/tflite/*.json",
+    "data/fbs/ennc/*.fbs",
+    "data/fbs/ennc/*.json",
+    "data/fbs/ennc/LICENSE.txt",
     "data/fbs/mnn/*.fbs",
     "data/fbs/mnn/*.json",
+    "data/fbs/tosa/*",
     "data/*.xsd",
 ]
 
@@ -130,6 +140,9 @@ lzma-alone = "thirdparty.pparse.codecs.xz:LzmaAloneCodec"
 7z-folder = "thirdparty.pparse.codecs.sevenzip:SevenZipFolderCodec"
 rar-run = "thirdparty.pparse.codecs.rar:RarRunCodec"
 lz4 = "thirdparty.pparse.codecs.lz4:Lz4Codec"
+snappy-raw = "thirdparty.pparse.codecs.snappy:SnappyRawCodec"
+zstd = "thirdparty.pparse.codecs.zstd:ZstdCodec"
+nnr-deepcabac = "thirdparty.pparse.codecs.deepcabac:DeepCabacCodec"
 
 [project.entry-points."pparse_command"]
 
@@ -150,6 +163,9 @@ elf = "thirdparty.pparse.cli.pparse_elf:register_pparse_elf"
 # Register hdf5 as a pparse subcommand
 hdf5 = "thirdparty.pparse.cli.pparse_hdf5:register_pparse_hdf5"
 
+# Register keras as a pparse subcommand
+keras = "thirdparty.pparse.cli.pparse_keras:register_pparse_keras"
+
 # Register bson as a pparse subcommand
 bson = "thirdparty.pparse.cli.pparse_bson:register_pparse_bson"
 
@@ -164,6 +180,7 @@ ubjson = "thirdparty.pparse.cli.pparse_ubjson:register_pparse_ubjson"
 
 # Register om as a pparse subcommand
 om = "thirdparty.pparse.cli.pparse_om:register_pparse_om"
+tensorrt = "thirdparty.pparse.cli.pparse_tensorrt:register_pparse_tensorrt"
 
 # Register onnx as a pparse subcommand
 onnx = "thirdparty.pparse.cli.pparse_onnx:register_pparse_onnx"
@@ -173,16 +190,50 @@ pickle = "thirdparty.pparse.cli.pparse_pickle:register_pparse_pickle"
 
 # Register protobuf as a pparse subcommand
 protobuf = "thirdparty.pparse.cli.pparse_protobuf:register_pparse_protobuf"
+mlir = "thirdparty.pparse.cli.pparse_mlir:register_pparse_mlir"
+jax-export = "thirdparty.pparse.cli.pparse_jax_export:register_pparse_jax_export"
+litertlm = "thirdparty.pparse.cli.pparse_litertlm:register_pparse_litertlm"
+nnc = "thirdparty.pparse.cli.pparse_nnc:register_pparse_nnc"
+nnr = "thirdparty.pparse.cli.pparse_nnr:register_pparse_nnr"
+mxnet = "thirdparty.pparse.cli.pparse_mxnet:register_pparse_mxnet"
+tvm = "thirdparty.pparse.cli.pparse_tvm:register_pparse_tvm"
+rknn = "thirdparty.pparse.cli.pparse_rknn:register_pparse_rknn"
+hickle = "thirdparty.pparse.cli.pparse_hickle:register_pparse_hickle"
+flux = "thirdparty.pparse.cli.pparse_flux:register_pparse_flux"
+tfrecord = "thirdparty.pparse.cli.pparse_tfrecord:register_pparse_tfrecord"
+tf-table = "thirdparty.pparse.cli.pparse_tf_table:register_pparse_tf_table"
+ocdbt = "thirdparty.pparse.cli.pparse_ocdbt:register_pparse_ocdbt"
+zarr = "thirdparty.pparse.cli.pparse_zarr:register_pparse_zarr"
+gguf = "thirdparty.pparse.cli.pparse_gguf:register_pparse_gguf"
+darknet = "thirdparty.pparse.cli.pparse_darknet:register_pparse_darknet"
+paddle = "thirdparty.pparse.cli.pparse_paddle:register_pparse_paddle"
+dl4j = "thirdparty.pparse.cli.pparse_dl4j:register_pparse_dl4j"
+java-serialization = "thirdparty.pparse.cli.pparse_java_serialization:register_pparse_java_serialization"
+weka = "thirdparty.pparse.cli.pparse_weka:register_pparse_weka"
 protobuf-text = "thirdparty.pparse.cli.pparse_protobuf_text:register_pparse_protobuf_text"
 
 # Register pytorch as a pparse subcommand
 pytorch = "thirdparty.pparse.cli.pparse_pytorch:register_pparse_pytorch"
+
+bigdl = "thirdparty.pparse.cli.pparse_bigdl:register_pparse_bigdl"
+
+xmodel = "thirdparty.pparse.cli.pparse_xmodel:register_pparse_xmodel"
+hailo = "thirdparty.pparse.cli.pparse_hailo:register_pparse_hailo"
+nnef = "thirdparty.pparse.cli.pparse_nnef:register_pparse_nnef"
+sentencepiece = "thirdparty.pparse.cli.pparse_sentencepiece:register_pparse_sentencepiece"
+
+nnabla = "thirdparty.pparse.cli.pparse_nnabla:register_pparse_nnabla"
+mlnet = "thirdparty.pparse.cli.pparse_mlnet:register_pparse_mlnet"
+numpy = "thirdparty.pparse.cli.pparse_numpy:register_pparse_numpy"
 
 # Register safetensors as a pparse subcommand
 safetensors = "thirdparty.pparse.cli.pparse_safetensors:register_pparse_safetensors"
 
 # Register tflite as a pparse subcommand
 tflite = "thirdparty.pparse.cli.pparse_tflite:register_pparse_tflite"
+
+# Register tosa as a pparse subcommand
+tosa = "thirdparty.pparse.cli.pparse_tosa:register_pparse_tosa"
 
 # Register xml as a pparse subcommand
 xml = "thirdparty.pparse.cli.pparse_xml:register_pparse_xml"

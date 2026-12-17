@@ -1,299 +1,371 @@
 # FORMAT: mlir
 
-Status: researched   Updated: 2026-12-04
-Blocked: none
-Producer(s): MLIR-based compilers (LLVM `mlir-opt`/`mlir-translate`; IREE `iree-compile`; torch-mlir; StableHLO/XLA; TOSA reference tooling; TPU-MLIR `tpu-mlir`; many vendor backends)        Extensions: .mlir, .mlir.txt, .mlirbc, .txt        Backlog: TASK-46
+Status: complete   Updated: 2026-12-15
+(Implemented in `lazy/mlir`, `view/mlir.py` and `pparse mlir view`. Every byte of a bytecode file is in a decoded section, table entry or IR op, or in a padding or opaque region with an exact extent. Non-builtin dialect custom encodings (apart from the VHLO tensor codes) and the properties of ops without a layout below stay opaque. Measured coverage is in Test vectors.)
+Blocked: none (external IREE parameter archives are companion files; see Companion files)
+Producer(s): MLIR bytecode writer in LLVM (`mlir-opt --emit-bytecode`, `Operation.write_bytecode` in the Python bindings), seen from MLIR 18, 19 and 24; StableHLO portable artifacts (`StableHLO_v1.22.0`, via `jax.export`); torch-mlir and IREE pipelines; TOSA.        Extensions: .mlirbc (binary), .mlir, .mlir.txt, .txt (text)        Beads: yannt-6vq (was Backlog TASK-46)
 
 ## Resolution (read first)
 
-`ident/extensions.py:430-441` lists one "mlir" entry covering four extensions,
-but these are **two different kinds of artifact**, and the task description
-("Intermediate representation for compiling and optimizing ML models") covers
-both without distinguishing them:
+One `ident/extensions.py` entry ("mlir") covers two kinds of artifact:
 
-1. **`.mlir` / `.mlir.txt` / (generic) `.txt`** are the **MLIR textual IR**, a
-   human-readable **text language** (grammar + pretty-printer), analogous to
-   LLVM `.ll` IR text. It is not a binary model-weight format: a `.mlir` file
-   is source code for the MLIR parser, can contain tensor *types* (shapes,
-   dtypes) but tensor *data* only as inline literal attributes (rare, mostly
-   small constants) - there is no standard way for a `.mlir` text file to
-   reference an external weights blob. Per the official LangRef, MLIR is
-   "designed to be used in three different forms: a human-readable textual
-   form suitable for debugging, ... and a compact serialized form suitable
-   for storage and transport" - the textual form is explicitly one of three
-   *representations of the same IR*, not itself a storage format (source
-   below). This mirrors the project's existing resolution for `FORMAT-dot.md`
-   (a text graph-description language, not a model format) - see that doc for
-   the pattern. `.txt` as a bare extension is additionally ambiguous with
-   every other plain-text format pparse identifies; it should only ever be a
-   weak/extension-only signal.
-2. **`.mlirbc`** is the **MLIR bytecode format**, a genuine **binary**
-   container (magic bytes, version, typed length-prefixed sections) that is
-   the "compact serialized form" LangRef refers to. This is the part of
-   "mlir" that is a real binary file format worth a progressive pparse
-   parser, and the rest of this doc is weighted toward it.
-3. **StableHLO** is an MLIR dialect (a vocabulary of ops/types), not a
-   separate serialization: "StableHLO uses the MLIR Bytecode Format for
-   serialization" (StableHLO `docs/bytecode.md`, fetched 2026-12-04). A
-   StableHLO model is therefore just a `.mlir` (text) or `.mlirbc` (binary)
-   file whose top-level ops happen to be in the `stablehlo.*` dialect; Netron's
-   own test corpus has a plain `.mlir` example named
-   `dogs_vs_cats.stablehlo.mlir` (`test/models.json:3567-3568`). No separate
-   StableHLO format/task is needed.
-4. **TOSA** has *two* unrelated serializations that must not be confused:
-   - as an MLIR dialect (`tosa.*` ops) inside `.mlir`/`.mlirbc`, same as any
-     other dialect; **and**
-   - a wholly separate, non-MLIR **FlatBuffers** container defined by ARM's
-     `tosa/serialization_lib` (`tosa.fbs`, upstream at
-     `git.mlplatform.org/tosa/serialization_lib`, mirrored on an Arm GitLab
-     instance; found via web search 2026-12-04, not independently fetched -
-     unconfirmed license, ARM/mlplatform.org projects are typically
-     Apache-2.0). Netron has a dedicated reader for this
-     (`source/tosa.js`/`tosa-schema.js`, FlatBuffers identifier `"TOSA"`,
-     `tosa.js:6-9`) with its own `.tosa` extension and version-tagged samples
-     (`conv_net_v0.80.tosa`, `conv_net_v1.0.tosa`, `squeezenet_v1.1.tosa`,
-     `test/models.json:8977-8999`). This is a **distinct file format** from
-     "mlir", not tracked anywhere in `ident/extensions.py`, and out of scope
-     for TASK-46; flagged here only because the brief asked to resolve it
-     (no new Backlog task created per this task's instructions - see Open
-     questions).
-5. **IREE** compiles MLIR (often via StableHLO/TOSA input dialects) down to
-   its own runtime artifact, `.vmfb` - a FlatBuffers module with
-   `file_identifier "IREE"`, `file_extension "vmfb"`, `root_type
-   BytecodeModuleDef` (`iree-org/iree`
-   `runtime/src/iree/schemas/bytecode_module_def.fbs`, fetched 2026-12-04,
-   Apache-2.0 WITH LLVM-exception per its header). This is a **separate
-   compiled container format**, not MLIR bytecode, and also out of scope here.
+1. **`.mlirbc` is MLIR bytecode**, a binary container: magic, version, producer string, then length-prefixed typed sections. It is the "compact serialized form" in the MLIR LangRef. The parser targets this form, and the rest of this document describes it.
+2. **`.mlir`, `.mlir.txt` and `.txt` hold the MLIR textual IR**. This is a programming-language text, not a storage format, and has no magic or version. It is treated the way [FORMAT-dot.md](FORMAT-dot.md) treats DOT: identify it, keep the whole file as one text region, and extract no tensors. A bare `.txt` is ambiguous with every other text file, so it only counts when the content heuristic also matches.
+3. **StableHLO** is an MLIR dialect, not a separate file format. Its portable artifacts are MLIR bytecode in the versioned `vhlo` dialect, with the producer string `StableHLO_vX.Y.Z` (confirmed on `jax_export.vhlo.mlirbc`).
+4. **TOSA FlatBuffers** (`.tosa`, [FORMAT-tosa.md](FORMAT-tosa.md)) and **IREE `.vmfb`** are other formats. Only the `tosa.*` dialect inside MLIR belongs here (`squeezenet.mlirbc`).
+5. **JAX export** files ([FORMAT-jax-export.md](FORMAT-jax-export.md), yannt-fk5) embed MLIR bytecode as the FlatBuffers byte vector `mlir_module_serialized`. In the sample, a u32 length of 814 sits at offset 368 and the magic at 372. That parser hands this vector over as a child extraction.
 
 ## Sources
+
 | Source | Kind (official / RE / folklore) | Covers | Notes |
 | --- | --- | --- | --- |
-| https://mlir.llvm.org/docs/BytecodeFormat/ (fetched 2026-12-04, via summary) | official | Magic number, PrefixVarInt encoding, top-level layout (magic, version varint, producer string, section list), named sections, dialect-versioning, section alignment/padding byte, compatibility promise | fetch returns a prose summary with quotes, not a byte-exact copy; no numeric section IDs stated on the page itself (those come from Netron's code, below) |
-| https://mlir.llvm.org/docs/LangRef/ (fetched 2026-12-04, via summary) | official | States MLIR has three forms: textual (human-readable, debugging), in-memory, and "compact serialized form suitable for storage and transport" | confirms text vs. bytecode distinction used in Resolution |
-| Netron `source/mlir.js` (local checkout dd82f5d, accessed 2026-12-04), 29469 lines | RE (third-party reader, cites LLVM source) | Full bytecode reader (`_.BytecodeReader`, line 7619+) re-implementing `llvm-project/mlir/lib/Bytecode/Reader/BytecodeReader.cpp` (cited at `mlir.js:7337`); text-form detection heuristics and a hand-written MLIR generic-syntax recursive-descent parser (`_.TopLevelOperationParser` etc.) | MIT license (Lutz Roeder, `LICENSE:1-3`). Not a schema in the flatbuffers/protobuf sense - it is a hand-written reader, but it independently confirms every byte-level claim below |
-| Netron `source/mlir-metadata.json` (local checkout, accessed 2026-12-04), 142437 lines | RE (extracted descriptive metadata) | Large table of MLIR dialect op descriptors (name, summary, description, operands, regions, assembly format) across many upstream dialects (e.g. `acc.*`) | Not a wire-format schema; a documentation/op-registry dump, presumably generated from upstream TableGen `.td`/docs. Useful as an op-name reference, not for byte layout |
-| Netron `source/tosa.js`, `source/tosa-schema.js`, `source/tosa-metadata.json` (local checkout, accessed 2026-12-04) | RE | TOSA's *separate* FlatBuffers serialization (see Resolution §4); FlatBuffers identifier check `reader.identifier === 'TOSA'` (`tosa.js:7-9`); `DType` enum (`tosa-schema.js:5-19`) | Confirms TOSA-the-binary-format is unrelated to MLIR bytecode |
-| https://raw.githubusercontent.com/iree-org/iree/main/runtime/src/iree/schemas/bytecode_module_def.fbs (fetched 2026-12-04, via summary) | official | `file_identifier "IREE"`, `file_extension "vmfb"`, `root_type BytecodeModuleDef`, Apache-2.0 WITH LLVM-exception header | confirms `.vmfb` is IREE's own format, separate from MLIR bytecode (Resolution §5) |
-| StableHLO `docs/bytecode.md` (raw, fetched 2026-12-04, via summary) | official | "StableHLO uses the MLIR Bytecode Format for serialization" | resolves StableHLO identity (Resolution §3) |
-| https://raw.githubusercontent.com/llvm/llvm-project/main/LICENSE.TXT (fetched 2026-12-04) | official | "The LLVM Project is under the Apache License v2.0 with LLVM Exceptions" | license for LLVM/MLIR source and the format's reference implementation |
-| `tests/labs/refonly/tflite/schemas/stablehlo.fbs` (local, PKG repo, read 2026-12-04) | official (TensorFlow Authors, Apache-2.0 header) | A *third*, experimental StableHLO-as-FlatBuffers prototype schema (`namespace stablehlo.flatbuf`), explicitly commented `"prototype for stablehlo schema, WIP"` / `"no runtime support is provided"` (file lines 15-17) | Surprising find: a third StableHLO serialization attempt exists but is explicitly experimental/unsupported upstream; not evidence of a shipped format, noted for completeness only |
-
-Netron reader: yes, for both `.mlir`/`.mlir.txt`/`.txt` (text) and `.mlirbc`
-(binary) - `source/mlir.js`, registered at `source/view.js:7334`
-(`this.register('./mlir', ['.mlir', '.mlir.txt', '.mlirbc', '.txt']);`).
+| https://mlir.llvm.org/docs/BytecodeFormat/ (fetched 2026-12-04, as a summary) | official | Magic, PrefixVarInt, top-level layout, sections, alignment byte `0xCB`, dialect versioning | No numeric section IDs on the page; they come from Netron/LLVM and are confirmed on bytes |
+| https://mlir.llvm.org/docs/LangRef/ (fetched 2026-12-04) | official | Three forms of MLIR: text, in-memory, serialized | Basis of the text/bytecode split |
+| `llvm-project/mlir/lib/Bytecode/{Reader,Writer}/*.cpp`, `mlir/include/mlir/Bytecode/Encoding.h` | official reference implementation (Apache-2.0 WITH LLVM-exception) | Section IDs, version constants, builtin dialect encodings | Not read directly. Netron cites it, and its MLIR 24 build wrote the samples |
+| Netron `source/mlir.js` (clone of `main` taken 2026-12-15 into the scratchpad; 29470 lines) | RE (MIT, Lutz Roeder) | Full bytecode reader: `EncodingReader` l.6733-6890, `AttrTypeReader` l.7076-7264, `StringSectionReader` l.7266, `PropertiesSectionReader` l.7307, `ResourceSectionReader` l.7385, `BytecodeReader` l.7619-8188, builtin dialect `readType`/`readAttribute` l.19702-20015, VHLO `readType`/`readAttribute` l.11984-12221, text sniffing l.13-50 | Each field that Netron's reader names below was confirmed by the independent walker (`tests/labs/mlir/walk.py`). The line numbers differ from the 2026-12-04 checkout (dd82f5d) |
+| Netron `test/models.json` | RE | 5 public `.mlirbc` samples with Netron's expected format string (e.g. `"MLIR Bytecode v6"`) | 3 of them were downloaded; see Samples |
+| StableHLO `docs/bytecode.md` (fetched 2026-12-04) | official | "StableHLO uses the MLIR Bytecode Format for serialization" | Confirmed by the producer string and the `vhlo` dialect in the jax sample |
+| JAX 0.12.1 (`jax._src.interpreters.mlir`, `jaxlib.mlir.ir`, `jax.export`) | official tool, used as the oracle | Wrote all 49 generated samples. `ir.Module.parse(bytes)` re-reads them for the oracle JSON | Lab only; see `tests/labs/mlir/README.md` |
 
 ## Versions
-| Format version | Producer versions | Differences from previous | Samples |
+
+| Format version | Producer versions | Differences from previous (confirmed on bytes unless marked) | Samples |
 | --- | --- | --- | --- |
-| Bytecode v0-v6 (varint at file offset 4, `kVersion = 6` current max, `kMinSupportedVersion = 0`; Netron `mlir.js:7696-7699`) | LLVM/MLIR trunk, version bumped as features land | v1: dialect-versioning (`kDialectVersioning`, `mlir.js:7711`); v2: isolated regions as a lazy-loaded section (`mlir.js:7868`); v3: use-list ordering (`mlir.js:7950`, `8089`); v4: elided unknown block-arg location (`mlir.js:7743`, `7927`), op-count prefix in dialect section; v5: native properties encoding + extra `kProperties` section required (`mlir.js:7667`, `7732`); v6: current max, no decoding-path difference found in the lines read (unconfirmed - not traced further) | Netron test corpus has `.mlirbc` samples but their internal version was not opened/decoded in this pass |
-| Text form: no file version/magic at all - unversioned grammar, forward-compatible only insofar as the grammar and dialect set are (LangRef, general statement, not version-numbered) | n/a | n/a | 43 `.mlir` samples in Netron's test set (`test/models.json`, grep count) |
+| 0 | MLIR24 writer with `desired_version=0` | Base layout. A dialect entry is a plain string index. Op names are string indices. Block args are `type, loc` varint pairs | `*.v0.mlirbc` |
+| 1 (`kDialectVersioning`) | MLIR24 writer; MLIR18 (`squeezenet.mlirbc`) | Dialect entry `(name<<1 \| hasVersion)`, followed by a nested section with id 7 when the flag is set | `*.v1`, squeezenet |
+| 2 (`kLazyLoading`) | MLIR24 writer | Each region of an op isolated from above is wrapped in a nested section with id 4, so it is length-delimited and can be skipped | `*.v2` |
+| 3 (`kUseListOrdering`) | MLIR24 writer | One byte, `hasUseListOrders`, follows the block arguments. Op mask bit 0x20 is allowed. Use-list order payloads never appear in the samples (all 0) | `*.v3` |
+| 4 (`kElideUnknownBlockArgLocation`) | MLIR24 writer | Block arg is `(type<<1 \| hasLoc)` with an optional loc. The dialect section carries the total op-name count before the op groups | `*.v4` |
+| 5 (`kNativePropertiesEncoding`) | MLIR24 writer | Op name entry is `(string<<1 \| wasRegistered)`. Properties section 8 is present. Op mask 0x40 selects a properties index (registered ops) | `*.v5` |
+| 6 | MLIR19, MLIR24 (current default), StableHLO 1.22 | No layout difference from v5 in any sample (the v5 and v6 files from the MLIR24 writer are the same size and differ only in the version byte; see Inferences) | `*.v6`, `*.vd`, model, resnet50, jax |
+
+Netron accepts versions 0 to 6 (`kVersion = 6`, `kMinSupportedVersion = 0`, l.7694-7700). The MLIR24 writer emitted all of 0-6 when asked.
+
+Text form: there is no version and no magic.
 
 ## Samples
+Generated samples are reproducible with `tests/labs/mlir/generate.py` (jax 0.12.1, CPU). Hashes are in `tests/labs/mlir/observations.json`. They are not committed. The location attributes in the jax sample hold the generator's absolute path.
+
 | File | sha256 | Size | Version | Source | License | Produced by (tool + command) |
 | --- | --- | --- | --- | --- | --- | --- |
-| No local samples found in PKG | - | - | - | `find` over `tests/data` and `tests/labs` for `*.mlir*` returned nothing (only the unrelated `stablehlo.fbs` schema file under `tests/labs/refonly/tflite/schemas/`) | - | - |
-| 43 `.mlir` text samples, e.g. `1043.mlir`, `Arith_canonicalize.mlir`, `ArmSME_roundtrip.mlir`, `cat_detector.mlir`, `dogs_vs_cats.stablehlo.mlir`, `embedding_bm1684x_f16_tpu.mlir` | not fetched | not fetched | mixed dialects/unknown | GitHub user-attachment zips, e.g. `https://github.com/user-attachments/files/23912306/Arith_canonicalize.mlir.zip` (`test/models.json:3475-3980`-ish range) | unknown | mix of compiler test dumps (`Arith_canonicalize`, `ctlz`, `codegen.toy`), TPU-MLIR (`embedding_bm1684x_f16_tpu.mlir`) and StableHLO exports (`dogs_vs_cats.stablehlo.mlir`) |
-| 5 `.mlirbc` binary samples: `model.mlirbc`, `resnet50.mlirbc`, `sd-clip-tank.mlirbc`, `squeezenet.mlirbc`, `stable_diffusion_3_medium.mlirbc` | not fetched | not fetched | unknown | GitHub user-attachment zips (`test/models.json:3662-3744`) | unknown | likely IREE/StableHLO/torch-mlir pipeline dumps (unconfirmed - names only) |
-| 3+ `.tosa` samples (separate FlatBuffers format, not MLIR - see Resolution §4): `conv_net_v0.80.tosa`, `conv_net_v1.0.tosa`, `squeezenet_v1.1.tosa` | not fetched | not fetched | TOSA spec v0.80 / v1.0 (per filename) | `test/models.json:8977-8999` | unknown | listed for completeness; not this format |
-| Small-sample generation (not run, not downloaded; <=5 MB budget not spent) | n/a | n/a | n/a | `mlir-opt`/`mlir-translate --mlir-print-...` or `mlir-translate --serialize-bytecode` would emit tiny `.mlir`/`.mlirbc` files from a one-line `.mlir` input; needs the LLVM/MLIR toolchain, not installed in this pass | n/a | n/a |
-
-No fingerprint check was performed (no sample downloaded in this breadth
-pass, per the <=5 MB/no-mass-download rule); confidence in the binary magic
-and section layout instead comes from agreement between the official LLVM
-doc and Netron's independent re-implementation (see Identification).
+| `{empty,func,dense,resource,unregistered,locs}.v{0..6,d}.mlirbc` (48 files) | observations.json | 80-406 | 0-6 (`vd` = writer default = 6) | generated | own | `ir.Module.parse(text).operation.write_bytecode(f, desired_version=N)`, MLIR24.0.0git |
+| `jax_export.vhlo.mlirbc` | observations.json | 814 | 6 | generated | own | `jax.export.export(jax.jit(f))(...).mlir_module_serialized`, producer `StableHLO_v1.22.0` |
+| `model.mlirbc` | `d33f22c6…6533` | 418011 | 6 | Netron issue #1044 attachment 17179955 | unknown (public attachment) | `MLIR19.0.0git`; torch-mlir with IREE `util`/`stream`. Weights are external `#stream.parameter.named` |
+| `resnet50.mlirbc` | `caaf8318…8aa6` | 148459 | 6 | attachment 24273184 | unknown | `MLIR19.0.0git`; IREE `hal`/`linalg`/`arith`/`tensor`. Weights are external parameters |
+| `squeezenet.mlirbc` | `f7012715…6c30` | 5001310 | 1 | attachment 24284768 | unknown | `MLIR18.0.0git`; TOSA. 52 inline `dense<>` weights + 8 `array<>` attrs, 4995924 bytes in all |
+| `dtypes/*.mlirbc` (14 one-attribute files) | - | <120 | 6 | scratch differential, not in the lab | own | one `"foo.c"() {v = dense<...>}` per element type, used for the storage rules in Tensors |
 
 ## Schema and family
-- Schema (binary, `.mlirbc`): none shippable as a `.proto`/`.fbs`-style
-  schema - the container is a hand-rolled TLV/section format defined by prose
-  + reference C++ code (`llvm-project/mlir/lib/Bytecode/`), not a
-  machine-readable IDL. The *per-dialect attribute/type encoding* inside it
-  is similarly code-defined (each dialect implements a
-  `BytecodeDialectInterface`), so even a "complete" mlirbc parser needs a
-  growing per-dialect table, much like Netron's 29k-line reader. Classify as
-  unofficial/none for the shippable-schema sense in SKILL §2 item 4, even
-  though the container framing itself (magic/version/sections) is official
-  and simple enough to hand-write.
-- Schema (text, `.mlir`): a formal grammar exists (LangRef + per-dialect
-  "assembly format" declarations, partially captured in Netron's
-  `mlir-metadata.json`), but it is a parser grammar, not a data schema -
-  same situation as DOT (`FORMAT-dot.md`).
-- Netron reader: yes, for both sub-forms (`source/mlir.js`).
-- Family (§4 catalog):
-  - `.mlirbc`: `none(magic + version + producer string + a linear list of
-    typed, length-prefixed sections that must tile to EOF; closest existing
-    pattern: lazy/om's self-describing partition/section table, though mlirbc
-    sections are sequential TLV records, not an upfront offset table)`.
-  - `.mlir`/`.mlir.txt`/`.txt`: `none(human-readable compiler IR text
-    language; closest existing pattern: lazy/json / lazy/xml tokenizer-driven
-    text parsing, same resolution as FORMAT-dot.md)`.
+- Schema: none. The container and the builtin dialect encodings are defined by LLVM C++ code and the prose spec. Each dialect defines its own custom attr/type encoding (`BytecodeDialectInterface`). Nothing can be shipped as a schema. The layout is hand-written in `meta.py`, with tables for the builtin dialect codes (and later VHLO).
+- Netron reader: yes, for both forms (`source/mlir.js`, registered for `.mlir`, `.mlir.txt`, `.mlirbc`, `.txt`).
+- Family (§4): partitioned proprietary container. The outer layer is a sequence of length-delimited typed sections, like a TLV chunk stream. Inside are index tables that tile a sibling section (attr/type offsets tile the attr/type section, resource offsets tile the resource section). The closest parser to copy is `lazy/om` (partition table creating unloaded partitions), with `lazy/gguf` for the KV/table walk (but not its state structure, see SKILL §9).
 
 ## Identification
-- Magic / signature (`.mlirbc`): 4 bytes at offset 0, ASCII `M`, `L`, byte
-  `0xEF`, ASCII `R` (`4D 4C EF 52`). Stated independently by the official doc
-  ("four-byte magic number ... M, L, ï, R") and by Netron in two places
-  (`mlir.js:19` `signature === 'ML\xEFR'` for sniffing, `mlir.js:7641` same
-  check inside the real reader, citing `BytecodeReader.cpp` at `mlir.js:7337`)
-  - **E5** (published spec + an independent implementation both decode it,
-    and the two Netron call sites agree with each other).
-- Cheap structural checks (<=4 KiB head) for `.mlirbc`: after the 4-byte
-  magic, a PrefixVarInt version (0-6 observed range, `mlir.js:7696-7699`),
-  then a NUL-terminated producer string (`mlir.js:7644`,
-  `reader.parseNullTerminatedString()`), then a loop of
-  `sectionIDAndHasAlignment` (low 7 bits = section ID 0-8, high bit = has
-  alignment) + PrefixVarInt length [+ PrefixVarInt alignment + `0xCB` padding
-  bytes to reach it, per the official doc] + that many bytes of section data;
-  the loop must consume exactly to EOF and sections 0 (`kString`), 1
-  (`kDialect`), 2 (`kAttrType`), 3 (`kAttrTypeOffset`), 4 (`kIR`) are always
-  required, plus 8 (`kProperties`) when version >= 5 (`mlir.js:7641-7670`).
-  This self-tiling loop is **E4** evidence for the section-table structure
-  (own evidence, Netron's reader throws if it does not tile).
-- Tail check: not documented by the spec and not inferable - MLIR bytecode
-  is a sequential section stream with no documented trailer; whatever bytes
-  are last belong to whichever section is written last (commonly the IR
-  section or the resource/offset sections) - **no claim**, left for Phase B.
-- Cheap structural checks for `.mlir` text: no magic. Netron's heuristic
-  scans the first 64 KiB line-by-line for any of several regexes matching
-  MLIR generic/pretty syntax (`module ...`, `tensor<...>`, `func.func @x`,
-  `%x = "dialect.op"`, `%x = dialect.op`, type/attribute alias definitions
-  `!x = !dialect.type<...>` / `#x = #dialect.attr<...>`, `loc(...)`, a
-  dialect-qualified op before an `@symbol`, a trailing `: !type` or `->` type
-  annotation) (`mlir.js:25-39`); if the extension is exactly `.mlir` and the
-  whole scanned prefix was blank/comment lines, it is still accepted
-  (`mlir.js:43-45`). This is a **content-sniffing heuristic**, not a format
-  guarantee - E1/E2 only, same caveat as DOT's probe.
-- Distinguish from: LLVM `.ll`/`.bc` (different magic: LLVM bitcode magic is
-  `BC\xC0\xDE`, from general knowledge, **unconfirmed** - not fetched this
-  pass) and from the `.tosa` FlatBuffers format (identifier `"TOSA"` at the
-  FlatBuffers root-table offset, not at byte 0 the way mlirbc's magic is;
-  `tosa.js:7-9`) - these must never be merged into one prober.
-- Probe design: `Rank.MAGIC` for `.mlirbc` on the 4-byte signature;
-  `Rank.STRUCTURE`-ish weak signal for `.mlir`/`.mlir.txt` via the regex
-  bundle above, gated by extension; `.txt` alone should only ever be
-  `Rank.EXTENSION` (lowest), since it collides with every generic text
-  format pparse may see.
+- Magic: `4D 4C EF 52` ("ML\xEFR") at offset 0. **E5** (spec, Netron's two checks, all 52 samples).
+- Structural checks within the first 4 KiB: a PrefixVarInt version at offset 4 (one byte in every sample: `0x01`..`0x0D` for 0..6), then a NUL-terminated producer string. All producers seen were printable ASCII of 13-17 bytes, NUL included. The first section header follows it: id byte with `id & 0x7F < 9`, then a varint length that fits the file size. The first section was id 1 (dialect) in every sample. Do not require it: readers must accept any order. **E4**.
+- Tail: no trailer. The last section was id 0 (string, v0-4) or id 8 (properties, v5-6). Nothing to check.
+- Distinguish from: LLVM bitcode (`BC\xC0\xDE`, general knowledge, unconfirmed), TOSA/IREE FlatBuffers (identifier at offset 4, not magic at 0), JAX export (FlatBuffers with the MLIR magic at an inner offset). No registered pparse format starts with `ML\xEF`.
+- Probe design:
+  - `Rank.STRUCTURE`: magic, a version in 0-6, a producer that ends with NUL within 256 bytes, and a first section header that is in range. The reason reads `"MLIR bytecode v6 (MLIR24.0.0git)"`.
+  - `Rank.MAGIC`: magic with an unknown version (> 6) or a malformed tail. The reason names the problem.
+  - Text form: `Rank.EXTENSION` for `.mlir`/`.mlir.txt`, raised to a weak content match by Netron-style regexes (`module {`, `func.func @`, `%x = "d.op"`, `tensor<...>`, `loc(`) over the head. `.txt` matches only when the regexes match (never on the extension alone). **E1-E2**.
 
 ## File map
-not covered in breadth pass. For `.mlirbc` a sketch is possible from sources
-(all unconfirmed on a real sample - no sample opened this pass):
+Every byte of a bytecode file falls in one of these regions. Example: `resource.vd.mlirbc` (361 bytes, v6).
+
 | Offset | Length | Name | Type/Encoding | Evidence | Parsed? |
 | --- | --- | --- | --- | --- | --- |
-| 0 | 4 | magic | ASCII+byte `4D 4C EF 52` | E5 (see Identification) | no |
-| 4 | varint | version | PrefixVarInt, 0-6 | E4 (self-consistent range check in reader) | no |
-| after version | varint-terminated | producer | NUL-terminated string | E3 (official doc + Netron agree on field order) | no |
-| remainder | repeated | sections 0,1,2,3,4,(5,6,7,8) | `id\|align_flag` byte + varint length [+ varint align + `0xCB` pad] + payload | E4 (loop must tile to EOF; required-section check) | no |
+| 0 | 4 | magic | `4D 4C EF 52` | E5 | no (Phase B only) |
+| 4 | 1 | version | PrefixVarInt = 6 | E5 | no |
+| 5 | 14 | producer | `"MLIR24.0.0git\0"` | E5 | no |
+| 19 | 2 | section header: id 1, len 22 | byte + varint | E4 | no |
+| 21 | 22 | dialect section | see Structures | E4 | no |
+| 43 | 2 + 24 | attr_type_offset (id 3) | | E4 | no |
+| 69 | 2 + 58 | attr_type (id 2) | 13 attrs, 5 types | E4 | no |
+| 129 | 2 + 50 | ir (id 4) | | E4 | no |
+| 181 | 2 + 9 | resource_offset (id 6) | | E4 | no |
+| 192 | 3 | resource header: `0x85` (id 5, align flag), len 42, align 16 | | E4 | no |
+| 195 | 13 | padding | `0xCB` × 13 up to 208 (16-aligned, from file start) | E3/E2 | no |
+| 208 | 42 | resource (id 5) | 2 blob entries; blob data at 224 (16 B) and 242 (8 B) | E4 | no |
+| 250 | 2 + 90 | string (id 0) | 12 strings | E4 | no |
+| 342 | 2 + 17 | properties (id 8) | 4 entries | E4 | no |
+
+The sections tile to EOF in all 52 files (`tiles: true`). The writer's section order was always 1, 3, 2, 4, 6, 5, 0, then 8 for v≥5. The string table comes last, so a truncated file has no names.
 
 ## Structures
-not covered in breadth pass beyond the section-header shape above (no sample
-opened). Each section's *internal* layout (string table entries, dialect
-list entries, attr/type encodings via `DialectBytecodeReader`, the recursive
-IR-section block/op/region tree, resource blobs) is traced in
-`source/mlir.js` from line 7700 onward but was only skimmed for the section
-IDs, not transcribed field-by-field in this pass - flagged for Phase B.
+
+### Primitive encodings (E5: spec + Netron + walker on 52 files)
+- **PrefixVarInt** (unsigned, up to 64 bits). Let `b0` be the first byte.
+  - `b0 & 1`: the value is `b0 >> 1` (one byte).
+  - `b0 == 0`: the value is the next 8 bytes, little-endian (9 bytes in total).
+  - Otherwise: with `t` trailing zero bits in `b0` (1 ≤ t ≤ 7), the varint is `t+1` bytes long, and the value is `LE(bytes) >> (t+1)`.
+  - This is **not** LEB128, so `ctx.read_varint()` must not be used. A format-local helper reads the whole varint before consuming (peek `b0`, compute the length, read it).
+- **Signed varint**: zigzag, `(n >> 1) ^ -(n & 1)`.
+- **Flagged varint**: `(value << 1) | flag`. Used for op names (v≥5), dialect names (v≥1), block args (v≥4), optional attrs, attr/type entry sizes, region count/isolated, block op count/hasArgs.
+- **Section**: `u8 idAndAlign`, `varint length`, and when `idAndAlign & 0x80`, `varint alignment` (a power of 2) plus `0xCB` padding up to the alignment. Then `length` bytes of payload. The alignment is relative to the start of the bytecode buffer, which is the extraction start for an embedded buffer. In a 38-build differential that shifted the resource section one byte at a time, the payload always started on an absolute multiple of 16. The writer omits the flag when the payload would already be aligned (`shift12`, `shift28`). Sometimes the alignment varint itself gives alignment, with 0 pad bytes (`shift11`, `shift27`). Section ids: 0 string, 1 dialect, 2 attr_type, 3 attr_type_offset, 4 ir, 5 resource, 6 resource_offset, 7 dialect_version (nested only), 8 properties. Ids ≥ 9 are invalid. Required: 0-4 always, 8 when v≥5 (Netron l.7663-7670). The writer also emitted 5 and 6 when empty: resource_offset is the single byte `01` (0 external groups) and resource has length 0.
+
+### Header
+
+| Off | Width | Name | Evidence |
+| --- | --- | --- | --- |
+| 0 | 4 | magic `ML\xEFR` | E5 |
+| 4 | varint | version (0-6 known) | E5 |
+| var | NUL-terminated | producer | E5 |
+
+### String section (id 0), E4 (tiles in 52/52)
+`varint count`, then `count` varint sizes **in reverse order** (the size of the last string comes first). Then the string bytes in index order, each including its terminating NUL. The bytes run exactly to the end of the section. Strings are referenced by index everywhere: dialect names, op names, StringAttr values, resource keys.
+
+### Dialect section (id 1), E4 (tiles), E3 (the op count field equals the entries found in 27/27 v≥4 files)
+- `varint numDialects`, then one entry per dialect:
+  - v<1: `varint nameStringIdx`.
+  - v≥1: `varint (nameStringIdx<<1 | hasVersion)`. When the flag is set, a nested section with id 7 follows. Its payload is defined by the dialect. builtin and func write `03` (varint 1), and so does the TOSA sample. VHLO wrote no version section.
+- v≥4: `varint totalOpNames`.
+- Op-name groups until the end of the section: `varint dialectIdx`, `varint n`, then `n` entries. An entry is `varint stringIdx` (v<5) or `varint (stringIdx<<1 | wasRegistered)` (v≥5). The full op name is `dialect + "." + string`. Op names are numbered in file order across groups.
+
+### Attr/type offset section (id 3) and attr/type section (id 2), E4 (tiles), E3 (every entry consumed exactly its size, 52/52 files, 28,000+ entries)
+- Offset section: `varint numAttrs`, `varint numTypes`. Then groups for the attributes (`varint dialectIdx`, `varint n`, `n × varint (size<<1 | hasCustomEncoding)`) until `numAttrs` entries are read, then the same for types.
+- The attr/type section is the concatenation of the entries: all attrs, then all types, at cumulative offsets. Attr index `i` and type index `j` are what every other structure references.
+- Entry without custom encoding: the textual assembly form as a NUL-terminated string. Size = text length + 1. Examples: IREE `#stream.parameter.named<"model"::"mmdit.pos_embed.proj.weight"> : tensor<1536x16x2x2xf16>`, and `#hal.*`/`#linalg.*` attrs in resnet50.
+- Entry with custom encoding: dialect-defined. The builtin dialect starts with `varint code`. Other dialects (vhlo, torch, ...) also start with a varint code in practice, but their tables are per dialect.
+
+**Builtin attribute codes** (layout from Netron l.19821-19997; the ✓ codes were decoded on the samples):
+
+| Code | Name | Payload | Seen |
+| --- | --- | --- | --- |
+| 0 | ArrayAttr | `varint n`, n × attr ref | ✓ |
+| 1 | DictionaryAttr | `varint n`, n × (name attr ref, value attr ref) | ✓ |
+| 2 | StringAttr | string ref | ✓ |
+| 3 | StringAttrWithType | string ref, type ref | |
+| 4 | FlatSymbolRefAttr | string ref | ✓ |
+| 5 | SymbolRefAttr | string ref, `varint n`, n × string ref | |
+| 6 | TypeAttr | type ref | ✓ |
+| 7 | UnitAttr | - | ✓ |
+| 8 | IntegerAttr | type ref, then APInt: width ≤8 → 1 byte; ≤64 → signed varint; else `varint words` + words × signed varint | ✓ |
+| 9 | FloatAttr | type ref, APFloat bits as APInt of the float's width | ✓ |
+| 10 | CallSiteLoc | attr ref callee, attr ref caller | |
+| 11 | FileLineColLoc | attr ref (filename StringAttr), varint line, varint col | ✓ |
+| 12 | FusedLoc | `varint n`, n × attr ref | ✓ |
+| 13 | FusedLocWithMetadata | as 12 + attr ref | |
+| 14 | NameLoc | attr ref name, attr ref child | ✓ |
+| 15 | UnknownLoc | - | ✓ |
+| 16 | DenseResourceElementsAttr | type ref, `varint resourceHandle` | ✓ |
+| 17 | DenseArrayAttr | type ref (element), `varint count`, `varint blobLen`, blob | ✓ |
+| 18 | DenseIntOrFPElementsAttr | type ref (shaped), `varint blobLen`, blob | ✓ |
+| 19 | DenseStringElementsAttr | type ref, `varint isSplat`, (1 or numElements) × string ref | ✓ |
+| 20 | SparseElementsAttr | type ref, attr ref indices, attr ref values | |
+| 21 | DistinctAttr | attr ref | |
+| 22 | FileLineColRange | attr ref filename, `varint n`, n × varint | ✓ (jax) |
+
+**Builtin type codes** (Netron l.19702-19818):
+
+| Code | Type | Payload | Seen |
+| --- | --- | --- | --- |
+| 0 | IntegerType | `varint (width<<2 \| signedness)`, where signedness is 0 signless, 1 signed, 2 unsigned | ✓ |
+| 1 | index | - | ✓ |
+| 2 | FunctionType | `varint n` + type refs, `varint m` + type refs | ✓ |
+| 3/4/5/6/7/8 | bf16/f16/f32/f64/f80/f128 | - | ✓ (f16, f32) |
+| 9 | complex | type ref | ✓ (dtypes) |
+| 10 / 11 | memref / memref with memory space | [attr ref memspace], `varint rank` + signed-varint dims, type ref, attr ref layout | |
+| 12 | none | - | |
+| 13 | RankedTensorType | `varint rank`, rank × signed varint dims (dynamic = −2^63, not seen), type ref | ✓ |
+| 14 | RankedTensorType with encoding | attr ref, then as 13 | |
+| 15 | tuple | `varint n` + type refs | |
+| 16/17 | unranked memref (± memspace) | | |
+| 18 | UnrankedTensorType | type ref | |
+| 19 | VectorType | as 13 | ✓ (resnet50) |
+| 20 | VectorType with scalable dims | `varint n`, n bytes flags, then as 13 | |
+| 21-32 | tf32, f8E5M2, f8E4M3, f8E4M3FN, f8E5M2FNUZ, f8E4M3FNUZ, f8E4M3B11FNUZ, f8E3M4, f4E2M1FN, f6E2M3FN, f6E3M2FN, f8E8M0FNU | - | 24 ✓ (dtypes) |
+| 33 | token | - | |
+
+**VHLO** (StableHLO portable artifacts): types start with a varint code from Netron's table (l.11984-12099). For example, `20` RankedTensorV1Type has the same payload as builtin 13, `4` is f32 and `14` is IntegerSI64. Decoded by hand on `jax_export.vhlo.mlirbc`: type `29 05 09 11 07` = tensor<2x4xf32>. Attribute code `15` TensorV1Attr = type ref + `varint len` + blob, with the same storage as builtin dense: `1f 0d 09 0000003f` is a 0-d f32 0.5. **E2** (one sample plus Netron). VHLO op names carry a version suffix (`vhlo.add_v1`, `vhlo.dot_general_v2`).
+
+### Resource offset section (id 6) and resource section (id 5), E4 (tiles), E3 (handle and length arithmetic)
+- Offset section: `varint numExternalGroups`, then per external group `string ref key` + a group body. After that, dialect groups run to the end of the section: `varint dialectIdx` + group body. A group body is `varint n`, then n × (`string ref key`, `varint entrySize`, `u8 kind`), where kind 0 is blob, 1 bool and 2 string.
+- The resource section is the concatenation of the entries in that order. Each entry is exactly `entrySize` bytes:
+  - **Blob**: `varint alignment`, `varint dataSize`, `0xCB` padding up to the alignment (from the file start), `dataSize` bytes. In `resource.vd`, weight0 has align 16, size 16, pad 14 and data at 224; weight1 has align 2, size 8 and data at 242.
+  - Bool: one byte.
+  - String: string ref.
+  - A zero-size entry is allowed for dialect groups (declared but empty).
+- `DenseResourceElementsAttr.resourceHandle` indexes the dialect resources in declaration order across all dialect groups. In both resource samples, handle 0 → `weight0` (tensor<4xf32>, 16 bytes) and handle 1 → `weight1` (tensor<2x2xf16>, 8 bytes). The textual form's leading 4-byte alignment word is not stored; it becomes the `alignment` varint.
+- External groups (`numExternalGroups > 0`) never appear in the samples. Their keys name an external resource handler, not a file.
+
+### Properties section (id 8, v≥5), E4 (tiles)
+`varint count`, then count × (`varint size`, `size` bytes). An op with mask bit 0x40 whose op name was registered stores `varint propertiesIndex` into this table. An unregistered op stores an attr ref to a DictionaryAttr instead. The payload is op-specific: the generated `readProperties` writes the op's inherent attributes in a fixed order, as attr refs or as optional attr refs (`(idx<<1)|present`). Hand-checked examples, **E2**:
+- `builtin.module` is `07 01 01`: sym_name = attr 3>>1 = 1 (`'res'`), sym_visibility absent, dlti absent (builtin version 1).
+- `stablehlo.constant` is `0f`: value = attr 7, the dense constant.
+- `func.func` is `01 07 01 01 09 01 01`: function_type = attr 3 and sym_name = attr 4 (`'main'`), the rest absent.
+
+The same modules written at v4 put these attributes in attr dictionaries instead (`{'sym_name' = 'res'}`). Pairs of v4 and v5+ files are therefore an oracle for per-op property decoding.
+
+### IR section (id 4), E4 (tiles in 52/52, including 18125 ops in model.mlirbc), E3 (num_values check below)
+- Top level: one block header, `varint (numOps<<1 | hasArgs)`, then the ops (normally one `builtin.module`).
+- **Op**:
+  - `varint opNameIdx`
+  - `u8 mask`, with bits 0x01 attrs, 0x02 results, 0x04 operands, 0x08 successors, 0x10 regions, 0x20 use-list orders, 0x40 properties
+  - `varint locAttr`
+  - [0x01: `varint dictAttr`]
+  - [0x40: `varint propIdx` (registered, v≥5) or `varint dictAttr`]
+  - [0x02: `varint n`, n × `varint typeIdx`]
+  - [0x04: `varint n`, n × `varint valueIdx`]
+  - [0x08: `varint n`, n × `varint blockIdx`]
+  - [0x20, v≥3: use-list orders, Netron l.7964-7985, not seen]
+  - [0x10: `varint (numRegions<<1 | isolated)`]
+  - The op's regions follow immediately, before the next op.
+- **Region**: when v≥2 and the op is isolated, the region is wrapped in a nested section with id 4 (length-delimited). Inside: `varint numBlocks`, where 0 means an empty region with nothing more. Otherwise `varint numValues`, then the blocks.
+- **Block**:
+  - `varint (numOps<<1 | hasArgs)`
+  - When hasArgs: `varint numArgs`, and per arg `varint (typeIdx<<1 | hasLoc)` [+ `varint loc`] (v≥4) or `varint type, varint loc` (v<4). Then, for v≥3, `u8 hasUseListOrders` (always 0 in the samples).
+  - Then the ops.
+- **Values**: each region numbers its values from 0 in order: block args, then op results, block by block. An isolated region starts a new scope. A non-isolated nested region appends to the scope of its enclosing isolated region. Its `numValues` counts only its own blocks: in 847/847 regions, `numValues == Σ(block args + direct op results)`. Operand `valueIdx` indexes this scope. In `dense.vd`, `stablehlo.add` takes operands [0, 1] (the block arg and the first constant) and `func.return` takes [4] (the add).
+- Unregistered ops (`foo.*`) are written as isolated (mask 0x14, flag 1), because the writer cannot prove otherwise.
 
 ## Tensors
-Textual MLIR: a `tensor<...>` *type* always carries shape+element type; a
-literal tensor *value* (`dense<...>` attribute) can hold data inline as text,
-but large weights are essentially never stored this way in practice - no
-weights-file convention was found. Bytecode MLIR: dialects can attach binary
-blobs via the resource mechanism (`kResource`/`kResourceOffset` sections,
-`mlir.js` `_.ResourceSectionReader`) - this is the plausible path for
-real tensor payloads inside `.mlirbc`, but the encoding was not traced this
-pass (dtype mapping, alignment, offsets all open). Not covered further in
-breadth pass.
+MLIR tensors have no storage names. Data appears as constant attributes, referenced by ops through properties (v≥5) or attr dicts (v<5).
+
+| Source | Where | Data extent | Evidence |
+| --- | --- | --- | --- |
+| `dense<…>` builtin attr 18 | attr/type section | `blob_offset = entry start + code + type ref + len varint`, `blobLen` bytes | E3: squeezenet's 52 dense tensors, e.g. tensor<96x7x7x3xf32> = 56448 B = 14112 × 4 |
+| `array<…>` builtin attr 17 | attr/type section | count × element size | E3 (array<i64> 4 → 32 B) |
+| `dense_resource<key>` builtin attr 16 | resource section blob | aligned blob of `dataSize` bytes | E3 |
+| `dense<["..."]>` builtin attr 19 | string table | one string per element (or 1 if splat) | E3 (dtypes/str) |
+| VHLO `TensorV1Attr` (vhlo attr 15) | attr/type section | as builtin 18 | E2 |
+| IREE `#stream.parameter.named<"scope"::"key"> : tensor<…>` | ASM text attr | data in an external parameter archive (see Companion files) | E3 (683 entries; the shape/dtype text parses) |
+
+Dense storage rules (from the 14-file dtype differential, **E2/E3**). Elements are little-endian, row-major.
+- **Splat**: the blob holds exactly one element when the element count is > 1 (`dense<7.0> : tensor<8xf32>` → 4 bytes; `tensor<2x3xf32>` splat → 4 bytes).
+- **i1**: bit-packed, LSB first, ⌈n/8⌉ bytes: `[1,0,1,1,0,0,0,0,1,1]` → `0d 03`. A splat i1 is one byte, `0xFF` or `0x00` (`dense<true> : tensor<5xi1>` → `ff`).
+- **Other integer widths that are not a multiple of 8** (i4): one byte per element (`[1,2,3] : tensor<3xi4>` → `01 02 03`), i.e. ⌈bits/8⌉ bytes each.
+- **index**: 8 bytes. **complex<T>**: 2 × T. **f8 types**: 1 byte. **bf16/f16**: 2 bytes.
+- **Empty tensors** (0 elements): `blobLen` 0.
+- nbytes check: `blobLen == numel × elemBytes`, or `== elemBytes` (splat), or i1 packed / i1 splat. Anything else is a mismatch: flag it and keep both values.
+
+dtype mapping to registry names (pparse-dtypes, proposed):
+
+| MLIR | pparse |
+| --- | --- |
+| i1 | BOOL (bit-packed: a layout field `packing="bits_lsb"` is needed) |
+| i8/si8 | I8 |
+| ui8 | U8 |
+| i16/si16, ui16 | I16, U16 |
+| i32/si32, ui32 | I32, U32 |
+| i64/si64, ui64 | I64, U64 |
+| index | I64 (storage) |
+| f16 | F16 |
+| bf16 | BF16 |
+| f32 | F32 |
+| f64 | F64 |
+| complex<f32> | C64 |
+| complex<f64> | C128 |
+| f8E4M3FN | F8_E4M3 |
+| f8E5M2 | F8_E5M2 |
+
+The registry has no names for i4/i2/si4/ui4, the other f8 variants (FNUZ, B11FNUZ, E3M4, E8M0FNU), f4/f6, tf32, f80 or f128. Keep `mlir_type` as the source and leave `type` unset for these, while still computing `nbytes` from the MLIR storage rule. Record the gap on the pparse-dtypes record.
+
+Shapes are signed varints. A dynamic dimension (`?`) is stored as INT64_MIN per LLVM (not seen; only static shapes in the samples). An unranked or dynamic tensor type on a dense attribute is invalid MLIR. Treat it as a mismatch.
 
 ## Graph
-MLIR's "graph" is recursive, not flat: `module` -> (nested `module`s or)
-`func.func` ops -> one or more `region`s -> one or more `block`s (basic
-blocks, SSA) -> a linear list of `operation`s, each of which may itself carry
-further nested regions (e.g. control-flow or structured ops). Netron's model
-builder walks exactly this shape to produce `functions`/`modules`/metadata
-(`mlir.js` `mlir.Model` constructor, ~line 132-250): it detects `*.func`
-(incl. versioned `*.func_vN`) and `*.module` ops by name suffix, builds a
-symbol table per level, and represents nested modules as path-qualified
-names. This is a genuine control-flow graph with subgraphs (regions) and
-blocks, not a DAG of named tensors - noted for decision-3 friction below.
+- An op node has: index, op name (`dialect.op`), `registered` (v≥5), result types, operand value indices, successor block indices, the loc attr, the attr dict and/or properties index, and nested regions → blocks → ops.
+- Edges: operand `valueIdx` → the value in the current scope (block arg or op result; numbering in Structures/IR). The derived edge is `producer op result → consumer op operand`. Block args of a function entry block are the graph inputs. The operands of the terminator (`func.return`, `vhlo.return_v1`, `util.return`) are the outputs.
+- Functions: ops whose name ends in `.func`/`func_v1` (`func.func`, `util.func`, `vhlo.func_v1`). The symbol name is `sym_name`: in the attr dict for v<5, in properties for v≥5. For v≥5, the per-op property layouts of a small set of ops (module, func.func, util.func, util.global, *.constant, tosa.const) are needed to name functions and to link constants to tensors. Validate each against the v4 twin from `generate.py`.
+- Isolated regions (functions, modules) are length-delimited from v2 on, so they can be loaded on demand. Non-isolated nested regions (linalg.generic bodies, control flow) are sequential.
+- This is a nested CFG/SSA structure (regions with blocks), not a flat DAG. The shared Graph view proposal (pparse-graph) covers nested subgraphs. The friction: block successors (CFG edges) and values that cross region boundaries need a representation.
 
 ## Provenance metadata
-The only mandated provenance field is the bytecode producer string (NUL-
-terminated, right after the version varint, `mlir.js:7643-7644`,
-`this.producer = reader.parseNullTerminatedString();`) - free-form, set by
-whatever tool wrote the file (e.g. `"MLIR..."`, observed informally in
-Netron's UI code building `` `MLIR Bytecode v${reader.version.value}` ``
-alongside it, `mlir.js:120-121` - E3, directly read from the reader's own
-output variable). Text MLIR has no mandated provenance field; tools
-sometimes emit a leading `// RUN:` / comment banner (seen in Netron's
-split-file detection for `-mlir-print-ir-after-all` dumps,
-`mlir.js:63-66`), but that is a convention, not a format rule.
+- `producer` string (header): `MLIR24.0.0git`, `MLIR19.0.0git`, `MLIR18.0.0git`, `StableHLO_v1.22.0`. **E5**.
+- `version` (bytecode version). **E5**.
+- Dialect list and dialect versions (nested section 7 payloads, raw). **E4**.
+- Module attributes: the attr dict of `builtin.module` (jax: `mhlo.num_partitions`, `mhlo.num_replicas`, `jax.uses_shape_polymorphism`). The module `sym_name` (`@jit_f`, `@tiny`), in properties for v≥5.
+- Locations: FileLineColLoc/FileLineColRange filenames carry **source file paths of the producer's machine**, and NameLoc names carry framework op paths (`jit(f)/dot_general`). Collect the distinct filenames as provenance.
 
 ## Companion files and dependencies
-None identified for either sub-form at this pass. No external-weights
-convention was found for `.mlir`/`.mlirbc` (unlike ONNX `external_data` or
-safetensors index shards) - open question for Phase B (is a resource section
-ever used to point at an external file, as opposed to embedding the blob?).
+- **IREE external parameters**: `#stream.parameter.named<"scope"::"key">` names a parameter scope and key that the runtime resolves from a parameter archive (`.irpa`, or safetensors/gguf indexed by scope). The file holds no path. In `model.mlirbc` the scope is `"model"` and the keys are framework parameter names. With no reference to a file, the tensor's data node is a `missing companion` marker (scope, key, shape, dtype). Finding the archive (a scanner claim on the same directory, matched by key against an `.irpa`/safetensors index) is future work. pparse has no `.irpa` parser; no `pparse-cont:` task is created yet, because nothing at hand shows the archive format is needed beyond the key match (see Open questions).
+- Embedded in: JAX export FlatBuffers (yannt-fk5), which depends on this parser.
+- Embedded formats inside MLIR bytecode: IREE `hal.executable` binaries and similar can sit in dense i8 blobs or resources (not seen in the samples). Later, offer those blobs to the scanner as child extractions when they start with a known magic.
 
 ## Schemas
-None to ship (see Schema and family above - the container framing could be
-hand-described as a tiny internal layout table if a progressive parser is
-written, but there is no upstream IDL file to vendor).
+None shipped. The builtin attr/type code tables (and later VHLO) are constants in `lazy/mlir/meta.py`, with a comment pointing here.
 
 ## Inferences
-- Binary magic `4D 4C EF 52` at offset 0 identifies `.mlirbc` - **E5**
-  (official spec text + independent Netron implementation agree, and Netron
-  checks it at two independent call sites that must stay consistent with
-  each other for the reader to function).
-- The section-ID loop (0-8, required set depends on version, must tile
-  exactly to EOF) describes the top-level bytecode structure - **E4** (self-
-  consistent: Netron's reader throws on missing required sections or
-  trailing garbage; this is the reader's own internal check, not yet cross-
-  checked against a real file in this pass).
-- `.mlir`/`.mlir.txt`/`.txt` are a text IR *language*, not a binary model
-  format - **E3** (two independent official-doc statements: LangRef's
-  "three forms" framing, and the bytecode doc's framing of bytecode as "the
-  compact serialized form" implies text is not that form; no binary magic
-  exists for `.mlir` per Netron's content-only sniffing).
-- StableHLO is not a separate format - **E3** (official StableHLO doc states
-  it reuses MLIR's bytecode format for serialization; a plain-text StableHLO
-  `.mlir` sample exists in Netron's own test corpus).
-- TOSA-the-FlatBuffers-container and IREE's `.vmfb` are both distinct,
-  non-MLIR formats - **E3** for TOSA (Netron's independent reader keys on a
-  different, FlatBuffers-root identifier `"TOSA"`, unrelated to the mlirbc
-  magic) and **E4** for `.vmfb` (official upstream `.fbs` schema file states
-  its own `file_identifier`/`file_extension`/`root_type`, directly fetched).
+- Magic, version and producer header: **E5** (spec + Netron + 52/52 samples).
+- PrefixVarInt encoding: **E5** (spec + Netron). Every count and length decoded with it tiles.
+- The section stream tiles to EOF, and sections are found by sequential walk: **E4** (52/52).
+- Section alignment is relative to the bytecode start, with `0xCB` fill; the flag is omitted when the payload is already aligned: **E3/E2** (38-build shift differential; payload offsets ≡ 0 mod 16).
+- Attr/type entries tile their section, and each decodes to exactly its size: **E4/E3** (52/52 files; 0 mismatches over builtin and ASM entries).
+- String table: reverse-order sizes, NUL-terminated strings that tile: **E4**.
+- The op-name count field (v≥4) equals the entries: **E3** (27/27).
+- The region `numValues` equals args + results of its own blocks: **E3** (847/847).
+- Dense blob lengths equal shape × element size, with the splat/i1/sub-byte rules: **E3** (squeezenet 52 tensors; 14-file dtype differential).
+- The resource handle indexes the dialect resources in order: **E3** (two handles, sizes match the tensor types).
+- v5 and v6 have the same layout: **E2**. The v5 and v6 files from the MLIR24 writer differ only in the version byte for all 6 modules. Netron has no v6 branch.
+- Per-op property payloads are ordered inherent-attr refs: **E2** (three ops hand-decoded against the v4 twins). Not generic. Code them only per op, with the v4 twin as the test.
+- VHLO type/attr codes: **E2** (one sample + Netron table).
+
+## Implementation (yannt-6vq)
+
+| Part | Where | Notes |
+| --- | --- | --- |
+| Probe | `lazy/mlir/__init__.py` | STRUCTURE: magic, version 0-6, NUL-terminated producer, first section header in range. MAGIC: the magic alone or an unknown version. EXTENSION: `.mlirbc`, and text names with the content heuristic (`.txt` needs 2 syntax lines). |
+| Section walk | `MlirSectionHeader` | One header per step. Padding becomes `padding` regions. An unknown id, a bad alignment (not a power of two, or above 2^16), a pad byte other than `0xCB`, or a length above 2^40 ends the walk with an opaque suffix and a diagnostic. A section cut by the end of the data, or a file that ends before every required section, raises `EndOfDataException` with `pending` set, even when the length is final, so XML resume works when the file grows. |
+| Tables | `MlirStrings`, `MlirDialects`, `MlirAttrIndex`, `MlirResources`, `MlirProperties` | Required queued children, each over its exact section range. Counts are bounded by the bytes left. |
+| Attr/type entries | `MlirAttrTypeEntries` | Batches of 256 entries per step. Each entry decodes as ASM text, builtin codes, the VHLO tensor codes, or opaque bytes. Dense blobs become unloaded data nodes. |
+| IR | `MlirBlockStart`, `MlirOp`, `MlirOpRegions` | One op per step. Isolated regions (v≥2) are unloaded children over the nested IR section. Other regions are required sequential children. Use-list orders stop the region with an opaque region. |
+| Tensors, metadata, coverage | `lazy/mlir/model.py` `finish_root` | `tensors`, `metadata`, `regions` and `coverage` (`known` + `padding` + `opaque` = total) on the root. |
+| Graph | `model.build_graph` | Nodes (with `parent` and `regions`), values `%scope.index`, edges `[producer, value, consumer, slot]`, and functions. Values are numbered per region. Isolated regions open a new scope. No recursion: a work list. |
+
+Per-op property layouts (v≥5), each validated on the v4 twin of the same module (E2, `test_twins_agree_on_functions_and_constants`), in `model.PROPERTY_LAYOUTS`:
+
+| Op | Layout (`opt` = `(idx<<1)\|present`) |
+| --- | --- |
+| `builtin.module` | opt sym_name, opt sym_visibility |
+| `func.func` | opt arg_attrs, function_type, opt (unnamed; absent in every sample), opt res_attrs, sym_name; the two trailing optional fields are not read |
+| `stablehlo.constant` | value |
+| `vhlo.func_v1` | arg_attrs, function_type, res_attrs, sym_name, sym_visibility |
+| `vhlo.constant_v1` | value |
+
+Other ops keep their properties index and raw bytes (up to 256 B). The view reports their attr dict only.
+
+Deviations from the plan:
+- `util.func`, `util.global`, `tosa.const` and `arith.constant` property layouts are not coded, because no v4 twin exists for them (IREE and TOSA are not in the jax bindings). Their properties stay raw.
+- Tensor names are the resource key, the IREE parameter key, or `attr<N>`. They are not derived from the owning op. The graph links each constant op to its value attribute (`attribute_refs`).
+- VHLO attrs other than `TensorV1Attr` (code 15) and the VHLO string attr stay opaque (bounded by their entry size).
+- Blobs that start with a known magic are not offered to the scanner yet.
 
 ## Open questions / next session
-- No sample was opened this pass (breadth-pass budget). Next session should
-  download one tiny `.mlirbc` (e.g. via `mlir-translate
-  --serialize-bytecode` on a one-line `.mlir`, or one of Netron's small test
-  zips after checking its size) and do the <=4 KiB head/tail fingerprint
-  check to move Status to `identified`, then trace the `kString`/`kDialect`
-  section bodies.
-- Resource-section mechanics (how tensor-like blobs attach to ops, their
-  dtype/shape encoding if any, whether external files are ever referenced)
-  are untraced - this decides whether `.mlirbc` ever reaches the "Tensors"
-  tier at all versus staying permanently metadata/graph-only.
-- Per-dialect attribute/type bytecode encodings are effectively unbounded
-  (every dialect can define its own); a pparse parser will need to decide
-  how much dialect coverage to attempt vs. leaving unknown dialects as
-  opaque per-op blobs (ties into decision-1).
-- Whether `.txt` (bare) ever actually appears as an MLIR file in the wild
-  (vs. just being Netron's generic fallback registration) is unconfirmed;
-  recommend treating `.txt` as extension-only, lowest-rank signal.
-- TOSA's own FlatBuffers container and IREE's `.vmfb` are real, separate AI
-  file formats with no Backlog task found (`backlog search "tosa"`/
-  `"iree"`/`"stablehlo"` on 2026-12-04 found no dedicated task - see note
-  below); not created here since this task's scope is `.mlir`/`.mlirbc`
-  identity resolution, not new format intake.
-- LLVM bitcode magic (`BC\xC0\xDE`) as the thing `.mlirbc` must be
-  distinguished from is stated from general knowledge only - **unconfirmed**,
-  not fetched from an LLVM source this pass.
+- Use-list order encoding (op mask 0x20, block `hasUseListOrders != 0`) never occurs in the samples. Write a sample with `--mlir-preserve-use-list-orders`-equivalent writer config, if the Python bindings expose it, before decoding it. Until then, the parser keeps the rest of such a region opaque.
+- Dynamic dimension sentinel (INT64_MIN) on shapes: not seen. A `tensor<?x4xf32>` function arg sample would confirm it.
+- External resource groups (`numExternalGroups > 0`) are not seen. Their entries are still bounded by `entrySize`.
+- IREE parameter archives: get a small `.irpa` with matching keys, then decide whether a `pparse-cont: irpa` task is needed.
+- Two Netron samples (`sd-clip-tank.mlirbc`, `stable_diffusion_3_medium.mlirbc`) were not downloaded (size unknown, both v6 per Netron).
+- Text `.mlir`: only identification is planned. Extracting `dense<"0x…">` hex weights from text (squeezenet.mlir is 10 MB of such text) is possible but out of scope.
 
 ## Test vectors
-not covered in breadth pass (no sample opened).
+From `tests/labs/mlir/observations.json`:
 
-Priority note: Phase A: status=researched schema=none netron=yes samples=public blockers=none family=none(TLV-sectioned IR bytecode; text form is a language, not a model format) effort=M
-Two sub-artifacts share one ident entry: `.mlirbc` is a real binary container
-(official magic+varint+section framing, Netron independently re-implements
-it in full) worth a progressive parser; `.mlir`/`.mlir.txt`/`.txt` are MLIR's
-text IR language, not a binary model format (same resolution as DOT) and
-should stay low priority / metadata-only. Phase B should fetch one tiny
-`.mlirbc` sample first and fingerprint the section loop before anything else.
+Measured by the parser (bytes: known / padding / opaque of total; `tests/unit/test_mlir_parser.py`):
+
+| Sample | Version | Sections (id order) | Strings / attrs / types | Ops | Tensors | Coverage |
+| --- | --- | --- | --- | --- | --- | --- |
+| `empty.v0` | 0 | 1,3,2,4,6,5,0 | 3 / 2 / 0 | 1 | 0 | 80 / 0 / 0 of 80 (100%) |
+| `dense.v4` | 4 | no section 8 | 13 / 23 / 6 | 7 | 3 dense | 397 of 397 (100%) |
+| `dense.v6` | 6 | 1,3,2,4,6,5,0,8 | 10 / 15 / 6 | 7 | 3 dense (16 + 24 + 4 B splat) | 336 / 0 / 13 (properties) of 349 (96.3%) |
+| `resource.v6` | 6 | same; resource aligned 16, pad 13 | 12 / 13 / 5 | 6 | 2 resource (data at 224 and 242) | 340 / 13 / 12 of 365 (93.2%) |
+| `resource.v3` | 3 | no section 8; resource unpadded | 15 / 20 / 5 | 6 | 2 resource (data at 240 and 258) | 390 of 390 (100%) |
+| `vhlo` (fixture, StableHLO_v1.25.3) | 6 | same | 15 / 28 / 11 | 8 | 4 VHLO tensors | 465 / 0 / 45 of 510 (91.2%) |
+| `squeezenet` | 1 | 1,3,2,4,6,5,0 | 130 / 342 / 55 | 126 | 52 dense + 8 array, 4995924 B | 5001310 of 5001310 (100%) |
+| `model` | 6 | 1,3,2,4,6,5,0,8 | 735 / 20234 / 117 | 18125 | 683 external parameters (missing) | 409706 / 0 / 8305 of 418011 (98.0%) |
+| `resnet50` | 6 | same | 688 / 7201 / 99 | 3921 | 6 dense/array | 141711 / 0 / 6748 of 148459 (95.5%) |
+
+Opaque bytes are op property payloads (v≥5) and non-builtin dialect attr/type entries; every opaque region has its offset and length.
+
+Walker facts used before the implementation:
+
+| Sample | Version | Sections (id order) | Strings / attrs / types | Ops | Tensors (inline dense / resource) | Coverage target |
+| --- | --- | --- | --- | --- | --- | --- |
+| `empty.vd` | 6 | 1,3,2,4,6,5,0,8 | 3 / 2 / 0 | 1 | 0 / 0 | 100% structural |
+| `dense.vd` | 6 | same | 10 / 15 / 6 | 7 | 3 (16 + 24 + 4 B splat) / 0 | 100% |
+| `resource.vd` | 6 | same; resource aligned 16, pad 13 | 12 / 13 / 5 | 6 | 0 / 2 (data at 224 and 242) | 100% |
+| `resource.v3` | 3 | no section 8; resource unpadded | 15 / 20 / 5 | 6 | 0 / 2 | 100% |
+| `jax_export.vhlo` | 6 | same | 26 / 46 (18 vhlo) / 12 (10 vhlo) | 8 | 2 VHLO tensors (opaque until VHLO codes) | 100% structural; vhlo entries opaque but bounded |
+| `squeezenet` | 1 | 1,3,2,4,6,5,0 | 130 / 342 / 55 | 126 | 52 dense + 8 array blobs, 4995924 B together (99.9% of the file) | 100% |
+| `model` | 6 | same | 735 / 20234 / 117 | 18125 | 683 external parameters | 100% structural |
+| `resnet50` | 6 | same | 688 / 7201 / 99 | 3921 | 6 small dense/array; external parameters | 100% structural |

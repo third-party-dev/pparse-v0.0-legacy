@@ -1,0 +1,29 @@
+--- a/sentencepiece_model.proto	2026-12-15 21:35:17.498403483 +0000
++++ b/sentencepiece_model.proto	2026-12-15 21:35:17.512318170 +0000
+@@ -262,6 +262,15 @@
+   extensions 200 to max;
+ }
+ 
++// Local addition: the deprecated self-test samples of older writers.
++message SelfTestData {
++  message Sample {
++    optional string input = 1;
++    optional string expected = 2;
++  }
++  repeated Sample samples = 1;
++}
++
+ // ModelProto stores model parameters.
+ // SentencePieceProcessor is supposed to be self-contained.
+ // All settings/parameters which may change the behavior must be encoded
+@@ -299,7 +308,9 @@
+   // Spec for text de-normalization.
+   optional NormalizerSpec denormalizer_spec = 5;
+ 
+-  reserved 4;  // Deprecated self_test_data.
++  // Local addition (see self_test_data.patch): upstream marks field 4 reserved, but older
++  // writers emit it (confirmed on a real .model, FORMAT-sentencepiece.md).
++  optional SelfTestData self_test_data = 4;
+ 
+   // Customized extensions: the range of field numbers
+   // are open to third-party extensions.

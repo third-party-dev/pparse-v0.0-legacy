@@ -1,158 +1,313 @@
 # FORMAT: circle
 
-Status: researched   Updated: 2026-12-04
-(researched = from sources only, nothing confirmed on bytes)
-Blocked: none
-Producer(s): Samsung ONE (On-device Neural Engine) toolchain: `tflite2circle`, `onnx2circle`/circle-mlir, `circle2circle` and other `circle-*` tools; TICO (PyTorch to Circle)        Extensions: .circle (also a `flatc --json` text form, `.json`)        Backlog: TASK-27
+Status: metadata  
+Updated: 2026-12-17  
+Blocked: none for schema-driven parsing  
+Producers: Samsung ONE (`tflite2circle`, `onnx2circle`, `circle_plus_gen`), TICO  
+Extension: `.circle` · Beads: `yannt-w9g` · Backlog: TASK-27
 
-Resolution: the task text and the `circle` entry in `ident/extensions.py` are wrong
-about what this is. `.circle` is the **Samsung Circle** model format, a
-FlatBuffers file (schema `circle_schema.fbs`, namespace `circle`, root type
-`Model`, `file_identifier "CIR0"`) derived from the TensorFlow Lite schema and
-produced by Samsung's ONE compiler toolchain. It is not related to "Circle Inc."
-(circleinc.ai, `maintainer`/`purpose`/`links` in `ident/extensions.py:120-130`),
-and nothing read says it serializes to Parquet/Protobuf/ONNX (the `notes` entry
-there). The commented probe hint `[/^....CIR0/]` in `extensions.py:122` is
-correct: it matches Netron's `source/view.js:7316`
-(`this.register('./circle', ['.circle'], [], [/^....CIR0/])`). The
-`ident/extensions.py` entry (maintainer, purpose, links, notes) should be
-rewritten when this parser lands.
+Circle is Samsung ONE's TensorFlow Lite-derived model format. The root
+FlatBuffer contains indexed graphs, tensors, metadata and buffer descriptors.
+Some descriptors point to data beyond the FlatBuffer, within the same file.
 
 ## Sources
-| Source | Kind (official / RE / folklore) | Covers | Notes |
-| --- | --- | --- | --- |
-| https://raw.githubusercontent.com/Samsung/ONE/master/res/CircleSchema/0.10/circle_schema.fbs (accessed 2026-12-04; sha256 d995cda8...9d18, 47218 bytes, also served at `nnpackage/schema/circle_schema.fbs` with the same size) | official | full schema: `file_identifier "CIR0"` (l.45), `file_extension "circle"` (l.47), `namespace circle` (l.42), `root_type Model` (l.1810), revision history (l.16-39), `TensorType` (l.53-), `Tensor` (l.277), `Buffer` (l.1730), `Operator` (l.1652), `SubGraph` (l.1702), `Model` (l.1777), `BuiltinOperator` (l.327-), `QuantizationDetails` (l.114) | line numbers from the local copy (raw fetch). Header: Samsung copyright + TensorFlow Authors copyright, Apache-2.0 (l.1-13) |
-| https://raw.githubusercontent.com/Samsung/ONE/master/res/CircleSchema/{0.3,0.4,0.5,0.6,0.7,0.8,0.9}/circle_schema.fbs (HTTP 200 on 2026-12-04; 0.1 and 0.2 returned 404; not read) | official | per-version archived schemas | only existence checked |
-| https://github.com/Samsung/ONE (accessed 2026-12-04) | official | project repo (tools, runtime `onert`, `nnpackage` spec) | repo-level `LICENSE` lists several licenses (Apache-2.0, MIT, BSD-2/3-Clause, MPL-2.0 per fetch summary); the schema file itself carries an Apache-2.0 header |
-| https://raw.githubusercontent.com/Samsung/ONE/master/nnpackage/spec/10_packaging_and_manifest.md (accessed 2026-12-04) | official | nnpackage layout: `MANIFEST` JSON in `metadata/`, model files such as `encoder.circle`, `subgraph_index` ("used by Circle and TensorFlow Lite", l.96) | partial grep only |
-| https://pypi.org/pypi/circle-schema/json (accessed 2026-12-04) | official | PyPI `circle-schema` 0.10.1, "Python bindings for circle schema for project ONE", one wheel 1,265,155 bytes uploaded 2025-10-29; releases 0.9.0, 0.9.1, 0.9.2, 0.10.0, 0.10.1 | license field empty on PyPI; wheel not downloaded |
-| https://pypi.org/pypi/tico/json (accessed 2026-12-04) | official (Samsung) | TICO 0.3.0, converts exported PyTorch modules to `.circle` (`circle_model.save('add.circle')` per search summary) | candidate small-sample producer |
-| https://nnfw.readthedocs.io/en/stable/compiler/frontend.html (accessed 2026-12-04) | official | lists converters `tflite2circle`, `onnx2circle`, `tf2circle` | fetch returned only the nav menu |
-| Netron `source/circle.js`, `source/circle-schema.js`, `source/circle-metadata.json` (local checkout dd82f5d, accessed 2026-12-04) | RE (third-party reader, schema generated from the official `.fbs`) | detection (`circle.js:9-18`), graph/tensor construction, op naming, external-buffer reading, trailing zip attachments (`circle.js:44-55`) | Netron license MIT (Lutz Roeder). Registered for `.circle` at `view.js:7316` |
-| Web search results (2026-12-04, pages not fetched) | folklore | a vulnerability write-up calls `.circle` ONE's native model format; Hugging Face PoC repos with malformed `.circle` files exist | untrusted, malicious-sample risk: do not download those |
 
-Netron reader: yes (`source/circle.js`, `source/circle-schema.js`, `source/circle-metadata.json`).
+| Source (accessed 2026-12-17) | Kind | Coverage and license |
+| --- | --- | --- |
+| [Samsung ONE archived schemas][schemas], [0.10][schema] | Official | FlatBuffers namespace `circle`, root `Model`, revision history, all field types and enums. Schema header is Apache-2.0. 0.10 SHA-256 `d995cda80695e3cf01f85cebc79b5077a39af569941380e00df52298b6a09d18`. |
+| [ONE 1.30.0 converter][writer], [Circle opcode reader][op-reader], [luci constant exporter][constants] | Official | External buffer placement, signed legacy opcode selection, packed four-bit and string encodings. Apache-2.0 source. |
+| [Circle MLIR importer][importer], [training schema][train-schema], [training metadata producer][train-tool] | Official | File-relative external payloads, nested training metadata and its producer. Schema and code headers are Apache-2.0. |
+| [ONE runtime Circle loader][loader], [bundled GGML layout][ggml] | Official | Circle CPU loader binds Q4_0 and Q8_0. GGML defines its block layouts and carries an MIT license. |
+| [Netron Circle reader][netron] and matching generated schema | Third-party reader | CIR0 detection, binary and JSON reads, optional appended ZIP, graphs and tensors. MIT. See opcode caveat below. |
 
 ## Versions
-| Format version | Producer versions | Differences from previous | Samples |
-| --- | --- | --- | --- |
-| `Model.version:uint` (slot 4) carries the **schema (major) version**; "Major version is schema version. We keep schema version if it is compatible. Minor version is for human communication. It will not be stored in circle model." (`circle_schema.fbs` l.18-23). Netron prints it as `Circle v<version>` (`circle.js:72-73`) | ONE release 1.24.0 upgraded the schema to 0.5 (search summary of GitHub releases, unconfirmed) | Minor revisions (l.25-39): 0.0 based on TFLite v1.13.1; 0.1 TF v2.2-rc2 + `BATCH_MATMUL`, `FLOAT64`, `asymmetric_quantize_inputs`; 0.2 `BCQ_GATHER`, `BCQ_FULLY_CONNECTED`; 0.3 `SHUFFLED16x1FLOAT32`; 0.4 TFLite v2.7.0; 0.5 v2.10.1; 0.6 v2.13.0; 0.7 v2.15.0 + `data_format` deprecated in SubGraph; 0.8 `GRU` op, `UINT4`; 0.9 `GGML_Q{X}_{Y}` types, weight compression option, `ROPE`, `MXFP4`, `MXINT8`, `MXQuantization`; 0.10 TFLite v2.20.0, `RUN_MODEL` and `ATTENTION` ops | none local |
 
-Which value of `Model.version` the writer stores for each minor revision is
-not stated (the minor is "not stored"): open question. Backward compatibility
-across schema changes follows FlatBuffers rules (fields appended, unknown
-fields ignored), so a reader built from 0.10 should read older files; an
-older reader meeting newer enum values (negative `TensorType`, ops above 127)
-is the practical risk.
+`Model.version` is a little-endian u32, default 0 when the vtable slot is
+absent. The minor schema revision is omitted from the file (E5). All four
+public samples and the ONE 1.30.0 writer output have an omitted version slot,
+and decode to 0. A common ADD model compiled with FlatBuffers 23.5.26 against
+each archived schema from 0.3 through 0.10 produced eight byte-identical
+416-byte files. All decoded with 0.10. Neither the identifier nor the features
+in that ADD file distinguish those revisions.
+
+| Schema history | Changes noted by the schema | Byte checks |
+| --- | --- | --- |
+| 0.0–0.2 | TFLite 1.13.1 baseline, then TF 2.2-rc2 changes and Circle BCQ ops | History only. No archived schema or writer sample was checked for these revisions. |
+| 0.3–0.6 | Shuffled FC weights, then TFLite 2.7, 2.10.1 and 2.13 bases | Common ADD control for each revision. |
+| 0.7–0.8 | TFLite 2.15 base, deprecated subgraph data format, then GRU and UINT4 | Common ADD controls. ONE 1.30.0 converter built against the archived Circle 0.8 schema for the external-buffer control. |
+| 0.9 | GGML and MX tensor types, MX quantization, RoPE and a tensor compression field | Common ADD and 0.10 feature control carrying the retained 0.9 fields. |
+| 0.10 | TFLite 2.20 base, RUN_MODEL and ATTENTION | Common ADD and modern feature controls. |
 
 ## Samples
-| File | sha256 | Size | Version | Source | License | Produced by (tool + command) |
-| --- | --- | --- | --- | --- | --- | --- |
-| none local (`find tests -iname "*.circle"` empty) | | | | | | |
 
-- No public tiny `.circle` sample found in this pass (the ONE repo's `res/` appears to hold recipes and schema archives, not binaries; not exhaustively checked). The Hugging Face PoC repos found by search contain deliberately malformed files: do not use.
-- Local TFLite model for conversion tests: `tests/data/models/yolo/yolov5su_float32.tflite` (large; a tiny TFLite is preferable).
-- Generate small ones, license-clean: (a) `flatc -b` on a hand-written JSON `Model` (Netron also accepts the JSON text form, see Identification) compiled against the official `.fbs`, giving a controlled file with `CIR0`; (b) `tflite2circle in.tflite out.circle` (ONE build) on a tiny TFLite; (c) `tico` (PyPI) converting a small exported PyTorch module, e.g. an `add` module; (d) `circle-schema` Python bindings (wheel, 1.2 MB) for programmatic writing.
-- Producer toolchain: ONE (`tflite2circle`, `onnx2circle`, `circle2circle`), TICO, or `flatc` + the `.fbs`.
+Public binaries were read locally from the pinned ONE repository. Their
+repository provenance is recorded below. Individual redistribution terms
+were not established, so the binaries were kept out of this repository.
+
+| File | Bytes | SHA-256 | Source and producer |
+| --- | ---: | --- | --- |
+| `one-conv2d.circle` | 556 | `e6282093842490b9d50bd124e4b472781efe984870cbe6ce7c3b23e6d12d9166` | [ONE runtime test][conv]; description `ONE-tflite2circle`. |
+| `one-explorer.circle` | 672 | `c9a9e0c3c2345633452f2f0314790ad7a3a60c35f6c6b4844bb344d842367634` | [ONE model explorer test][explorer]; same description. |
+| `one-training-sample.circle` | 1368 | `0969afc2879d7858ff9db4e9fdaea301ad569da09f547efdcacf516ed327c3e4` | [ONE training example][training]; same description. |
+| `one-training-tparam.circle` | 1528 | `8f839e8b49b5a8cfdfe1770ce2fd3bf026f02e905f755a0c862a99ee5ef7b75f` | [ONE training example with metadata][tparam]; same description plus a `CIRCLE_TRAINING` record. |
+| `basic-0.3.circle` through `basic-0.10.circle` | 416 each | `1059769c337e4050434473520a8fb24921f847c53b986e11eb8be6e3253e74f6` | `flatc -b` with each archived schema and the same ADD JSON. |
+| `one-external.circle` | 496 | `28e804359a20c6e97fef0262d8e96d5999bdbee59fd7916cd8c45c28e1fbf8b6` | ONE 1.30.0 `CircleModel` converter on a small controlled TFLite file with two external buffers. |
+| `modern.circle` | 1200 | `027c42633bdfb95c9d9d24b3478010f3aabf1071a82c1143f5048663938b53e7` | `flatc -b` with 0.10, then patched absolute custom-options offset and appended five known bytes. Structural control only. |
 
 ## Schema and family
-- Schema: official (`circle_schema.fbs`, ONE repo), FlatBuffers `.fbs`, Apache-2.0 (header l.4-13; TensorFlow Authors copyright retained), shippable under `src/thirdparty/pparse/data/fbs/circle/` with the header kept and pinned to a ONE tag/commit. Repo-level LICENSE is multi-license, so cite the file header.
-- Relation to the schema already bundled: the TFLite `schema.fbs` in `data/fbs/tflite/` is a near subset. Comparing the `Model`, `OperatorCode` and `QuantizationParameters` tables with the Circle 0.10 ones (comments and blanks stripped) gave no differences; Circle adds `Buffer.offset/size` (ulong), `Tensor.compression_type`, `SubGraph.deprecated_data_format/debug_metadata_index`, `Operator.large_custom_options_offset/size`, `builtin_options_2`, `debug_metadata_index`, plus a larger `TensorType`/`BuiltinOperator`/`QuantizationDetails` (local diff of the two files, 2026-12-04). So the `TFL3` and `CIR0` layouts differ in file identifier, enum values and a few trailing fields, not in root structure.
-- Netron reader: yes (`source/circle.js`).
-- Family (§4 catalog): FlatBuffers (file identifier at offset 4). Parser to copy: `lazy/flatbuffers` with a `data/fbs/circle/schema.json` generated like the TFLite one (`data/fbs/README.md`, `flatc --bfbs` route); View layer: copy `view/tflite.py` (see Tensors for the dtype pitfall). No new container type needed.
+
+- FlatBuffers. Use the schema-driven progressive reader in `lazy/flatbuffers`.
+  The existing TFLite reader is the closest integration reference. TFLite also
+  has inline and external buffers. Circle has its own namespace, signed enum
+  values, union discriminators, subgraph slots and compression field.
+- Netron has a Circle reader and generated schema. It accepts the
+  `flatc` JSON rendering as a convenience. The binary probe should use CIR0.
+- The official schema is suitable for package data. The layout requires the
+  existing FlatBuffers parser and can use existing FlexBuffers and ZIP
+  extractors when a bounded, independently verified child is available.
 
 ## Identification
-- Magic / signature: FlatBuffers file identifier `CIR0` at bytes 4-7. Sources: schema `file_identifier "CIR0"` (`circle_schema.fbs` l.45); Netron `circle-schema.js:3638-3639` (`identifier(reader)` compares to `'CIR0'`), `circle.js:9-12`; `view.js:7316` regex `/^....CIR0/`. Unconfirmed on bytes (no sample).
-- Extensions: `.circle` (schema `file_extension "circle"`, l.47). A JSON text form (`flatc --json`) is also accepted by Netron when top-level JSON has `subgraphs` and `operator_codes` (`circle.js:13-16`); registered in Netron only for `.circle` (`view.js:7316`), so the JSON route is by content. `ident/extensions.py` lists only `.circle`.
-- Cheap structural checks (<=4 KiB head): u32 LE root offset at 0 with 8 <= root < file size; at the root table, an soffset to its vtable; `Model` vtable slots: version 4, operator_codes 6, subgraphs 8, description 10, buffers 12, metadata_buffer 14, metadata 16, signature_defs 18 (`circle-schema.js:3652-3659`). Last-4 KiB check: FlatBuffers are not footer-indexed; but Netron additionally tries `zip.Archive.open(stream)` on the whole file and exposes zip entries as attachments (`circle.js:44-55`, errors ignored), so a zip end-of-central-directory record (`PK\x05\x06`) in the last ~64 KiB would mean appended metadata (TFLite convention; whether Circle producers do this is unconfirmed).
-- Distinguish from: TFLite (`TFL3` at 4, same table shapes: `lazy/flatbuffers` probe currently claims `TFL3` only, `lazy/flatbuffers/__init__.py:222-224`), other FlatBuffers files by identifier (`ARMN`, MNN and RKNN have none). A `.circle` file whose bytes 4-7 are `TFL3` would be a TFLite file renamed; the converse is unknown.
-- Probe design: Rank.STRUCTURE on `head[4:8] == b"CIR0"`; Rank.EXTENSION on `.circle` with a plausible root offset (as the MNN branch does); `.json` text form out of scope until a flatbuffers-JSON path exists (same issue as armnn).
+
+- Bytes `[4,8)` are `43 49 52 30` (`CIR0`, E5). Bytes `[0,4)` are the
+  little-endian u32 offset from file start to the Model table. All checked
+  files are ordinary, non-size-prefixed FlatBuffers. TFLite uses `TFL3`;
+  training metadata has its own `CTR0` identifier.
+- With at most the first 4 KiB available, check that a complete root pointer
+  is at least 8, four-byte aligned and within the file; use a signed i32 at
+  the root to locate its vtable. Check the vtable header, table extent, and
+  available referenced root fields before giving a structure match. A shared
+  vtable may follow the table. Missing bytes during a partial read and
+  contradictory present bytes are separate outcomes.
+- Use `Rank.STRUCTURE` for a valid discriminator and bounded framing. If
+  enough bytes exist for `CIR0` but not for the structural check, the probe
+  can report magic-only evidence. The extension is a weak hint when content
+  is unavailable. An apparent ZIP footer is optional and plays no role in
+  Circle identification.
 
 ## File map
-not covered in breadth pass (FlatBuffers layout: root offset, vtables, tables, vectors, strings; plus, per the schema, an optional out-of-flatbuffer data area)
 
-| Offset | Length | Name | Type/Encoding | Evidence | Parsed? |
-| --- | --- | --- | --- | --- | --- |
-| 0 | 4 | root table offset (u32 LE) | flatbuffers | unconfirmed (FlatBuffers convention) | no |
-| 4 | 4 | file identifier `CIR0` | ASCII | unconfirmed (schema l.45) | no |
-| `Buffer.offset` | `Buffer.size` | external buffer data, "outside flatbuffers", for models larger than 2 GB | raw bytes | unconfirmed (schema l.1733-1738; Netron seeks to `offset` and reads `size`, `circle.js:106-112`, `circle.js:448-452`) | no |
+Offsets are zero-based and intervals are half-open. These ordered maps cover
+every byte of the convolution sample and of the ONE external-buffer control.
+FlatBuffers fields and padding can interleave with payloads. The structure
+row grouping includes intrinsic table member padding.
 
-Offsets of `Buffer.offset` are relative to the beginning of the file and "only valid if > 1" per the schema comment (l.1735-1736), whereas Netron tests `!== 0n` (`circle.js:106`): minor discrepancy, unconfirmed which is right for writers. The same scheme exists for `Operator.large_custom_options_offset/size` (l.1688-1689; not read by Netron as far as `circle.js` shows: unconfirmed).
+| Sample | Offset | Length | Name and encoding | Evidence |
+| --- | ---: | ---: | --- | --- |
+| conv2d | 0 | 8 | Root pointer and CIR0 | E5 |
+| conv2d | 8 | 2 | Zero padding | E4 |
+| conv2d | 10 | 70 | Vtable, Model and buffer descriptors through buffer 4's data count | E5 |
+| conv2d | 80 | 4 | Buffer 4, F32 bias | E5; E3 by shape |
+| conv2d | 84 | 2 | Zero padding | E4 |
+| conv2d | 86 | 18 | Buffer descriptors through buffer 3's data count | E5 |
+| conv2d | 104 | 8 | Buffer 3, two F32 weights | E5; E3 by shape |
+| conv2d | 112 | 444 | Remaining tables, vectors and strings; zero padding at [136,138), [185,188), [196,198), [389,392), [554,556) | E5/E4 |
+| ONE external | 0 | 8 | Root pointer and CIR0 | E5 |
+| ONE external | 8 | 6 | Zero padding | E4 |
+| ONE external | 14 | 440 | Vtables, tables, vectors and strings; interleaved zero padding | E5/E4 |
+| ONE external | 454 | 10 | Zero fill from last string terminator to first external span, including FlatBuffer trailing fill | E4 |
+| ONE external | 464 | 4 | External buffer 1, F32 value 1 | E5 from descriptor; E3 from source bytes |
+| ONE external | 468 | 12 | Zero padding to next 16-byte boundary | E4 |
+| ONE external | 480 | 12 | External buffer 2, F32 values 2, 3, 4 | E5 from descriptor; E3 from source bytes |
+| ONE external | 492 | 4 | Final zero padding | E4 |
+
+Other files reduce to the FlatBuffer prefix, payload intervals below, and
+zero padding observed by annotation. Metadata-adjacent unreferenced buffers
+remain opaque. Coverage is accounted bytes, including named opaque
+payloads, and does not imply semantic decoding.
+
+| Sample | Distinct payload spans | Structure / zero padding / payload bytes |
+| --- | --- | --- |
+| conv2d | [80,84) bias; [104,112) weights | 528 / 16 / 12 |
+| explorer | None | 647 / 25 / 0 |
+| training sample | [84,168) and [180,196) opaque; [224,864) F32 weights | 608 / 20 / 740 |
+| training tparam | [144,236) embedded CTR0; [248,332) and [344,360) opaque; [384,1024) F32 weights | 674 / 22 / 832 |
+| ADD control | [80,84) F32 constant | 384 / 28 / 4 |
+| ONE external | [464,468) and [480,492) external F32 constants | 437 / 43 / 16 |
+| Modern control | [192,210) synthetic GGML; [224,226) compression marker control; [1184,1189) opaque external options | Options missed by the annotator were checked through their table references. See Inferences. |
 
 ## Structures
-Source-stated, unconfirmed (from `circle_schema.fbs` via Netron `circle-schema.js`):
-- `Model` (root): `version:uint`, `operator_codes:[OperatorCode]`, `subgraphs:[SubGraph]` (0th is main), `description:string`, `buffers:[Buffer]` (0th must be an empty sentinel), `metadata_buffer:[int]` (deprecated), `metadata:[Metadata]`, `signature_defs:[SignatureDef]` (`.fbs` l.1777-1808; `circle-schema.js:3652-3659`).
-- `Buffer`: `data:[ubyte] (force_align: 16)`, `offset:ulong`, `size:ulong` (`.fbs` l.1730-1739; `circle-schema.js:3560-3576`).
-- `Tensor`: `shape:[int]`, `type:TensorType` (byte), `buffer:uint`, `name:string`, `quantization:QuantizationParameters`, `is_variable:bool`, `sparsity:SparsityParameters`, `shape_signature:[int]`, `has_rank:bool`, `variant_tensors:[VariantSubType]`, `compression_type:CompressionType` (NONE=0, HUFFMAN=1) (`circle-schema.js:263-282`, `258-261`).
-- `QuantizationParameters`: `min`, `max`, `scale` (float vectors), `zero_point:[long]`, `details:QuantizationDetails` union (`CustomQuantization`, `MXQuantization{axis}`, `BlockwiseQuantization{scales,zero_points,block_size}`), `quantized_dimension:int` (`circle-schema.js:103-111`; union members `.fbs` l.114-118, 108-112).
-- `SubGraph`: `tensors`, `inputs`, `outputs` (tensor indices), `operators` (execution order), `name`, `deprecated_data_format`, `debug_metadata_index` (`circle-schema.js:3533-3541`).
-- `Operator`: `opcode_index:uint`, `inputs:[int]` (-1 = optional absent), `outputs:[int]`, `builtin_options` (union), `custom_options:[ubyte]` + `custom_options_format` (FLEXBUFFERS), `mutating_variable_inputs`, `intermediates`, `large_custom_options_offset/size`, `builtin_options_2` (second union), `debug_metadata_index` (`.fbs` l.1652-1698).
-- `OperatorCode`: `deprecated_builtin_code:byte`, `custom_code:string`, `version:int=1`, `builtin_code:BuiltinOperator` (int32); effective code is `max(deprecated_builtin_code, builtin_code)` (Netron `circle.js:86`; `.fbs` l.1606-1624).
-- `SignatureDef`: `inputs`/`outputs:[TensorMap{name,tensor_index}]`, `signature_key`, `subgraph_index` (`circle-schema.js:3613-3620`).
+
+All scalars are little-endian. Slots below are vtable field IDs. For a table
+at `t`, its vtable begins at `t - i32(t)` and starts with two u16s
+(vtable byte size, table byte size). Field `n` uses the u16 at vtable
+offset `4 + 2*n` if present. A zero or absent entry returns the schema
+default. Nonzero entries address the field relative to `t`. References are
+u32 relative to the reference slot itself. Vectors start with a u32 count
+then the elements; table vectors contain u32 references. Strings use a
+u32 byte count followed by bytes and a NUL terminator (E5).
+
+| Table | Slots, types and defaults that affect parsing |
+| --- | --- |
+| `Model` | 0 version u32; 1 opcodes vector; 2 subgraphs vector; 3 description string; 4 buffers vector; 5 legacy metadata indices i32 vector; 6 metadata vector; 7 signature definitions vector. |
+| `SubGraph` | 0 tensors vector; 1/2 input/output i32 vectors; 3 operators vector; 4 name; 5 deprecated signed-byte data format; 6 debug metadata index i32 default −1. |
+| `Tensor` | 0 i32 shape vector; 1 signed-byte TensorType; 2 buffer u32; 3 name; 4 quantization table; 5 bool is_variable; 6 sparsity table; 7 i32 shape signature; 8 bool has_rank; 9 variant tensors; 10 signed-byte compression type default NONE. |
+| `Buffer` | 0 inline u8 vector; 1/2 absolute offset and length u64, default 0. |
+| `OperatorCode` | 0 deprecated opcode i8; 1 custom name; 2 version i32 default 1; 3 extended opcode i32. |
+| `Operator` | 0 opcode index u32; 1/2 i32 input/output vectors; 3/4 first options union; 5 inline custom u8 vector; 6 signed-byte format; 7 bool mutation vector; 8 i32 intermediates; 9/10 external custom offset/size u64; 11/12 second options union; 13 debug metadata index i32 default −1. |
+| `Metadata` / `SignatureDef` | Metadata 0 name, 1 buffer u32. SignatureDef 0/1 input/output TensorMap vectors; 2 key string; 3 deprecated tag; 4 subgraph index u32. Each TensorMap has alias and u32 tensor index. |
+
+A union is a u8 discriminator plus a u32 relative reference. Use the
+discriminator's numeric value from reflection. Circle's first options union
+has a gap before 247–254, so the tag is not an ordinal into the reflection
+array. For example, 248 is RunModelOptions and 254 is InstanceNormOptions
+(E5). The second options union includes StableHLO tables with signed i64
+fields. Quantization and sparsity also use typed unions.
 
 ## Tensors
-- Metadata: `Tensor` in each `SubGraph.tensors`: name, shape (and `shape_signature` with -1 for dynamic dims, preferred by Netron, `circle.js:506`), dtype (`type`), quantization (per-tensor or per-axis scale/zero_point with `quantized_dimension`; MX and blockwise via `details`), sparsity (`SparsityParameters`: traversal_order, block_map, dim_metadata), `is_variable`, `has_rank`. Layout is operator-specific, "builtin ops use [batch, height, width, channels]" (NHWC, `.fbs` Tensor comment). Row-major index mapping stated in the schema comment ("if `shape` is [4,3,2], index [i,j,k] maps to data_buffer[i*3*2 + j*2 + k]").
-- Data: `Buffer` indexed by `Tensor.buffer` (0 = no data / activation). Either inline in `Buffer.data` (16-byte `force_align`, little-endian target) or, for large models, at absolute file `offset` with `size` bytes ("outside of flatbuffers"). String tensors (type 5): int32 count, int32 offset table, then UTF-8 payloads (Netron `circle.js:458-486`, approx, unconfirmed against the schema). Weight compression: `Tensor.compression_type = HUFFMAN` (`circle-schema.js:258-261`); its stream layout is not described in the sources read: open question. GGML-style types keep their scale parameters inside the buffer, "not in QuantizationParameters" (`.fbs` l.80-83).
-- dtype mapping (`TensorType`, `circle-schema.js:3-31`, `.fbs` l.53-91) to decision-2 registry names:
-  | id | Circle name | registry candidate |
-  | --- | --- | --- |
-  | 0 | FLOAT32 | F32 |
-  | 1 | FLOAT16 | F16 |
-  | 2 | INT32 | I32 |
-  | 3 | UINT8 | U8 (+quant) |
-  | 4 | INT64 | I64 |
-  | 5 | STRING | string tensor, no fixed width |
-  | 6 | BOOL | BOOL |
-  | 7 | INT16 | I16 |
-  | 8 | COMPLEX64 | C64 (registry entry unknown) |
-  | 9 | INT8 | I8 (+quant) |
-  | 10 | FLOAT64 | F64 |
-  | 11 | COMPLEX128 | C128 (registry entry unknown) |
-  | 12 | UINT64 | U64 |
-  | 13 | RESOURCE | opaque (experimental) |
-  | 14 | VARIANT | opaque (experimental, `variant_tensors` subtype) |
-  | 15 | UINT32 | U32 |
-  | 16 | UINT16 | U16 |
-  | 17 | INT4 | I4 (packing not stated; the TFLite convention is two values per byte, unconfirmed) |
-  | 18 | BFLOAT16 | BF16 |
-  | -1 | UINT4 | U4 (packing unstated) |
-  | -2/-3/-4/-5 | GGML_Q4_0 / Q4_1 / Q8_0 / Q8_1 | ggml block formats, scales inside buffer (overlaps the gguf quant types) |
-  | -6 | MXFP4 | block microscaling; `MXQuantization.axis` |
-  | -7 | MXINT8 | block microscaling; `MXQuantization.axis` |
-- Pitfall for reuse of `view/tflite.py`: `Tensor.get_type` reads the dtype byte with `struct.unpack('B', ...)` and its map stops at id 16 (`view/tflite.py:36-47, 55-60`), so Circle's negative ids (UINT4, GGML_*, MX*) would read as 255..250 and miss the map, and ids 17 and 18 are absent. A Circle view needs a signed read (`b`) and the extended map.
-- Netron lower-cases the enum name as dtype and special-cases `BOOL` to `boolean` (`circle.js:506-511`).
+
+- The per-subgraph tensor table supplies name, shape, optional shape signature
+  with −1 unknown dimensions, rank flag, and dtype. Buffer slot 0 is the
+  sentinel. Other slots may legally be empty (e.g. the explorer graph).
+  Quantization vectors store per-tensor or per-axis scale and zero point
+  plus quantized_dimension. Details tags are 1 CustomQuantization,
+  2 MXQuantization and 3 BlockwiseQuantization in Circle 0.10. Preserve
+  sparsity metadata, including index-vector types.
+- Inline data starts four bytes after the vector count. The schema requests
+  16-byte alignment. Actual payload offsets include 104 (convolution weight)
+  and 180 (training buffer 4); alignment alone cannot reject a file (E3).
+  Circle external offset and length address the *Circle file origin*. A value
+  greater than 1 selects an external range. Zero is the default and 1 is the
+  converter's transient placeholder. ONE 1.30.0 pads external payload starts
+  and the final extent to 16 bytes. Use the declared length rather than
+  including the padding. Calculate each extent with checked bounds.
+- Schema signed bytes `FF FE FD FC FB FA F9` represent −1 through −7:
+  UINT4, GGML_Q4_0, GGML_Q4_1, GGML_Q8_0, GGML_Q8_1, MXFP4, MXINT8.
+  Map standard names through existing pparse dtypes (e.g. FLOAT32→F32,
+  BFLOAT16→BF16, INT4→I4, UINT4→U4). Dense ordinary fixed-width data use
+  shape product times element width for validation; stored length comes from
+  the buffer span. For uncompressed dense INT4/UINT4, the luci writer places
+  the first value in the low nibble, the second in the high nibble and uses
+  ceiling(n/2) bytes. Sign-extend INT4 nibbles (official writer and reader).
+- The bundled GGML definitions use 32-element blocks at 18, 20, 34 and 36
+  bytes respectively for Q4_0, Q4_1, Q8_0 and Q8_1 (published layouts).
+  ONE's examined loader demonstrates Q4_0 and Q8_0 bindings. Circle-produced
+  Q4_1 and Q8_1 constants were not verified. Keep bytes lazy and use the
+  raw span as authoritative. MX describes activation storage and
+  MXQuantization.axis, with no stored exponent-scale tensor per the schema.
+  For strings, luci writes i32 count, count+1 buffer-relative i32 offsets,
+  then the strings. A real writer-produced string sample was not checked.
+- NONE=0 and HUFFMAN=1 are E5 schema values. The 0.10 control proves the
+  flag and payload framing only; its two data bytes are synthetic and have
+  no compression meaning. Retain flagged data as opaque and suppress
+  uncompressed size checks. Sparse and other specialized payloads likewise
+  need their own validated decoding rules.
 
 ## Graph
-- Shape: a list of subgraphs, `subgraphs[0]` is the main one (`.fbs` Model comment). Each subgraph: `tensors`, graph `inputs`/`outputs` (tensor indices), `operators` in execution order. Edges are tensor indices (an Operator's `inputs`/`outputs` index `SubGraph.tensors`); optional absent inputs are -1.
-- Node record: `opcode_index` into `Model.operator_codes`; the builtin code is a `BuiltinOperator` (int32; range -9 `ATTENTION` to 209 `STABLEHLO_CASE` in the 0.10 schema, `.fbs` l.328 and l.553; `PLACEHOLDER_FOR_GREATER_OP_CODES = 127` at l.469) or `CUSTOM` with `custom_code`. Circle-specific ops use negative ids (`BCQ_GATHER` -4, `BCQ_FULLY_CONNECTED` -3, `INSTANCE_NORM` -2, ..., `GRU` -5, `RMS_NORM` -6, `ROPE` -7, `RUN_MODEL` -8, `ATTENTION` -9; `.fbs` l.327-335, `circle-schema.js:298-304`). Attributes: typed `builtin_options` union (`BuiltinOptions`, `.fbs` l.558-) plus `builtin_options_2` (l.695-), or FlexBuffers `custom_options` (`circle.js:327-330`; pparse parser `lazy/flexbuffers`, see FORMAT-flexbuffers.md, not yet wired to the flatbuffers parser). Op names for display come from `circle-metadata.json` (1219 lines).
-- Control flow: `IF` (118), `WHILE` (119) and `CALL_ONCE` (129) (`.fbs` l.460-471) reference other subgraphs by index through their options (inherited from TFLite; not checked here). `STABLEHLO_COMPOSITE` has `decomposition_subgraph_index` (`.fbs` StableHLOCompositeOptions, l.1637-). `RUN_MODEL` op (0.10) presumably references another model: semantics not read, open question.
-- Signatures: `signature_defs` map names to tensor indices per subgraph (`SignatureDef.subgraph_index`).
-- Constants: tensors whose `Buffer` has data (or external offset/size) are initializers; Netron treats them so (`circle.js:200`).
+
+Operators index `Model.operator_codes`. Circle's ONE helper uses the
+signed deprecated byte unless it equals 127, which selects the extended
+i32 opcode at and above 127. The convention is consistent with an omitted
+extended field for legacy INSTANCE_NORM (−2) and a 127/extended pair for
+StableHLO. The checked legacy helper rejects deprecated value −1; retain
+raw values when a code is inconsistent or unknown. Netron's max-based rule
+can select ADD for a negative code with a default extended value (E3/E5).
+
+Inputs and outputs are ordered local tensor indices; preserve the `-1`
+optional input sentinel without forming an edge. Preserve named signatures,
+and represent control-flow subgraph references as indices. RUN_MODEL is
+opcode −8 with union tag 248; its options carry a relative `location` and
+`signature` whose empty value denotes the target's default entry. The
+modern control validates the layout only. Custom options use the u8 vector
+or an absolute u64 offset/length with the same >1 threshold as Buffer.
+Format 0 denotes FlexBuffers. The five-byte range control proves location
+and length only, so its payload stays opaque.
 
 ## Provenance metadata
-- `Model.description:string`; `Model.metadata:[Metadata{name,buffer}]` pointing into `buffers` (and the deprecated `metadata_buffer`). Netron reads `min_runtime_version` (UTF-8 string) and `TFLITE_METADATA` (an embedded flatbuffer with its own identifier, via `ModelMetadata`) (`circle.js:96-130`). `SubGraph.name`, `Tensor.name`. `debug_metadata_index` on SubGraph/Operator indexes "operators_debug_metadata"/"subgraphs_debug_metadata" lists whose location is not defined in the schema read (probably metadata entries; unconfirmed). No producer or version string field other than `description`/metadata entries.
+
+`Model.description` held `ONE-tflite2circle` in all four public files.
+Treat it as reported text without inferring a producer version. Resolve
+metadata names through their buffer index, including otherwise unclaimed
+buffers and deprecated metadata indices. `CIRCLE_TRAINING` in the public
+tparam example points to buffer 6 at [144,236). The official CTR0 schema
+parses that byte range into ModelTraining version 1, optimizer SGD, learning
+rate 0.001, two epochs and batch size 64. The two other unreferenced blobs
+with identical lengths in the training pair remain opaque.
 
 ## Companion files and dependencies
-- None for single files: weights are inline in `Buffer.data`, or appended and addressed by `Buffer.offset/size` in the same file (models over 2 GB).
-- nnpackage directories hold one or more `.circle` files plus `metadata/MANIFEST` (JSON) (`nnpackage/spec/10_packaging_and_manifest.md`, l.17-31, l.141-151): the `MANIFEST` is a separate file set, to be handled by the scanner `Claim` family, not by this parser. Only the nnpackage pointers were read.
-- Possible trailing zip attachments (see Identification): pparse already has `lazy/zip` (including zip64), so no `pparse-cont` task is needed. No missing container types for this format (FlatBuffers, zip and JSON parsers exist).
+
+External buffer and custom-options ranges are in the same extraction, with
+offsets relative to its start even when the model is nested. A RUN_MODEL
+path is a dependency reference and can be reported without resolving or
+opening it. ONE nnpackage supplies a separate packaging layer.
+Netron has an optional trailing ZIP reader. None of the public files
+checked here has an archive. Enable nested ZIP only with an independently
+verified directory and bounded archive range; keep unexplained tails opaque.
 
 ## Schemas
-Not shipped yet. Plan: add `circle_schema.fbs` (pin a ONE tag/commit, keep the Apache-2.0/Samsung/TensorFlow header) under `data/fbs/circle/`, generate `schema.json` as for TFLite (see `data/fbs/README.md`). Check the JSON-converted schema path copes with the two unions (`BuiltinOptions` has >100 members; `BuiltinOptions2`), `QuantizationDetails`, `[long]`, `[bool]` vectors, `ulong`, `force_align` and negative enum values (new relative to TFLite).
+
+Use a pinned, editable `data/fbs/circle/schema.fbs` with the copyright and
+license header. Generate `schema.json` via `flatc -b --schema` followed
+by `flatc -t --strict-json ../reflection.fbs -- schema.bfbs`, with the
+recipe kept beside the schema. No generated language bindings or upstream
+runtime dependency are required. The separately identified CTR0 metadata
+schema can use the same reflection path if nested decoding is implemented.
 
 ## Inferences
-None (no sample available for a fingerprint check).
+
+- E5: Schema JSON reading and byte annotation agree on root, graph and
+  buffer positions for the public fixtures. The CONV_2D weight and bias
+  lengths and both external constant lengths agree with tensor shape (E3).
+- E4: The ONE writer's tail is exactly two ordered descriptor ranges with
+  intervening and final zero fill. Its first eight source bytes and alignment
+  alone cannot describe the tail; the measured fields and contents do.
+- E5: 0.10 JSON decoding follows the 248 and 254 option tags to their
+  tables. FlatBuffers 23.5.26's annotator reports those tags invalid and
+  misses the reachable tables at [544,588) and [640,648). The current
+  pparse generic reader also attempts to index the reflection list by tag
+  and raises IndexError on the modern control. A numeric lookup is a
+  prerequisite for parsing these options.
+- E5: The official training schema consumes the CTR0 slice returned via
+  the public Model metadata indirection. The Model-level and training
+  payload versions are independent.
 
 ## Open questions / next session
-- Obtain or generate a `.circle` (see Samples) and confirm `CIR0` at bytes 4-7, root offset sanity, `Model.version` value, and whether any trailing zip is present.
-- `Model.version` value per minor schema (0.x) revision; what old files (schema 0.0-0.4) look like and whether they carry `CIR0`.
-- Whether `Buffer.offset` threshold is `> 1` (schema comment) or `!= 0` (Netron); what writers emit; whether external data follows the flatbuffer or is interleaved.
-- HUFFMAN `compression_type` stream layout (ONE `circle-*` tool sources would define it); INT4/UINT4 packing; GGML and MX block byte layouts.
-- Meaning and location of the `debug_metadata_index` lists; `RUN_MODEL` semantics (a reference to another model file?).
-- `ident/extensions.py` correction (maintainer Samsung Electronics, purpose, links) and whether to also register the JSON text form.
-- Whether the hand-written `view/tflite.py` can be generalised (dtype signedness, extended dtype map) or Circle should be a thin subclass.
+
+- Obtain a writer-generated HUFFMAN sample plus a documented decoder before
+  deriving decoded lengths or exposing decoded values.
+- Obtain genuine GGML_Q4_1/Q8_1, sparse, and string constants to compare with
+  the published layouts. The modern GGML and compression controls establish
+  framing only.
+- Find a Circle producer sample with an attached ZIP before attributing any
+  unexplained tail to that format. Older 0.0–0.2 writer samples would extend
+  the compatibility evidence.
 
 ## Test vectors
-not covered in breadth pass
 
-Priority note: Phase A: status=researched schema=official netron=yes samples=none blockers=none family=FlatBuffers effort=S
+| File | Root / vtable offsets | Subgraphs / tensors / ops | Key assertions |
+| --- | --- | --- | --- |
+| conv2d | 24 / 10 | 1 / 4 / 1 | CONV_2D [0,1,2] → [3], F32 weights [104,112), bias [80,84). |
+| explorer | 24 / 10 | 1 / 5 / 3 | ADD [0,1] → [2], two SQRT consumers of 2, graph outputs [3,4], no data payloads. |
+| training sample | 24 / 10 | 1 / 3 / 1 | FC [0,1,−1] → [2]; 10×16 F32 weights at [224,864). |
+| training tparam | 28 / 10 | 1 / 3 / 1 | Same FC; CTR0 in buffer 6 [144,236). |
+| ADD controls | 28 / 14 | 1 / 3 / 1 | Constant [80,84); one digest and version 0 across eight archived schemas. |
+| ONE external | 28 / 14 | 1 / 3 / 1 | ADD [0,1] → [2]; two lazy ranges [464,468), [480,492); 16-byte placement. |
+| Modern control | 36 / 16 | 1 / 4 / 4 | Dtypes [−1,−6,−2,−7]; opcodes [−2,−8,169,32]; tags 254 and 248; second-union concatenate dimension 1; HUFFMAN marker; custom options [1184,1189). |
+
+Reproduce the public checks with `flatc -t --strict-json --defaults-json
+circle_schema.fbs -- sample.circle` and `flatc --annotate circle_schema.fbs --
+sample.circle` using schema 0.10. Independently follow the root's Buffer
+table vector to cross-check inline offsets. For the external control, create
+a TFLite ADD with constant shapes [1] and [3], two offset/size placeholders
+of 1, and an empty output buffer slot. Patch each pair to contiguous
+file-relative payloads with 16-byte starts, containing little-endian F32
+[1] and [2,3,4], and run the ONE 1.30.0 converter with its TFLite 2.16.1 and
+Circle 0.8 schemas. The converter rewrites the offsets in the Circle
+output. For a source-level harness, call `load_offsets`, `model_build`, and
+`finalize` on the official `CircleModel` implementation and write `base()`
+through `size()`.
+
+[schemas]: https://github.com/Samsung/ONE/tree/342395fc0d6bf29e2ea939ef0a7eced18d677f81/res/CircleSchema
+[schema]: https://github.com/Samsung/ONE/blob/342395fc0d6bf29e2ea939ef0a7eced18d677f81/res/CircleSchema/0.10/circle_schema.fbs
+[writer]: https://github.com/Samsung/ONE/blob/13084e4b734058cadc590e321c0b7669fbaf06df/compiler/tflite2circle/src/CircleModel.cpp
+[op-reader]: https://github.com/Samsung/ONE/blob/13084e4b734058cadc590e321c0b7669fbaf06df/compiler/mio-circle08/src/Helper.cpp
+[constants]: https://github.com/Samsung/ONE/blob/13084e4b734058cadc590e321c0b7669fbaf06df/compiler/luci/export/src/CircleTensorExporter.cpp
+[importer]: https://github.com/Samsung/ONE/blob/342395fc0d6bf29e2ea939ef0a7eced18d677f81/circle-mlir/circle-mlir/lib/import/src/CircleImport.cpp
+[train-schema]: https://github.com/Samsung/ONE/blob/13084e4b734058cadc590e321c0b7669fbaf06df/runtime/libs/circle-schema/include/circle_traininfo.fbs
+[train-tool]: https://github.com/Samsung/ONE/tree/342395fc0d6bf29e2ea939ef0a7eced18d677f81/tools/circle_plus_gen
+[loader]: https://github.com/Samsung/ONE/blob/13084e4b734058cadc590e321c0b7669fbaf06df/runtime/onert/core/src/loader/CircleLoader.cc
+[ggml]: https://github.com/Samsung/ONE/blob/13084e4b734058cadc590e321c0b7669fbaf06df/runtime/3rdparty/ggml/src/ggml-common.h
+[netron]: https://github.com/lutzroeder/netron/blob/dd82f5d/source/circle.js
+[conv]: https://github.com/Samsung/ONE/blob/13084e4b734058cadc590e321c0b7669fbaf06df/runtime/tests/nnfw_api/res/autocompilation/conv2d.circle
+[explorer]: https://github.com/Samsung/ONE/blob/342395fc0d6bf29e2ea939ef0a7eced18d677f81/tools/model_explorer_circle/tests/test.circle
+[training]: https://github.com/Samsung/ONE/blob/342395fc0d6bf29e2ea939ef0a7eced18d677f81/tools/circle_plus_gen/example/sample.circle
+[tparam]: https://github.com/Samsung/ONE/blob/342395fc0d6bf29e2ea939ef0a7eced18d677f81/tools/circle_plus_gen/example/sample_tparam.circle

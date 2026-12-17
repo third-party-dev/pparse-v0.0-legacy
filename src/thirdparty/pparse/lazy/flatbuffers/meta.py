@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from thirdparty.pparse.lib import unexpected
+
 
 class FlatbuffersSchema:
 
@@ -66,6 +68,26 @@ class FlatbuffersSchema:
             'Float': 4,
             'Double': 8,
         }
+
+
+    @staticmethod
+    def union_member(enum: dict[str, Any], utype: int) -> Any:
+        """Object member of a union enum whose *value* is ``utype``; ``None`` for ``NONE`` or an unknown value.
+
+        Schema enums may have holes, so the position in ``values`` is not the value.
+
+        Raises:
+            UnsupportedFormatException: The member is not a table (not supported yet).
+        """
+        for value in enum.get('values', []):
+            if int(value.get('value', 0)) == utype:
+                base = value.get('union_type', {}).get('base_type', 'None').lower()
+                if base == 'none':
+                    return None
+                if base != 'obj':
+                    unexpected(f"flatbuffers union of {value['union_type']['base_type']!r} is not supported yet")
+                return value
+        return None
 
 
     def _add_ref(self, ref: str, desc: Any) -> None:

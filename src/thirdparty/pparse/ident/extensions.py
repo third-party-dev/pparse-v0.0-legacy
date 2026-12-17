@@ -60,9 +60,9 @@ typedb = {
             'https://github.com/intel-analytics/BigDL',
         ],
         'notes': [
-            'Built on ONNX',
-            'Serializes to PRotobuf, Keras, TensorflowSavedModel, Native BigDL, ONNX',
-            'Supports Python and Saala'
+            'Native models use the BigDLModule protobuf schema',
+            'An optional caller-supplied file stores weights separately',
+            'Supports Python and Scala'
         ],
     },
     'caffe': {
@@ -184,7 +184,8 @@ typedb = {
             'https://github.com/eclipse/deeplearning4j',
         ],
         'notes': [
-            'Protobuf based .zip files with binary and JSON',
+            'Plain .zip (ModelSerializer): configuration.json (Jackson JSON) + coefficients.bin / updaterState.bin (ND4J big-endian arrays); not protobuf',
+            'Identified by zip member names, not by extension',
         ],
     },
     'dlc': {
@@ -300,7 +301,7 @@ typedb = {
         ],
     },
     'hailo': {
-        'exts': ['.hn', '.har', '.metadata.json'],
+        'exts': ['.hef', '.hn', '.har', '.metadata.json'],
         'name': 'Hailo',
         'maintainer': 'Hailo (company)',
         'purpose': 'Model deployment & optimization for Hailo AI accelerators on edge devices',
@@ -350,8 +351,10 @@ typedb = {
         ],
     },
     'keras': {
-        'exts': ['.h5', '.hd5', '.hdf5', '.keras', '.json', '.cfg', '.model', '.pb', '.pth', '.weights', '.pkl', '.lite', '.tflite', '.ckpt', '.pb', 'model.weights.npz'],
-        # /^.*group\d+-shard\d+of\d+(\.bin)?$/], ['.zip'], [/^\x89HDF\r\n\x1A\n/]);
+        # Written by Keras itself (saving_api.py, saving_lib.py): see docs/formats/FORMAT-keras.md. The longer list that
+        # was here (.json .cfg .model .pb .pth .weights .pkl .lite .tflite .ckpt, model.weights.npz, .hd5) is Netron's
+        # registry line for its whole keras.js reader, which also probes tfjs, pickles and SavedModel files.
+        'exts': ['.h5', '.hdf5', '.keras', '.weights.h5', '.weights.json'],
         'name': 'Keras',
         'maintainer': 'Keras community (initially François Chollet)',
         'purpose': 'High‑level neural network API for building and training models.',
@@ -450,7 +453,7 @@ typedb = {
             'https://github.com/dotnet/machinelearning',
         ],
         'notes': [
-            'Binary .zip models (contains protobuf + metadata).',
+            'ZIP archives of versioned ML.NET component streams.',
         ],
     },
     'mnn': {
@@ -508,7 +511,7 @@ typedb = {
         ],
     },
     'nnabla': {
-        'exts': ['.nntxt'],
+        'exts': ['.nnp', '.nntxt', '.prototxt', '.nnb'],
         # ['.nnp'],
         'name': 'NNabla',
         'maintainer': 'Sony / open-source community.',
@@ -522,15 +525,18 @@ typedb = {
         ],
     },
     'nnc': {
-        'exts': ['.nnc'],
-        'name': 'NNC (Neural Network Coding / NNC Standard)',
-        'maintainer': 'ISO/IEC (MPEG) as part of the MPEG‑7 suite, with reference implementations by Fraunhofer HHI',
-        'purpose': 'Standard for compressing and representing neural networks efficiently (Neural Network Coding). ',
+        'exts': ['.nnc', '.nctm'],
+        'name': 'NNC (Samsung NN Container, or MPEG Neural Network Coding)',
+        'maintainer': 'Samsung (NN Container); ISO/IEC MPEG, reference implementation by Fraunhofer HHI (NNC)',
+        'purpose': 'Two unrelated formats share the extension: compiled models for the Exynos NPU, and compressed '
+                   'neural network weights.',
         'links': [
+            'https://github.com/exynos-eco/enn-sdk-samples',
             'https://github.com/fraunhoferhhi/nncodec',
         ],
         'notes': [
-            'ISO/IEC 15938‑17 (MPEG‑7 Part 17) defines Neural Network Coding (NNC).',
+            'Samsung: optional NNC3 wrapper, ENNC FlatBuffer (TFLite fork) and NCP NPU program.',
+            'MPEG: ISO/IEC 15938-17 (MPEG-7 Part 17) unit stream; no magic number.',
         ],
     },
     'nnef': {
@@ -547,7 +553,7 @@ typedb = {
         ],
     },
     'numpy': {
-        'exts': ['.npz', '.npy', '.pkl', '.pickle', '.model', '.model2', '.mge', '.joblib'],
+        'exts': ['.npz', '.npy'],
         'name': 'NumPy',
         'maintainer': 'NumPy community.',
         'purpose': 'General numeric computing; often used to store model weights.',
@@ -615,7 +621,7 @@ typedb = {
         ],
     },
     'paddle': {
-        'exts': ['.pdmodel', '.pdiparams', '.pdparams', '.pdopt', '.paddle', '__model__', '.__model__', '.pbtxt', '.txt', '.tar', '.tar.gz', '.nb', '.json'],
+        'exts': ['.pdmodel', '.pdiparams', '.pdiparams.info', '.pdparams', '.pdopt', '.paddle', '__model__', '.__model__', '__params__', 'params', 'model', '.pbtxt', '.nb', '.json'],
         'name': 'PaddlePaddle',
         'maintainer': 'Baidu / Paddle community.',
         'purpose': 'Deep learning framework (China / Baidu).',
@@ -624,11 +630,12 @@ typedb = {
             'https://github.com/PaddlePaddle/Paddle',
         ],
         'notes': [
-            'Serialization format: .pdmodel + .pdiparams.',
+            'Serialization format: .pdmodel (ProgramDesc protobuf) or .json (PIR, Paddle >= 3) + .pdiparams (DenseTensor records in sorted persistable-name order).',
+            '.pdparams/.pdopt are pickled state dicts; .nb is Paddle Lite (yannt-l10.1).',
         ],
     },
     'pickle': {
-        'exts': ['.pkl', '.pickle', '.joblib', '.model', '.meta', '.pb', '.pt', '.h5', '.pkl.z', '.joblib.z', '.pdstates', '.mge', '.bin', '.npy', '.pth'],
+        'exts': ['.pkl', '.pickle', '.joblib', '.model', '.meta', '.pb', '.pt', '.h5', '.pkl.z', '.joblib.z', '.pdstates', '.mge', '.bin', '.pth'],
         'name': 'Pickle',
         'maintainer': 'Python Software Foundation.',
         'purpose': 'Python object serialization; often used for saving ML objects.',
@@ -704,7 +711,8 @@ typedb = {
             'https://github.com/google/sentencepiece',
         ],
         'notes': [
-            'Serialization format: .model / .vocab binary files.',
+            'Serialization format: .model is a protobuf (sentencepiece.ModelProto, no magic); .vocab is a derived text file (piece<TAB>score), not binary.',
+            'Parsed by lazy/protobuf with data/proto/sentencepiece_model.pb (docs/formats/FORMAT-sentencepiece.md).',
         ],
     },
     'sklearn': {
@@ -759,6 +767,20 @@ typedb = {
         ],
         'notes': [
             'Serialization format: SavedModel (directory with .pb + variables)',
+        ],
+    },
+    'tosa': {
+        'exts': ['.tosa', '.json'],
+        # Netron: tosa.js, signature /^....TOSA/ (FlatBuffers file identifier at byte 4).
+        'name': 'TOSA',
+        'maintainer': 'Arm (Tensor Operator Set Architecture serialization library).',
+        'purpose': 'Serialized TOSA operator graph.',
+        'links': [
+            'https://www.mlplatform.org/tosa/',
+            'https://github.com/meta-pytorch/tosa_serialization_lib-mirror',
+        ],
+        'notes': [
+            'Serialization format: .tosa flatbuffer files (identifier TOSA); a flatc JSON rendering also exists.',
         ],
     },
     'tflite': {

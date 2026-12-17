@@ -90,14 +90,42 @@ class PickleParsingSimpleParam(PickleParsingState):
         return pparse.AGAIN
 
 
+# Opcodes whose payload is a bytes object that may be left in the file (option ``defer_bytes``).
+DEFERRABLE_BYTES_OPS = (PklOp.SHORT_BINBYTES, PklOp.BINBYTES, PklOp.BINBYTES8, PklOp.BYTEARRAY8)
+
+
+class PickleParsingDeferredBytes(PickleParsingState):
+    """A large bytes payload that the parse stepped over: read from its own range when the node is loaded."""
+
+    def parse_data(self, node: pparse.Node) -> int:
+        ctx = node.ctx()
+        node._value = ctx.read_exact(ctx.left(), "pickle deferred bytes")
+        ctx._next_state(PickleParsingComplete)
+        return pparse.ASCEND
+
+
 class PickleParsingLengthParam(PickleParsingState):
 
 
     def parse_data(self, node: pparse.Node) -> int:
         ctx = node.ctx()
-        # parser = ctx.parser()
+        parser = ctx.parser()
 
         op = ctx.current_op
+        limit = getattr(parser, "defer_bytes", 0)
+        if limit and op.opcode in DEFERRABLE_BYTES_OPS and op.byte_len > limit:
+            # The payload is stepped over, not read: it must be all there (its last byte is checked), and the
+            # VM stack gets an UNLOADED node over exactly those bytes.
+            from thirdparty.pparse.lazy.protobuf.state import require_payload
+
+            require_payload(ctx, op.byte_len)
+            op.param = parser.new_node(
+                node, reader=ctx.reader().cursor(), length=op.byte_len, state=PickleParsingDeferredBytes,
+                ctx_class=pparse.NodeContext,
+            )  # fmt: skip
+            ctx.skip(op.byte_len)
+            ctx._next_state(PickleInterpreter)
+            return pparse.AGAIN
         data = ctx.peek_exact(op.byte_len, "pickle opcode parameter")
 
         # Cast to correct primitive type.
@@ -615,7 +643,7 @@ class PickleParsingPickleStream(PickleParsingState):
         parser = ctx.parser()
 
         # End of the pickle data (offsets are absolute: the data may not start at 0).
-        if node.ends_at(ctx.tell()):
+        if (getattr(parser, "single_stream", False) and node._value) or node.ends_at(ctx.tell()):
             # We're done.
             ctx._next_state(PickleParsingComplete)
             return pparse.ASCEND

@@ -1,0 +1,255 @@
+{
+    "version": {
+        "_major": 1,
+        "_minor": 1,
+        "_patch": 0,
+        "_draft": true
+    },
+    "regions": [
+        {
+            "name": "main",
+            "blocks": [
+                {
+                    "name": "main",
+                    "operators": [
+                        {
+                            "op": "CONST",
+                            "attribute_type": "ConstAttribute",
+                            "attribute": {},
+                            "inputs": [],
+                            "outputs": [
+                                "const-weight"
+                            ]
+                        },
+                        {
+                            "op": "CONST",
+                            "attribute_type": "ConstAttribute",
+                            "attribute": {},
+                            "inputs": [],
+                            "outputs": [
+                                "const-bias"
+                            ]
+                        },
+                        {
+                            "op": "CONV2D",
+                            "attribute_type": "Conv2dAttribute",
+                            "attribute": {
+                                "pad": [
+                                    2,
+                                    2,
+                                    2,
+                                    2
+                                ],
+                                "stride": [
+                                    1,
+                                    1
+                                ],
+                                "dilation": [
+                                    1,
+                                    1
+                                ],
+                                "local_bound": false,
+                                "acc_type": "FP32"
+                            },
+                            "inputs": [
+                                "input-0",
+                                "const-weight",
+                                "const-bias",
+                                "input-zp",
+                                "weight-zp"
+                            ],
+                            "outputs": [
+                                "result-0"
+                            ]
+                        }
+                    ],
+                    "tensors": [
+                        {
+                            "name": "const-weight",
+                            "shape": [
+                                5,
+                                5
+                            ],
+                            "type": "FP32",
+                            "data": [
+                                0,
+                                0,
+                                128,
+                                63,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                128,
+                                63,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                128,
+                                63,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                128,
+                                63,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                128,
+                                63
+                            ],
+                            "variable": false,
+                            "is_unranked": false
+                        },
+                        {
+                            "name": "const-bias",
+                            "shape": [
+                                3
+                            ],
+                            "type": "FP32",
+                            "data": [
+                                0,
+                                0,
+                                128,
+                                63,
+                                0,
+                                0,
+                                128,
+                                63,
+                                0,
+                                0,
+                                128,
+                                63
+                            ],
+                            "variable": false,
+                            "is_unranked": false
+                        },
+                        {
+                            "name": "input-0",
+                            "shape": [
+                                256,
+                                256,
+                                3
+                            ],
+                            "type": "FP32",
+                            "variable": false,
+                            "is_unranked": false
+                        },
+                        {
+                            "name": "input-zp",
+                            "shape": [
+                                1
+                            ],
+                            "type": "FP32",
+                            "variable": false,
+                            "is_unranked": false
+                        },
+                        {
+                            "name": "weight-zp",
+                            "shape": [
+                                1
+                            ],
+                            "type": "FP32",
+                            "variable": false,
+                            "is_unranked": false
+                        },
+                        {
+                            "name": "result-0",
+                            "shape": [
+                                256,
+                                256,
+                                3
+                            ],
+                            "type": "FP32",
+                            "variable": false,
+                            "is_unranked": false
+                        }
+                    ],
+                    "inputs": [
+                        "input-0",
+                        "input-zp",
+                        "weight-zp"
+                    ],
+                    "outputs": [
+                        "result-0"
+                    ]
+                }
+            ]
+        }
+    ]
+}

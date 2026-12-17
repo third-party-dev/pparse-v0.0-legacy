@@ -249,9 +249,9 @@ def test_all_format_clis_register_generated_views() -> None:
     from thirdparty.pparse.cli.formats import VIEWS
 
     modules = {
-        "json": "pparse_json", "zip": "pparse_zip", "gzip": "pparse_gzip", "tar": "pparse_tar", "bzip2": "pparse_bzip2", "xz": "pparse_xz", "7z": "pparse_7z", "rar": "pparse_rar", "pickle": "pparse_pickle", "xml": "pparse_xml", "om": "pparse_om",
-        "onnx": "pparse_onnx", "tflite": "pparse_tflite", "mnn": "pparse_mnn", "flatbuffers": "pparse_flatbuffers",
-        "protobuf": "pparse_protobuf", "protobuf-text": "pparse_protobuf_text", "msgpack": "pparse_msgpack", "flexbuffers": "pparse_flexbuffers", "bson": "pparse_bson", "ubjson": "pparse_ubjson", "hdf5": "pparse_hdf5", "elf": "pparse_elf", "safetensors": "pparse_safetensors", "pytorch": "pparse_pytorch",
+        "json": "pparse_json", "zip": "pparse_zip", "gzip": "pparse_gzip", "tar": "pparse_tar", "bzip2": "pparse_bzip2", "xz": "pparse_xz", "7z": "pparse_7z", "rar": "pparse_rar", "pickle": "pparse_pickle", "xml": "pparse_xml", "om": "pparse_om", "nnc": "pparse_nnc", "nnr": "pparse_nnr",
+        "onnx": "pparse_onnx", "tflite": "pparse_tflite", "tosa": "pparse_tosa", "mnn": "pparse_mnn", "flatbuffers": "pparse_flatbuffers",
+        "protobuf": "pparse_protobuf", "sentencepiece": "pparse_sentencepiece", "protobuf-text": "pparse_protobuf_text", "tfrecord": "pparse_tfrecord", "mlir": "pparse_mlir", "tf-table": "pparse_tf_table", "ocdbt": "pparse_ocdbt", "zarr": "pparse_zarr", "gguf": "pparse_gguf", "darknet": "pparse_darknet", "paddle": "pparse_paddle", "java-serialization": "pparse_java_serialization", "weka": "pparse_weka", "msgpack": "pparse_msgpack", "flexbuffers": "pparse_flexbuffers", "bson": "pparse_bson", "ubjson": "pparse_ubjson", "hdf5": "pparse_hdf5", "keras": "pparse_keras", "elf": "pparse_elf", "safetensors": "pparse_safetensors", "pytorch": "pparse_pytorch",
     }  # fmt: skip
     assert set(modules) == set(VIEWS)
     registrars = [getattr(importlib.import_module(f"thirdparty.pparse.cli.{m}"), "register_pparse_" + f.replace("-", "_")) for f, m in modules.items()]

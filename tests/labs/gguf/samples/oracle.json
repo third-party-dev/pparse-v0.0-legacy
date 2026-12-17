@@ -1,0 +1,499 @@
+{
+ "align64.gguf": {
+  "alignment": 64,
+  "endian": "<",
+  "kv_count": 5,
+  "tensors": [
+   {
+    "data_offset": 192,
+    "n_bytes": 12,
+    "name": "a",
+    "shape": [
+     3
+    ],
+    "type": "F32"
+   },
+   {
+    "data_offset": 256,
+    "n_bytes": 280,
+    "name": "b",
+    "shape": [
+     70
+    ],
+    "type": "F32"
+   }
+  ]
+ },
+ "allquant.gguf": {
+  "alignment": 32,
+  "endian": "<",
+  "kv_count": 5,
+  "tensors": [
+   {
+    "data_offset": 1696,
+    "n_bytes": 64,
+    "name": "q.F32",
+    "shape": [
+     8,
+     2
+    ],
+    "type": "F32"
+   },
+   {
+    "data_offset": 1760,
+    "n_bytes": 32,
+    "name": "q.F16",
+    "shape": [
+     8,
+     2
+    ],
+    "type": "F16"
+   },
+   {
+    "data_offset": 1792,
+    "n_bytes": 36,
+    "name": "q.Q4_0",
+    "shape": [
+     32,
+     2
+    ],
+    "type": "Q4_0"
+   },
+   {
+    "data_offset": 1856,
+    "n_bytes": 40,
+    "name": "q.Q4_1",
+    "shape": [
+     32,
+     2
+    ],
+    "type": "Q4_1"
+   },
+   {
+    "data_offset": 1920,
+    "n_bytes": 44,
+    "name": "q.Q5_0",
+    "shape": [
+     32,
+     2
+    ],
+    "type": "Q5_0"
+   },
+   {
+    "data_offset": 1984,
+    "n_bytes": 48,
+    "name": "q.Q5_1",
+    "shape": [
+     32,
+     2
+    ],
+    "type": "Q5_1"
+   },
+   {
+    "data_offset": 2048,
+    "n_bytes": 68,
+    "name": "q.Q8_0",
+    "shape": [
+     32,
+     2
+    ],
+    "type": "Q8_0"
+   },
+   {
+    "data_offset": 2144,
+    "gguf_py_n_bytes": 80,
+    "n_bytes": 72,
+    "name": "q.Q8_1",
+    "shape": [
+     32,
+     2
+    ],
+    "type": "Q8_1"
+   },
+   {
+    "data_offset": 2240,
+    "n_bytes": 168,
+    "name": "q.Q2_K",
+    "shape": [
+     256,
+     2
+    ],
+    "type": "Q2_K"
+   },
+   {
+    "data_offset": 2432,
+    "n_bytes": 220,
+    "name": "q.Q3_K",
+    "shape": [
+     256,
+     2
+    ],
+    "type": "Q3_K"
+   },
+   {
+    "data_offset": 2656,
+    "n_bytes": 288,
+    "name": "q.Q4_K",
+    "shape": [
+     256,
+     2
+    ],
+    "type": "Q4_K"
+   },
+   {
+    "data_offset": 2944,
+    "n_bytes": 352,
+    "name": "q.Q5_K",
+    "shape": [
+     256,
+     2
+    ],
+    "type": "Q5_K"
+   },
+   {
+    "data_offset": 3296,
+    "n_bytes": 420,
+    "name": "q.Q6_K",
+    "shape": [
+     256,
+     2
+    ],
+    "type": "Q6_K"
+   },
+   {
+    "data_offset": 3744,
+    "n_bytes": 584,
+    "name": "q.Q8_K",
+    "shape": [
+     256,
+     2
+    ],
+    "type": "Q8_K"
+   },
+   {
+    "data_offset": 4352,
+    "n_bytes": 132,
+    "name": "q.IQ2_XXS",
+    "shape": [
+     256,
+     2
+    ],
+    "type": "IQ2_XXS"
+   },
+   {
+    "data_offset": 4512,
+    "n_bytes": 148,
+    "name": "q.IQ2_XS",
+    "shape": [
+     256,
+     2
+    ],
+    "type": "IQ2_XS"
+   },
+   {
+    "data_offset": 4672,
+    "n_bytes": 196,
+    "name": "q.IQ3_XXS",
+    "shape": [
+     256,
+     2
+    ],
+    "type": "IQ3_XXS"
+   },
+   {
+    "data_offset": 4896,
+    "n_bytes": 100,
+    "name": "q.IQ1_S",
+    "shape": [
+     256,
+     2
+    ],
+    "type": "IQ1_S"
+   },
+   {
+    "data_offset": 5024,
+    "n_bytes": 36,
+    "name": "q.IQ4_NL",
+    "shape": [
+     32,
+     2
+    ],
+    "type": "IQ4_NL"
+   },
+   {
+    "data_offset": 5088,
+    "n_bytes": 220,
+    "name": "q.IQ3_S",
+    "shape": [
+     256,
+     2
+    ],
+    "type": "IQ3_S"
+   },
+   {
+    "data_offset": 5312,
+    "n_bytes": 164,
+    "name": "q.IQ2_S",
+    "shape": [
+     256,
+     2
+    ],
+    "type": "IQ2_S"
+   },
+   {
+    "data_offset": 5504,
+    "n_bytes": 272,
+    "name": "q.IQ4_XS",
+    "shape": [
+     256,
+     2
+    ],
+    "type": "IQ4_XS"
+   },
+   {
+    "data_offset": 5792,
+    "n_bytes": 16,
+    "name": "q.I8",
+    "shape": [
+     8,
+     2
+    ],
+    "type": "I8"
+   },
+   {
+    "data_offset": 5824,
+    "n_bytes": 32,
+    "name": "q.I16",
+    "shape": [
+     8,
+     2
+    ],
+    "type": "I16"
+   },
+   {
+    "data_offset": 5856,
+    "n_bytes": 64,
+    "name": "q.I32",
+    "shape": [
+     8,
+     2
+    ],
+    "type": "I32"
+   },
+   {
+    "data_offset": 5920,
+    "n_bytes": 128,
+    "name": "q.I64",
+    "shape": [
+     8,
+     2
+    ],
+    "type": "I64"
+   },
+   {
+    "data_offset": 6048,
+    "n_bytes": 128,
+    "name": "q.F64",
+    "shape": [
+     8,
+     2
+    ],
+    "type": "F64"
+   },
+   {
+    "data_offset": 6176,
+    "n_bytes": 112,
+    "name": "q.IQ1_M",
+    "shape": [
+     256,
+     2
+    ],
+    "type": "IQ1_M"
+   },
+   {
+    "data_offset": 6304,
+    "n_bytes": 32,
+    "name": "q.BF16",
+    "shape": [
+     8,
+     2
+    ],
+    "type": "BF16"
+   },
+   {
+    "data_offset": 6336,
+    "n_bytes": 108,
+    "name": "q.TQ1_0",
+    "shape": [
+     256,
+     2
+    ],
+    "type": "TQ1_0"
+   },
+   {
+    "data_offset": 6464,
+    "n_bytes": 132,
+    "name": "q.TQ2_0",
+    "shape": [
+     256,
+     2
+    ],
+    "type": "TQ2_0"
+   },
+   {
+    "data_offset": 6624,
+    "n_bytes": 34,
+    "name": "q.MXFP4",
+    "shape": [
+     32,
+     2
+    ],
+    "type": "MXFP4"
+   },
+   {
+    "data_offset": 6688,
+    "n_bytes": 72,
+    "name": "q.NVFP4",
+    "shape": [
+     64,
+     2
+    ],
+    "type": "NVFP4"
+   },
+   {
+    "data_offset": 6784,
+    "n_bytes": 36,
+    "name": "q.Q1_0",
+    "shape": [
+     128,
+     2
+    ],
+    "type": "Q1_0"
+   }
+  ]
+ },
+ "bigendian.gguf": {
+  "alignment": 32,
+  "endian": ">",
+  "kv_count": 20,
+  "tensors": [
+   {
+    "data_offset": 576,
+    "n_bytes": 24,
+    "name": "a",
+    "shape": [
+     3,
+     2
+    ],
+    "type": "F32"
+   }
+  ]
+ },
+ "notensors.gguf": {
+  "alignment": 32,
+  "endian": "<",
+  "kv_count": 20,
+  "tensors": []
+ },
+ "plain.gguf": {
+  "alignment": 32,
+  "endian": "<",
+  "kv_count": 20,
+  "tensors": [
+   {
+    "data_offset": 640,
+    "n_bytes": 24,
+    "name": "a",
+    "shape": [
+     3,
+     2
+    ],
+    "type": "F32"
+   },
+   {
+    "data_offset": 672,
+    "n_bytes": 10,
+    "name": "b",
+    "shape": [
+     5
+    ],
+    "type": "F16"
+   },
+   {
+    "data_offset": 704,
+    "n_bytes": 16,
+    "name": "c",
+    "shape": [
+     4
+    ],
+    "type": "I32"
+   }
+  ]
+ },
+ "split-00001-of-00003.gguf": {
+  "alignment": 32,
+  "endian": "<",
+  "kv_count": 23,
+  "tensors": [
+   {
+    "data_offset": 704,
+    "n_bytes": 16,
+    "name": "t0",
+    "shape": [
+     4
+    ],
+    "type": "F32"
+   },
+   {
+    "data_offset": 736,
+    "n_bytes": 16,
+    "name": "t1",
+    "shape": [
+     4
+    ],
+    "type": "F32"
+   }
+  ]
+ },
+ "split-00002-of-00003.gguf": {
+  "alignment": 32,
+  "endian": "<",
+  "kv_count": 6,
+  "tensors": [
+   {
+    "data_offset": 192,
+    "n_bytes": 16,
+    "name": "t2",
+    "shape": [
+     4
+    ],
+    "type": "F32"
+   },
+   {
+    "data_offset": 224,
+    "n_bytes": 16,
+    "name": "t3",
+    "shape": [
+     4
+    ],
+    "type": "F32"
+   }
+  ]
+ },
+ "split-00003-of-00003.gguf": {
+  "alignment": 32,
+  "endian": "<",
+  "kv_count": 6,
+  "tensors": [
+   {
+    "data_offset": 160,
+    "n_bytes": 16,
+    "name": "t4",
+    "shape": [
+     4
+    ],
+    "type": "F32"
+   }
+  ]
+ }
+}

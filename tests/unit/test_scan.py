@@ -83,7 +83,7 @@ def probe_all(name: str, data: bytes) -> Dict[str, Rank]:
         ("m.safetensors", safetensors_bytes({"t": (2,)}), {"safetensors": Rank.STRUCTURE}),
         (
             "i.safetensors.index.json",
-            json.dumps({"weight_map": {"a": "b"}}).encode(),
+            json.dumps({"weight_map": {"a": "b.safetensors"}}).encode(),
             {"json": Rank.MAGIC, "safetensors.index": Rank.STRUCTURE},
         ),
         ("d.json", b' {"a": 1}', {"json": Rank.MAGIC}),
@@ -494,10 +494,10 @@ def test_max_nodes_on_a_required_child_ends_limited_not_half_read(tmp_path: Path
         return Scanner(ScanConfig(parsers=["safetensors"], load={"safetensors": policy})).scan(str(tmp_path))
 
     assert statuses(run(mode="full"))[path] == "matched"
-    limited = run(mode="full", max_nodes=2)
+    limited = run(mode="full", max_nodes=1)
     assert statuses(limited)[path] == "limited"
     record = next(r for r in limited.report if r.get("path") == path)
-    assert "max_nodes 2 reached" in record["results"][LAZY + "safetensors"]["error"]
+    assert "max_nodes 1 reached" in record["results"][LAZY + "safetensors"]["error"]
 
 
 def test_max_nodes_still_skips_children_the_parse_can_do_without(tmp_path: Path) -> None:

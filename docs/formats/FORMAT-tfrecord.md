@@ -176,3 +176,25 @@ interoperability was sampled. It remains outside the supported wrapper plan.
 No historical V1 TensorBoard writer output was checked. The legacy marker
 test covers message and envelope compatibility. Unknown or unselected record
 schemas stay opaque even though all envelope bytes are accounted for.
+
+## Parser behavior
+
+`pparse tfrecord view PATH` exposes the logical record map. Use
+`obj.payload(i)` to open an independent, bounded reader and
+`obj.protobuf(i, pb_path=..., message_type=...)` to apply a descriptor
+explicitly. The scanner unwraps GZIP and ZLIB before identifying TFRecord.
+A checksum-verified first Event with a known marker enables Event provenance
+and discovery of bounded GraphDef and MetaGraphDef children. Their model
+semantics belong to a TensorFlow reader.
+
+The parser checks payload CRC32C within a configurable aggregate byte budget
+of 16 MiB by default. It also verifies the first record if it fits the 4 KiB
+probe window. Larger payloads whose checksum is deferred remain accessible as
+ranges. Record declarations above the configurable size limit (1 GiB by
+default) leave the suffix opaque. Pending headers, payloads and trailers
+retain the known prefix for resume.
+
+The opaque two-record vector accounts for 37/37 bytes, with 32 framing bytes
+and five opaque payload bytes. The same offsets apply when the stream is
+read through a nonzero source window. The remaining table vectors above
+describe the independent lab observations.

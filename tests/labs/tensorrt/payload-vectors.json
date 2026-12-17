@@ -1,0 +1,108 @@
+{
+  "pcb-baseline.engine": {
+    "sha256": "81e4bd35a05c49f307124b411ae212a1edc84c843b5baf3345359e272e3d927f",
+    "tensor_records": 128,
+    "fatbinaries": 17,
+    "fatbinary_bytes": 243456,
+    "shapes": {
+      "images": [
+        1,
+        3,
+        640,
+        640
+      ],
+      "output0": [
+        1,
+        10,
+        8400
+      ]
+    },
+    "weight_layout": [
+      6140544,
+      0,
+      0
+    ]
+  },
+  "gigaam-advance.engine": {
+    "sha256": "0e2eaeb9cf744d2d715e5372ca82b63ddf8420cdbab54bffbd2ecc63ea7ff750",
+    "tensor_records": 4,
+    "fatbinaries": 3,
+    "fatbinary_bytes": 304208,
+    "shapes": {
+      "projected": [
+        2,
+        1,
+        -13,
+        320
+      ],
+      "lengths": [
+        1
+      ]
+    },
+    "weight_layout": [
+      0,
+      12642688,
+      13
+    ]
+  },
+  "mobilesam-decoder.engine": {
+    "sha256": "a504bfd2334698de18821c2aaa56d10330f5704315373a3741cc5c3803e19dc4",
+    "tensor_records": 22,
+    "fatbinaries": 15,
+    "fatbinary_bytes": 3359784,
+    "shapes": {
+      "image_embeddings": [
+        1,
+        256,
+        64,
+        64
+      ],
+      "point_coords": [
+        1,
+        -9,
+        2
+      ]
+    },
+    "weight_layout": [
+      318592,
+      20141184,
+      122
+    ]
+  },
+  "ruffy369-vits-fp16.engine": {
+    "sha256": "7d0d4ae235b8283a3d8668d76942b33daa17fefa1f4a7c95a7c251b606a9ff1a",
+    "tensor_records": 58,
+    "fatbinaries": 21,
+    "fatbinary_bytes": 2516448,
+    "shapes": {
+      "input": [
+        1,
+        3,
+        518,
+        518
+      ]
+    },
+    "weight_layout": [
+      5926944,
+      43660288,
+      174
+    ]
+  },
+  "whisper-small-decoder.engine": {
+    "sha256": "31586165f87b9cf2184d8c1ae76bd742450b3b311837ef98121ce66effab2a53",
+    "tensor_records": 446,
+    "fatbinaries": 0,
+    "fatbinary_bytes": 0,
+    "shapes": {
+      "logits": [
+        -33,
+        51865
+      ]
+    },
+    "weight_layout": [
+      193203712,
+      80717184,
+      151
+    ]
+  }
+}

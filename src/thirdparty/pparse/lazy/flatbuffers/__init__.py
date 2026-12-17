@@ -51,9 +51,12 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
     # (PLAN-checkpoints-3-paths §3). 0 defers every non-empty byte vector.
     defer_bytes_option = int(kwargs.get('defer_bytes', 64 * 1024))
 
+    required_children_option = bool(kwargs.get("required_children", False))
+
     class Parser(pparse.Parser):
         CONTEXT_CLASS = NodeContext
         defer_bytes = defer_bytes_option
+        required_children = required_children_option
 
 
         @staticmethod
@@ -113,13 +116,31 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
             )
 
 
+        # Scalar schema base types (lower case) -> struct code. ``byte``/``ubyte`` (and so enum fields)
+        # decode to ``int``.
+        SCALAR_CODES = {
+            'bool': '?',
+            'byte': 'b',
+            'ubyte': 'B',
+            'short': 'h',
+            'ushort': 'H',
+            'int': 'i',
+            'uint': 'I',
+            'long': 'q',
+            'ulong': 'Q',
+            'float': 'f',
+            'double': 'd',
+        }
+
+
         def is_simple(self, type_desc: dict[str, Any]) -> bool:
             if 'fields' in type_desc:
                 return False
             if 'type' in type_desc and 'base_type' in type_desc['type']:
-                if type_desc['type']['base_type'].lower() in ['uint', 'string', 'bool', 'byte', 'int', 'float']:
+                base = type_desc['type']['base_type'].lower()
+                if base in self.SCALAR_CODES or base == 'string':
                     return True
-                if type_desc['type']['base_type'].lower() in ['vector', 'utype', 'union', 'obj']:
+                if base in ['vector', 'utype', 'union', 'obj']:
                     return False
 
             pparse.unexpected(f"unsupported flatbuffers field type {type_desc.get('type')!r}")
@@ -127,20 +148,13 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
         def peek_simple(self, ctx: pparse.NodeContext) -> Any:
             type_desc = ctx.type_desc()
-            if type_desc['type']['base_type'].lower() == 'uint':
-                return self.peek_u32(ctx)
-            if type_desc['type']['base_type'].lower() == 'string':
+            base = type_desc['type']['base_type'].lower()
+            if base == 'string':
                 tmp = pparse.NodeContext(None, ctx.reader(), self)
                 tmp.skip(self.peek_u32(tmp))
                 return self.read_string(tmp)
-            if type_desc['type']['base_type'].lower() == 'bool':
-                return ctx.peek_unpack('?', 'flatbuffers bool')
-            if type_desc['type']['base_type'].lower() == 'int':
-                return self.peek_i32(ctx)
-            if type_desc['type']['base_type'].lower() == 'float':
-                return ctx.peek_unpack('<f', 'flatbuffers float')[0]
-            if type_desc['type']['base_type'].lower() == 'byte':
-                return ctx.peek_exact(1, 'flatbuffers byte')
+            if base in self.SCALAR_CODES:
+                return ctx.peek_unpack('<' + self.SCALAR_CODES[base], f"flatbuffers {base}")[0]
             pparse.unexpected(
                 f"unsupported flatbuffers scalar type {type_desc['type']['base_type']!r}", data=ctx.peek(16)
             )
@@ -219,12 +233,114 @@ TFLITE_OPTIONS = {
 MNN_OPTIONS = {"ext_list": [".mnn"], "pkg_namespace": "thirdparty.pparse.data", "relative_path": "fbs/mnn/MNN.json"}
 
 
+TOSA_OPTIONS = {
+    "ext_list": [".tosa"],
+    "pkg_namespace": "thirdparty.pparse.data",
+    "relative_path": "fbs/tosa/schema.json",
+}
+
+
+TFLITE_SUFFIXES = (".tflite", ".lite", ".tfl")
+
+
+def tflite_version(head: bytes) -> Optional[int]:
+    """``Model.version`` read from the head of a TFLite file (``None`` when the head does not show it).
+
+    Root offset at 0, vtable at ``root - soffset``, ``version`` is vtable slot 0 (a ``uint``, default 0),
+    FORMAT-tflite.md "Identification".
+    """
+    if len(head) < 12:
+        return None
+    root = int.from_bytes(head[:4], "little")
+    if root < 8 or root + 4 > len(head):
+        return None
+    vtable = root - int.from_bytes(head[root : root + 4], "little", signed=True)
+    if vtable < 8 or vtable + 6 > len(head):
+        return None
+    vsize = int.from_bytes(head[vtable : vtable + 2], "little")
+    if vsize < 4 or vsize % 2:
+        return None
+    if vsize < 6:
+        return 0  # no slots: every field has its default
+    slot = int.from_bytes(head[vtable + 4 : vtable + 6], "little")
+    if slot == 0:
+        return 0
+    if root + slot + 4 > len(head):
+        return None
+    return int.from_bytes(head[root + slot : root + slot + 4], "little")
+
+
+def tosa_version(head: bytes) -> Optional[tuple[int, int, int]]:
+    """``TosaGraph.version`` (``_major``, ``_minor``, ``_patch``) from the head of a TOSA file.
+
+    Root ``TosaGraph`` at the u32 offset, ``version`` is vtable slot 0 (a required ``Version`` table whose
+    int32 slots 0..2 default to -1), FORMAT-tosa.md "Identification". ``None`` when the head does not show it.
+    """
+
+    def u16(at: int) -> Optional[int]:
+        return int.from_bytes(head[at : at + 2], "little") if at >= 0 and at + 2 <= len(head) else None
+
+    def i32(at: int) -> Optional[int]:
+        return int.from_bytes(head[at : at + 4], "little", signed=True) if at >= 0 and at + 4 <= len(head) else None
+
+    def table(at: int) -> Optional[tuple[int, int, int]]:
+        """(table, vtable, vtable size) of a table at ``at``."""
+        soffset = i32(at)
+        if soffset is None:
+            return None
+        vtable = at - soffset
+        vsize = u16(vtable)
+        if vsize is None or vsize < 4 or vsize % 2 or vtable < 0 or vtable + vsize > len(head):
+            return None
+        return at, vtable, vsize
+
+    def slot(tab: tuple[int, int, int], index: int) -> int:
+        _, vtable, vsize = tab
+        return (u16(vtable + 4 + 2 * index) or 0) if 4 + 2 * index < vsize else 0
+
+    root = i32(0)
+    if root is None or root < 8:
+        return None
+    graph = table(root)
+    if graph is None:
+        return None
+    field = slot(graph, 0)
+    if not field:
+        return None
+    rel = i32(root + field)
+    if rel is None or rel < 4:
+        return None
+    version = table(root + field + rel)
+    if version is None:
+        return None
+    values = []
+    for index in range(3):
+        offset = slot(version, index)
+        value = i32(version[0] + offset) if offset else -1
+        if value is None:
+            return None
+        values.append(value)
+    return values[0], values[1], values[2]
+
+
 def probe(sample: ProbeInput) -> Optional[Match]:
     """Flatbuffers needs a schema: TFLite (``TFL3`` file identifier) and MNN (``.mnn`` name) are known."""
     if sample.head[4:8] == b"TFL3":
-        return Match(Rank.STRUCTURE, "file identifier TFL3", "TFLite model", TFLITE_OPTIONS)
-    if sample.suffix == ".tflite":
-        return Match(Rank.EXTENSION, "extension .tflite", "TFLite model", TFLITE_OPTIONS)
+        version = tflite_version(sample.head)
+        reason = "file identifier TFL3" + (f", Model.version {version}" if version is not None else "")
+        return Match(Rank.STRUCTURE, reason, "TFLite model", TFLITE_OPTIONS)
+    if sample.head[4:8] == b"TOSA":
+        version = tosa_version(sample.head)
+        if version is not None:
+            return Match(Rank.STRUCTURE, "file identifier TOSA, version %d.%d.%d" % version, "TOSA graph", TOSA_OPTIONS)
+        return Match(Rank.MAGIC, "file identifier TOSA", "TOSA graph", TOSA_OPTIONS)
+    if sample.suffix in TFLITE_SUFFIXES:
+        # A model without the identifier is still TFLite when Model.version is 3 (Netron's fallback).
+        if tflite_version(sample.head) == 3:
+            return Match(Rank.MAGIC, f"extension {sample.suffix} + Model.version 3", "TFLite model", TFLITE_OPTIONS)
+        # ``.lite`` is also used by other formats: the name alone only counts for ``.tflite``.
+        if sample.suffix == ".tflite":
+            return Match(Rank.EXTENSION, "extension .tflite", "TFLite model", TFLITE_OPTIONS)
     if sample.suffix == ".mnn" and len(sample.head) >= 8:
         root = int.from_bytes(sample.head[:4], "little")
         if sample.size is None or 8 <= root < sample.size:
@@ -235,7 +351,7 @@ def probe(sample: ProbeInput) -> Optional[Match]:
 INFO = ParserInfo(
     "thirdparty.pparse.lazy.flatbuffers",
     probe=probe,
-    label="flatbuffers (TFLite/MNN)",
+    label="flatbuffers (TFLite/MNN/TOSA)",
     default_load=LoadPolicy("depth", max_depth=64),
     partial_ok=True,
 )

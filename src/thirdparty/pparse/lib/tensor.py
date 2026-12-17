@@ -40,6 +40,15 @@ class Tensor:
         "U64": 8,
         "F32": 4,
         "F64": 8,
+        # Added for the Paddle parser (Beads yannt-l10, decision D8); the shared dtype registry
+        # (pparse-dtypes) will take these over.
+        "BOOL": 1,
+        "F16": 2,
+        "BF16": 2,
+        "C64": 8,
+        "C128": 16,
+        "F8_E4M3": 1,
+        "F8_E5M2": 1,
     }
 
     STTYPE_NP_MAP = {
@@ -54,6 +63,8 @@ class Tensor:
         "I64": numpy.int64,
         "U8": numpy.uint8,
         "BOOL": numpy.bool_,
+        "C64": numpy.complex64,
+        "C128": numpy.complex128,
     }
 
 

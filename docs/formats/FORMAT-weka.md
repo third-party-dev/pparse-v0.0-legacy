@@ -1,9 +1,9 @@
 # FORMAT: weka
 
-Status: researched   Updated: 2026-12-04
-(researched = from sources only, nothing confirmed on bytes)
-Blocked: needs pparse-cont: Java serialization (TASK-18.9)
-Producer(s): Weka 3.x (`weka.gui.explorer.ClassifierPanel` save, `weka.core.SerializationHelper.write/writeAll`, CLI `-d`)   Extensions: `.model` (also `.model.gz`), related `.bsi`, `.koml`, `.xstream`, `.xml`; datasets `.arff` / `.arff.gz`   Backlog: TASK-70
+Status: metadata   Updated: 2026-12-14
+(view implemented over `lazy/java_serialization`; confirmed on Weka 3.8.6 J48 and Instances samples only)
+Blocked: none (container yannt-5bv.9 is done)
+Producer(s): Weka 3.x (`weka.gui.explorer.ClassifierPanel` save, `weka.core.SerializationHelper.write/writeAll`, CLI `-d`)   Extensions: `.model` (also `.model.gz`), related `.bsi`, `.koml`, `.xstream`, `.xml`; datasets `.arff` / `.arff.gz`   Backlog: TASK-70   Beads: yannt-h9z
 
 Resolution of the task name: "weka" is the Weka machine-learning toolkit (University of
 Waikato, Java, GPL-3). The *model* artifact is a Java Object Serialization stream (`AC ED 00 05`):
@@ -78,16 +78,23 @@ The initial breadth pass had no local samples. The [Java serialization investiga
 The generated pair has a header at `[0,4)`, the J48 root at `[4,3162)`, and the Instances training header at `[3162,3208)`. The classifier-only file matches the first 3162 bytes exactly. Custom `writeObject` slots can include raw default fields as well as tagged block data. See the [container file map and custom layouts](FORMAT-java-serialization.md#file-map).
 
 ## Structures
-not covered in breadth pass. Structure of the container is the Oracle spec grammar (see Sources); Weka class structure is given by class descriptors in the stream.
+Container structure is the Oracle spec grammar, implemented in `lazy/java_serialization` (see FORMAT-java-serialization.md). Weka adds no byte-level structure: the view `view/weka.py` reads the parsed records. Observed on Weka 3.8.6 (E4, class descriptors in the stream):
+
+| Class | Fields used by the view | Evidence |
+| --- | --- | --- |
+| `weka.core.Instances` (SUID -19412345060742748) | `m_RelationName` string, `m_ClassIndex` int, `m_Attributes` ArrayList of `Attribute`, `m_Instances` ArrayList of rows | E4, j48.model root 2 and tiny.bsi |
+| `weka.core.Attribute` | `m_Name`, `m_Index`, `m_Type` int (0 numeric, 1 nominal confirmed E2 on tiny.bsi; 2 string, 3 date, 4 relational from Attribute.java, unconfirmed), `m_AttributeInfo` | E2 |
+| `weka.core.NominalAttributeInfo` | `m_Values` ArrayList of strings | E4 |
+| `weka.classifiers.trees.J48` | scalar config (`m_CF` 0.25, `m_minNumObj` 2, ...) and `m_root` tree | E4 |
 
 ## Tensors
-not covered in breadth pass. Weka is a classical-ML toolkit; most models are decision trees, rule sets, Bayes networks, SVMs etc. (Java object graphs). Numeric content lives in Java arrays (`TC_ARRAY` of `double[]` / `float[]` / `int[]` etc., prefixed by element count, spec) inside the object graph, e.g. coefficients of a `Logistic` or the weights of a `MultilayerPerceptron` (which classes hold which arrays: unconfirmed). Dtype registry (decision-2): Java primitive type codes `B C D F I J S Z` and `[`/`L` (class descriptor field type chars, weka.js:117-121) map to I8, UTF-16, F64, F32, I32, I64, I16, bool; no quantization.
+Weka has no tensor table. The view lists every Java primitive array as a tensor named by its field path from its root (`0:J48/m_root/m_sons/[1]/m_localModel/m_distribution/m_perClass`; `[i]` is a collection or array element; roots are numbered in file order). dtype from the Java type code (`D` F64, `F` F32, `I` I32, `J` I64, `S` I16, `B` I8, `C` U16, `Z` BOOL), shape `[count]`, big-endian data read on demand from `[offset, offset+count*width)`. A `[[D` array is a parent with one tensor per row. Shared arrays (`TC_REFERENCE`) are not listed twice. j48.model: 10 F64 tensors (class counts of the tree distributions, values cross-checked against the generating data); tiny.bsi: 8 tensors `m_AttValues` equal to the eight generated rows (E3).
 
 ## Graph
-not covered in breadth pass. Model "graph" is an object graph with back-references (`TC_REFERENCE` handles from `0x7E0000`), possibly cyclic. A tree classifier (J48) has a tree-shaped node graph; there is no op/edge IR. For decision-3: not a dataflow graph; trees and rule sets would need a model-specific view, not the common Graph interface.
+Not applicable. A Weka model is a Java object graph (J48 is a tree under `m_root`/`m_sons`, other learners are rule sets, coefficient arrays...), not a dataflow graph, so the common Graph view (`pparse-graph`) is not used. `Weka.path()` exposes the owner tree of every record; handle edges are in `JavaSerialization.references()`.
 
 ## Provenance metadata
-Weka version is not stored as a field; per-class `serialVersionUID`s identify the producing class versions (Instances.java:80). The class name of the root object identifies the learner (e.g. `weka.classifiers.*`; ClassifierPanel.java:2900-2906 strips the `weka.classifiers.` prefix for display). The header `Instances` carries relation name and attribute names (ClassifierPanel.java:2889-2898).
+`Weka.metadata()`: stream version, roots with class name, SUID, offset and length, classifier class, header relation name. `Weka.classifier()` returns scalar config fields (the learner options as stored). `Weka.header()` returns relation, class index, attributes (name, index, type, nominal values) and row count. The producing Weka version is not stored; class SUIDs are the only version trace.
 
 ## Companion files and dependencies
 - Container without a pparse parser: Java serialization (`AC ED 00 05` stream). pparse-cont task: TASK-18.9 "pparse-cont: Java serialization" (created 2026-12-04).
@@ -102,6 +109,7 @@ none.
 - The second root reuses the Instances descriptor from inside the classifier and shares the same handle namespace (E3). See the [Java serialization investigation](FORMAT-java-serialization.md#custom-class-slots).
 
 ## Open questions / next session
+- Phase B/E done for J48 and Instances only. Other learners (Logistic, SMO, MultilayerPerceptron, SimpleLinearRegression) are untested; their custom `writeObject` slots stay opaque in the generic container reader, so coverage may be lower than J48's.
 - Compare an Explorer-produced model with the API-generated pair. Verify what `stringFreeStructure()` retains and whether externally produced models use gzip.
 - Decide the scope of the Java-serialization container parser: class descriptors, object graph with handle table, `TC_BLOCKDATA` skipping, `TC_ARRAY` of primitives as tensor-like regions, `TC_RESET`, `TC_LONGSTRING`, `TC_ENUM`, proxy classes, externalizable classes (no field data, needs class knowledge).
 - Verify custom class layouts before following their token boundaries. The lab's JDK collections write raw default fields followed by tagged annotations. Keep the block payloads opaque.
@@ -111,4 +119,5 @@ none.
 - Netron: could extend `weka.js` only for `TC_ARRAY` etc.; not needed.
 
 ## Test vectors
+Weka view (tests/unit/test_weka.py, samples from the lab README; tests skip when absent, or set `WEKA_SAMPLES`): j48.model 3176/3208 bytes interpreted (99.00%), 2 roots at 4 and 3162, 10 tensors; j48-only.model 3134/3162; tiny.bsi 1440/1468 (98.09%), 8 tensors, 8 rows. Remaining bytes are opaque block-data payloads (collection capacity/size framing).
 See the [container test vectors](FORMAT-java-serialization.md#test-vectors) for root offsets, fixture sizes and expected coverage.

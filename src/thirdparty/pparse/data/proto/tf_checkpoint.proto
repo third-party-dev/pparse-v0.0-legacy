@@ -1,0 +1,75 @@
+// Wire-compatible subset of TensorFlow checkpoint schemas (Apache-2.0).
+// TensorFlow 2.22.0: core/protobuf/tensor_bundle.proto,
+// core/util/saved_tensor_slice.proto and corresponding core/framework types.
+// TensorFlow DataType enum fields are represented by their wire numbers.
+syntax = "proto2";
+package tensorflow;
+
+message BundleHeaderProto {
+  optional int32 num_shards = 1;
+  optional int32 endianness = 2;
+  optional VersionDef version = 3;
+}
+message BundleEntryProto {
+  optional int32 dtype = 1;
+  optional TensorShapeProto shape = 2;
+  optional int32 shard_id = 3;
+  optional int64 offset = 4;
+  optional int64 size = 5;
+  optional fixed32 crc32c = 6;
+  repeated TensorSliceProto slices = 7;
+}
+message VersionDef {
+  optional int32 producer = 1;
+  optional int32 min_consumer = 2;
+  repeated int32 bad_consumers = 3 [packed = true];
+}
+message TensorShapeProto {
+  message Dim {
+    optional int64 size = 1;
+    optional string name = 2;
+  }
+  repeated Dim dim = 2;
+  optional bool unknown_rank = 3;
+}
+message TensorSliceProto {
+  message Extent {
+    optional int64 start = 1;
+    optional int64 length = 2;
+  }
+  repeated Extent extent = 1;
+}
+message SavedTensorSlices {
+  optional SavedTensorSliceMeta meta = 1;
+  optional SavedSlice data = 2;
+}
+message SavedTensorSliceMeta {
+  repeated SavedSliceMeta tensor = 1;
+  optional VersionDef versions = 2;
+}
+message SavedSliceMeta {
+  optional string name = 1;
+  optional TensorShapeProto shape = 2;
+  optional int32 type = 3;
+  repeated TensorSliceProto slice = 4;
+}
+message SavedSlice {
+  optional string name = 1;
+  optional TensorSliceProto slice = 2;
+  optional TensorProto data = 3;
+}
+message TensorProto {
+  optional int32 dtype = 1;
+  optional TensorShapeProto tensor_shape = 2;
+  optional int32 version_number = 3;
+  optional bytes tensor_content = 4;
+  repeated float float_val = 5 [packed = true];
+  repeated double double_val = 6 [packed = true];
+  repeated int32 int_val = 7 [packed = true];
+  repeated bytes string_val = 8;
+  repeated int64 int64_val = 10 [packed = true];
+  repeated bool bool_val = 11 [packed = true];
+  repeated int32 half_val = 13 [packed = true];
+  repeated uint32 uint32_val = 16 [packed = true];
+  repeated uint64 uint64_val = 17 [packed = true];
+}

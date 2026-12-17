@@ -1,0 +1,179 @@
+{
+  "version": 6,
+  "shape_mode": "dynamic_shape",
+  "share_weights": [
+    "ambiguous",
+    "mismatch",
+    "shared"
+  ],
+  "graphs": [
+    {
+      "tensors": [
+        {
+          "name": "shared",
+          "kind": 4,
+          "dtype": 2,
+          "shape": [
+            2
+          ],
+          "declared_size": 2,
+          "section": 1
+        },
+        {
+          "name": "unlisted",
+          "kind": 4,
+          "dtype": 2,
+          "shape": [
+            2
+          ],
+          "declared_size": 2,
+          "section": 3
+        },
+        {
+          "name": "mismatch",
+          "kind": 4,
+          "dtype": 2,
+          "shape": [
+            2
+          ],
+          "declared_size": 2,
+          "section": 4
+        },
+        {
+          "name": "ambiguous",
+          "kind": 4,
+          "dtype": 2,
+          "shape": [
+            2
+          ],
+          "declared_size": 2,
+          "section": 5
+        }
+      ]
+    },
+    {
+      "tensors": [
+        {
+          "name": "shared",
+          "kind": 4,
+          "dtype": 2,
+          "shape": [
+            2
+          ],
+          "declared_size": 2,
+          "section": 2
+        },
+        {
+          "name": "unlisted",
+          "kind": 4,
+          "dtype": 2,
+          "shape": [
+            2
+          ],
+          "declared_size": 2,
+          "section": 2
+        },
+        {
+          "name": "mismatch",
+          "kind": 4,
+          "dtype": 2,
+          "shape": [
+            3
+          ],
+          "declared_size": 2,
+          "section": 2
+        },
+        {
+          "name": "ambiguous",
+          "kind": 4,
+          "dtype": 2,
+          "shape": [
+            2
+          ],
+          "declared_size": 2,
+          "section": 6
+        }
+      ]
+    },
+    {
+      "tensors": [
+        {
+          "name": "shared",
+          "kind": 4,
+          "dtype": 2,
+          "shape": [
+            2
+          ],
+          "declared_size": 2,
+          "section": 2
+        },
+        {
+          "name": "unlisted",
+          "kind": 4,
+          "dtype": 2,
+          "shape": [
+            2
+          ],
+          "declared_size": 2,
+          "section": 2
+        },
+        {
+          "name": "mismatch",
+          "kind": 4,
+          "dtype": 2,
+          "shape": [
+            2
+          ],
+          "declared_size": 2,
+          "section": 2
+        },
+        {
+          "name": "ambiguous",
+          "kind": 4,
+          "dtype": 2,
+          "shape": [
+            2
+          ],
+          "declared_size": 2,
+          "section": 2
+        }
+      ]
+    }
+  ],
+  "sections": [
+    {},
+    {
+      "data": [
+        7,
+        11
+      ]
+    },
+    {
+      "data": []
+    },
+    {
+      "data": [
+        17,
+        19
+      ]
+    },
+    {
+      "data": [
+        23,
+        29
+      ]
+    },
+    {
+      "data": [
+        31,
+        37
+      ]
+    },
+    {
+      "data": [
+        41,
+        43
+      ]
+    }
+  ]
+}

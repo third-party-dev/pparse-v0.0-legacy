@@ -1,7 +1,7 @@
 # FORMAT: TensorFlow sorted-string table
 
-Status: identified | Updated: 2026-12-13  
-Blocked: raw Snappy codec for compressed blocks (`yannt-7j7`). Footer and uncompressed blocks are independently readable.  
+Status: parser implemented | Updated: 2026-12-13
+Blocked: none for the verified raw and Snappy block variants.
 Producers: TensorFlow TensorBundle and legacy TensorSlice writers. Extensions: `.index` (V2), `.ckpt` or application-specific (V1). Beads: `yannt-5bv.6`.
 
 ## Sources
@@ -96,8 +96,26 @@ For the generic container, the following structure figures exclude opaque applic
 
 ## Open questions / next session
 
-- Implement raw footer and block traversal first. Add raw Snappy through `yannt-7j7` and verify both valid and corrupted restart arrays, the distinction between stored and decoded offsets, and partial byte maps when the codec is absent.
-- Test corrupt trailers, truncated or absent footers, partial shards, nonzero extraction origins and ambiguous same-magic tables in Phase E.
+- Additional same-magic table variants need their own footer and block evidence.
 - Obtain a big-endian bundle, multi-shard bundle and wider string-length or variant fixtures before exposing those value paths as verified. Modern RocksDB-specific footer and compression variants remain outside these fixtures.
 
 Phase A: status=identified schema=none netron=yes samples=public blockers=codec:snappy family=Partitioned proprietary container effort=M
+
+## Parser behavior
+
+`pparse tf-table view PATH` reports the generic footer, blocks, ordered
+binary keys, lazy value readers, checksum status, and stored and decoded
+coverage. `obj.checkpoint()` applies the bounded TensorFlow V1/V2 schema
+only when the empty key and its records supply coherent checkpoint evidence.
+`checkpoint.tensor(name)` loads verified tensor values. The scanner groups
+enumerated V2 shard siblings. A missing or short shard leaves the expected
+range visible through `checkpoint.shard_range(part)`.
+
+The native LevelDB control yields 49 entries across four data blocks and
+remains a generic table. The historical Serving index maps 85/172 stored
+bytes as framing and keys. Its Snappy body covers 87 stored bytes and
+decodes to 100 bytes, of which 31 are framing and keys. Missing codecs,
+invalid checksums and unsupported blocks retain their physical extents.
+The tested TensorFlow producer variants use the same verified V1/V2
+protobuf subset. Variant tensors and wider string lengths remain outside
+that projection.

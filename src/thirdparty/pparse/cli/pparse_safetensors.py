@@ -47,14 +47,18 @@ def raw_header(args: Any) -> None:
     activate_logging(args)
 
     import json
-    import struct
+    from thirdparty.pparse.view.safetensors import SafeTensors
 
     log.info(f"Parsing header from: {args.path}")
 
-    with open(args.path, "rb") as fobj:
-        header_length = struct.unpack("<Q", fobj.read(8))[0]
-        hdr_json = json.dumps(json.loads(fobj.read(header_length).decode()), indent=4)
-        print(hdr_json)
+    obj = SafeTensors().open_fpath(args.path)
+    try:
+        header = obj.header()
+    except ValueError:
+        if obj.errors:
+            raise obj.errors[0] from None
+        raise
+    print(json.dumps(header, default=lambda node: node.value, indent=4))
 
     if hasattr(args, "breakpoint") and args.breakpoint:
         print(f"Locals: {list(locals().keys())}")

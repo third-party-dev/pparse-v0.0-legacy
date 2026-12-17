@@ -1,7 +1,7 @@
 # FORMAT: TensorStore OCDBT
 
-Status: identified | Updated: 2026-12-13  
-Blocked: Zstandard support through the pparse codec layer for compressed objects (`yannt-7j7`). Uncompressed stores can be traversed with their referenced files. Zarr tensor reconstruction is tracked separately in `yannt-5bv.16`.  
+Status: parser implemented | Updated: 2026-12-13
+Blocked: Zstandard support through the pparse codec layer for compressed objects (`yannt-7j7`). Uncompressed stores can be traversed with their referenced files. Zarr tensor reconstruction is tracked separately in `yannt-5bv.16`.
 Producers: TensorStore `ocdbt` driver, including Orbax checkpoints. Names: `manifest.ocdbt`, optional numbered manifests and data files. Beads: `yannt-5bv.5`.
 
 ## Sources
@@ -99,8 +99,31 @@ Provenance available at this layer is manifest UUID, envelope version, writer co
 
 ## Open questions / next session
 
-- Use the raw fixture to implement the manifest-to-leaf walk, then check codec-backed nodes against the Zstandard fixture. Preserve version-0 envelopes with compressed bodies as partial when the codec is absent.
-- Obtain a fixture where a B+tree child itself inherits a nonempty file base and also references a file with another nonempty base. Verify the specified additive composition with that fixture.
+- Compare the synthetic chained-base fixture with a TensorStore writer that emits the same file-base topology.
 - Test incomplete numbered sets, missing companion paths, older unreachable bytes and shared ranges across versions in Phase E. Zarr v3 and tensor chunk reconstruction belong to the Zarr/Flax work.
 
 Phase A: status=identified schema=none netron=no samples=public blockers=codec:zstd family=Companion-file sets effort=L
+
+## Parser behavior
+
+`pparse ocdbt view PATH` accepts the anchor file or the store directory.
+`obj.versions()` lists retained generations and `obj.snapshot(generation)`
+provides ordered ranges and point lookup. When a numbered manifest fails
+validation, default selection considers older candidates. Explicit reads
+require the requested generation to be present and consistent.
+
+The scanner resolves companions from its filtered directory or archive
+entries. Standalone views enumerate the anchor directory without following
+symlinks. A component recorded in a manifest supplies a lookup key for this
+namespace. Missing and out-of-bounds ranges stay visible. Stored CRC32C is
+verified before parsing a node or starting its Zstandard decoder. The
+Zstandard implementation uses Python 3.14's
+[compression.zstd](https://docs.python.org/3.14/library/compression.zstd.html)
+and leaves a bounded opaque body where that optional standard-library module
+is unavailable.
+
+The previously saved raw, compressed, history, numbered and merged
+TensorStore oracles match the parser's live key and value bytes. The
+history case also enumerates all 12 generations. A synthetic test composes
+two nonempty inherited bases and resolves an indirect value in the resulting
+third-level directory, with a scanner exclusion test for that same file.

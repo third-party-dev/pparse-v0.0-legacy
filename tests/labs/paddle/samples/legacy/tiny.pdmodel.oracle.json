@@ -1,0 +1,53 @@
+{
+ "blocks": [
+  {
+   "idx": 0,
+   "op_types": [
+    "elementwise_add",
+    "feed",
+    "fetch",
+    "mul",
+    "relu"
+   ],
+   "ops": 7,
+   "parent_idx": -1,
+   "vars": 12
+  }
+ ],
+ "kind": "P1 ProgramDesc",
+ "mapping": {
+  "names": 4,
+  "pairs": [
+   [
+    "fc_0.b_0",
+    0
+   ],
+   [
+    "fc_0.w_0",
+    1
+   ],
+   [
+    "fc_1.b_0",
+    2
+   ],
+   [
+    "fc_1.w_0",
+    3
+   ]
+  ],
+  "records": 4,
+  "sorted_rule_mismatches": []
+ },
+ "op_version_map_pairs": 76,
+ "persistable_sorted": [
+  "fc_0.b_0",
+  "fc_0.w_0",
+  "fc_1.b_0",
+  "fc_1.w_0"
+ ],
+ "reserialised_equal": true,
+ "root_unknown_fields": [],
+ "sha256": "988465dc1c9db022c8e37f37fb56218174952ab466712e57c16ed7be90180d16",
+ "size": 5183,
+ "version": 3002000
+}

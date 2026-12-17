@@ -205,9 +205,9 @@ __all__ += [
 
 
 from . import container
-from .container import Container, DirectoryContainer, DirectoryExtraction, EntryDesc, GroupExtraction
+from .container import Container, DirectoryContainer, DirectoryExtraction, EntryDesc, GroupExtraction, ScopedContainer
 
-__all__ += ['container', 'Container', 'DirectoryContainer', 'DirectoryExtraction', 'EntryDesc', 'GroupExtraction']
+__all__ += ['container', 'Container', 'DirectoryContainer', 'DirectoryExtraction', 'EntryDesc', 'GroupExtraction', 'ScopedContainer']
 
 
 from . import provenance

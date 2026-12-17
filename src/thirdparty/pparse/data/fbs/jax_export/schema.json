@@ -1,0 +1,1516 @@
+{
+  "objects": [
+    {
+      "name": "jax_export.serialization.AbstractDevice",
+      "fields": [
+        {
+          "name": "device_kind",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "num_cores",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "platform",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "jax_export.serialization.AbstractMesh",
+      "fields": [
+        {
+          "name": "abstract_device",
+          "type": {
+            "base_type": "Obj",
+            "index": 0,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "axis_names",
+          "type": {
+            "base_type": "Vector",
+            "element": "String",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "axis_sizes",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "axis_types",
+          "type": {
+            "base_type": "Vector",
+            "element": "Byte",
+            "index": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "jax_export.serialization.AbstractValue",
+      "fields": [
+        {
+          "name": "dtype",
+          "type": {
+            "base_type": "Byte",
+            "index": 2,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "kind",
+          "type": {
+            "base_type": "Byte",
+            "index": 0,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "memory_space",
+          "type": {
+            "base_type": "Byte",
+            "index": 4,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "shape",
+          "type": {
+            "base_type": "Vector",
+            "element": "String",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "weak_type",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "jax_export.serialization.DisabledSafetyCheck",
+      "fields": [
+        {
+          "name": "custom_call_target",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "kind",
+          "type": {
+            "base_type": "Byte",
+            "index": 3,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "jax_export.serialization.Effect",
+      "fields": [
+        {
+          "name": "type_name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "jax_export.serialization.Exported",
+      "fields": [
+        {
+          "name": "calling_convention_version",
+          "type": {
+            "base_type": "UShort",
+            "base_size": 2,
+            "element_size": 1
+          },
+          "id": 14,
+          "offset": 32
+        },
+        {
+          "name": "disabled_checks",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 3,
+            "element_size": 4
+          },
+          "id": 12,
+          "offset": 28,
+          "optional": true
+        },
+        {
+          "name": "function_name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "in_avals",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 2,
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "in_avals_idxs",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "id": 22,
+          "offset": 48,
+          "optional": true
+        },
+        {
+          "name": "in_shardings",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 10,
+            "element_size": 4
+          },
+          "id": 7,
+          "offset": 18,
+          "optional": true
+        },
+        {
+          "name": "in_shardings_idxs",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "id": 24,
+          "offset": 52,
+          "optional": true
+        },
+        {
+          "name": "in_tree",
+          "type": {
+            "base_type": "Obj",
+            "index": 9,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "jax_version",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 26,
+          "offset": 56,
+          "optional": true
+        },
+        {
+          "name": "mlir_module_serialized",
+          "type": {
+            "base_type": "Vector",
+            "element": "Byte",
+            "element_size": 1
+          },
+          "id": 13,
+          "offset": 30,
+          "optional": true
+        },
+        {
+          "name": "module_kept_var_idx",
+          "type": {
+            "base_type": "Vector",
+            "element": "UShort",
+            "element_size": 2
+          },
+          "id": 15,
+          "offset": 34,
+          "optional": true
+        },
+        {
+          "name": "nr_devices",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 18,
+          "offset": 40
+        },
+        {
+          "name": "nr_devices_short",
+          "type": {
+            "base_type": "Short",
+            "base_size": 2,
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        },
+        {
+          "name": "ordered_effects",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 4,
+            "element_size": 4
+          },
+          "id": 10,
+          "offset": 24,
+          "optional": true
+        },
+        {
+          "name": "out_avals",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 2,
+            "element_size": 4
+          },
+          "id": 5,
+          "offset": 14,
+          "optional": true
+        },
+        {
+          "name": "out_avals_idxs",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "id": 23,
+          "offset": 50,
+          "optional": true
+        },
+        {
+          "name": "out_shardings",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 10,
+            "element_size": 4
+          },
+          "id": 8,
+          "offset": 20,
+          "optional": true
+        },
+        {
+          "name": "out_shardings_idxs",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "id": 25,
+          "offset": 54,
+          "optional": true
+        },
+        {
+          "name": "out_tree",
+          "type": {
+            "base_type": "Obj",
+            "index": 9,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        },
+        {
+          "name": "platforms",
+          "type": {
+            "base_type": "Vector",
+            "element": "String",
+            "element_size": 4
+          },
+          "id": 9,
+          "offset": 22,
+          "optional": true
+        },
+        {
+          "name": "serialization_version",
+          "type": {
+            "base_type": "UShort",
+            "base_size": 2,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "unique_abstract_meshes",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 1,
+            "element_size": 4
+          },
+          "id": 20,
+          "offset": 44,
+          "optional": true
+        },
+        {
+          "name": "unique_avals",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 2,
+            "element_size": 4
+          },
+          "id": 19,
+          "offset": 42,
+          "optional": true
+        },
+        {
+          "name": "unique_named_shardings",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 6,
+            "element_size": 4
+          },
+          "id": 21,
+          "offset": 46,
+          "optional": true
+        },
+        {
+          "name": "unordered_effects",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 4,
+            "element_size": 4
+          },
+          "id": 11,
+          "offset": 26,
+          "optional": true
+        },
+        {
+          "name": "uses_global_constants",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 16,
+          "offset": 36
+        },
+        {
+          "name": "vjp",
+          "type": {
+            "base_type": "Obj",
+            "index": 5,
+            "element_size": 1
+          },
+          "id": 17,
+          "offset": 38,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "jax_export.serialization.NamedSharding",
+      "fields": [
+        {
+          "name": "abstract_mesh_idx",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "memory_kind",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "mesh",
+          "type": {
+            "base_type": "Obj",
+            "index": 1,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "spec",
+          "type": {
+            "base_type": "Obj",
+            "index": 7,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "jax_export.serialization.PartitionSpec",
+      "fields": [
+        {
+          "name": "partitions",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 8,
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "reduced",
+          "type": {
+            "base_type": "Vector",
+            "element": "String",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "unreduced",
+          "type": {
+            "base_type": "Vector",
+            "element": "String",
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "jax_export.serialization.PartitionSpecOneAxis",
+      "fields": [
+        {
+          "name": "axes",
+          "type": {
+            "base_type": "Vector",
+            "element": "String",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "jax_export.serialization.PyTreeDef",
+      "fields": [
+        {
+          "name": "children",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 9,
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "children_names",
+          "type": {
+            "base_type": "Vector",
+            "element": "String",
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "custom_auxdata",
+          "type": {
+            "base_type": "Vector",
+            "element": "Byte",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        },
+        {
+          "name": "custom_name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "kind",
+          "type": {
+            "base_type": "Byte",
+            "index": 5,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "jax_export.serialization.Sharding",
+      "fields": [
+        {
+          "name": "hlo_sharding_proto",
+          "type": {
+            "base_type": "Vector",
+            "element": "Byte",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "kind",
+          "type": {
+            "base_type": "Byte",
+            "index": 6,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "named_sharding",
+          "type": {
+            "base_type": "Obj",
+            "index": 6,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    }
+  ],
+  "enums": [
+    {
+      "name": "jax_export.serialization.AbstractValueKind",
+      "values": [
+        {
+          "name": "shapedArray",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "abstractToken",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 0,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    },
+    {
+      "name": "jax_export.serialization.AxisType",
+      "values": [
+        {
+          "name": "Missing",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Auto",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Explicit",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Manual",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 1,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    },
+    {
+      "name": "jax_export.serialization.DType",
+      "values": [
+        {
+          "name": "bool",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "i8",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "i16",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "i32",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "i64",
+          "value": 4,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ui8",
+          "value": 5,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ui16",
+          "value": 6,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ui32",
+          "value": 7,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ui64",
+          "value": 8,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "f16",
+          "value": 9,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "f32",
+          "value": 10,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "f64",
+          "value": 11,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "c64",
+          "value": 12,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "c128",
+          "value": 13,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "bf16",
+          "value": 14,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "i4",
+          "value": 15,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ui4",
+          "value": 16,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "f8_e4m3b11fnuz",
+          "value": 17,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "f8_e4m3fn",
+          "value": 18,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "f8_e4m3fnuz",
+          "value": 19,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "f8_e5m2",
+          "value": 20,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "f8_e5m2fnuz",
+          "value": 21,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "f0",
+          "value": 22,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "f8_e4m3",
+          "value": 23,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "f8_e3m4",
+          "value": 24,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "f8_e8m0fnu",
+          "value": 25,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "f4_e2m1fn",
+          "value": 26,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "key_fry",
+          "value": 27,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "key_rbg",
+          "value": 28,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "key_unsafe_rbg",
+          "value": 29,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 2,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    },
+    {
+      "name": "jax_export.serialization.DisabledSafetyCheckKind",
+      "values": [
+        {
+          "name": "platform",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "custom_call",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "shape_assertions",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 3,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    },
+    {
+      "name": "jax_export.serialization.MemorySpace",
+      "values": [
+        {
+          "name": "Missing",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Device",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Host",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Any",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 4,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    },
+    {
+      "name": "jax_export.serialization.PyTreeDefKind",
+      "values": [
+        {
+          "name": "leaf",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "none",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "tuple",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "list",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "dict",
+          "value": 4,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "custom",
+          "value": 5,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 5,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    },
+    {
+      "name": "jax_export.serialization.ShardingKind",
+      "values": [
+        {
+          "name": "unspecified",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "hlo_sharding",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "named_sharding",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 6,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    }
+  ],
+  "file_ident": "",
+  "file_ext": "",
+  "root_table": {
+    "name": "jax_export.serialization.Exported",
+    "fields": [
+      {
+        "name": "calling_convention_version",
+        "type": {
+          "base_type": "UShort",
+          "base_size": 2,
+          "element_size": 1
+        },
+        "id": 14,
+        "offset": 32
+      },
+      {
+        "name": "disabled_checks",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 3,
+          "element_size": 4
+        },
+        "id": 12,
+        "offset": 28,
+        "optional": true
+      },
+      {
+        "name": "function_name",
+        "type": {
+          "base_type": "String",
+          "element_size": 1
+        },
+        "id": 1,
+        "offset": 6,
+        "optional": true
+      },
+      {
+        "name": "in_avals",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 2,
+          "element_size": 4
+        },
+        "id": 3,
+        "offset": 10,
+        "optional": true
+      },
+      {
+        "name": "in_avals_idxs",
+        "type": {
+          "base_type": "Vector",
+          "element": "UInt",
+          "element_size": 4
+        },
+        "id": 22,
+        "offset": 48,
+        "optional": true
+      },
+      {
+        "name": "in_shardings",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 10,
+          "element_size": 4
+        },
+        "id": 7,
+        "offset": 18,
+        "optional": true
+      },
+      {
+        "name": "in_shardings_idxs",
+        "type": {
+          "base_type": "Vector",
+          "element": "UInt",
+          "element_size": 4
+        },
+        "id": 24,
+        "offset": 52,
+        "optional": true
+      },
+      {
+        "name": "in_tree",
+        "type": {
+          "base_type": "Obj",
+          "index": 9,
+          "element_size": 1
+        },
+        "id": 2,
+        "offset": 8,
+        "optional": true
+      },
+      {
+        "name": "jax_version",
+        "type": {
+          "base_type": "String",
+          "element_size": 1
+        },
+        "id": 26,
+        "offset": 56,
+        "optional": true
+      },
+      {
+        "name": "mlir_module_serialized",
+        "type": {
+          "base_type": "Vector",
+          "element": "Byte",
+          "element_size": 1
+        },
+        "id": 13,
+        "offset": 30,
+        "optional": true
+      },
+      {
+        "name": "module_kept_var_idx",
+        "type": {
+          "base_type": "Vector",
+          "element": "UShort",
+          "element_size": 2
+        },
+        "id": 15,
+        "offset": 34,
+        "optional": true
+      },
+      {
+        "name": "nr_devices",
+        "type": {
+          "base_type": "UInt",
+          "element_size": 1
+        },
+        "id": 18,
+        "offset": 40
+      },
+      {
+        "name": "nr_devices_short",
+        "type": {
+          "base_type": "Short",
+          "base_size": 2,
+          "element_size": 1
+        },
+        "id": 6,
+        "offset": 16
+      },
+      {
+        "name": "ordered_effects",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 4,
+          "element_size": 4
+        },
+        "id": 10,
+        "offset": 24,
+        "optional": true
+      },
+      {
+        "name": "out_avals",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 2,
+          "element_size": 4
+        },
+        "id": 5,
+        "offset": 14,
+        "optional": true
+      },
+      {
+        "name": "out_avals_idxs",
+        "type": {
+          "base_type": "Vector",
+          "element": "UInt",
+          "element_size": 4
+        },
+        "id": 23,
+        "offset": 50,
+        "optional": true
+      },
+      {
+        "name": "out_shardings",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 10,
+          "element_size": 4
+        },
+        "id": 8,
+        "offset": 20,
+        "optional": true
+      },
+      {
+        "name": "out_shardings_idxs",
+        "type": {
+          "base_type": "Vector",
+          "element": "UInt",
+          "element_size": 4
+        },
+        "id": 25,
+        "offset": 54,
+        "optional": true
+      },
+      {
+        "name": "out_tree",
+        "type": {
+          "base_type": "Obj",
+          "index": 9,
+          "element_size": 1
+        },
+        "id": 4,
+        "offset": 12,
+        "optional": true
+      },
+      {
+        "name": "platforms",
+        "type": {
+          "base_type": "Vector",
+          "element": "String",
+          "element_size": 4
+        },
+        "id": 9,
+        "offset": 22,
+        "optional": true
+      },
+      {
+        "name": "serialization_version",
+        "type": {
+          "base_type": "UShort",
+          "base_size": 2,
+          "element_size": 1
+        },
+        "offset": 4
+      },
+      {
+        "name": "unique_abstract_meshes",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 1,
+          "element_size": 4
+        },
+        "id": 20,
+        "offset": 44,
+        "optional": true
+      },
+      {
+        "name": "unique_avals",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 2,
+          "element_size": 4
+        },
+        "id": 19,
+        "offset": 42,
+        "optional": true
+      },
+      {
+        "name": "unique_named_shardings",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 6,
+          "element_size": 4
+        },
+        "id": 21,
+        "offset": 46,
+        "optional": true
+      },
+      {
+        "name": "unordered_effects",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 4,
+          "element_size": 4
+        },
+        "id": 11,
+        "offset": 26,
+        "optional": true
+      },
+      {
+        "name": "uses_global_constants",
+        "type": {
+          "base_type": "Bool",
+          "base_size": 1,
+          "element_size": 1
+        },
+        "id": 16,
+        "offset": 36
+      },
+      {
+        "name": "vjp",
+        "type": {
+          "base_type": "Obj",
+          "index": 5,
+          "element_size": 1
+        },
+        "id": 17,
+        "offset": 38,
+        "optional": true
+      }
+    ],
+    "minalign": 1,
+    "declaration_file": ""
+  },
+  "services": [
+
+  ],
+  "advanced_features": "OptionalScalars"
+}

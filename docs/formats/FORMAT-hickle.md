@@ -1,8 +1,7 @@
 # FORMAT: hickle
 
-Status: identified   Updated: 2026-12-04
-(identified = Phase A sources + a first/last 4 KiB range-read of one public sample; no full byte-level confirmation)
-Blocked: needs pparse-cont: HDF5 (TASK-18.1)
+Status: tensors   Updated: 2026-12-16
+Blocked: none for the HDF5-backed convention view.
 Producer(s): `hickle` Python library (v2.x/3.x legacy layout; v4.x and v5.x current layout; master is 5.0.4)   Extensions: `.hkl`, `.h5` (the extension is not discriminating, see Identification)   Backlog: TASK-39
 
 Resolution of the task name: "hickle" is the PyPI/GitHub library `telegraphic/hickle`, a
@@ -57,7 +56,7 @@ Version split matters for identification: Netron matches only `CLASS == hickle` 
 | --- | --- | --- | --- | --- | --- | --- |
 | googlenet.h5 | not computed (only head/tail 4 KiB range-read, not stored in PKG) | 24,084,456 bytes (HTTP Content-Length; equals the HDF5 end-of-file address, see Inferences) | v3 layout | https://github.com/vadimkantorov/metriclearningbench/releases/download/data/googlenet.h5 (from Netron test list) | unknown (third-party release asset; do not commit) | unknown, hickle v3-era writer |
 
-Too large for the 5 MB sample budget; only `Range: bytes=0-4095` and the last 4096 bytes were fetched, into the scratchpad. Local: none in `tests/data` / `tests/labs` (searched by name `*.hkl`, `*hickle*`; `.h5` files were not searched for content). To generate small v4/v5 samples: `pip install hickle` (CPU-only, pulls h5py+numpy), `hickle.dump({'a': np.arange(4, dtype='<f4')}, 'x.hkl')`; also make one with a custom class to produce a pickle-fallback dataset. Not tried.
+Too large for the 5 MB sample budget; only `Range: bytes=0-4095` and the last 4096 bytes were fetched, into the scratchpad. Local producer fixtures are in `tests/data/hickle`. To generate small v4/v5 samples: `pip install hickle` (CPU-only, pulls h5py+numpy), `hickle.dump({'a': np.arange(4, dtype='<f4')}, 'x.hkl')`; also make one with a custom class to produce a pickle-fallback dataset. The experiment is recorded in Byte confirmation.
 
 ## Schema and family
 - Schema: none (convention in Python source; HDF5 itself is described by the HDF Group spec, see Sources).
@@ -96,7 +95,7 @@ Root attributes: `HICKLE_VERSION` (library version string, e.g. `5.0.4`) and `HI
 Safety: pickle fallback datasets and the pickled `type` references can execute code if unpickled. Upstream v5 defaults to `safe=True` with a restricted unpickler (hickle.py:321-342, lookup.py:1528-1625). pparse must never unpickle them; it should expose them as opaque regions annotated `pickle`, optionally walking opcodes with the existing `lazy/pickle` static parser.
 
 ## Companion files and dependencies
-- Needs a HDF5 parser: no pparse parser exists (`lazy/` has no hdf5 dir). pparse-cont task: **TASK-18.1** (existing; note appended for hickle).
+- Uses the existing HDF5 parser (`lazy/hdf5`, `view/hdf5.py`).
 - Needs `pickle` static parsing for fallback objects: `lazy/pickle` exists.
 - Optional filters (gzip/zlib via stdlib; LZF has no stdlib engine, would be a codec-layer item, unconfirmed need).
 
@@ -112,13 +111,37 @@ Fingerprint check of googlenet.h5 (first 4096 and last 4096 bytes, via HTTP Rang
 | Root group object header at 0x320 carries attributes `CLASS`, `VERSION`, `type` and the string `hickle` | name strings at 0x34c, 0x38c, 0x3c8; `hickle` at 0x3f0 (and a second `hickle` at 0x880 in a global heap `GCOL`); matches the v3 writer (legacy_v3/hickle.py:274-286) | E1 (strings and names seen; attribute values not decoded, HDF5 message parsing not done) | no `HICKLE_VERSION`, `data`, or `hickle_types_table` string in the first 4 KiB, consistent with v3 layout but only partial evidence |
 So the sample is plausibly a hickle v3-layout file; Status raised to identified on that basis. Strictly this is E1 for the hickle claim.
 
-## Open questions / next session
-- Decode the root attributes of googlenet.h5 once TASK-18.1 exists (expected `CLASS=hickle`, `VERSION=<3.x>`; confirm).
-- Produce a v4/v5 sample and confirm: `HICKLE_VERSION` location, `data` child, `hickle_types_table` contents, `type` reference decoding without unpickling (the datasets in the table are pickle bytes of class paths; can be skimmed statically).
-- Do v4+ files also write `CLASS`? Source reading (hickle.py:233-234, 353) says no; unverified on bytes.
-- Dense attribute storage vs compact: does hickle trigger it for large `type` tables?
-- Whether `.hkl` is always hickle: unknown; extension is only a hint.
-- Netron mis-claims v4+ hickle as Keras (keras.js:14) - worth a note upstream, not our task.
+## Byte confirmation and test vectors
 
-## Test vectors
-none yet (no local samples). googlenet.h5 expected: size 24,084,456, HDF5 superblock v0, EOF address 0x016f7fe8.
+Local CPU producer samples made with Python 3.11.18, NumPy 1.26.4 and
+h5py 3.16.0. Generator in `tests/labs/hickle`.
+
+| File | Size | SHA-256 | Expected |
+| --- | ---: | --- | --- |
+| v3.hkl | 8296 | 204723dc186dc16bd06440ea17dce34408a221f462b32b2d5b7c8f8cd01cb825 | bundled legacy writer 3.4.8, CLASS=hickle, one F32 [2,3] at /data_0/'w'/data_0 |
+| v4.hkl | 23016 | cdb8dd0fc235984e4952c6cf46ca83e722d22efa1fe63e9fbe24b6b1f8d5f704 | 4.0.4, direct base_type, three arrays including two F32 big-endian occurrences and one I16, one pickle fallback |
+| v5.hkl | 27936 | ab7570aa78ffd02be470443bea86131dcef50124d2a0222b8496d57d077301f0 | 5.0.4, two arrays, one object alias, one pickle fallback, three type table entries |
+
+The HDF5 object and attribute checks agree with independent h5py
+addresses and array values (E5). The v5 `type` is a scalar HDF5 object
+reference. Its destination under `hickle_types_table` is a dataset whose
+`base_type` references the named anchor in the same table. In v5 a dataset
+with no `type` is the pickle fallback unless its HDF5 datatype is an object
+reference, in which case the scalar stored reference is a memoized alias.
+Both variants occur in v5.hkl. V4 instead marks its fallback dataset with
+direct `base_type=pickle`. V5 has no CLASS attribute.
+
+Storage spans, gaps and HDF5 metadata remain available via the HDF5 view.
+The Hickle view overlays opaque regions for serialized type records and
+fallback objects, with physical ranges when HDF5 can locate them. It reports
+aliases independently of the target's tensor record.
+
+## Open questions / next session
+
+- The public GoogLeNet asset remains a fingerprint-only check. The
+  bundled v3 producer provides deterministic legacy coverage locally.
+- Dense attributes, complex arrays and masked arrays depend on the base
+  HDF5 reader and the native datatype. The view preserves their layout
+  without assigning unsupported NumPy interpretations.
+
+HDF5 located coverage on these fixtures is 8240/8296 (99.3%), 21503/23016 (93.4%), and 26081/27936 (93.4%). The Hickle opaque overlay includes 0, 489, and 163 stored bytes respectively.

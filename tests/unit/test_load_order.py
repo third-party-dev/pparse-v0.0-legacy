@@ -30,19 +30,41 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, NamedTuple
 
 import pytest
+from fixtures_nnc import ennc, nnc3
 from fixtures_7z import sevenzip_bytes
 from fixtures_elf import sample as elf_sample
+from fixtures_java_serialization import HANDLES as JAVA_HANDLES
+from fixtures_ocdbt import ANCHOR as OCDBT_ANCHOR
 from fixtures_bson import Bin, doc as bson_doc
+from fixtures_gguf import ARRAY as GGUF_ARRAY, STRING as GGUF_STRING, U32 as GGUF_U32, gguf_bytes, tensor as gguf_tensor
+from fixtures_dl4j import dl4j_zip
+from fixtures_darknet import conv as dk_conv, net, section as dk_section
+from fixtures_paddle import three_records as paddle_three_records
 from fixtures_flexbuffers import Indirect as FlexIndirect, Typed as FlexTyped, encode as flex
 from fixtures_msgpack import Ext, Pairs, pack
+from fixtures_numpy import npy_bytes, npz_bytes
+from fixtures_mlnet import archive as mlnet_archive, linear_bytes as mlnet_linear
+from fixtures_nnabla import archive as nnabla_archive, nnb_bytes
 from fixtures_protobuf_text import GRAPH
+from fixtures_sentencepiece import charsmap as sentencepiece_charsmap, model as sentencepiece_model
 from fixtures_rar import file4, file5, rar4, rar5
 from fixtures_tar import tar_bytes
+from fixtures_tf_table import V2_SLICED
+from fixtures_tfrecord import TFRECORD_OPAQUE
+from fixtures_mlir import mlir_fixture
+from fixtures_tensorrt import modern_plan, wrapped
+from fixtures_tflite import tiny_tflite
 from fixtures_hdf5 import sample as hdf5_sample
+from fixtures_keras import sample as keras_sample
 from fixtures_ubjson import Typed, ubj
+from fixtures_xir_hailo_nnef import GRAPH as NNEF_GRAPH
+from fixtures_xir_hailo_nnef import HN, QUANT, dat, har, hef, xmodel
 from fixtures_xz import xz_bytes
+from thirdparty.pparse.lazy.protobuf import XMODEL_OPTIONS
+from fixtures_zarr import ZARR_V2
 from load_harness import DRIVERS, Trace, explain, nodes_of, run_case, snapshot, snapshot_digest
 from pparse_fixtures import (
+    DATA_DIR,
     FLATBUFFERS_SCHEMA,
     XML_DOC,
     file_extraction,
@@ -61,6 +83,7 @@ from toy_script_parser import configure_pparser as script_parser
 import thirdparty.pparse.lib as pparse
 
 LAZY = "thirdparty.pparse.lazy."
+_DK_ORACLE = Path(__file__).resolve().parent.parent / "labs" / "darknet" / "oracle"
 
 
 class Case(NamedTuple):
@@ -107,6 +130,23 @@ XML_NESTED = (
     b'<?xml version="1.0"?>\n<!-- c --><a x="1" y="two"><b><c>t1</c><d/></b><?pi z?>tail<e k="v">text</e></a>\n'
 )
 
+TFLITE_OPTIONS = {
+    "ext_list": [".tflite"],
+    "pkg_namespace": "thirdparty.pparse.data",
+    "relative_path": "fbs/tflite/schema.json",
+}
+TOSA_OPTIONS = {
+    "ext_list": [".tosa"],
+    "pkg_namespace": "thirdparty.pparse.data",
+    "relative_path": "fbs/tosa/schema.json",
+}
+LABS_TOSA = Path(__file__).resolve().parent.parent / "labs" / "tosa"
+SENTENCEPIECE_OPTIONS = {
+    "ext_list": [".model"],
+    "init_msgtype": ".sentencepiece.ModelProto",
+    "pkg_namespace": "thirdparty.pparse.data",
+    "relative_path": "proto/sentencepiece_model.pb",
+}
 ONNX_OPTIONS = {
     "ext_list": [".onnx"],
     "init_msgtype": ".onnx.ModelProto",
@@ -146,6 +186,21 @@ SCRIPTS: Dict[str, Case] = {
 CASES: Dict[str, Case] = {
     **SCRIPTS,
     "protobuf-text": Case(LAZY + "protobuf_text", "protobuf_text", "graph.pbtxt", GRAPH),
+    "tfrecord": Case(LAZY + "tfrecord", "tfrecord", "data.tfrecord", TFRECORD_OPAQUE),
+    "mlir": Case(LAZY + "mlir", "mlir", "m.mlirbc", mlir_fixture("resource.v6.mlirbc")),
+    "jax-export": Case(LAZY + "jax_export", "jax_export", "f.jax", (DATA_DIR / "jax_export" / "float32.jax").read_bytes()),
+    "nnc-bare": Case(LAZY + "nnc", "nnc", "m.nnc", ennc(27)),
+    "nnc3": Case(LAZY + "nnc", "nnc", "m.nnc", nnc3(29)),
+    "nnr": Case(LAZY + "nnr", "nnr", "m.nnc", (DATA_DIR / "nnr" / "small.nnc").read_bytes()),
+    "litertlm": Case(LAZY + "litertlm", "litertlm", "m.litertlm", (DATA_DIR / "litertlm" / "test_hf_tokenizer.litertlm").read_bytes()),
+    "mxnet": Case(LAZY + "mxnet", "mxnet", "m.params", (DATA_DIR / "mxnet" / "tiny-0000.params").read_bytes()),
+    "tvm": Case(LAZY + "tvm", "tvm", "m.params", (DATA_DIR / "tvm" / "modern.params").read_bytes()),
+    "rknn": Case(LAZY + "rknn", "rknn", "tiny.rknn", (DATA_DIR / "rknn" / "tiny.rknn").read_bytes()),
+    "mlir-nested": Case(LAZY + "mlir", "mlir", "m.mlirbc", mlir_fixture("dense.v4.mlirbc")),
+    "tf-table": Case(LAZY + "tf_table", "tf_table", "data.sst", V2_SLICED),
+    "ocdbt": Case(LAZY + "tensorstore_ocdbt", "tensorstore_ocdbt", "manifest.ocdbt", OCDBT_ANCHOR),
+    "zarr": Case(LAZY + "zarr", "zarr", ".zarray", ZARR_V2),
+    "java-serialization": Case(LAZY + "java_serialization", "java_serialization", "data.ser", JAVA_HANDLES),
     "elf": Case(LAZY + "elf", "elf", "d.elf", elf_sample()[0]),
     "json": Case(
         LAZY + "json", "json", "d.json", b'{"a": [1, 22, {"b": "text", "n": null}], "c": {"d": [true, 3.25e2]}}'
@@ -195,6 +250,9 @@ CASES: Dict[str, Case] = {
     "hdf5-tree": Case(LAZY + "hdf5", "hdf5", "d.h5", hdf5_sample("earliest.h5"), {"defer_bytes": 64}),
     "hdf5-new": Case(LAZY + "hdf5", "hdf5", "d.h5", hdf5_sample("new-latest.h5"), {"defer_bytes": 64}),
     "hdf5-dense": Case(LAZY + "hdf5", "hdf5", "d.h5", hdf5_sample("dense-latest.h5"), {"defer_bytes": 64}),
+    "keras-native": Case(LAZY + "keras", "keras", "d.keras", keras_sample("seq.keras")),
+    "hdf5-keras": Case(LAZY + "keras", "keras", "d.h5", keras_sample("seq-legacy.h5")),
+    "keras-index": Case(LAZY + "keras", "keras", "d.weights.json", keras_sample("shard.weights.json")),
     "xml": Case(LAZY + "xml", "xml", "d.xml", XML_DOC),
     "xml-nested": Case(LAZY + "xml", "xml", "d.xml", XML_NESTED),
     "pickle": Case(
@@ -213,6 +271,12 @@ CASES: Dict[str, Case] = {
         zip_bytes({"a": b"hello" * 60, "b": b"xyz" * 30}, zipfile.ZIP_DEFLATED, data_descriptors=False),
     ),
     "pytorch": Case(LAZY + "pytorch", "pt", "m.pt", pytorch_zip_bytes()),
+    "nnabla-nnp": Case(LAZY + "nnabla", "nnabla", "model.nnp", nnabla_archive()),
+    "nnabla-nnb": Case(LAZY + "nnabla", "nnabla", "model.nnb", nnb_bytes()),
+    "mlnet-archive": Case(LAZY + "mlnet", "mlnet", "model.mlnet", mlnet_archive()),
+    "mlnet-model": Case(LAZY + "mlnet", "mlnet", "Model.key", mlnet_linear()),
+    "numpy-npy": Case(LAZY + "numpy", "numpy", "weights.npy", npy_bytes()),
+    "numpy-npz": Case(LAZY + "numpy", "numpy", "empty.npz", npz_bytes(weight=[1, 2])),
     "safetensors": Case(
         LAZY + "safetensors",
         "safetensors",
@@ -220,10 +284,53 @@ CASES: Dict[str, Case] = {
         safetensors_bytes({"x": (3, 4), "y": (5,)}, metadata={"format": "pt"}),
     ),
     "om": Case(LAZY + "om", "om", "m.om", om_bytes()),
+    "tensorrt": Case(LAZY + "tensorrt", "tensorrt", "m.engine", wrapped(modern_plan())),
+    "dl4j": Case(LAZY + "dl4j", "dl4j", "m.zip", dl4j_zip()),
+    "darknet-cfg": Case(
+        LAZY + "darknet.cfg",
+        "darknet_cfg",
+        "m.cfg",
+        (net(8, 8, 3) + dk_conv(4, 3) + dk_section("maxpool", size=2, stride=2) + dk_conv(2, 1, bn=False)).encode(),
+    ),
+    **(
+        {
+            "darknet": Case(
+                LAZY + "darknet", "darknet", "m.weights", (_DK_ORACLE / "conv.weights").read_bytes(),
+                {"cfg": str(_DK_ORACLE / "conv.cfg")},
+            )
+        }
+        if (_DK_ORACLE / "conv.weights").exists()
+        else {}
+    ),
+    "gguf": Case(
+        LAZY + "gguf",
+        "gguf",
+        "m.gguf",
+        gguf_bytes(
+            [("general.architecture", GGUF_STRING, "llama"), ("n", GGUF_U32, 5),
+             ("s", GGUF_ARRAY, (GGUF_STRING, ["p", "q"])),
+             ("nest", GGUF_ARRAY, (GGUF_ARRAY, [(GGUF_STRING, ["x"]), (GGUF_U32, [1, 2])]))],
+            [gguf_tensor("a", [3, 2]), gguf_tensor("b", [5], 1)],
+        ),
+    ),
     "flatbuffers": Case(
         LAZY + "flatbuffers", "flatbuffers", "x.bin", flatbuffers_bytes(), {"json_schema": FLATBUFFERS_SCHEMA}
     ),
+    "tflite": Case(LAZY + "flatbuffers", "flatbuffers", "m.tflite", tiny_tflite(), TFLITE_OPTIONS),
+    "tosa": Case(LAZY + "flatbuffers", "flatbuffers", "m.tosa", (LABS_TOSA / "conv2d_256x256x3_f32.tosa").read_bytes(), TOSA_OPTIONS),
     "onnx": Case(LAZY + "protobuf", "onnx", "m.onnx", _onnx_bytes(), ONNX_OPTIONS),
+    "xmodel": Case(LAZY + "protobuf", "protobuf", "m.xmodel", xmodel(), XMODEL_OPTIONS),
+    "hailo-hef": Case(LAZY + "hailo", "hailo", "m.hef", hef()),
+    "hailo-har": Case(LAZY + "hailo", "hailo", "m.har", har()),
+    "hailo-hn": Case(LAZY + "hailo", "hailo", "m.hn", HN),
+    "nnef-graph": Case(LAZY + "nnef", "nnef", "graph.nnef", NNEF_GRAPH),
+    "nnef-quant": Case(LAZY + "nnef", "nnef", "graph.quant", QUANT),
+    "nnef-tensor": Case(LAZY + "nnef", "nnef", "m.dat", dat()),
+    "sentencepiece": Case(
+        LAZY + "protobuf", "sentencepiece", "m.model", sentencepiece_model(cmap=sentencepiece_charsmap(256)),
+        {**SENTENCEPIECE_OPTIONS, "defer_bytes": 64},
+    ),
+    "paddle-tensors": Case(LAZY + "paddle.tensors", "paddle_tensors", "m.pdiparams", paddle_three_records()),
     "gzip": Case(
         LAZY + "gzip", "gzip", "d.gz", gzip.compress(b"one " * 200, mtime=0) + gzip.compress(b"two " * 50, mtime=0)
     ),
@@ -284,8 +391,36 @@ RECURSION_SPECS: Dict[str, Dict[str, Any]] = {
 # skips nodes the two drivers differ on purpose for these cases, and the live driver is
 # checked on its own (here and in test_load_limits.py).
 HAS_REQUIRED_CHILDREN = {
+    "hailo-har",
+    "hailo-hn",
+    "mlnet-archive",
+    "mlnet-model",
+    "nnabla-nnp",
+    "nnc-bare",
+    "nnc3",
+    "numpy-npz",
+    "dl4j",
+    "gguf",
+    "darknet-cfg",
+    "darknet",
+    "paddle-tensors",
     "protobuf-text",
+    "tfrecord",
+    "mlir",
+    "jax-export",
+    "litertlm",
+    "mxnet",
+    "tvm",
+    "rknn",
+    "mlir-nested",
+    "tf-table",
+    "ocdbt",
+    "zarr",
+    "java-serialization",
     "elf",
+    "keras-native",
+    "hdf5-keras",
+    "keras-index",
     "json",
     "json-nested",
     "msgpack",
@@ -404,7 +539,7 @@ def _resumes_right(case: Case, cut: int, full: Any) -> bool:
         "script-nested-queues",
         "script-stacked-states",
     ]
-    + ["flatbuffers", "gzip", "om", "onnx", "pickle", "safetensors", "xml", "xml-nested"],
+    + ["xmodel", "hailo-hef", "nnef-graph", "nnef-quant", "nnef-tensor", "flatbuffers", "gzip", "mlnet-model", "nnabla-nnb", "numpy-npy", "numpy-npz", "om", "onnx", "pickle", "safetensors", "sentencepiece", "tflite", "tosa", "xml", "xml-nested", "nnc-bare", "nnr"],
 )
 def test_resume_at_every_byte_equals_an_uninterrupted_parse(name: str) -> None:
     """A pending ``NEXT`` or ``ASCEND`` survives a stop: tree, states and positions are the full parse's."""

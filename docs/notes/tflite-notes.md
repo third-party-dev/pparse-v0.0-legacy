@@ -47,3 +47,15 @@ cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j$(nproc)
 sudo cmake --install build
 ```
+
+## pparse commands and checks
+
+```sh
+pparse tflite summary model.tflite   # version, subgraphs, metadata, graph checks, file map
+pparse tflite graph model.tflite     # nodes, edges, subgraph references, signatures as JSON
+pparse tflite view model.tflite      # parse tree
+```
+
+Regenerate the oracles (`flatc --json`) with `tests/labs/tflite/oracle.py` (see its README); run the real-sample
+comparison with `PPARSE_TFLITE_SAMPLES=dir1:dir2 pytest tests/unit/test_tflite_parser.py`.
+Layout and evidence: `docs/formats/FORMAT-tflite.md`.

@@ -1,0 +1,24 @@
+{
+    "metadata": {},
+    "records": [
+        {
+            "dataPath": "params_shard_0.bin",
+            "format": "raw-shard",
+            "nbytes": 12,
+            "records": [
+                {
+                    "name": "w",
+                    "shape": [
+                        2,
+                        3
+                    ],
+                    "dtype": "bfloat16",
+                    "format": "raw",
+                    "nbytes": 12,
+                    "byteOffset": 0
+                }
+            ],
+            "md5sum": "1e84f6af970c7e39aca0cc0bbbaa4ea2"
+        }
+    ]
+}

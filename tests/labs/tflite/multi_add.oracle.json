@@ -1,0 +1,167 @@
+{
+ "description": null,
+ "metadata": [],
+ "n_buffers": 1,
+ "name": "multi_add",
+ "operator_codes": [
+  {
+   "builtin": null,
+   "custom": null,
+   "deprecated": null
+  }
+ ],
+ "sha256": "a16dc366dced9e887c7a83db23826e2061d2ba9bad400e3623756652b29b988e",
+ "signatures": [],
+ "size": 652,
+ "subgraphs": [
+  {
+   "inputs": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "name": null,
+   "operators": [
+    {
+     "inputs": [
+      1,
+      2
+     ],
+     "opcode_index": 0,
+     "options_type": "AddOptions",
+     "outputs": [
+      4
+     ]
+    },
+    {
+     "inputs": [
+      0,
+      4
+     ],
+     "opcode_index": 0,
+     "options_type": "AddOptions",
+     "outputs": [
+      5
+     ]
+    },
+    {
+     "inputs": [
+      3,
+      4
+     ],
+     "opcode_index": 0,
+     "options_type": "AddOptions",
+     "outputs": [
+      6
+     ]
+    }
+   ],
+   "outputs": [
+    5,
+    6
+   ],
+   "tensors": [
+    {
+     "buffer": 0,
+     "name": "a",
+     "nbytes": 0,
+     "quantization": null,
+     "sha256": null,
+     "shape": [
+      1,
+      8,
+      8,
+      3
+     ],
+     "type": "FLOAT32"
+    },
+    {
+     "buffer": 0,
+     "name": "b",
+     "nbytes": 0,
+     "quantization": null,
+     "sha256": null,
+     "shape": [
+      1,
+      8,
+      8,
+      3
+     ],
+     "type": "FLOAT32"
+    },
+    {
+     "buffer": 0,
+     "name": "c",
+     "nbytes": 0,
+     "quantization": null,
+     "sha256": null,
+     "shape": [
+      1,
+      8,
+      8,
+      3
+     ],
+     "type": "FLOAT32"
+    },
+    {
+     "buffer": 0,
+     "name": "d",
+     "nbytes": 0,
+     "quantization": null,
+     "sha256": null,
+     "shape": [
+      1,
+      8,
+      8,
+      3
+     ],
+     "type": "FLOAT32"
+    },
+    {
+     "buffer": 0,
+     "name": "i",
+     "nbytes": 0,
+     "quantization": null,
+     "sha256": null,
+     "shape": [
+      1,
+      8,
+      8,
+      3
+     ],
+     "type": "FLOAT32"
+    },
+    {
+     "buffer": 0,
+     "name": "x",
+     "nbytes": 0,
+     "quantization": null,
+     "sha256": null,
+     "shape": [
+      1,
+      8,
+      8,
+      3
+     ],
+     "type": "FLOAT32"
+    },
+    {
+     "buffer": 0,
+     "name": "y",
+     "nbytes": 0,
+     "quantization": null,
+     "sha256": null,
+     "shape": [
+      1,
+      8,
+      8,
+      3
+     ],
+     "type": "FLOAT32"
+    }
+   ]
+  }
+ ],
+ "version": 3
+}

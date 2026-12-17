@@ -127,31 +127,105 @@ the file. `symbol_reader("__tvm_dev_mblob")` returns a bounded reader for the TV
 names opaque payloads where their bounds are known. `decoded_coverage()` reports the corresponding byte totals.
 See [FORMAT-elf.md](../formats/FORMAT-elf.md) for supported structures and examples.
 
+## TensorRT Plans
+
+Use `pparse tensorrt view --print PATH` for raw and Ultralytics-wrapped
+TensorRT engines. The view reports the serialization revision, SDK producer
+version, exporter metadata, and extraction-relative byte ranges. Compiled
+payloads are available through bounded region readers. The scanner exposes
+verified embedded PE images as child extractions. See the
+[TensorRT format reference](../formats/FORMAT-tensorrt.md).
+
+Use `pparse tensorrt payload --print PATH` to inspect supported modern
+`NGNE` tensor metadata, indexed weight storage and embedded CUDA bundles.
+
 ## HDF5 Format
 
 HDF5 is a container of groups, datasets and attributes that are linked by address, used by Keras, hickle, Caffe and NNabla weight files. `thirdparty.pparse.lazy.hdf5` parses old-style files (everything default h5py writes) and new-style files (`libver="latest"`: version 2 object headers with checksums, link messages, dense link and attribute storage (fractal heap, version 2 B-trees), and the single-chunk, implicit, fixed-array, extensible-array and version 2 B-tree chunk indexes) into one node per object and leaves dataset bytes and chunks unloaded. The `Hdf5` view (`pparse hdf5 view PATH`) walks objects, reads attributes and datasets (gzip chunks included), and reports coverage, problems and unsupported parts. Details are in `docs/formats/FORMAT-hdf5.md`.
 
+## ML.NET
+
+Use `pparse mlnet view --print PATH` for ML.NET ZIP repositories, individual
+Model.key components, or IDV schema streams. The view exposes ordered
+column graphs, producer metadata, schemas, and lazy linear and FastTree
+parameter arrays. Embedded ONNX and TensorFlow data appear as scanner
+child extractions.
+
+See [the ML.NET format reference](../formats/FORMAT-mlnet.md).
+
+## Samsung NNC
+
+`.nnc` names two unrelated formats. `thirdparty.pparse.lazy.nnc` parses Samsung's compiled model for the
+Exynos NPU: an optional `NNC3` wrapper, an `ENNC` FlatBuffer (a TFLite fork) and the NCP program. Use
+`pparse nnc summary PATH`, `pparse nnc graph PATH` or `pparse nnc view --print PATH`. The NNC view
+exposes tensors, the graph, provenance and a map of every byte. NPU instructions and packed weights stay
+opaque, so the original network cannot be recovered.
+
+See [the NNC format reference](../formats/FORMAT-nnc.md).
+
+## MPEG NNR
+
+`thirdparty.pparse.lazy.nnr` parses the other `.nnc` format, the MPEG neural network coding bitstream
+(ISO/IEC 15938-17; also `.nctm`). It lists the units with tensor names, shapes and quantization fields. Use
+`pparse nnr summary PATH` or `pparse nnr view --print PATH`. In Python, `NNR().open_fpath(path)` gives
+`tensors()` and `get_data_bytes(name)`, which decodes the DeepCABAC data unit holding that tensor (little-endian
+int32 or float32, as stored: `weight_scaling` is not applied). The decoder is pure Python, about 200 000 values a
+second. Both editions (profiles 0 and 1) and partial data units are read. A tensor marked `update` holds a change
+to the parent model's values, not the values.
+
+Most edition 2 incremental updates leave out what the receiver already has, and are named but have no values until
+you supply it:
+
+```python
+view.use_shapes(shapes)          # {tensor name: shape} of the model
+view.use_earlier([first, second])  # NNR views of the updates before this one
+```
+
+Earlier updates are needed only by units coded with temporal or history dependent contexts; pparse says so when
+one is. Give the updates of one chain, which in a federated run may be the server's. A wrong shape or chain usually
+fails to decode, but not always.
+
+See [the NNR format reference](../formats/FORMAT-nnr.md).
+
+## NNabla NNP and NNB
+
+Use `pparse nnabla view --print PATH` for NNP archives, standalone text and
+binary protobuf, and C Runtime NNB v2/v3 files. The view exposes
+`obj.graphs()`, `obj.metadata()` and lazy tensors. For a standalone
+network, canonical binary protobuf and HDF5 parameter siblings are
+discovered automatically.
+
+See [the NNabla format reference](../formats/FORMAT-nnabla.md).
+
+## NumPy NPY and NPZ
+
+Use `pparse numpy view --print PATH` for the NPY array header or NPZ member
+tree. The NumPy view provides `obj.tensor().as_numpy()` for standalone
+arrays and `obj.array_names()` and `obj.tensor("key")` for NPZ archives.
+Array bytes load on demand. For object arrays, `obj.object_pickle()` opens
+the embedded pickle with the static parser.
+
+See [the NumPy format reference](../formats/FORMAT-numpy.md).
+
 ## Safetensors Format
 
-Safetensors is a uint64_t (8-byte) `header_length`, followed by JSON of `header_length` bytes. The header is a single depth map. The only reserved key name is `__metadata__`. All other key names are the names of the tensors within the safetensors file. Each tensor header contains information about its marshalling and the `data_offsets` of the data from the bottom of the JSON header. In otherwords, `header_length + data_offsets[0] + 8` is the absolute offset into the file for the tensor data.
+Use `pparse safetensors view PATH` for standalone files,
+`pparse safetensors header PATH` for the decoded header, and
+`pparse safetensors index PATH` for sharded checkpoints. The binary parser
+bounds the UTF-8 JSON header by its little-endian u64 length and validates
+descriptor sizes and payload ranges. Tensor offsets are relative to the
+first byte after the header.
 
-For usability, a single model serialized into safetensors can be shared across multiple safetensor files. These safetensor files are loosely bound by a index JSON file. The index JSON is a map with 2 keys, `__metadata__` and `weight_map`. The keys within the `weight_map` map are the names of all the tensors managed by the index JSON. The value of each tensor entry is the safetensors file that contains the tensor header and data.
+The index parser resolves each tensor through its `weight_map` entry and
+opens each named sibling shard once. A direct index open retains the
+mapping, metadata and missing references when a shard is absent. A scanner
+claim requires a complete set of sibling shards.
 
-### Parser Implementation
-
-There are 3 parsers involved with parsing safetensors:
-
-- thirdparty.pparse.lazy.safetensors.index.Parser - Parses the index JSON
-- thirdparty.pparse.lazy.safetensors.Parser - Parsers a single safetensors file.
-- thirdparty.pparse.lazy.json.Parser - Parses the JSON of the index and safetensors.
-
-When parsing the safetensors index, the parser will generate a new `Extraction` child for each unique safetensors files it sees. The parser will then scan each of the safetensors files as children. The safetensors parser will process the JSON header as an additional `Extraction` child of the safetensor `Extraction`.
-
-### Viewer Implementation
-
-By design, only the JSON of the safetensors index and safetensors files are initially processed. The tensor data is only retrieved or loaded by the Viewer object. The viewer object can lists the tensors by name. The user can request a `Tensor` object. The `Tensor` object itself is responsible for loading the tensor data. It can also reference all of the tensor metadata and return the tensor data as a numpy object using `numpy.frombuffer()`.
-
-Note: There is a developing idea of having a generic `Tensor` object across all model parsers that provides, at a minimum, the shape, data type, data, and numpy buffer of any given `Tensor`.
+Both views load tensors on demand. Use `tensor(name).get_data_bytes()` for
+exact bytes, including BF16, FP8 and packed types, and
+`tensor(name).as_numpy()` where the dtype has a native conversion. The
+standalone view's `coverage()` reports known, padding, opaque and total bytes.
+See [the Safetensors format reference](../formats/FORMAT-safetensors.md).
 
 ## PyTorch Zip Format
 
@@ -211,3 +285,142 @@ While pparse design doesn't intend to change, a lot of simplicity could be appli
 - If we assume that all structure data will always fit entirely in memory, many shortcuts could be employed.
 - What complexity does multi-level-drill-down imply?
 - Can we align a Node to a GZ offset mid-compression stream without knowledge of the previous decompression?
+
+## TFRecord
+
+Use `pparse tfrecord view PATH` for raw records or scan GZIP and ZLIB files
+to find the logical TFRecord stream. The view reports frame offsets and
+checksums and opens each payload as a bounded reader. A verified TensorBoard
+Event marker enables Event metadata and embedded graph discovery.
+See [the TFRecord format reference](../formats/FORMAT-tfrecord.md).
+
+## MLIR bytecode
+
+Use `pparse mlir view PATH` for `.mlirbc` files, including StableHLO portable
+artifacts. The view lists the section map and the string, dialect, attr/type
+and resource tables. It also lists the tensors held in `dense`, `array`,
+`dense_resource` and VHLO tensor attributes, with on-demand data. It exposes
+the IR as a graph of ops, values and edges, with nested regions. IREE
+`#stream.parameter.named` references are listed as missing external tensors.
+Textual `.mlir` is only identified. See
+[the MLIR format reference](../formats/FORMAT-mlir.md).
+
+## TensorFlow sorted-string tables
+
+Use `pparse tf-table view PATH` to inspect LevelDB-style blocks, binary keys,
+and value ranges. The view verifies raw and Snappy blocks and can resolve
+TensorFlow V1 and V2 tensors when checkpoint metadata supplies the evidence.
+See [the table format reference](../formats/FORMAT-tf-table.md).
+
+## TensorStore OCDBT
+
+Use `pparse ocdbt view PATH` with a store directory or its `manifest.ocdbt`.
+The view lists retained generations and exposes key lookup and bounded value
+readers for a selected snapshot. See
+[the OCDBT format reference](../formats/FORMAT-tensorstore-ocdbt.md).
+
+## Zarr
+
+Use `pparse zarr view PATH` with a Zarr v2 or v3 store, metadata file, or
+an OCDBT-backed Zarr store. Arrays expose lazy chunk reads, shard index
+ranges, and byte coverage. See [the Zarr format reference](../formats/FORMAT-zarr.md).
+
+## Java serialization
+
+Use `pparse java-serialization view PATH` for Java version-5 object streams.
+The view exposes roots, class descriptors, handle references and primitive
+array byte ranges. The optional `--collection-profile` enables the
+signature-checked JDK collection layouts used in the Weka fixtures.
+See [the Java serialization format reference](../formats/FORMAT-java-serialization.md).
+
+
+## BigDL
+
+Use `pparse bigdl view MODEL` to inspect a native BigDL protobuf and
+`pparse bigdl graph MODEL` to export its module scopes and predecessor
+edges. Use `pparse bigdl tensors --weights WEIGHT MODEL` to resolve
+external storage by ID. Inline models omit `--weights`. Companion data
+remains lazy and can be verified with `pparse bigdl verify-weights WEIGHT`.
+See [the BigDL format reference](../formats/FORMAT-bigdl.md).
+
+### JAX Export
+
+Use `pparse jax-export view PATH` to inspect a serialized `jax.export.Exported`
+file. The view provides function metadata, input and output signatures, and the
+graph and constants from its embedded StableHLO module. A scan exposes that
+module as a `module.mlirbc` child. See the
+[JAX Export format reference](../formats/FORMAT-jax-export.md).
+
+### LiteRT-LM
+
+Use `pparse litertlm view PATH` to inspect a bundle's version, section
+ranges, and metadata. A scan can inspect the TFLite, tokenizer and metadata
+children. The bundle view can also resolve a TFLite tensor's external
+weight data, including references to sections shared by multiple models.
+See the [LiteRT-LM format reference](../formats/FORMAT-litertlm.md).
+
+### MXNet
+
+Use `pparse mxnet view PATH` with a checkpoint's `-symbol.json` or
+`-NNNN.params`. A Symbol view pairs it with the newest recognized matching
+epoch in the same directory. Opening a particular epoch directly uses that
+epoch. The scanner makes the same Symbol-first pairing in directories and
+ZIP model archives. The view exposes named tensors, sparse storage arrays,
+MXNet version metadata, and the Symbol graph. See the
+[MXNet format reference](../formats/FORMAT-mxnet.md).
+
+### RKNN
+
+Use `pparse rknn view PATH --save-xml model.xml` to inspect Rockchip RKNN
+exports. The Python view `Rknn` provides `metadata()`, `coverage()` and
+`graph()`. Compiled graphs are listed in `graph()["subgraphs"]`. Use
+`tensors(graph=0)` for the first compiled graph and `tensors(graph=None)`
+for the JSON wrapper. Legacy exports use JSON by default.
+
+Each tensor's `record` distinguishes logical shape, physical shape and
+stored length. `get_data_bytes()` loads the stored range on demand.
+`as_numpy()` uses the physical dimensions when the byte count agrees.
+Use `tasks(graph=0)` for graph-local command ranges and
+`commands(task_index, graph=0)` to iterate their stored register writes.
+The graph's `command_bindings` lists named tensor references with the
+register offset, tensor displacement and all task indices for each command.
+The RV1106 graph can also include compiled Conv `command_attributes`,
+ordered `auxiliary_transfers`, and `auxiliary_bypasses` where one Reshape
+task reads and writes the primary buffers directly. The graph edges come
+from the serialized operator inputs and outputs. Dynamic
+profiles with an explicit shared-weight declaration expose `storage_alias`.
+The local empty section remains visible as `section` and `stored_nbytes`,
+and the tensor's data accessor reads from the verified shared section. Inspect graph `errors` and
+`unresolved` for missing producers. See the [RKNN format reference](../formats/FORMAT-rknn.md).
+
+### TVM
+
+Use `pparse tvm view PATH` for TVM parameter files, Graph Executor JSON,
+Relax VM 0.14 bytecode, and tensor-cache manifests. The view can also
+locate the legacy module blob in a Linux ELF file without loading the
+library. See the [TVM format reference](../formats/FORMAT-tvm.md).
+
+### Hickle
+
+Use `pparse hickle view PATH` to inspect legacy and modern Hickle dumps
+through HDF5. The view exposes native arrays, reference aliases, version
+attributes, and the stored ranges of serialized Python payloads. See the
+[Hickle format reference](../formats/FORMAT-hickle.md).
+
+### Flux BSON
+
+Use `pparse flux view PATH` for BSON.jl model or state files. The view
+presents native arrays, shared storage references, and the ordered
+connections of serialized Flux Chains. See the
+[Flux format reference](../formats/FORMAT-flux.md).
+
+### XIR, Hailo and NNEF models
+
+Use `pparse xmodel view PATH` for XIR serial_v2 graphs. The XModel view
+exposes graph edges, provenance, tensor metadata and deferred constant data.
+Use `pparse hailo view PATH` for HEF binaries, HN graphs, HAR tar archives
+and HAR JSON manifests. The Hailo view exposes HEF section ranges and HN
+graph edges and can open the manifest's named NPZ weights.
+Use `pparse nnef view PATH` for flat NNEF 1.0 graphs, tensor files and
+`graph.quant`. The NNEF view also accepts a model directory or tar/tar.gz
+archive and relates variables to their companion tensors and quantization.

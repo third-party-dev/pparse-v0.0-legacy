@@ -1,206 +1,303 @@
 # FORMAT: paddle (Baidu PaddlePaddle)
 
-Status: identified   Updated: 2026-12-04
-(identified = sources read, plus a head/tail fingerprint check on small public samples; nothing beyond the first/last 4 KiB confirmed on bytes)
-Blocked: none. The legacy Paddle Lite `.nb` layout is still unverified. PIR JSON stores weights separately. The `.pbtxt` variant uses `lazy/protobuf_text`.
-Producer(s): PaddlePaddle (`paddle.static.save_inference_model`, `paddle.jit.save`, `paddle.save`); Paddle Lite `opt` / `paddle_lite_opt`
-Extensions: `.pdmodel`, `.pdiparams`, `.pdiparams.info`, `.pdparams`, `.pdopt`, `.json` (PIR), `__model__`, `__params__`, `model`, `params`, `.pbtxt`, `.nb`   Backlog: TASK-57
+Status: implemented (P1-P4)   Updated: 2026-12-15
+(Layouts confirmed on bytes, end to end, for P1, P2, P3, P4 and P5 meta_version 2. pparse implements P1-P4 (parsers `paddle.tensors`, `paddle`, protobuf/pickle options, views `PaddleModel`/`PaddleTensors`/`PaddleProgram`/`PaddleStateDict`/`PaddlePirProgram`, CLI `pparse paddle`). P5 (`.nb`) is yannt-l10.1.)
+Blocked: none. Open but not blocking: the legacy Paddle Lite naive buffer (`__model__.nb`/`param.nb`, deprecated), P5 meta_version 1 (no sample), and P2 LoD records (no sample with `lod_level > 0`).
+Producer(s): PaddlePaddle 1.8 to 3.2 (`paddle.static.save_inference_model`, `paddle.jit.save`, `paddle.save`, `paddle.static.save`); Paddle Lite `opt` 2.9.1
+Extensions: `.pdmodel`, `.pdiparams`, `.pdiparams.info`, `.pdparams`, `.pdopt`, `.json` (PIR), `__model__`, `__params__`, `model`, `params`, per-variable files (no extension), `.pbtxt`, `.nb`   Beads: yannt-l10
 
-## Resolution: "paddle" is a family of five distinct file formats
+## Resolution: "paddle" is a family of five file formats
 
-TASK-57 and `ident/extensions.py` (`'paddle'`, exts line 618) treat Paddle as one format ("`.pdmodel` + `.pdiparams`"). From sources it is several
-different on-disk formats that happen to be saved together. A pparse implementation should treat them as separate parsers/views plus one group:
+`ident/extensions.py` (`'paddle'`) treats Paddle as one format. On disk it is five formats that are saved together. pparse should treat them as separate parsers or views, plus one group parser that pairs a program with its parameters:
 
-| # | File(s) | What it really is | Existing pparse building block |
+| # | File(s) | What it is | pparse building block |
 | --- | --- | --- | --- |
-| P1 | `.pdmodel`, `__model__`, `model`, `.paddle`, text dump `.pbtxt` | Protobuf `paddle.framework.proto.ProgramDesc` (proto2); `.pbtxt` is the same message in text format | `lazy/protobuf` (+ TASK-18.2 for text) |
-| P2 | `.pdiparams`, `__params__`, `params`, per-variable files, `paddle.save(..., use_binary_format=True)` | Concatenated "DenseTensor streams": fixed little-endian header + protobuf `TensorDesc` + raw data. No names in the combined file | none (new small layout; `TensorDesc` via `lazy/protobuf`) |
-| P3 | `.pdparams`, `.pdopt`, `.pdiparams.info` | Python pickle (protocol 2 to 5) of a dict of numpy arrays plus bookkeeping keys | `lazy/pickle` |
-| P4 | `.json` (Paddle >= 3.0 PIR programs, e.g. `inference.json`) | JSON document, `base_code.magic == "pir"`. Replaces P1 for the program part; weights stay in P2 | `lazy/json` |
-| P5 | `.nb` (Paddle Lite) | Binary header + FlatBuffers `ProgramDesc` + params (3 sub-variants, see Versions) | `lazy/flatbuffers` (variants 1 and 2 only) |
+| P1 | `.pdmodel`, `__model__`, `model`; text dump `.pbtxt` | protobuf `paddle.framework.proto.ProgramDesc` (proto2). The `.pbtxt` is the same message in text format | `lazy/protobuf` (+ `lazy/protobuf_text`) |
+| P2 | `.pdiparams`, `__params__`, `params`, per-variable files, `paddle.save(t, use_binary_format=True)` | concatenated DenseTensor records: a fixed LE header, a protobuf `TensorDesc`, then raw data. The combined file stores **no names** | new (small layout); `TensorDesc` via `lazy/protobuf` |
+| P3 | `.pdparams`, `.pdopt`, `.pdiparams.info` | Python pickle (protocol 2 or 4 seen) of a dict of numpy arrays plus bookkeeping keys | `lazy/pickle` |
+| P4 | `.json` (Paddle >= 3.0 PIR programs, e.g. `inference.json`) | JSON, `base_code.magic == "pir"`. Replaces P1 for the program; weights stay in P2 | `lazy/json` |
+| P5 | `.nb` (Paddle Lite) | binary header + FlatBuffers `ProgramDesc` + parameter records (meta_version 1 or 2), or the deprecated naive buffer | `lazy/flatbuffers` (meta_version 1 and 2) |
 
-Shared by all: the dtype enum `VarType.Type` (see Tensors). Related but not Paddle-specific: ONNX export via Paddle2ONNX (see FORMAT-onnx if/when written) and
-other Chinese-framework siblings (MindSpore MindIR, not covered; see Open questions).
+All five share the dtype enum `VarType.Type` (see Tensors).
 
-Inference-model directory layouts seen in sources (Netron tries these by name, `paddle.js` lines 170-280; Paddle writes them, `static_io.py` 593-594, `pir_io.py` 739-740):
+Directory layouts (Paddle writer sources, `static/io.py` 593-600, `static/pir_io.py` 739-765, `jit/api.py`; also tried in this order by Netron `paddle.js` 170-280):
+
 - `<prefix>.pdmodel` + `<prefix>.pdiparams` (+ `<prefix>.pdiparams.info` from `paddle.jit.save`).
-- PIR mode: `<prefix>.json` + `<prefix>.pdiparams`.
-- legacy: `__model__` + `__params__` (or `model` + `params`), or `__model__` + one file per variable named after the variable (`separate_parameters`, `static_io.py:593-600`, `pir_io.py:765`).
-- training checkpoints: `<prefix>.pdparams` + `<prefix>.pdopt` (+ `.pdmodel` from `paddle.static.save`, `static_io.py:1635`).
+- PIR: `<prefix>.json` + `<prefix>.pdiparams` (the `paddle.jit.save` default in 3.x; confirmed on a 3.2.0 sample).
+- legacy: `__model__` + `__params__` (or `model` + `params`), or `__model__` + one P2 file per variable, named after the variable (confirmed on a sample).
+- training: `<prefix>.pdparams` + `<prefix>.pdopt` (+ `<prefix>.pdmodel` from `paddle.static.save`).
+- a tar of per-variable P2 files (sample `recognize_digits_multilayer_perceptron_weights.tar`). The tar parser handles the archive; each member is P2.
 
 ## Sources
 
-Access date for all web sources: 2026-12-04. "Paddle develop" = `github.com/PaddlePaddle/Paddle` branch `develop` fetched raw on that date (commit SHA not recorded: GitHub API was rate-limited; re-pin in Phase B).
+Web sources accessed 2026-12-04 (Phase A) and 2026-12-14 (Phase B).
 
 | Source | Kind | Covers | Notes |
 | --- | --- | --- | --- |
-| Netron `source/paddle.js` (local, commit dd82f5d, 2026-12-03), 1409 lines | RE reader (MIT, (c) Lutz Roeder) | match rules, P1/P2/P3/P4/P5 readers, `.pdmodel` <-> params pairing, dtype table `paddle.DataType` (894-923), PIR JSON reader `paddle.IR` (944-1400), Lite `NaiveBuffer` (757-842), `Utility.openTensorDesc` (864-892) | `source/paddle-metadata.json` holds op categories/attr defaults. Netron has a reader: yes |
-| Netron `source/paddle-proto.js`, 1651 lines | generated decoder from `framework.proto` | exact field numbers of ProgramDesc/BlockDesc/VarDesc/OpDesc/VarType/TensorDesc | Version of proto = recent develop (has `DENSE_TENSOR`, `UINT16/32/64`) |
-| Netron `source/paddle-schema.js`, 522 lines | generated decoder from Paddle Lite `framework.fbs` + param tables | Lite FlatBuffers tables: ProgramDesc (166), CombinedParamsDesc (193), ParamDesc (208) | |
-| https://raw.githubusercontent.com/PaddlePaddle/Paddle/develop/paddle/fluid/framework/framework.proto (7236 B) | official schema, Apache-2.0 (header line 1: Copyright 2016 PaddlePaddle Authors) | `syntax = "proto2"`, `package paddle.framework.proto` (lines 14-15), all messages | Primary schema |
-| .../paddle/fluid/framework/tensor_util.cc `TensorToStream` (lines 448-475) and .../paddle/phi/core/framework/dense_tensor_serialize.cc `SerializeToStream` (lines 21-48) | official source | exact P2 record layout: `u32 version=0`, `u64 lod_level`, per level `u64 byte_size + data`, then tensor part: `u32 version=0`, `i32 desc_size`, desc bytes, then data | Reader side in same files (dense_tensor_serialize.cc lines 72-120) |
-| .../paddle/fluid/pir/serialize_deserialize/src/interface.cc (lines 23-65), include/schema.h (key `#define`s, lines 33-92), src/schema.cc (DialectIdMap, dialect ids 0-4) | official source | PIR JSON top-level keys (`base_code`, `program`, `magic`, `version`, `trainable`), compressed key names | Apache-2.0, (c) 2024. No JSON schema file published |
-| .../python/paddle/static/io.py (lines 449, 593-594, 1221, 1635), .../python/paddle/static/pir_io.py (409, 739-740, 765), .../python/paddle/jit/api.py (905, 1455-1457), .../python/paddle/jit/translated_layer.py (35-38), .../python/paddle/jit/pir_translated_layer.py (30), .../python/paddle/framework/io.py (105, 207), .../python/paddle/framework/io_utils.py (239-293) | official source | file naming, **sorted-name parameter order** in `save_combine`, `.pdiparams.info` pickle protocol 2, `StructuredToParameterName@@` and `UnpackBigParamInfor@@` keys | |
-| https://raw.githubusercontent.com/PaddlePaddle/Paddle-Lite/develop/lite/model_parser/model_parser.cc (lines 441-540, 722-760), .../lite/model_parser/flatbuffers/io.cc (lines 25-150), .../lite/model_parser/flatbuffers/framework.fbs | official source, Apache-2.0 (repo LICENSE) | `.nb` header table (lines 728-742), meta_version 0/1/2, params serializer | `framework.fbs` has no licence header (comment "Generated from framework.proto") |
-| https://www.paddlepaddle.org.cn/ , https://github.com/PaddlePaddle/Paddle | vendor sites (links from ident) | docs | not read in detail |
-| `ident/extensions.py` 617-630 | project seed | extension list | Identical to Netron's list (`view.js:7301`): `.pbtxt .txt .tar .tar.gz .json` are Netron "try me" extensions, not Paddle-owned. Missing: `.pdiparams.info`, `__params__`, `params`, `model` |
-| Samples fetched for fingerprint (see Samples) | primary evidence | head/tail bytes | |
-
-Netron reader: **yes** (`source/paddle.js`, `paddle-proto.js`, `paddle-schema.js`, `paddle-metadata.json`).
+| Paddle `v3.4.0` (commit `9ec620dd44571852155d520574fb32ee04c4ec8d`) `paddle/fluid/framework/framework.proto` | official schema, Apache-2.0 | P1, P2 `TensorDesc`, `VarType.Type` | **Pinned version.** Identical to `develop` on 2026-12-14. Diffs against older releases: see Versions |
+| Paddle `v1.8.5` `framework.proto` | official schema | `ProgramDesc.op_compatible_map = 3` (`OpCompatibleMap`, `CompatibleInfo`) | field 3 is `reserved` from 2.x on. 1.8 files carry it (see Inferences) |
+| `paddle/phi/core/framework/dense_tensor_serialize.cc` (v3.4.0, lines 21-120) and `paddle/fluid/framework/tensor_util.cc` `TensorToStream` | official source | exact P2 record layout, LoD element type `size_t` | |
+| `paddle/fluid/pir/serialize_deserialize/src/ir_serialize.cc` (v3.4.0, `WriteParameterOP` 180-241), `include/schema.h` (`PARAMETEROP "p"`, line 85), `src/interface.cc` (lines 23-65) | official source | P4 keys, parameter op attribute order | |
+| `python/paddle/static/io.py` (449, 593-600, 1221, 1635), `python/paddle/static/pir_io.py` (409 `for name in sorted(save_var_map.keys())`, 739-765), `python/paddle/jit/api.py` (1438-1457), `python/paddle/framework/io.py` (105, 207), `io_utils.py` (239-293) | official source | file naming, **sorted-name parameter order**, `.pdiparams.info`, `StructuredToParameterName@@`, `UnpackBigParamInfor@@` | |
+| Paddle-Lite `develop` (commit `8c07d68f8508b722b903f366dc6a84efb2e086ef`) `lite/model_parser/model_parser.cc` (441-540, 722-790), `lite/model_parser/flatbuffers/{framework,param}.fbs`, `flatbuffers/io.cc` (25-150) | official source, Apache-2.0 (repo LICENSE; the `.fbs` files have no header) | P5 header, params block, FlatBuffers schemas | `framework.fbs` says "Generated from framework.proto" |
+| Netron `source/paddle.js`, `paddle-proto.js`, `paddle-schema.js` (commit dd82f5d, read 2026-12-03); `test/models.json` (main, 2026-12-14) | RE reader, MIT | match rules, pairing, dtype table, PIR reader, public sample list | No local checkout now. Phase B used the official sources and the samples instead |
+| Paddle 3.2.0 CPU wheel (lab oracle, `tests/labs/paddle/gen/`) | primary evidence | generated samples: PIR pair, legacy pair, state dicts, binary tensors in 8 dtypes | out of tree |
 
 ## Versions
 
-| Format version | Where stated | Differences | Samples |
+| Format version | Producer versions | Differences | Samples |
 | --- | --- | --- | --- |
-| P1 `ProgramDesc.version.version` (int64, field 4 -> `Version`, `framework.proto`) | Netron renders it as major*1_000_000 + minor*1000 + patch (`paddle.js:131-147`; unconfirmed meaning) | Schema is additive; `develop` renamed `LOD_TENSOR` -> `DENSE_TENSOR`, `lod_tensor` -> `dense_tensor` (field 3 unchanged) and added `UINT16/32/64`, `Scalar`, `AttrType` 16/17 - wire compatible (field numbers equal in Netron `paddle-proto.js`) | `inference.pdmodel` (OCR) |
-| P1 `OpVersionMap` (field 5) | `framework.proto`; seen at file tail in sample (E1) | per-op version table | OCR sample tail |
-| P2 per-record `version` u32 and `tensor_version` u32 | both written as constant 0 (`dense_tensor_serialize.cc:24`, `tensor_util.cc:459-460`) | no later version known in sources | OCR `.pdiparams` |
-| P3 pickle protocol | `paddle.save(obj, path, protocol=...)`, default 5 in develop (`framework/io.py:105`), 4 in older releases (sample `emb.pdparams` begins `80 04 95`); `.pdiparams.info` uses protocol 2 (`jit/api.py:1457`; sample begins `80 02`) | protocol 2/3 splits arrays larger than ~2^30 bytes into slices (`UnpackBigParamInfor@@`, `io_utils.py:239-293`) | `emb.pdparams`, `paddle_example.pdopt` |
-| P4 PIR JSON `base_code.version` | `interface.cc:51`; value = `pir_version` (develop default `DEVELOP_VERSION`, constants not located) | version-patch machinery on load (`interface.cc:87-100`, `src/patch_util.cc`) | `if_net.json` has `"version":1` |
-| P5 Lite `.nb` meta_version 0 / 1 / 2 | `model_parser.cc` 478-487, 745-790 | 0 = naive buffer (non-FlatBuffers) combined file; 1 = FlatBuffers topology + `CombinedParamsDesc` FlatBuffers; 2 (default) = FlatBuffers topology + serialized per-param FlatBuffers | sample is none of these, see Samples |
-| P5 legacy directory form `__model__.nb` + `param.nb` | `model_parser.cc:662,675` | deprecated "naive buffer" model_dir API; Netron reports "deprecated" (`paddle.js:804-808`) | `lite_naive_model_opt.nb.tar.gz` |
+| P1 `ProgramDesc.version.version` (int64) | `major*1_000_000 + minor*1_000 + patch`: 1008000 (1.8.0), 1008003, 2002000 (2.2.0), 3002000 (3.2.0); 0 or an empty `Version` message in some 2.0-era exports | 1.8: `op_compatible_map` (field 3) present. 2.x+: field 3 reserved, `op_version_map` (5) added. 3.x: `LOD_TENSOR`→`DENSE_TENSOR`, `lod_level`→`legacy_lod_level` (field numbers unchanged), `FP8_E4M3FN/E5M2` (32/33), `UINT16/32/64` (36-38, develop/3.4) | all P1 samples |
+| P2 record `version` / `tensor_version` (u32) | always 0 (writer constant `kCurTensorVersion`) | none known | all P2 samples |
+| P3 pickle protocol | `paddle.save` default is **4** in 3.2.0 (Phase A guessed 5 from develop: wrong for 3.2.0); `.pdiparams.info` uses 2; protocol 2 encodes array bytes as `_codecs.encode(str, "latin1")` | numpy 1: `numpy.core.multiarray._reconstruct`; numpy 2: `numpy._core.multiarray._reconstruct` | `emb.pdparams` (p4, np1), `tiny_p2.pdparams` (p2, np2), `tiny_p4.pdparams` (p4, np2) |
+| P4 `base_code.version` | 1 (2024 samples), 3 (Paddle 3.2.0) | version-patch machinery on load (`interface.cc` 87-100); key set seen is the same for 1 and 3 | `if_net.json` ... `tiny.json` |
+| P5 meta_version 0 / 1 / 2 | Lite `opt`; 2 is the default (`model_parser.cc` 478-487) | 1: one `CombinedParamsDesc` after the topology. 2: a params header and per-param FlatBuffers records | `squeezenet1.1.nb` (v2, opt `v2.9.1`) |
+| P5 legacy naive buffer (`__model__.nb` + `param.nb` in a directory) | old Lite | non-FlatBuffers. Netron reports it as deprecated | `lite_naive_model_opt.nb` |
 
 ## Samples
 
-Nothing local: `find` over `tests/data` and `tests/labs` for `*.pdmodel *.pdiparams *.pdparams *.pdopt *.nb __model__ *paddle*` found nothing.
+Public samples (Netron `test/models.json`). Licences are unknown (user attachments; the PaddleOCR models are Apache-2.0 upstream, but this copy is unconfirmed). They are **not committed**: `tests/labs/paddle/fetch_public_samples.sh DIR` downloads them. They were never uploaded anywhere.
 
-All below are from Netron's public test list (`test/models.json`, lines 5407-5510), downloaded 2026-12-04 into the scratchpad (`paddle-samples/`, total about 4.3 MB), only head/tail 4 KiB read. Licenses unknown (user-contributed attachments to Netron issues; PaddleOCR models are Apache-2.0 upstream, unconfirmed for this copy). Never uploaded.
+| File | sha256 (first 16) | Size | Kind / version | Source |
+| --- | --- | --- | --- | --- |
+| `inference.pdmodel` | a520f4dd4270fd23 | 834719 | P1, version 0 (empty) | `files/8748319/ch_ppocr_mobile_v2.0_det_infer.zip` |
+| `inference.pdiparams` | 511d512db1dba99f | 2296317 | P2, 256 records | same zip |
+| `inference.pdiparams.info` | de72f051b618e03d | 25128 | P3 p2, 256 keys | same zip |
+| `paddle_example.pdmodel` / `.pdparams` / `.pdopt` | 27e7ff7e4772f969 / fc66c0d063c33fc1 / c3d343d108eb32b2 | 90512 / 2122205 / 363 | P1 2.2.0 / P3 p4 / P3 p4 | `files/8548969/paddle_example.zip` (`paddle.static.save`) |
+| `emb.pdparams`, `adam.pdopt`, `critic.pdparams` | f4fdb0908b1c3af4 / - / - | 618 / 101 / 136250 | P3 p4 | `files/8882903`, `8882900`, `8748332` |
+| `recognize_digits_multilayer_perceptron_model/{__model__, fc_*.{w,b}_0}` | - | 20074 + 6 files | P1 1.8.0 + 6 per-variable P2 | `files/4985730` |
+| `recognize_digits_multilayer_perceptron_weights.tar` | - | 735259 | tar of 6 per-variable P2 | `files/5551009` |
+| `tranformer_base/__model__` | - | 1514293 | P1 1.8.3, 2 blocks, a LoD-level-1 var | `files/5160568` |
+| `with_dummy_tensor_type/__model__`, `without_tensor_type/__model__` | - | 5114 / 4892 | P1, version 0 | `files/3021210`, `3021211` |
+| `if_net.json`, `empty_list.json`, `ir_model.json`, `for_net.json`, `while_net.json`, `model_pylayer.json` | deb96dbb262b5005 / 41d6e1fea620d056 / ... | 2.5-11.6 KB | P4 v1; `ir_model`/`model_pylayer` have `p` ops but no `.pdiparams` | `user-attachments/files/181051xx`, `18213718` |
+| `squeezenet1.1.nb` | - | 5051638 | P5 meta_version 2, opt v2.9.1 | `files/7272515` |
+| `lite_naive_model_opt.nb/{__model__.nb,param.nb}` | 2eea6c152c5011ff / 827ac0e177e1e94c | 4583 / 200084 | P5 legacy naive buffer | `files/7084134` |
+| `ckpt_precompile_20.nb`, `det_monitor.nb` | - | 15150 / 470156 | **not Paddle**: magic `VPMN` (OpenVX NBG, see FORMAT-rknn) | `files/8932893`, `8886768` |
+| `assign.pbtxt`, `fluid.pbtxt` | - | 432 / 2315 | P1 text (not examined in Phase B) | `files/5485296`, `user-attachments/19405445` |
 
-| File | sha256 (first 16 hex) | Size | Version | Source | Produced by |
-| --- | --- | --- | --- | --- | --- |
-| `inference.pdmodel` | a520f4dd4270fd23 | 834719 | P1 | https://github.com/lutzroeder/netron/files/8748319/ch_ppocr_mobile_v2.0_det_infer.zip | PaddleOCR ch_ppocr_mobile_v2.0_det_infer (inference model export) |
-| `inference.pdiparams` | 511d512db1dba99f | 2296317 | P2 | same zip | same |
-| `inference.pdiparams.info` | de72f051b618e03d | 25128 | P3 (pickle proto 2) | same zip | `paddle.jit.save` |
-| `emb.pdparams` | f4fdb0908b1c3af4 | 618 | P3 (pickle proto 4) | https://github.com/lutzroeder/netron/files/8882903/emb.pdparams.zip | `paddle.save(Embedding.state_dict())` (matches the `emb.pdparams` example in `framework/io.py`) |
-| `paddle_example.pdmodel` / `.pdopt` / `.pdparams` | 27e7ff7e4772f969 / c3d343d108eb32b2 / fc66c0d063c33fc1 | 90512 / 363 / 2122205 | P1 / P3 / P3 | https://github.com/lutzroeder/netron/files/8548969/paddle_example.zip | `paddle.static.save` |
-| `if_net.json` | deb96dbb262b5005 | 4662 | P4 (version 1) | https://github.com/user-attachments/files/18105171/if_net.json | PIR program with control flow (Netron issue 1407) |
-| `empty_list.json` | 41d6e1fea620d056 | 10559 | P4 | https://github.com/user-attachments/files/18213718/empty_list.json | same issue |
-| `__model__.nb` / `param.nb` | 2eea6c152c5011ff / 827ac0e177e1e94c | 4583 / 200084 | P5 legacy naive buffer | https://github.com/lutzroeder/netron/files/7084134/lite_naive_model_opt.nb.tar.gz | Paddle Lite opt (old) |
+Generated samples (committed, about 10 KB, made by us): `tests/labs/paddle/samples/`, produced by `tests/labs/paddle/gen/` (Paddle 3.2.0 CPU, numpy 2.4.1, Docker `python:3.11-slim` + `libgomp1`, run with `--network none`). Each has an `*.oracle.json`.
 
-Other public ones listed by Netron (not downloaded): `ir_model.json`, `for_net.json`, `model_pylayer.json` (PIR), `assign.pbtxt`, `fluid.pbtxt` (text ProgramDesc), `adam.pdopt`, `critic.pdparams`, `EDVR_M_wo_tsa_SRx4.pdparams`.
-Small samples can be generated with the Paddle CPU wheel (`paddle.jit.save` or `paddle.static.save_inference_model` on a 2-layer net) as an out-of-tree oracle (SKILL section 5); do not add Paddle to pparse.
+| File | Size | Kind | Produced by |
+| --- | --- | --- | --- |
+| `pir/tiny.json` + `pir/tiny.pdiparams` | 4675 + 336 | P4 v3 + P2 (8 records) | `paddle.jit.save(Linear-BN-ReLU-Linear)` |
+| `legacy/tiny.pdmodel` + `legacy/tiny.pdiparams` | 5183 + 192 | P1 3002000 + P2 (4 records) | `FLAGS_enable_pir_api=0`, `paddle.static.save_inference_model` |
+| `sd/tiny_p2.pdparams`, `sd/tiny_p4.pdparams`, `sd/tiny_default.pdparams`, `sd/tiny.pdopt` | 1097 / 796 / 796 / 47 | P3 | `paddle.save(state_dict, protocol=2/4/default)`, Adam state before any step |
+| `bin/t_{float32,float16,bfloat16,int8,int64,bool,uint8,complex64}.bin` | 32-74 | P2, one record each | `paddle.save(t, use_binary_format=True)` |
 
 ## Schema and family
 
-- Schema: **official**. P1/P2 descriptor: `framework.proto`, proto2, Apache-2.0, shippable with licence header kept (like `onnx.pb`, `om.pb` in `data/proto/`). P5: `framework.fbs` (+ param tables) from Paddle-Lite (Apache-2.0 repo; the `.fbs` file itself has no header) - shippable under repo licence, confirm. P4 PIR JSON: none (key names only in `schema.h`; structure from source and samples). P3: none needed (pickle).
-- Netron reader: yes (`source/paddle.js`).
-- Family (SKILL section 4): "Protobuf graph (+ weights inside or beside)" for P1+P2 (weights beside, unnamed); P3 "Zip of pickles" is a poor fit, use `none(pickle dict of numpy arrays)`; P4 `none(JSON program)`; P5 "FlatBuffers" (variants 1-2). Overall: Protobuf graph + companion-file set.
-- Parsers to copy: `lazy/protobuf` (ONNX, om `ModelDef`) for P1; `lazy/pickle` for P3; `lazy/json` for P4; `lazy/flatbuffers` for P5; scanner `Claim` / safetensors.index pattern (`lib/identify.py`) for the group. There is no existing `lazy/paddle/` or `view/paddle.py`. TASK-57's draft plan (Implementation Plan section of the task) already breaks this down; this doc adds the source citations below and the corrections listed under Inferences.
+- Schema: **official**. P1/P2: `framework.proto` (proto2, Apache-2.0, header kept). It can be shipped as `data/proto/paddle_framework.proto` with a compiled `paddle_framework.pb`, like `onnx.pb` and `om.pb`. P5: Paddle-Lite `framework.fbs` + `param.fbs` (Apache-2.0 by repo licence), shippable as `data/fbs/paddle_lite/`. P4: no schema (key names in `schema.h`; structure from source and samples). P3: none needed.
+- Netron reader: yes (`source/paddle.js`, `paddle-proto.js`, `paddle-schema.js`).
+- Family (SKILL §4): "Protobuf graph (+ weights beside)" for P1+P2, with a companion-file group. P3 is a pickle dict of numpy arrays; P4 is a JSON program; P5 is FlatBuffers.
+- Parsers to copy: `lazy/protobuf` (with schema options, like ONNX) for P1; `lazy/gguf` state structure (one record per state; avoid its §9 pitfalls) for P2; `lazy/pickle` for P3; `lazy/json` for P4; `lazy/flatbuffers` (tflite/mnn/rknn pattern) for P5; `lazy/darknet` `claim()` for the program+params group; `view/gguf.py` for regions and coverage.
 
 ## Identification
 
-Candidates (all from sources; fingerprint results in Inferences):
-
-- P1 `ProgramDesc`: no magic. First tag `0a` (field 1 `blocks`, LEN) at offset 0 (Netron: `tags.get(1) === 2`, `paddle.js:14-17`), then inside the first block `08 <idx>` and `10 <parent_idx>` (`BlockDesc` fields 1,2, `paddle-proto.js:1371+`). Names: `.pdmodel`, `__model__`, `.__model__`, `.paddle` (Netron). Text: `.pbtxt`/`.txt` containing a `blocks` key.
-- P2 DenseTensor stream: first 16 bytes all zero for the common no-LoD case (`u32 version`, `u64 lod_level`, `u32 tensor_version` all 0), then `i32 desc_size` (small, 4 in the sample) and a protobuf `TensorDesc` starting `08 <data_type>`. Netron's test: `stream.length > 16 && first 16 bytes == 0` (`paddle.js:27-29`). It assumes lod_level == 0 and reads exactly 16 + 4 bytes (`openTensorDesc`, `paddle.js:864-870`); a real probe must also accept lod_level > 0. A combined file is a plain concatenation of records, no record count, no index, no names. Also found as zip/tar of such files (Netron `paddle.Entries`, `paddle.js:631-662`: more than 2 entries, each starting with 16 zero bytes).
-- P3 pickle: `80 02/03/04/05` opcode PROTO; top-level dict with numpy `ndarray` values (or `(name, ndarray)` tuples) and a `StructuredToParameterName@@` key (`paddle.js:686-755`; writer `framework/io.py:207`). Distinct from P1/P2 by the PROTO byte.
-- P4 PIR JSON: whole file is one JSON object, first key `base_code` containing `"magic":"pir"` (`interface.cc:51,86`; Netron requires `obj.base_code && obj.program`, `paddle.js:43`). Key order in samples: `base_code` first (E1, `if_net.json` head).
-- P5 `.nb`: bytes 0-1 `meta_version` u16 in {0,1,2}; for v1/v2 bytes 2-17 `opt_version` char[16] (e.g. starts `v2.`); then u64 topo_size and FlatBuffers `ProgramDesc` (`model_parser.cc:728-742`). Netron heuristics (`paddle.js:757-775`): byte0 <= 2 and byte1 == 0. The legacy `__model__.nb`/`param.nb` pair has no such header (sample bytes: `01 00 00 00 00 00 00 00 ...`).
-- Cheap structural checks (<= 4 KiB): P2: `u32==0`, `u64 lod<=8`, `u32==0`, `0<desc_size<=4096`, desc begins `08` and the data_type value is a known `VarType.Type`; `numel*itemsize` fits. P1: first tag 0x0a and length varint consistent with file size (sample: 4-byte header `0a ae f4 32` = 834094 B block, file 834719 B).
-- Distinguish from: ONNX (also protobuf, field 1 is `ir_version` varint `08`, not `0a`), TensorFlow `.pb`, Caffe (`.prototxt`), MindIR (protobuf), PyTorch pickles / zip (`.pth`, `.pt`), generic JSON (P4 only if `base_code.magic=="pir"`), safetensors. `.pdparams` pickles can be confused with other pickles by content alone; the keys `StructuredToParameterName@@` and numpy `_reconstruct` are the discriminators. `.tar`/`.tar.gz`/`.txt`/`.json` extensions in `ident` are shared with many formats: use content probes only.
-- Probe design: P1 `Rank.STRUCTURE` with extension; bare extension `Rank.EXTENSION`; P2 `Rank.STRUCTURE` by content regardless of name; P3 label by key names (pickle parse needed, weak signal = extension); P4 `Rank.STRUCTURE` on `"magic":"pir"` within the first 4 KiB; P5 `Rank.STRUCTURE` for meta v1/v2 (u16 and `v` + digits), `Rank.EXTENSION` for legacy. Weak signals: names `__model__`, `__params__`, `.pdiparams.info`.
+- **P1** (E3): no magic. Offset 0 is tag `0a` (`blocks`, LEN) with a varint length that fits the file. Inside the first block the first bytes are `08 <idx>` then `10 <parent_idx>` (block 0: `08 00 10 ff ff ff ff ff ff ff ff ff 01`, parent -1 as a 10-byte varint). Seen in all 7 P1 samples.
+  - Distinguish from TensorFlow `GraphDef`, which also starts `0a`, but its first `NodeDef` starts `0a` (name) where Paddle has `08`. ONNX starts `08` (`ir_version`). Caffe and MindIR are protobuf too. Use the name together with the structure.
+  - Names: `.pdmodel`, `__model__`, `model` (the last only with a `params`/`__params__` sibling).
+- **P2** (E4): bytes 0-3 `u32 0`, 4-11 `u64 lod_level` (0 in every sample), then per level `u64 byte_size` + data, `u32 0`, `i32 desc_size` (4-11 in the samples), then a `TensorDesc` starting `08 <dtype>`.
+  - The no-LoD head is 16 zero bytes followed by `desc_size`. This is Netron's test; it matches every P2 sample.
+  - A cheap probe check: `lod_level <= 8`; `0 < desc_size <= 4096`; the desc decodes to a known `VarType.Type`; `numel * itemsize` fits the remaining size. For a single-record file (per-variable, `use_binary_format`) the record end equals the file size (E4).
+  - No name requirement, but the content is weak (zeros). Use STRUCTURE only when the first record decodes fully and fits, and in addition either a second record header follows or the first record ends exactly at EOF.
+- **P3** (E3): `80 02`/`80 04` PROTO, top-level dict. Discriminators: `numpy.core.multiarray`/`numpy._core.multiarray` `_reconstruct` globals, and the keys `StructuredToParameterName@@` (`.pdparams`, `.pdopt`) or `structured_name` (`.info`). `lazy/pickle` already matches all P3 samples (Rank.MAGIC). Paddle only needs a label.
+- **P4** (E3): the JSON object's first key is `base_code` with `"magic":"pir"` within the first 64 bytes in every sample (compact and pretty-printed). `lazy/json` already matches all P4 samples.
+- **P5** (E4 for v2):
+  - bytes 0-1 `u16 meta_version` in {1,2}; bytes 2-17 the `opt_version` NUL-padded ASCII starting `v` (`v2.9.1`); bytes 18-25 `u64 topo_size`; a FlatBuffers root at 26 (`u32` root offset, small; no file identifier, bytes 30-33 zero).
+  - **Reject `VPMN` at offset 0** (OpenVX NBG files also use `.nb`; 2 of the 3 public `.nb` samples are this).
+  - The legacy naive buffer has no header: `u64 1, u64 8, "fc_0.w_0"` (E1), so it gets EXTENSION at most.
+- Current pparse (2026-12-14 scan of all samples): `.pdparams`, `.pdopt`, `.info` → pickle (MAGIC); PIR `.json` → json (MAGIC); `.pdmodel`, `.pdiparams`, `__model__` and per-variable files → unmatched.
+- Probe design: P1 STRUCTURE (name + block header); a bare `.pdmodel` gets EXTENSION. P2 STRUCTURE by content (any name); `.pdiparams`, `__params__` and `params` alone get EXTENSION. P3 and P4: label refinements of the existing matches. P5 v1/v2 STRUCTURE; legacy `.nb` EXTENSION.
 
 ## File map
 
-Only what sources state; none of it walked end to end on a sample.
+Every byte is accounted for in each layout below (E4/E5 on the samples listed).
 
-P2 record (repeat until EOF) - `tensor_util.cc:448-475`, `dense_tensor_serialize.cc:21-48` (confirmed in source; head chain of 15 records consistent in sample, see Inferences):
+**P1 `.pdmodel`** (protobuf top level; `inference.pdmodel`, 834719 B):
+
+| Offset | Length | Name | Encoding | Evidence |
+| --- | --- | --- | --- | --- |
+| 0 | 4 + 834094 | `blocks[0]` (BlockDesc) | tag `0a` + varint len | E5 |
+| 834098 | 2 + 2 | `version` (Version) | tag `22` | E5 |
+| 834102 | 3 + 614 | `op_version_map` (33 pairs) | tag `2a` | E5 |
+| = 834719 | | end | | whole file decodes; re-serialises byte-identical |
+
+The other samples: `paddle_example.pdmodel` has blocks[0] at 0 (4+88969), version at 88973, op_version_map at 88979 (75 pairs). `tranformer_base/__model__` has blocks at 0 (4+658964) and 658968 (4+853581), unknown field 3 (`op_compatible_map`) at 1512553 (3+1731), version at 1514287. `legacy/tiny.pdmodel` has blocks at 0 (3+3644), version at 3647, op_version_map at 3654 (76 pairs).
+
+**P2 record** (repeat until the end of the range):
 
 | Offset in record | Length | Name | Type | Evidence |
 | --- | --- | --- | --- | --- |
-| 0 | 4 | version (=0) | u32 LE | E5 source, E1 sample |
-| 4 | 8 | lod_level | u64 LE | source; sample 0 |
-| 12 | per level: 8 + byte_size | lod levels: `u64 byte_size` + data (element = `size_t`, 8 bytes unconfirmed) | | source |
-| next | 4 | tensor version (=0) | u32 | source |
-| next | 4 | desc_size | i32 | source |
-| next | desc_size | `VarType.TensorDesc` protobuf: `data_type`=1 (enum varint), `dims`=2 (repeated int64, unpacked in sample: `10 18`) | | source + sample |
-| next | numel * sizeof(dtype) | raw data, host-endian (LE on all producers seen) | | source (`tensor_util.cc:476+`, not quoted) |
+| 0 | 4 | version (= 0) | u32 LE | E5 source, E4 samples |
+| 4 | 8 | lod_level | u64 LE | E5 source; 0 in all samples |
+| 12 | per level: 8 + byte_size | `u64 byte_size`, then `byte_size/8` offsets (`size_t`, 8 bytes on 64-bit writers) | u64 LE | E5 source only (no sample) |
+| a | 4 | tensor_version (= 0) | u32 LE | E5, E4 |
+| a+4 | 4 | desc_size | i32 LE | E5, E4 |
+| a+8 | desc_size | `VarType.TensorDesc`: `data_type`=1 (enum varint), `dims`=2 (repeated int64, **unpacked**, -1 as 10-byte varint) | protobuf | E5 (re-serialises byte-identical) |
+| a+8+desc_size | numel × itemsize | raw data, contiguous, little-endian | bytes | E4: 256 records of `inference.pdiparams` tile 2296317 B exactly; every generated stream tiles |
 
-P1: ProgramDesc fields: `blocks`=1 (repeated BlockDesc), `version`=4, `op_version_map`=5 (2,3 reserved). BlockDesc: `idx`=1, `parent_idx`=2 (int32; -1 is written as a 10-byte varint, sample head `10 ff ff ff ff ff ff ff ff ff 01`), `vars`=3, `ops`=4, `forward_block_idx`=5 (default -1). VarDesc: `name`=1, `type`=2, `persistable`=3, `need_check_feed`=4, `is_parameter`=5, `stop_gradient`=6, `attrs`=7. OpDesc: `inputs`=1, `outputs`=2, `type`=3, `attrs`=4, `is_target`=5; `OpDesc.Var`: `parameter`=1, `arguments`=2. Source: `framework.proto`, cross-checked for the message/case numbers in Netron `paddle-proto.js` (1193-1230, 1371-1400, 1597-1625). Full OpDesc.Attr table is in the schema; not repeated here.
+`inference.pdiparams`: record 0 at 0 (FP32 [24], data 24..120), record 1 at 120, last record (255) at 2142686 (FP32 [480,80,1,1], data 2142717..2296317 = EOF). With no LoD, the data starts `20 + desc_size` bytes after the record start.
 
-P5 `.nb` meta_version 2 (source `model_parser.cc:486-516`, `flatbuffers/io.cc:25-150`; Netron `paddle.js:800-842` agrees):
+**P3 pickle**: the whole file is one pickle; `STOP` is the last byte in all 11 P3 samples (E4 by the pickle VM). Array payloads are `BINBYTES`/`SHORT_BINBYTES` (protocol 4: 99.98% of `paddle_example.pdparams`) or `BINUNICODE` latin-1 text inside `_codecs.encode` (protocol 2).
 
-| Offset | Length | Name | Type |
-| --- | --- | --- | --- |
-| 0 | 2 | meta_version (=2) | u16 |
-| 2 | 16 | opt_version string | char[16] |
-| 18 | 8 | topo_size | u64 |
-| 26 | topo_size | FlatBuffers `ProgramDesc` | |
-| next | 2 | params version (=0) | u16 |
-| next | 2 | meta_size (written 0) | u16 |
-| next | 2 | header_size (=6 as written) | u16 |
-| next | 2 | params_size (number of params) | u16 |
-| next | 4 | max_tensor_size | u32 |
-| then per param | 4 + 4 + (total_size - offset) | `total_size` u32, `offset` u32 (=4 as written), FlatBuffers `ParamDesc` (name, dim, data_type, data) | |
+**P4 PIR JSON**: one JSON value spanning the whole file.
 
-meta_version 1 differs: after the topology, one FlatBuffers `CombinedParamsDesc` (`model_parser.cc:518-523`). Param order = `std::set<string>` of unique param names (sorted) (`model_parser.cc:508-515`).
+**P5 meta_version 2** (`squeezenet1.1.nb`, 5051638 B, E4 + E5):
 
-P4 PIR JSON (source `interface.cc`, `schema.h`; sample `if_net.json` head, E1): top level `{"base_code":{"magic":"pir","trainable":bool,"version":int},"program":{"regions":[{"#":"region_0","blocks":[{"#":"block_0","args":[],"ops":[...]}]}]}}`. Op keys: `#` (op name, dialect id compressed: 0 builtin, 1 pd_op, 2 cf, 3 custom_op, 4 pd_dist, `p` = parameter op; `schema.cc` DialectIdMap, Netron `getCompressOp` `paddle.js:1258-1271`), `I` operands, `O` results (`%` value id, `TT` type with `#` e.g. `0.t_dtensor` and `D` = [dtype, dims, layout, ...]), `A` attributes (`N` name, `AT` {`#` type, `D` data}), `OA` result attrs, `DA`, `QA`, nested `regions` (control flow). A `p` op carries attributes (is_distributed, is_parameter, need_clip, name) in positional order (Netron `getAttr`, `paddle.js:1282-1300`; unconfirmed).
+| Offset | Length | Name | Type | Evidence |
+| --- | --- | --- | --- | --- |
+| 0 | 2 | meta_version (= 2) | u16 LE | E3 |
+| 2 | 16 | opt_version `v2.9.1` + NULs | char[16] | E3 |
+| 18 | 8 | topo_size (= 102336) | u64 LE | E4 |
+| 26 | topo_size | FlatBuffers `paddle.lite.fbs.proto.ProgramDesc` (1 block, 61 vars, 41 ops, version 2001003) | FlatBuffers, no file id | E5 (`flatc --json` decodes) |
+| 102362 | 2 | params version (= 0) | u16 | E3 |
+| 102364 | 2 | meta_size (= 0) | u16 | E3 |
+| 102366 | 2 | header_size (= 6) | u16 | E3 |
+| 102368 | 2 | param count (= 52) | u16 | E3 = number of records walked |
+| 102370 | 4 | max_tensor_size (= 2048000) | u32 | E1 |
+| 102374 | per param `4 + total_size` | `u32 total_size`, then `total_size` bytes = `u32 fb_offset` (= 4) + FlatBuffers `ParamDesc` (`total_size - 4` B) | | E4: 52 records end exactly at EOF; E5: each `ParamDesc` decodes |
+
+**P5 meta_version 1** (source only): after the topology, one FlatBuffers `CombinedParamsDesc` (`model_parser.cc` 518-523). There is no sample.
 
 ## Structures
 
-Not covered in breadth pass beyond the File map above. Pointers: `framework.proto` (P1/P2 descriptor, authoritative), `framework.fbs` + Netron `paddle-schema.js` (P5), Netron `paddle.IR` (P4 de-compression of keys).
+The authoritative structures are in the shipped schemas (`framework.proto`, `framework.fbs`, `param.fbs`). Notes beyond the schemas:
+
+- `ProgramDesc`: `blocks`=1, `version`=4 (`Version.version` int64), `op_version_map`=5 (`OpVersionMap.pair[]` {`op_name`, `op_version.version` int32}). Field 3 is `op_compatible_map` in 1.8 files (`OpCompatibleMap.pair[]` {`op_name`, `compatible_info` {`version` string, `type` enum}}, `default_required_version` string). It is `reserved 2, 3` in 2.x+.
+- `BlockDesc`: `idx`=1, `parent_idx`=2 (int32, -1 for block 0), `vars`=3, `ops`=4, `forward_block_idx`=5.
+- `VarDesc`: `name`=1, `type`=2 (`VarType`), `persistable`=3, `need_check_feed`=4, `is_parameter`=5, `stop_gradient`=6, `attrs`=7. proto2 defaults apply when absent (`persistable=false`).
+- `VarType`: `type`=1 (enum), `selected_rows`=2, `dense_tensor`=3 {`tensor`=1 TensorDesc, `legacy_lod_level`=2}, `tensor_array`=4, `reader`=5, `tuple`=7, `string`/`strings`/`vocab`/`sparse_coo`/`sparse_csr` = 8-12.
+- `OpDesc`: `inputs`=1/`outputs`=2 (`Var` {`parameter` slot, `arguments` names}), `type`=3, `attrs`=4 (`Attr`: `name`, `type` AttrType, then one of `i` int32, `f` float, `s` string, `ints`, `floats`, `strings`, `b`, `bools`, `block_idx`, `l` int64, `blocks_idx`, `longs`, `float64s` (repeated double), `var_name`, `vars_name`, `float64` (double), `scalar`/`scalars`), `is_target`=5.
+- AttrType counts seen in the samples: BOOLEAN, FLOAT, FLOATS, INT, INTS, LONGS, STRING, STRINGS. FLOAT64, FLOAT64S, SCALAR(S), BLOCK(S) and VAR(S) were not seen. The schema still requires the I64 (double) wire type and nested messages for them.
+- P4 op object: `#` = `<dialect id>.<op name>` (0 builtin, 1 pd_op, 2 cf, 3 custom_op, 4 pd_dist) or `p` (parameter op); `I` operand list, `O` result list or object (`%` value id, `TT` type), `A` attributes, `OA` result attributes, `DA`/`QA` (on `p` ops), `regions` (nested control flow). Type `TT = {"#":"0.t_dtensor","D":[{"#":"0.t_f32"}, dims, layout "NCHW", lod [], offset 0]}`; `0.t_vec` for vectors.
+- P4 parameter op `p`: `A = [is_distributed, is_parameter, need_clip, parameter_name]`, positional (E5 `ir_serialize.cc` 213-241; E3 samples). `O` is a single result object with the parameter's type.
 
 ## Tensors
 
-- Metadata: P1 `VarDesc` -> `VarType.dense_tensor.tensor` (`TensorDesc`: `data_type`=1, `dims`=2 with -1 = dynamic) for graph variables; P2 per record `TensorDesc` (same message); P3 numpy dtype/shape in the pickle stream; P4 `TT.D` = [dtype, dims, layout, ...]; P5 FlatBuffers `ParamDesc`.
-- Data: P2 inline right after the descriptor, offset computable only by walking records (no index), length = numel * itemsize. P3 inline in the pickle as numpy `_reconstruct` + `BUILD` bytes. P1/P4 hold none (P4 pairs with P2 `.pdiparams`). P5 inline per param (`ParamDesc.variable.data`).
-- **Name mapping (P2 has no names)**: `.pdiparams` records are the persistable, non-RAW variables of the saved program **sorted by name** (`static/io.py:449` for `_serialize_persistables`, `static/io.py:1221` for `save_vars`, `static/pir_io.py:409` for PIR; `save_combine` writes them in that order, `paddle_lite model_parser.cc:508` also uses a sorted set). Netron instead pairs against the persistable variables that appear as op inputs, sorted (`paddle.js:148-168`, then `mapParams` (179-186) shifts names in order) and silently falls back to index names `0,1,...` on any failure (`paddle.js:197-210`). The two rules differ when a persistable variable is not used as an op input (e.g. unused or feed/fetch-related); the dtype/dims check in the TASK-57 plan covers it. TASK-57's draft D3 matches the source rule (confirmed here).
-- dtype enum `VarType.Type` (`framework.proto`, `paddle-proto.js:913-950`): BOOL 0, INT16 1, INT32 2, INT64 3, FP16 4, FP32 5, FP64 6, SIZE_T 19, UINT8 20, INT8 21, BF16 22, COMPLEX64 23, COMPLEX128 24, FP8_E4M3FN 32, FP8_E5M2 33, UINT16 36, UINT32 37, UINT64 38; non-tensor variable kinds in the same enum: DENSE_TENSOR 7, SELECTED_ROWS 8, FEED_MINIBATCH 9, FETCH_LIST 10, STEP_SCOPES 11, LOD_RANK_TABLE 12, DENSE_TENSOR_ARRAY 13, PLACE_LIST 14, READER 15, RAW 17, TUPLE 18, STRING 25, STRINGS 26, VOCAB 27, FEED_LIST 28, PSTRING 29, SPARSE_COO 30, SPARSE_CSR 31. Netron's `openTensorDesc` handles only BOOL, FP16, FP32, FP64, INT8, INT16, INT32, INT64, UINT8 (`paddle.js:876-889`) and throws on others; the C++ side writes any `phi::DataType`. Mapping to the pparse dtype registry (decision-2): F32, F16, BF16, F64, I8/I16/I32/I64, U8/U16/U32/U64, BOOL, complex64/128, FP8 e4m3fn / e5m2 (the registry needs to have these; no quantised block layouts exist in Paddle itself, quantisation is represented as int8 tensors plus scale ops/attrs in the program).
-- P4 dtype names are strings (`int32`, `float32`, ... via `getType`, `paddle.js:1231-1256`); P3 uses numpy dtype strings.
-- Fortran order / strides: P2 writes contiguous data (`tensor_util.cc:455-457` `Trans2Contiguous`). P3 numpy arrays carry their own order flag.
+- **Metadata**:
+  - P1 graph variables: `VarDesc.type.dense_tensor.tensor` (dtype, dims; -1 = dynamic).
+  - P2 records: `TensorDesc` per record (dtype, dims; never -1 in the samples).
+  - P3: numpy dtype string and shape in the `_reconstruct`/`BUILD` sequence.
+  - P4: `p` op `O.TT.D` = [dtype, dims, ...].
+  - P5: FlatBuffers `ParamDesc` {`name`, `variable` {`lod`, `dim`, `data_type`, `data` [ubyte]}}.
+- **Data**:
+  - P2 inline after its desc, at `record_offset + 20 + desc_size` when lod_level is 0. In general it is at `record_offset + 12 + Σ(8 + byte_size_i) + 8 + desc_size`. The length is `numel × itemsize`, which equals the record extent (E4).
+  - P3 inline in the pickle bytes op (exact offset = opcode position + opcode/length header; it can be deferred).
+  - P5 inline in the `ParamDesc.data` vector.
+  - P1 and P4 hold no data.
+- **Name mapping (P2 has no names)**: the `.pdiparams` records are the program's persistable variables (block 0), excluding `FEED_MINIBATCH`/`FETCH_LIST`/`RAW`, **sorted by name** (Python `sorted`, i.e. code point order).
+  - Evidence E3 + E5. Source: `static/io.py:449,1221`, `static/pir_io.py:409`.
+  - `inference` pair: 256 names ↔ 256 records, 0 dtype/dims mismatches over 56 distinct shapes. Program order gives 248 mismatches.
+  - Generated legacy pair: 4/4 match. Generated PIR pair: the 8 `p` op names sorted ↔ 8 records, 0 mismatches; program order mismatches.
+  - Paddle Lite v2 also writes sorted names (52 sorted `ParamDesc.name`s = persistables minus `feed`/`fetch`).
+  - Netron instead uses only persistables that are op inputs (`paddle.js` 148-168). This gave the same set on the samples, but it is not the writer's rule.
+- **dtype mapping** (`VarType.Type` → registry name; enum values confirmed on bytes where marked ✓, by generated binary tensors whose length tiles):
+
+| Paddle | value | registry | itemsize | bytes |
+| --- | --- | --- | --- | --- |
+| BOOL | 0 | BOOL | 1 | ✓ |
+| INT16 | 1 | I16 | 2 | |
+| INT32 | 2 | I32 | 4 | |
+| INT64 | 3 | I64 | 8 | ✓ |
+| FP16 | 4 | F16 | 2 | ✓ |
+| FP32 | 5 | F32 | 4 | ✓ |
+| FP64 | 6 | F64 | 8 | |
+| SIZE_T | 19 | U64 | 8 | |
+| UINT8 | 20 | U8 | 1 | ✓ |
+| INT8 | 21 | I8 | 1 | ✓ |
+| BF16 | 22 | BF16 | 2 | ✓ |
+| COMPLEX64 | 23 | C64 | 8 | ✓ |
+| COMPLEX128 | 24 | C128 | 16 | |
+| FP8_E4M3FN | 32 | F8_E4M3 | 1 | |
+| FP8_E5M2 | 33 | F8_E5M2 | 1 | |
+| UINT16 | 36 | U16 | 2 | |
+| UINT32 | 37 | U32 | 4 | |
+| UINT64 | 38 | U64 | 8 | |
+
+
+- Any other `VarType.Type` in a `TensorDesc` (e.g. `DENSE_TENSOR` 7) is not a dtype: keep the record's data opaque with `nbytes=None`. `lib/tensor.py` today knows I8-U64, F16 (numpy only), F32, F64 and BOOL. BF16, C64/C128 and FP8 names are missing (shared registry, `pparse-dtypes`).
+- P4 dtype names: `0.t_f32`, `0.t_i32`, `0.t_i64`, ... (`t_<short>`).
+- Quantisation: none in the file formats. Quantised models use INT8 tensors plus scale ops and attributes.
+- Big parameters in P3 protocol 2/3: `UnpackBigParamInfor@@` {key: {`OriginShape`, `slices`: [`key@@.0`, ...]}} (source only, no sample).
 
 ## Graph
 
-- P1: `blocks[i].ops[j]` with `type` string, `inputs`/`outputs` = list of {parameter slot name, argument variable names}, `attrs` typed by `AttrType`. Edges are by variable **name** (strings), no indices. Inputs/outputs of the whole program are the ops `feed` and `fetch` with attribute `col` (Netron `paddle.js:355-373`; variable types `FEED_MINIBATCH`, `FETCH_LIST`). Variable names can be reused (SSA is not guaranteed): Netron renames repeated outputs (`paddle.js:316-330`). Persistable vars are initialisers/parameters. Sub-blocks: `Attr.block_idx` / `blocks_idx` (control-flow ops such as `while`/`conditional_block`) refer to other blocks by index; `parent_idx` links blocks (`framework.proto`).
-- P4: `program.regions[].blocks[].ops[]`; ops nest `regions` (control flow, dialect `cf`/`pd_op.if`/`while`; samples `if_net.json`, `for_net.json`). Edges are numeric value ids `%`, with `I` = operand value ids and `O` = results carrying their types. Parameters appear as `p` ops (name, persistable flags) whose data lives in `.pdiparams`.
-- P5: FlatBuffers `ProgramDesc.blocks[].ops` with the same message shape as P1 (`paddle-schema.js:44-135`).
-- Decision-3 note: multiple blocks per program (P1) and nested regions (P4) are real; Graph view must support subgraphs by index/containment and name-based edges.
+- P1: `blocks[i].ops[j]` with `type`, `inputs`/`outputs` (slot name → argument variable **names**), and typed `attrs`. Edges go by name. Names are not SSA: an output name can be rewritten (Netron renames repeats).
+  - Program inputs and outputs are the `feed`/`fetch` ops with attr `col`, over `FEED_MINIBATCH`/`FETCH_LIST` vars.
+  - Persistable vars are initialisers.
+  - Sub-blocks: `Attr.block_idx`/`blocks_idx` (control-flow ops) and `BlockDesc.parent_idx`. `tranformer_base` has block 1 (parent 0, 341 ops) used by a `while` op.
+  - Op counts: `inference` 167 ops / 13 types; `paddle_example` 53 / 19 (a training program: `*_grad`, `sgd`); `tiny` (legacy) 7 ops / 12 vars.
+- P4: `program.regions[].blocks[].ops[]`; ops nest `regions` (`if`, `while`, `pylayer`). Edges are numeric value ids (`%`) in `I`/`O`. Parameters are `p` ops. `tiny.json` has 16 ops including 8 `p`.
+- P5: FlatBuffers `ProgramDesc.blocks[].ops` (same shape as P1; `squeezenet1.1.nb`: 41 ops).
+- Feeds the shared Graph view (`pparse-graph`): name edges for P1/P5, id edges for P4, subgraphs by block index (P1/P5) or containment (P4).
 
 ## Provenance metadata
 
-- P1: `ProgramDesc.version.version` (Paddle IR version int), `op_version_map` (per-op version). No producer string.
-- P3 `.pdiparams.info`: `{param_name: {"structured_name": ...}}` (`jit/api.py:1438-1457`; sample head `{'conv1_weights': {'structured_name': 'backbone...'`) and `StructuredToParameterName@@` in `.pdparams` (`framework/io.py:207`: maps structured key to parameter name).
-- P4: `base_code.version`, `base_code.trainable`; op results carry `OA` flags (persistable, stop_gradient, ...).
-- P5: 16-byte `opt_version` (lite version of the `opt` tool, `model_parser.cc:731`).
+- P1: `version.version` (encodes the Paddle version, see Versions), `op_version_map` (per-op versions), 1.8 `op_compatible_map.default_required_version`. Per op, the attrs `op_callstack` (Python source paths and lines of the exporting code), `op_namescope`, `op_device`, `with_quant_attr`.
+- P3: `.pdiparams.info` {param name: {`structured_name`, `stop_gradient`, `trainable`}}; `StructuredToParameterName@@` in `.pdparams`/`.pdopt`.
+- P4: `base_code.version`, `base_code.trainable`.
+- P5: `opt_version` string; `ProgramDesc.version` (2001003 = Paddle 2.1.3 in the sample).
 
 ## Companion files and dependencies
 
-- P1 `.pdmodel` + P2 `.pdiparams` (same stem) is the main pair; P4 `.json` + `.pdiparams`; legacy `__model__` + `__params__` / `params` / per-variable files; `.pdparams`/`.pdopt` alongside `.pdmodel` for `paddle.static.save` (Netron `paddle.js:197-280` tries `.pdiparams`, then `.pdparams` (+`.pdopt`), then `.pdopt`, then per-variable files). `.pdiparams.info` optional. Group parser/claim pattern (safetensors.index) fits; TASK-57 plan section 6.3.
-- Container parsers include pickle, binary protobuf, protobuf text, JSON, FlatBuffers, ZIP and tar. Protocol 5 `.pdparams` pickles may use out-of-band buffers. This remains unverified in Paddle sources.
-- Netron treats a zip/tar of >2 entries each starting with 16 zero bytes as a "Paddle weights" set (`paddle.Entries`): per-variable files archived.
+- Pairs: `<stem>.pdmodel` or `<stem>.json` (PIR) + `<stem>.pdiparams` (+ `.pdiparams.info`); `__model__`/`model` + `__params__`/`params`; `__model__` + per-variable files (role = variable name); `.pdparams` + `.pdopt` (+ `.pdmodel`).
+- A missing `.pdiparams` leaves the program parse unaffected. A missing program leaves the `.pdiparams` records unnamed (`#i`).
+- Containers: zip, tar and gzip already exist in pparse. A tar of per-variable files needs no new container.
+- No new `pparse-cont:` task is needed. VPMN `.nb` files belong to FORMAT-rknn (OpenVX NBG).
 
 ## Schemas
 
-Not shipped yet. Candidates for `src/thirdparty/pparse/data/`: `proto/paddle_framework.proto` (+ compiled `.pb`) from Paddle `framework.proto`, Apache-2.0 header kept; Paddle Lite `framework.fbs` (+ param tables) for P5. Version pin to decide in Phase B (develop vs the latest release tag still carrying the file; develop has `DENSE_TENSOR` rename).
+Shipped for P1/P2/P4 (P5 `.fbs` is still to do under yannt-l10.1):
+
+- `data/proto/paddle/framework.proto`: Paddle v3.4.0 `framework.proto`, byte-identical to upstream (Apache-2.0 header kept).
+- `data/proto/paddle/op_compatible_map.patch`: a local addition that restores `optional OpCompatibleMap op_compatible_map = 3;` and the `OpCompatibleMap`/`CompatibleInfo` messages from v1.8.5, and changes `reserved 2, 3;` to `reserved 2;`. With it, field 3 of 1.8 files decodes instead of becoming an unknown field.
+- `data/proto/paddle_framework.pb`: built by `data/proto/build-paddle.sh` (copy the upstream file, apply the patch, `protoc --include_imports --descriptor_set_out=...`).
+- To ship with yannt-l10.1: `data/fbs/paddle_lite/{framework,param}.fbs` + the rendered JSON + `build.sh` (rknn pattern), Paddle-Lite commit `8c07d68f`.
+- The generic protobuf parser gained signed/zigzag varints, fixed-width and packed fields, enum names and surrogateescape strings for this schema; `PbImport` indexes enums.
 
 ## Inferences
 
-Fingerprint check on public samples (head/tail 4 KiB only, SKILL section 2 optional check; samples listed above):
-
 | Claim | Evidence | Level | Counter-evidence checked |
 | --- | --- | --- | --- |
-| `inference.pdmodel` is a protobuf ProgramDesc: offset 0 `0a ae f4 32` (field 1 LEN, len 834094), then `08 00` (idx 0) `10 ff*9 01` (parent_idx -1); tail is `op_version_map` entries (`...momentum`, `conv3d`); 4 + 834094 < file size 834719 | consistent with `framework.proto` | E1 (head+tail only; whole-file tiling not walked) | not ONNX (ONNX field 1 is varint `08`) |
-| `inference.pdiparams` is a DenseTensor stream: 16 zero bytes, `04 00 00 00`, desc `08 05 10 18` (FP32, dims [24]), then 96 data bytes; chain of the first 15 records parses within the first 4 KiB (24x9 floats, [1], [96]x4, [96,1,3,3]) with each next record starting exactly after `data` | matches source layout | E3 locally (redundancy: each record's end predicts the next record's zero header); not verified to EOF | tail 32 bytes are float data; no trailer |
-| `.pdiparams.info` and `.pdparams`/`.pdopt` are pickles: `80 02 7d 71 00` (protocol 2 dict), `80 04 95` (protocol 4), `numpy.core.multiarray._reconstruct`, tail `StructuredToParameterName@@` -> `{...}` | `jit/api.py:1457`, `framework/io.py:207` | E1/E3 (structure plus key names match source) | |
-| `if_net.json` is PIR: starts `{"base_code":{"magic":"pir","trainable":true,"version":1},"program":{"regions":[{"#":"region_0","blocks":[{"#":"block_0","args":[],"ops":[{"#":"1.data",...` ; `empty_list.json` is pretty-printed (`readable=True` writer path, `interface.cc:56-60`) | `interface.cc:51` | E3 (whole head matches writer) | key order in file equals writer order |
-| `lite_naive_model_opt.nb/{__model__.nb,param.nb}` are the legacy naive-buffer (non-FlatBuffers) pair: no `meta_version`/`v` header; `param.nb` begins `u64 1`, `u64 8`, `fc_0.w_0` (one named 8-char param, E1) | Netron treats as deprecated (`paddle.js:804-808`) | E1 | Not meta_version 1 or 2 layout (no 16-byte `v...` string) |
-
-TASK-57 draft plan checks against sources: sorted-name order (confirmed, see Tensors); PIR marker `base_code.magic == "pir"` (confirmed, `interface.cc:51,86`; the plan's "candidate" is correct); `.pdiparams.info` = pickle protocol 2 (confirmed); `UnpackBigParamInfor@@` for protocol 2/3 (confirmed, `io_utils.py:239-293`); element sizes in the plan omit UINT16/32/64 (develop enum values 36-38). The plan's "`.nb` out of scope" is correct for the legacy variant; variants 1 and 2 are FlatBuffers and an `.nb` reader would be small (header table above).
+| P1 files are `ProgramDesc` and contain nothing else | 7 samples decode with the v3.4.0 descriptor; 5 re-serialise byte-identical. The other 2 (Paddle 1.8) differ only by moving unknown field 3 | E5 | 1.8 field 3 is `op_compatible_map` (v1.8.5 schema) |
+| `ProgramDesc.version` = major·1e6 + minor·1e3 + patch | known producer 3.2.0 → 3002000; 1.8-era → 1008000/1008003; paddle 2.2 file → 2002000 | E3 | 2.0-era exports write 0 or an empty message |
+| P2 layout and tiling | `inference.pdiparams` 256 records end at EOF; 6 per-variable files, 6 tar members and 12 generated streams each tile exactly | E4 | LoD never non-zero in the samples |
+| P2 dtype enum values | 8 dtypes generated: values 0,3,4,5,20,21,22,23, and length = numel × itemsize | E3 | |
+| P2 record names = sorted persistables | 3 pairs (256, 4, 8 records), 0 mismatches. Program order mismatches (248/256) | E3 (+E5 source) | `.info` key order is neither (layer order); not used for mapping |
+| `.pdparams` ∪ `.pdopt` keys = program persistables (`paddle.static.save`) | `paddle_example`: 6 + 4 = 10 persistables | E3 | |
+| P3 tiles; array data in bytes opcodes | STOP is the last byte in all 11 pickles | E4 | protocol 2 uses `_codecs.encode` text, not bytes |
+| P4 parameter op attr order | writer source + samples (`[0,1,1,"linear_0.b_0"]`) | E5/E3 | |
+| P5 v2 layout | 52 param records tile to EOF; count field = 52; `flatc` decodes topology and every `ParamDesc`; data lengths consistent; names sorted | E4/E5 | |
+| `VPMN` `.nb` is not Paddle | magic; FORMAT-rknn documents OpenVX NBG | E3 | |
+| Legacy naive buffer (`param.nb`) starts `u64 1, u64 8, "fc_0.w_0"` | head only | E1 | not decoded |
 
 ## Open questions / next session
 
-- Pin a Paddle release and framework.proto version; confirm `ProgramDesc.version` encoding (major*1e6+...) on a sample (Netron `paddle.js:131-147` states it, unconfirmed).
-- P2: confirm LoD element width (8 bytes?) with a sample that has `lod_level > 0` (selected rows, sequence models); confirm all-records tiling to EOF on `inference.pdiparams` (Phase B, full walk) and that the mapping rule (sorted persistable non-RAW vars) reproduces the sample's names from the paired `.pdmodel`; compare against Netron's op-input-only rule.
-- P2 `SELECTED_ROWS` and non-DenseTensor variables saved by `save_combine`? (Different stream layout, not found in the sources read.)
-- P4: get structure of `p` (parameter) ops and tensor type `D` fields from `inference.json` with `.pdiparams` (the sample `ir_model.json`/`if_net.json` have no parameters or weights); `DEVELOP_VERSION`/`RELEASE_VERSION` constants and meaning of version numbers; whether large PIR JSON need streaming (`lazy/json` capacity).
-- P5: no samples of meta_version 1/2 `.nb` fetched (the only public one is the legacy pair); verify header offsets on a real `.nb` from Paddle Lite `opt`; decode legacy naive-buffer layout if worth it (needs Paddle-Lite `naive_buffer/` sources, not read); the `.nb` with `__model__.nb`/`param.nb` inside a directory named `*.nb` (tar of a directory) confuses extension-based claims.
-- `.pdstates` (listed under pickle in ident), `.meta` (`INFER_PROPERTY_SUFFIX`, `translated_layer.py:38`) and `.paddle` (Netron extension) are not understood; `.pdopt` content layout (LR_Scheduler, master_weights) only from the plan.
-- Pickle protocol 5 out-of-band buffers and numpy 2 module paths (`numpy._core`) in newer `.pdparams` unverified.
-- Sibling Chinese-framework formats without tasks: MindSpore MindIR / ckpt (named only); Paddle2ONNX output is plain ONNX.
+- Phase B is done for P1, P2, P3, P4 and P5 v2. Last tried: oracle walks on 24 public + 16 generated samples. Everything in Inferences holds.
+- P2 with `lod_level > 0`: generate a 2.6 sample with a LoD tensor saved via `save_combine` to confirm the 8-byte offsets. Until then the parser reads `byte_size` and keeps the offsets as an opaque range when `byte_size % 8 != 0`.
+- `SELECTED_ROWS`/`STRINGS`/`VOCAB` variables in `save_combine` streams: different payloads. They are not in the samples, so the parser should stop with an "unsupported record" error that keeps the earlier records.
+- P5 meta_version 1: no sample (Lite `opt` with `--optimize_out_type=protobuf`? unclear). The legacy naive buffer is undecoded (needs Paddle-Lite `naive_buffer/` sources). It stays EXTENSION + opaque.
+- `.pbtxt` text ProgramDesc (`assign.pbtxt`, `fluid.pbtxt`): check with `lazy/protobuf_text` and the shipped schema.
+- Pickle protocol 5 out-of-band buffers: not produced by `paddle.save` 3.2.0 (default 4); there is no sample.
+- `UnpackBigParamInfor@@` (> 4 GiB params with protocol 2/3): source only.
+- `.pdstates`, `.meta`, `.paddle` extensions: still not understood.
+
+## Implementation notes (yannt-l10)
+
+- Mapping of `.pdiparams` records to names is derived in the view (`PaddleModel.mapping()`) from finished records; states: `verified`, `partial`, `unverified` (first dtype/dims/count disagreement, only the verified prefix named), `unnamed`. Nothing is stored in the parser.
+- Per-variable layouts are paired by file name (looked up from the program's persistable names; names with path separators are skipped). A missing file reports `missing`/`partial`.
+- Pickle `bytes` payloads over 64 KiB are deferred (not loaded); protocol-2 array data (`_codecs.encode` latin-1 text) is held in memory. Numpy arrays are decoded statically; nothing is executed.
+- Open: no sample of LoD > 0 records; SELECTED_ROWS/STRINGS/VOCAB records stop the stream with an unsupported error that keeps earlier records.
+- Tests: `test_paddle_tensors_parser.py`, `test_paddle_state_dict.py`, `test_paddle_parser.py`, `test_protobuf_scalars.py` (all synthetic or lab samples; the public samples are not needed).
 
 ## Test vectors
 
-Not covered in breadth pass. Seed facts for Phase B, all E1/E3 head/tail-only: `inference.pdiparams` first record at offset 0, FP32 dims [24], data at 0x18..0x78, second record at 120 (0x78); `inference.pdmodel` block 0 length 834094 starting at offset 4; `emb.pdparams` protocol-4 pickle with `weight` ndarray and `StructuredToParameterName@@`; `if_net.json` `base_code.version == 1`.
-
-Priority note: Phase A: status=identified schema=official netron=yes samples=public blockers=none family=Protobuf graph (+ weights inside or beside) effort=M
+| Sample | Key facts | Records / tensors | Ops | Coverage target |
+| --- | --- | --- | --- | --- |
+| `labs/paddle/samples/legacy/tiny.pdmodel` + `.pdiparams` | version 3002000; blocks[0] at 0 (3+3644); records at 0, 36, 110, 142 (data at 24, 62, 134, 168) | 4 records, sorted names `fc_0.b_0, fc_0.w_0, fc_1.b_0, fc_1.w_0` | 7 ops, 12 vars, 76 op_version pairs | 100% both files |
+| `labs/paddle/samples/pir/tiny.json` + `.pdiparams` | base_code.version 3 | 8 records at 0, 36, 72, 108, 144, 180, 254, 286 (data at +24/+26) | 16 ops, 8 `p` | 100% |
+| `labs/paddle/samples/bin/t_*.bin` | one record each; dtype enums 0/3/4/5/20/21/22/23 | 1 | - | 100% |
+| `labs/paddle/samples/sd/tiny_p{2,4}.pdparams` | protocol 2 / 4, `numpy._core.multiarray` | 7 arrays (fc1.weight ... fc2.bias) | - | 100% (pickle) |
+| `inference.pdmodel` (public) | blocks[0] 0..834098, version 834098, op_version_map 834102..EOF | 256 persistable dense tensors | 167 ops, 13 types, 522 vars | 100% |
+| `inference.pdiparams` (public) | record 0 FP32 [24] data 24..120; record 255 at 2142686, data ..EOF | 256 | - | 100% |
+| `squeezenet1.1.nb` (public) | meta 2, `v2.9.1`, topo 26..102362, params header 102362, 52 records to EOF | 52 named FP32 params | 41 ops | 100% |

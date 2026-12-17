@@ -1,0 +1,406 @@
+{
+  "objects": [
+    {
+      "name": "rknn.Graph",
+      "fields": [
+        {
+          "name": "inputs",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "nodes",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 1,
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "outputs",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "tensors",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 3,
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "rknn.Node",
+      "fields": [
+        {
+          "name": "inputs",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "op_type",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "outputs",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 5,
+          "offset": 14,
+          "optional": true
+        },
+        {
+          "name": "raw_0",
+          "type": {
+            "base_type": "UByte",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "raw_3",
+          "type": {
+            "base_type": "UByte",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "rknn.Root",
+      "fields": [
+        {
+          "name": "compiler",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14,
+          "optional": true
+        },
+        {
+          "name": "format",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "graphs",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 0,
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "raw_3",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "raw_4",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "source",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18,
+          "optional": true
+        },
+        {
+          "name": "target",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16,
+          "optional": true
+        },
+        {
+          "name": "version",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "rknn.Tensor",
+      "fields": [
+        {
+          "name": "declared_size",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20
+        },
+        {
+          "name": "dtype",
+          "type": {
+            "base_type": "UByte",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "kind",
+          "type": {
+            "base_type": "UByte",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "layout",
+          "type": {
+            "base_type": "UByte",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14,
+          "optional": true
+        },
+        {
+          "name": "physical_shape",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "raw_6",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        },
+        {
+          "name": "raw_7",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18
+        },
+        {
+          "name": "shape",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        },
+        {
+          "name": "storage_relative",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 9,
+          "offset": 22
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    }
+  ],
+  "enums": [
+
+  ],
+  "file_ident": "RKNN",
+  "file_ext": "",
+  "root_table": {
+    "name": "rknn.Root",
+    "fields": [
+      {
+        "name": "compiler",
+        "type": {
+          "base_type": "String",
+          "element_size": 1
+        },
+        "id": 5,
+        "offset": 14,
+        "optional": true
+      },
+      {
+        "name": "format",
+        "type": {
+          "base_type": "String",
+          "element_size": 1
+        },
+        "id": 1,
+        "offset": 6,
+        "optional": true
+      },
+      {
+        "name": "graphs",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 0,
+          "element_size": 4
+        },
+        "id": 2,
+        "offset": 8,
+        "optional": true
+      },
+      {
+        "name": "raw_3",
+        "type": {
+          "base_type": "UInt",
+          "element_size": 1
+        },
+        "id": 3,
+        "offset": 10
+      },
+      {
+        "name": "raw_4",
+        "type": {
+          "base_type": "UInt",
+          "element_size": 1
+        },
+        "id": 4,
+        "offset": 12
+      },
+      {
+        "name": "source",
+        "type": {
+          "base_type": "String",
+          "element_size": 1
+        },
+        "id": 7,
+        "offset": 18,
+        "optional": true
+      },
+      {
+        "name": "target",
+        "type": {
+          "base_type": "String",
+          "element_size": 1
+        },
+        "id": 6,
+        "offset": 16,
+        "optional": true
+      },
+      {
+        "name": "version",
+        "type": {
+          "base_type": "UInt",
+          "element_size": 1
+        },
+        "offset": 4
+      }
+    ],
+    "minalign": 1,
+    "declaration_file": ""
+  },
+  "services": [
+
+  ]
+}

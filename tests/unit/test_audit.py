@@ -80,6 +80,15 @@ def _flatbuffers(tmp: Path) -> Any:
     return ex
 
 
+def _tflite(tmp: Path) -> Any:
+    from fixtures_tflite import tiny_tflite
+    from test_load_order import TFLITE_OPTIONS
+
+    ex = bytes_extraction(tiny_tflite(), "m.tflite")
+    parse_with("thirdparty.pparse.lazy.flatbuffers", ex, "flatbuffers", **TFLITE_OPTIONS)
+    return ex
+
+
 def _xml(tmp: Path) -> Any:
     ex = bytes_extraction(XML_DOC, "x.xml")
     parse_with("thirdparty.pparse.lazy.xml", ex, "xml")
@@ -144,6 +153,14 @@ def _elf(tmp: Path) -> Any:
     return ex
 
 
+def _mlir(tmp: Path) -> Any:
+    from fixtures_mlir import mlir_fixture
+
+    ex = bytes_extraction(mlir_fixture("resource.v6.mlirbc"), "m.mlirbc")
+    parse_with("thirdparty.pparse.lazy.mlir", ex, "mlir")
+    return ex
+
+
 def _protobuf_text(tmp: Path) -> Any:
     from fixtures_protobuf_text import GRAPH
 
@@ -152,14 +169,102 @@ def _protobuf_text(tmp: Path) -> Any:
     return ex
 
 
+def _numpy(tmp: Path) -> Any:
+    from fixtures_numpy import npy_bytes
+
+    ex = bytes_extraction(npy_bytes(), "weights.npy")
+    parse_with("thirdparty.pparse.lazy.numpy", ex, "numpy")
+    return ex
+
+
+def _numpy_object(tmp: Path) -> Any:
+    import numpy as np
+    from fixtures_numpy import npy_bytes
+    from thirdparty.pparse.view.numpy import Numpy
+
+    path = tmp / "objects.npy"
+    path.write_bytes(npy_bytes(np.array([None], dtype=object)))
+    view = Numpy(tolerant=False).open_fpath(str(path))
+    view.object_pickle()
+    return view._extraction
+
+
+def _numpy_npz(tmp: Path) -> Any:
+    import numpy as np
+    from fixtures_numpy import npz_bytes
+    from thirdparty.pparse.view.numpy import Numpy
+
+    path = tmp / "weights.npz"
+    path.write_bytes(npz_bytes(True, tensor=np.arange(3, dtype=">i2")))
+    view = Numpy(tolerant=False).open_fpath(str(path))
+    view.array("tensor")
+    return view._extraction
+
+
+def _nnabla_nnp(tmp: Path) -> Any:
+    from fixtures_nnabla import archive
+
+    ex = bytes_extraction(archive(), "weights.nnp")
+    parse_with("thirdparty.pparse.lazy.nnabla", ex, "nnabla")
+    return ex
+
+
+def _nnabla_nnb(tmp: Path) -> Any:
+    from fixtures_nnabla import nnb_bytes
+
+    ex = bytes_extraction(nnb_bytes(3), "weights.nnb")
+    parse_with("thirdparty.pparse.lazy.nnabla", ex, "nnabla")
+    return ex
+
+
+def _mlnet(tmp: Path) -> Any:
+    from fixtures_mlnet import archive
+
+    ex = bytes_extraction(archive(), "model.mlnet")
+    parse_with("thirdparty.pparse.lazy.mlnet", ex, "mlnet")
+    return ex
+
+
+def _mlnet_model(tmp: Path) -> Any:
+    from fixtures_mlnet import linear_bytes
+
+    ex = bytes_extraction(linear_bytes(sparse=True), "Model.key")
+    parse_with("thirdparty.pparse.lazy.mlnet", ex, "mlnet")
+    return ex
+
+
+def _nnc(tmp: Path) -> Any:
+    from fixtures_nnc import nnc3
+
+    ex = bytes_extraction(nnc3(29), "m.nnc")
+    parse_with("thirdparty.pparse.lazy.nnc", ex, "nnc")
+    return ex
+
+
+def _nnr(tmp: Path) -> Any:
+    ex = bytes_extraction((Path(__file__).parent.parent / "data" / "nnr" / "block.nnc").read_bytes(), "m.nnc")
+    parse_with("thirdparty.pparse.lazy.nnr", ex, "nnr")
+    return ex
+
+
 FIXTURES: Dict[str, Callable[[Path], Any]] = {
+    "nnc": _nnc,
+    "nnr": _nnr,
     "json": _json,
+    "mlnet-archive": _mlnet,
+    "mlnet-model": _mlnet_model,
+    "numpy": _numpy,
+    "nnabla-nnp": _nnabla_nnp,
+    "nnabla-nnb": _nnabla_nnb,
+    "numpy-npz": _numpy_npz,
+    "numpy-object": _numpy_object,
     "zip": _zip,
     "pickle": _pickle,
     "pytorch": _pytorch,
     "safetensors_index": _safetensors_index,
     "om": _om,
     "flatbuffers": _flatbuffers,
+    "tflite": _tflite,
     "xml": _xml,
     "msgpack": _msgpack,
     "flexbuffers": _flexbuffers,
@@ -168,6 +273,7 @@ FIXTURES: Dict[str, Callable[[Path], Any]] = {
     "hdf5": _hdf5,
     "elf": _elf,
     "protobuf-text": _protobuf_text,
+    "mlir": _mlir,
 }
 
 

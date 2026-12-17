@@ -10,6 +10,23 @@ log = logging.getLogger(__name__)
 from google.protobuf import descriptor_pb2
 
 
+def _default_value(pbfield: Any) -> Any:
+    if not pbfield.HasField("default_value"):
+        return None
+    raw = pbfield.default_value
+    kind = pbfield.type
+    try:
+        if kind in (1, 2):
+            return float(raw)
+        if kind == 8:
+            return raw == "true"
+        if kind in (9, 12, 14):
+            return raw
+        return int(raw)
+    except ValueError:
+        return raw
+
+
 class Field:
     # From: google/protobuf/descriptor.proto (FieldDescriptorProto)
     TYPE_DOUBLE: int = 1
@@ -70,6 +87,9 @@ class Field:
         self.type: int = pbfield.type
         self.type_name: str = pbfield.type_name
         self.label: int = pbfield.label
+        # proto2 default as declared in the schema (``None`` when there is none); for views only,
+        # parsed values are never filled in with it.
+        self.default: Any = _default_value(pbfield)
 
 
     def type_str(self) -> str:
@@ -111,6 +131,8 @@ class Protobuf:
         Field.TYPE_UINT32,
         Field.TYPE_BOOL,
         Field.TYPE_ENUM,
+        Field.TYPE_SINT32,
+        Field.TYPE_SINT64,
     ]
 
 
@@ -159,6 +181,8 @@ class PbImport:
     def __init__(self, pbpath: Optional[Any] = None) -> None:
         self.pbpath: Optional[Any] = pbpath
         self.db: dict[str, Msg] = {}
+        # Full enum type name (``.pkg.Msg.Enum``) -> {value: name}. Parsed values stay integers; views look names up.
+        self.enums: dict[str, dict[int, str]] = {}
         self.process_pb2()
 
 
@@ -172,7 +196,13 @@ class PbImport:
             self.db[msg.type_name()] = msg
             for field in pbmsg.field:
                 msg.add_field(field)
+            self._add_enums(pbmsg.enum_type, msg.type_name())
             self.process_descriptor_proto(pbmsg.nested_type, msg.type_name())
+
+
+    def _add_enums(self, pbenums: Any, prefix: str) -> None:
+        for pbenum in pbenums:
+            self.enums[f"{prefix}.{pbenum.name}"] = {value.number: value.name for value in pbenum.value}
 
 
     def process_pb2(self) -> None:
@@ -187,9 +217,11 @@ class PbImport:
 
         # Re-index to something that makes sense to me.
         self.db = {}
-        prefix = f".{pbset.file[0].package}"
-        pbmsgtypes = pbset.file[0].message_type
-        self.process_descriptor_proto(pbmsgtypes, prefix)
+        self.enums = {}
+        for file in pbset.file:
+            prefix = f".{file.package}"
+            self._add_enums(file.enum_type, prefix)
+            self.process_descriptor_proto(file.message_type, prefix)
 
 
     def by_type_name(self, type_name: str) -> Msg:
@@ -198,6 +230,11 @@ class PbImport:
             raise NotImplementedError()
 
         return self.db[type_name]
+
+
+    def enum_name(self, type_name: str, value: int) -> Optional[str]:
+        """Name of enum value ``value`` of the enum ``type_name`` (``None`` if unknown)."""
+        return self.enums.get(type_name, {}).get(value)
 
 
     def ref(self, desc: Any) -> str:

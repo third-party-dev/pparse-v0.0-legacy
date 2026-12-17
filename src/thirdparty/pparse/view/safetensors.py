@@ -1,253 +1,138 @@
-#!/usr/bin/env python3
-
 from __future__ import annotations
 
+import hashlib
+import json
 from typing import Any, Optional
-
-import logging
-import struct
 
 import numpy
 
-log = logging.getLogger(__name__)
-
 import thirdparty.pparse.lib as pparse
+from thirdparty.pparse.lazy.safetensors.meta import DTYPES
 from thirdparty.pparse.view.base import View
 
 
-class Tensor:
-    STTYPE_STRUCT: dict[str, str] = {
-        "I8": "b",
-        "U8": "B",
-        "I16": "h",
-        "U16": "H",
-        "I32": "i",
-        "U32": "I",
-        "I64": "q",
-        "U64": "Q",
-        "F32": "f",
-        "F64": "d",
-    }
-
-    STTYPE_SIZE: dict[str, int] = {
-        "I8": 1,
-        "U8": 1,
-        "I16": 2,
-        "U16": 2,
-        "I32": 4,
-        "U32": 4,
-        "I64": 8,
-        "U64": 8,
-        "F32": 4,
-        "F64": 8,
-    }
+def _value(value: Any) -> Any:
+    return value.value if isinstance(value, pparse.Node) else value
 
 
-    def __init__(self, safetensors: SafeTensors, node_map: pparse.Node) -> None:
-        self._safetensors = safetensors
-        self._reader = self._safetensors._extraction.open()
-        self._node_map = node_map
+class _TensorView(pparse.Tensor):
+    def __init__(self, name: str, record: dict[str, Any]) -> None:
+        self._name = name
+        self._record = record
 
+    def _header_field(self, key: str) -> Any:
+        descriptor = _value(self._record.get("header"))
+        if not isinstance(descriptor, dict) or key not in descriptor:
+            raise ValueError(f"Tensor {self._name!r} has no {key}")
+        return _value(descriptor[key])
 
     def get_type(self) -> str:
-        return self._node_map.value["dtype"].upper()
+        return self._header_field("dtype")
 
+    def get_shape(self) -> list[int]:
+        return self._header_field("shape")
 
-    def get_shape(self) -> Any:
-        return self._node_map.value["shape"].value
+    def get_data_bytes(self) -> bytes:
+        data = self._record.get("data")
+        if not isinstance(data, pparse.Node):
+            message = data.get("evidence") if isinstance(data, dict) else self._record.get("error")
+            raise ValueError(f"Tensor {self._name!r}: {message or 'data unavailable'}")
+        self._data = data.value
+        return self._data
 
+    def as_array(self) -> tuple:
+        return tuple(self.as_numpy().ravel().tolist())
 
-    def get_offsets(self) -> Any:
-        return self._node_map.value["data_offsets"].value
-
-
-    def get_data_bytes(self) -> None:
-        # TODO: Sanity check input.
-        header_length = self._safetensors.header_length()
-        offsets = self.get_offsets()
-        length = offsets[1] - offsets[0]
-        self._reader.seek(offsets[0] + header_length + 8)
-        # TODO: Do we have type aligned length of data?
-        self._data = self._reader.read(length)
-
-        if len(self._data) < length:
-            raise Exception(f"Missing tensor data: {len(self._data)}/{length} @ {offsets[0]}")
-
-
-    def as_array(self) -> Any:
-        # TODO: Sanity check input.
-        self.get_data_bytes()
+    def as_numpy(self) -> numpy.ndarray:
         dtype = self.get_type()
-        struct_type = Tensor.STTYPE_STRUCT[dtype]
-        sttype_size = Tensor.STTYPE_SIZE[dtype]
-        count = int(len(self._data) / sttype_size)
-        return struct.unpack(f"<{struct_type * count}", self._data)
+        _, code = DTYPES.get(dtype, (None, None))
+        if code is None:
+            raise ValueError(f"NumPy conversion is unavailable for Safetensors dtype {dtype!r}; use get_data_bytes()")
+        return numpy.frombuffer(self.get_data_bytes(), dtype=numpy.dtype("<" + code)).reshape(self.get_shape())
 
 
-    def as_numpy(self) -> Any:
-        self.get_data_bytes()
-        dtype = self.get_type()
-        struct_type = Tensor.STTYPE_STRUCT[dtype]
-        shape = self.get_shape()
-        return numpy.frombuffer(self._data, dtype=numpy.dtype(f"<{struct_type}")).reshape(shape)
+class Tensor(_TensorView):
+    def __init__(self, safetensors: SafeTensors, node_map: pparse.Node, name: Optional[str] = None) -> None:
+        if name is None:
+            name = next(key for key, descriptor in safetensors.header().items() if descriptor is node_map)
+        root = safetensors.root_node().value
+        record = dict(root.get("tensor_info", {}).get(name, {}))
+        record.update(header=node_map, data=root.get("tensors", {}).get(name))
+        super().__init__(name, record)
+
+    def get_offsets(self) -> list[int]:
+        return self._header_field("data_offsets")
 
 
 class SafeTensors(View):
-    """A safetensors file."""
+    """A Safetensors file."""
 
     PARSER_MODULE = "thirdparty.pparse.lazy.safetensors"
     RESULT_KEY = "safetensors"
     DEFAULT_NAME = "unnamed.safetensors"
 
-
     def header_length(self) -> int:
-        if not self._extraction:
-            raise Exception("No parsed extraction found.")
+        return self.root_node().value["header_length"]
 
-        return self._extraction._result['safetensors'].value['header_length']
+    def header(self) -> dict[str, Any]:
+        header = self.root_node().value.get("header")
+        if header is None or not header.is_complete():
+            raise ValueError("Safetensors header is unavailable")
+        return header.value.value
 
-
-    def header(self) -> Any:
-        if not self._extraction:
-            raise Exception("No parsed extraction found.")
-
-        st_init = self._extraction._result['safetensors']
-        hdr_init = st_init.value['header']
-        hdr_map = hdr_init.value.value
-
-        return hdr_map
-
-
-    # ! UNTESTED
-    def metadata(self) -> Any:
-        if not self._extraction:
-            raise Exception("No parsed extraction found.")
-
-        hdr_map = self.header()
-        return hdr_map["__metadata__"]
-
+    def metadata(self) -> dict[str, str]:
+        root = self.root_node().value
+        if "metadata" in root:
+            return root["metadata"]
+        return _value(self.header().get("__metadata__")) or {}
 
     def tensor(self, name: str) -> Tensor:
-        if not self._extraction:
-            raise Exception("No parsed extraction found.")
-
-        hdr_map = self.header()
-        if name not in hdr_map:
+        header = self.header()
+        if name == "__metadata__" or name not in header:
             raise ValueError(f"No tensor found with name: {name}")
-        return Tensor(self, hdr_map[name])
-
+        return Tensor(self, header[name], name)
 
     def tensor_names(self) -> list[str]:
+        return [name for name in self.header() if name != "__metadata__"]
 
-        tensor_dict = self._extraction._result['safetensors'].value['tensors']
-        return [k for k in tensor_dict if k != "__metadata__"]
-        # return self.header().keys()
+    def coverage(self) -> dict[str, Optional[int]]:
+        return self.root_node().value["coverage"]
 
-
-    # ! UNTESTED
     def as_arc_hash(self, hashed_data_path: Optional[str] = None) -> str:
-        import hashlib
-        import json
-        from collections import OrderedDict
+        result = {}
+        for name in sorted(self.tensor_names()):
+            tensor = self.tensor(name)
+            result[name] = {"dtype": tensor.get_type(), "shape": tensor.get_shape()}
 
-        result = OrderedDict()
-        tensor_names = sorted(self.tensor_names())
-
-        for tensor_name in tensor_names:
-            tensor = self.tensor(tensor_name)
-
-            result[tensor_name] = OrderedDict()
-            result[tensor_name]["dtype"] = tensor.get_type()
-            result[tensor_name]["shape"] = tensor.get_shape()
-
-        sane_json = json.dumps(result, indent=None, separators=(",", ":"))
+        raw = json.dumps(result, separators=(",", ":")).encode("utf-8")
         if hashed_data_path is not None:
             with open(hashed_data_path, "wb") as fobj:
-                fobj.write(sane_json.encode("utf-8"))
-        return hashlib.sha256(sane_json.encode("utf-8")).hexdigest()
+                fobj.write(raw)
+        return hashlib.sha256(raw).hexdigest()
 
 
-class SafeTensorsIndexTensor(pparse.Tensor):
-    STTYPE_STRUCT: dict[str, str] = {
-        "I8": "b",
-        "U8": "B",
-        "I16": "h",
-        "U16": "H",
-        "I32": "i",
-        "U32": "I",
-        "I64": "q",
-        "U64": "Q",
-        "F32": "f",
-        "F64": "d",
-    }
-
-    STTYPE_SIZE: dict[str, int] = {
-        "I8": 1,
-        "U8": 1,
-        "I16": 2,
-        "U16": 2,
-        "I32": 4,
-        "U32": 4,
-        "I64": 8,
-        "U64": 8,
-        "F32": 4,
-        "F64": 8,
-    }
+class SafeTensorsIndexTensor(_TensorView):
+    """A tensor resolved through a Safetensors index."""
 
 
-    def __init__(self, name: str, tensor_node: dict[str, Any]) -> None:
-        self._name = name
-        self._tensor_node = tensor_node
-
-
-    # Return (safetensors equivalent) type
-    def get_type(self) -> str:
-        return self._tensor_node['header'].value['dtype']
-
-
-    # Return (safetensors equivalent) shape
-    def get_shape(self) -> Any:
-        return self._tensor_node['header']._value['shape'].value
-
-
-    # Return raw data as extracted from source
-    def get_data_bytes(self) -> Any:
-        return self._tensor_node['data'].value
-
-
-    # Return raw data as python array of dtype
-    def as_array(self) -> None:
-        raise NotImplementedError()
-
-
-    def as_numpy(self) -> Any:
-        dtype = numpy.dtype(f"<{SafeTensorsIndexTensor.STTYPE_STRUCT[self.get_type()]}")
-        shape = self.get_shape()
-        data = self.get_data_bytes()
-        return numpy.frombuffer(data, dtype=dtype).reshape(shape)
-
-
-# ! UNTESTED
 class SafeTensorsIndex(View):
-    """A sharded safetensors model (index JSON plus shard files)."""
+    """A sharded Safetensors model."""
 
     PARSER_MODULE = "thirdparty.pparse.lazy.safetensors.index"
     RESULT_KEY = "safetensors_index"
     DEFAULT_NAME = "unnamed.index.json"
 
+    def metadata(self) -> Any:
+        root = self.root_node().value
+        if "metadata" in root:
+            return root["metadata"]
+        index = root.get("index")
+        if isinstance(index, pparse.Node) and index.is_complete():
+            return _value(index.value.value.get("metadata"))
+        return None
 
-    # def safetensors_names(self):
-    #     return self._safetensors_files.keys()
-    # def safetensors(self, name):
-    #     return self._safetensors_files[name]
-    # def metadata(self):
-    #     if not self._extraction:
-    #         raise Exception("No parsed extraction found.")
-    #     return self._extraction._result["safetensors_index"].value.value["metadata"]
     def tensor(self, name: str) -> SafeTensorsIndexTensor:
-        tensor_node = self._extraction._result['safetensors_index'].value['tensors'][name]
-        return SafeTensorsIndexTensor(name, tensor_node)
-
+        return SafeTensorsIndexTensor(name, self.root_node().value["tensors"][name])
 
     def tensor_names(self) -> list[str]:
-        return list(self._extraction._result['safetensors_index'].value['tensors'].keys())
+        return list(self.root_node().value["tensors"])

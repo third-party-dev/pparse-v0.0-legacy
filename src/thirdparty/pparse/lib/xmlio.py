@@ -1603,7 +1603,9 @@ class XmlReader:
         found, moved = self._resolve_path(abs_path, rel, rel_dirs)
         if moved:
             log.info("%s: %s resolved to %s", label, abs_path, found)
-        cls = {"FileData": FileData, "FileMmapData": FileMmapData, "LazyFile": LazyFileData}.get(data_type)
+        cls = {
+            "FileData": FileData, "FileMmapData": FileMmapData, "LazyFile": LazyFileData, "LazyFileData": LazyFileData,
+        }.get(data_type)
         if cls is None:
             raise XmlImportError(f"{label}: unknown file data type {data_type!r}")
         data = cls(path=found)

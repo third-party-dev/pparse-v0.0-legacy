@@ -26,6 +26,25 @@ def zigzag_i64(n: int) -> int:
 
 # Key of a message value that lists the fields its descriptor does not have.
 UNKNOWN_FIELDS = "_unknown_fields"
+FIXED32 = {Field.TYPE_FLOAT: "<f", Field.TYPE_FIXED32: "<I", Field.TYPE_SFIXED32: "<i"}
+FIXED64 = {Field.TYPE_DOUBLE: "<d", Field.TYPE_FIXED64: "<Q", Field.TYPE_SFIXED64: "<q"}
+FIXED = {**FIXED32, **FIXED64}
+
+
+def decode_varint(field_type: int, raw: int) -> int:
+    """Interpret an unsigned varint as the schema type says: int32/int64/enum are two's complement
+    (a negative int32 is a 10-byte varint), sint32/sint64 are zigzag. uint32/uint64/bool stay as read.
+    """
+    if field_type in (Field.TYPE_INT64,):
+        return raw - (1 << 64) if raw >= 1 << 63 else raw
+    if field_type in (Field.TYPE_INT32, Field.TYPE_ENUM):
+        low = raw & 0xFFFFFFFF
+        return low - (1 << 32) if low >= 1 << 31 else low
+    if field_type == Field.TYPE_SINT32:
+        return unzigzag(raw & 0xFFFFFFFF)
+    if field_type == Field.TYPE_SINT64:
+        return unzigzag(raw)
+    return raw
 
 
 def read_exact(ctx: pparse.NodeContext, length: int) -> bytes:
@@ -86,25 +105,33 @@ class ProtobufParsingWireTypeLen(ProtobufParsingState):
             ctx._next_state(ProtobufParsingTag)
             return pparse.AGAIN
 
+        field_type = ctx._field.type
+        if parser.strict_bounds or field_type != Field.TYPE_BOOL:
+            # Packed repeated scalars: every varint type and every fixed-width type.
+            if field_type in FIXED:
+                data = ctx.read_exact(ctx.left(), "packed protobuf field")
+                fmt = FIXED[field_type]
+                if len(data) % struct.calcsize(fmt):
+                    raise pparse.UnsupportedFormatException("misaligned packed protobuf field")
+                node._value = [item for item, in struct.iter_unpack(fmt, data)]
+            elif field_type in Protobuf.inline_types:
+                values = []
+                start = ctx.tell()
+                try:
+                    while ctx.left():
+                        values.append(decode_varint(field_type, parser.parse_varint(ctx)))
+                except pparse.EndOfDataException:
+                    ctx.seek(start)
+                    raise
+                node._value = values
+            else:
+                raise pparse.UnsupportedFormatException("invalid packed protobuf field")
+            ctx._next_state(ProtobufParsingComplete)
+            return pparse.ASCEND
+
         if ctx._field.type == Field.TYPE_BOOL:
             length = ctx.left()
             node._value = struct.unpack(f'{length}?', read_exact(ctx, length))
-
-        if ctx._field.type == Field.TYPE_INT64:
-            start = ctx.tell()
-            values = []
-            try:
-                while ctx.left() > 0:
-                    values.append(parser.parse_varint(ctx))
-            except pparse.EndOfDataException:
-                ctx.seek(start)
-                raise
-            node._value = values
-
-        if ctx._field.type not in [Field.TYPE_BOOL, Field.TYPE_MESSAGE, Field.TYPE_INT64]:
-            pparse.unexpected(
-                f"packed protobuf field type {Field.types.get(ctx._field.type)} is not supported yet", node
-            )
 
         ctx._next_state(ProtobufParsingComplete)
         return pparse.ASCEND
@@ -166,7 +193,10 @@ class ProtobufParsingTag(ProtobufParsingState):
 
         # Get the tag data.
         wire_type, field_num = parser.parse_varint_key(ctx)
-        field = ctx.type_desc().by_id(field_num)
+        if parser.strict_bounds and not 0 < field_num < 1 << 29:
+            raise pparse.UnsupportedFormatException("invalid protobuf field number")
+        descriptor = ctx.type_desc()
+        field = descriptor.by_id(field_num) if descriptor is not None else None
         if field is None:
             return self._skip_unknown(node, wire_type, field_num)
 
@@ -174,21 +204,23 @@ class ProtobufParsingTag(ProtobufParsingState):
         #     breakpoint()
         log.debug(f"ProtobufParsingKey: parsing {ctx.type_desc().type_name()} {field}")
 
-        if wire_type == Protobuf.I32:
-            data = read_exact(ctx, 4)
-            if field.type == Field.TYPE_FLOAT:
-                value = struct.unpack('<f', data)[0]
-                if field.is_repeated():
-                    log.debug(f"Appending value {value} to {field.name}")
-                    node._value.setdefault(field.name, []).append(value)
-                else:
-                    log.debug(f"Setting value {value} to {field.name}")
-                    node._value[field.name] = value
-                return pparse.AGAIN
+        if wire_type in (Protobuf.I32, Protobuf.I64):
+            fmt = (FIXED32 if wire_type == Protobuf.I32 else FIXED64).get(field.type)
+            if fmt is None:
+                if parser.strict_bounds:
+                    raise pparse.UnsupportedFormatException("protobuf fixed wire type disagrees with schema")
+                # The wire type does not fit the declared type: keep the bytes out of the typed value.
+                return self._skip_unknown(node, wire_type, field_num)
+            value, = ctx.unpack(fmt, "protobuf fixed field")
+            if field.is_repeated():
+                node._value.setdefault(field.name, []).append(value)
+            else:
+                node._value[field.name] = value
+            return pparse.AGAIN
 
         if wire_type == Protobuf.VARINT:
             if field.type in Protobuf.inline_types:
-                value = parser.parse_varint(ctx)
+                value = decode_varint(field.type, parser.parse_varint(ctx))
                 if field.is_repeated():
                     log.debug(f"Appending value {value} to {field.name}")
                     node._value.setdefault(field.name, []).append(value)
@@ -197,11 +229,15 @@ class ProtobufParsingTag(ProtobufParsingState):
                     node._value[field.name] = value
                 return pparse.AGAIN
 
-            # TODO: Add support for sint32/sint64 with zigzag here.
             pparse.unexpected(f"protobuf varint field type {Field.types.get(field.type)} is not supported yet", node)
 
         if wire_type == Protobuf.LEN:
             length = parser.parse_varint(ctx)
+            if parser.strict_bounds and length > ctx.left():
+                raise pparse.UnsupportedFormatException("protobuf value extends beyond its enclosing range")
+            if parser.strict_bounds and field.type not in (Field.TYPE_MESSAGE, Field.TYPE_BYTES, Field.TYPE_STRING):
+                if not field.is_repeated():
+                    raise pparse.UnsupportedFormatException("non-repeated protobuf field uses packed encoding")
 
             # A payload that is read or deferred here is not visited by a later step.
             if field.type == Field.TYPE_STRING or (field.type == Field.TYPE_BYTES and length > parser.defer_bytes):
@@ -222,7 +258,7 @@ class ProtobufParsingTag(ProtobufParsingState):
 
             if field.type == Field.TYPE_STRING:
                 # Special case for strings
-                value = read_exact(lctx, lctx.left()).decode('utf-8')
+                value = read_exact(lctx, lctx.left()).decode('utf-8', errors='surrogateescape')
                 if field.is_repeated():
                     log.debug(f"Appending string to {field.name}, bytes left {lctx.left()}")
                     node._value.setdefault(field.name, []).append(value)

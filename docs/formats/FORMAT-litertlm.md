@@ -1,7 +1,6 @@
 # FORMAT: litertlm
 
-Status: researched   Updated: 2026-12-09
-(researched = from sources only, nothing confirmed on bytes; no sample was read)
+Status: graph   Updated: 2026-12-16
 Blocked: none
 Producer(s): `litert-lm-builder`, `litert-lm pack` (Google AI Edge LiteRT-LM); `litert-lm-peek` inspects and unpacks        Extensions: `.litertlm`        Backlog: TASK-94
 
@@ -24,19 +23,30 @@ Priority note: Phase A: status=researched schema=official netron=yes samples=non
 
 Netron reader: yes.
 
+Layout pinned to upstream commit e03e442471f13e8f2ccedd0e170bc7eb92ac5576, accessed 2026-12-16.
+The [C++ reader](https://github.com/google-ai-edge/LiteRT-LM/blob/e03e442471f13e8f2ccedd0e170bc7eb92ac5576/schema/core/litertlm_read.cc)
+caps the metadata end offset at 16 KiB and validates section ranges after
+sorting by offset, rejecting overlaps. The [writer](https://github.com/google-ai-edge/LiteRT-LM/blob/e03e442471f13e8f2ccedd0e170bc7eb92ac5576/schema/core/litertlm_writer.cc)
+and [externalizer](https://github.com/google-ai-edge/LiteRT-LM/blob/e03e442471f13e8f2ccedd0e170bc7eb92ac5576/python/litert_lm_builder/externalize_tflite_flatbuffer.py)
+provide evidence for padding and weight references. Apache-2.0.
+
 ## Versions
 | Format version | Producer versions | Differences from previous | Samples |
 | --- | --- | --- | --- |
-| SemVer in the prefix; current 1.9.0 | LiteRT-LM main (2026-12-09) | the schema comment: "pure section additions constitute a minor version bump", sections "cannot be re-ordered and or removed unless the major version is bumped" | none |
+| SemVer in the prefix; current 1.9.0 | LiteRT-LM main (2026-12-09) | the schema comment: "pure section additions constitute a minor version bump", sections "cannot be re-ordered and or removed unless the major version is bumped" | 1.2, 1.5, 1.9 public samples |
 
 Section types known now (`AnySectionDataType`): 0 NONE, 1 GenericBinaryData, 2 Deprecated, 3 TFLiteModel, 4 SP_Tokenizer, 5 LlmMetadataProto, 6 HF_Tokenizer_Zlib, 7 TFLiteWeights, 8 EmbeddingMetadataProto, 9 ExecutorMetadataProto, 10 Text2SpeechMetadataProto, 11 Speech2TextMetadataProto, 12 Text2ImageMetadataProto, 13 Any2AnyMetadataProto. Which minor version added which is not mapped (the git history was not read).
 
 ## Samples
 | File | sha256 | Size | Version | Source | License | Produced by (tool + command) |
 | --- | --- | --- | --- | --- | --- | --- |
-| none local; none located | | | | | | |
+| test_hf_tokenizer.litertlm | f1688bb2bdf7d9e8c40efd49a068f0ec3b9b3b0736ff7e71f9b959922c97ba5a | 32768 | 1.2.0 | upstream schema/testdata | Apache-2.0 | upstream fixture |
+| dummy_audio_no_mask.litertlm | fdcfb591212a553d3a10b9e2bd86869e3f4d3e0591f4a1f50d1da817545ada53 | 18424 | 1.5.0 | upstream runtime/testdata | Apache-2.0 | upstream fixture |
+| test_lm_tflite_weights.litertlm | 7d531e3b27ee02391aced3f2fc94d47e73a677f9b00bfd4135bc2f4cd2f365a4 | 966144 | 1.9.0 | upstream runtime/testdata | Apache-2.0 | upstream fixture, offline lab only |
 
-Tiny sample recipe from the builder doc (not run): `litert-lm-builder system_metadata --str Authors "x" tflite_model --path schema/testdata/attention.tflite --model_type prefill_decode sp_tokenizer --path <sentencepiece.model> output --path demo.litertlm`; `SOURCE_DATE_EPOCH` plus an explicit `uuid` gives reproducible bytes. The repo's `schema/testdata/attention.tflite` is the test input named in the doc (size not checked). Public `.litertlm` model files exist (LiteRT-LM is a model-distribution format) but no URL was verified; they are large.
+All samples were obtained at the pinned revision. Splitting at byte 32 and
+the prefix's end offset gives an identifier-less buffer that decodes with
+`flatc --strict-json --raw-binary -t litertlm_header_schema.fbs -- metadata.bin` (E5).
 
 ## Schema and family
 - Schema: official `.fbs`, Apache-2.0, shippable under `data/fbs/litertlm/` (3895 bytes). Protobuf metadata messages (`LlmMetadata` etc.): Netron carries `litertlm-proto.js`; the upstream `.proto` path was not located in this pass.
@@ -50,27 +60,41 @@ Tiny sample recipe from the builder doc (not run): `litert-lm-builder system_met
 - Probe design: Rank.STRUCTURE (magic plus header_end check); version into `Match.reason` ("LiteRT-LM v1.9.0").
 
 ## File map
-Source-stated layout (`litertlm_header.h` l.41-54 and the schema comments), unconfirmed on bytes:
+| Offset | Length | Name | Encoding | Evidence |
+| --- | --- | --- | --- | --- |
+| 0 | 8 | magic | ASCII LITERTLM | E5 |
+| 8 | 12 | version | u32 major, minor, patch | E5 |
+| 20 | 4 | reserved/padding | all zero in three samples | E5 prefix, E3 fill |
+| 24 | 8 | header_end | u64, absolute within bundle | E5 |
+| 32 | header_end - 32 | metadata | LiteRTLMMetaData | E5 |
+| section begin | end - begin | typed section | per section type | E4 |
+| between sections | variable | alignment gap | all zero in three samples | E3 |
+| after final section | optional | trailer | tokenizer sample pads to 32768 | E3 |
 
-| Offset | Length | Name | Type/Encoding | Evidence | Parsed? |
-| --- | --- | --- | --- | --- | --- |
-| 0 | 8 | magic | ASCII `LITERTLM` | source | no |
-| 8 | 12 | version | u32 major, u32 minor, u32 patch, little-endian | source | no |
-| 20 | 4 | (unnamed in the source, called "Padding") | unknown | source says padding; fill value not confirmed | no |
-| 24 | 8 | header_end | u64 LE: offset one past the last byte of the FlatBuffer metadata | source | no |
-| 32 | header_end - 32 | metadata | FlatBuffers `LiteRTLMMetaData` | source | no |
-| section[i].begin_offset | end - begin | section i | per `data_type` | source | no |
-| between sections | - | gap | the source calls it padding: "Section i+1 begins no sooner than K * BLOCK_SIZE, K the smallest natural number with K * BLOCK_SIZE > Section[i].end_offset, BLOCK_SIZE = 16 * 1024" | source; fill byte unchecked, keep opaque until a sample shows it | no |
-
-So section starts are 16 KiB-aligned after the header. Whether sections appear in offset order, whether they can overlap or leave unlisted space, and whether the last section ends at EOF are unknown (E4 tiling check to run on a sample).
+All integer fields are little-endian. Nonempty sections start at 16 KiB
+boundaries on the public samples. The reader validates sorted range
+overlap independently of the metadata's order. Gaps with unverified
+alignment or nonzero bytes are opaque. Zero-length sections have no payload.
 
 ## Structures
 `LiteRTLMMetaData` (root): 0 system_metadata:SystemMetadata, 1 section_metadata:SectionMetadata.
 `SystemMetadata`: entries:[KeyValuePair] (required). `KeyValuePair`: key:string, value:VData (union; tables wrapping UInt8 1, Int8 2, UInt16 3, Int16 4, UInt32 5, Int32 6, Float32 7, Bool 8, StringValue 9, UInt64 10, Int64 11, Double 12).
 `SectionMetadata`: objects:[SectionObject] (required). `SectionObject`: 0 items:[KeyValuePair] (optional; holds `sha256` as a 64-char lowercase hex StringValue over exactly [begin_offset, end_offset), all zeros = no hash recorded), 1 begin_offset:u64, 2 end_offset:u64, 3 data_type:AnySectionDataType (ubyte). Extent: `end_offset - begin_offset` (a range, so it must be checked against `header_end`, file size and the alignment rule).
 
+The `HF_Tokenizer_Zlib` payload begins with an LE u64 decoded length,
+followed by a zlib stream. The 1.2 fixture declares and decodes to 273
+bytes (E5, upstream reader and zlib validation). The upstream reader caps
+the decoded length at 1 GiB.
+
 ## Tensors
-Not in this container. `TFLiteModel` sections are complete TFLite FlatBuffers (tensors via the TFLite parser, TASK-77). `TFLiteWeights` sections are external weights for a `TFLiteModel` section ("used together with TFLiteModel section to form a complete tflite.Model with weights"); by default the builder moves a model's large weights out of its FlatBuffer into such sections at the end of the file and deduplicates identical weight buffers (builder doc). How a TFLite tensor points into a `TFLiteWeights` section (buffer offset convention, which section pairs with which model) is **unknown**: Phase B question and the main reason tensor data cannot be listed from the TFLite child alone.
+The TFLite child provides tensor metadata and inline bytes. In the 1.9.0
+bundle, `Tensor.external_buffer` resolves by `ExternalBuffer.id` (e.g.
+2147483648), and `ExternalBuffer.group` indexes the group-name vector.
+`tflite_weights` selects the weights section with the TFLite model's
+`model_type`. `tflite_weights:<model_type>` selects the named owner
+section, including shared weights across models. Add `ExternalBuffer.offset`
+to that section's beginning and bound `length` by its end (E5 schema and
+E4 consistent ranges). Offsets of zero are omitted by FlatBuffers.
 
 ## Graph
 Not in this container; each `TFLiteModel` child has its own graph (TASK-77).
@@ -79,26 +103,32 @@ Not in this container; each `TFLiteModel` child has its own graph (TASK-77).
 `system_metadata` key/value pairs (builder: `Authors`, `uuid`, `creation_timestamp`, user `--str` entries), the version triple, the `LlmMetadataProto` section (model/LLM parameters, tokenizer settings; Netron prints its non-default fields), per-section `items` (sha256 and others).
 
 ## Companion files and dependencies
-- None as separate files. Child formats: TFLite (`lazy/flatbuffers` + `data/fbs/tflite`), SentencePiece `.model` (protobuf, TASK-60), `HF_Tokenizer_Zlib` (zlib-compressed Hugging Face tokenizer JSON: zlib codec exists; JSON parser exists), several `*MetadataProto` protobuf sections (need their `.proto` files), `TFLiteWeights` (raw weight bytes).
+- None as separate files. Child formats: TFLite (`lazy/flatbuffers` + `data/fbs/tflite`), SentencePiece `.model` (protobuf, TASK-60), `HF_Tokenizer_Zlib` (zlib-compressed Hugging Face tokenizer JSON: zlib codec exists; JSON parser exists), typed protobuf metadata (upstream `runtime/proto`, packaged as descriptors), `TFLiteWeights` (raw weight bytes).
 - Sections are **child extractions** over (begin_offset, end_offset) and go through the scanner, like archive members.
 - No new `pparse-cont:` task needed.
 
 ## Schemas
-Not shipped in this pass. Proposed: `data/fbs/litertlm/litertlm_header_schema.fbs` plus the rendered `schema.json`; protobuf messages from the upstream `.proto` files once located.
+Pinned FlatBuffers schema and reflection JSON under `data/fbs/litertlm/`. The metadata protobuf sources and regeneration script are packaged under `data/proto/litertlm/`.
 
 ## Inferences
 | Claim | Evidence | Counter-evidence checked |
 | --- | --- | --- |
 | The header is a 32-byte prefix followed by FlatBuffers, with `header_end` at byte 24. | E5-from-source: C++ constants in the official header; Netron opens the FlatBuffer at 32 (`litertlm.js:31`) and reads the version at 8/12/16 (l.27-29), which agrees. | Netron never reads `header_end` |
-| Section data starts are 16 KiB aligned. | E5-from-source (schema comment); not seen on bytes. | none |
+| Section data starts are 16 KiB aligned. | E5 schema and E4 sample range maps. | The final section may end at EOF without trailing alignment. |
 
 ## Open questions / next session
-- Get a real `.litertlm` (build one with `litert-lm-builder`, or a small public model) and confirm: prefix bytes, the padding bytes at 20, `header_end`, section tiling, gap fill value.
-- Section order, overlap, and whether `header_end` and the first section's `begin_offset` are related.
-- `TFLiteWeights` pairing and the tensor-to-weights reference.
-- Locate the upstream `.proto` files for `LlmMetadata`, `EmbeddingMetadata`, `ExecutorMetadata`, `Text2*`/`Speech2Text`/`Any2Any` metadata and read `litertlm_read.cc` for validation rules (what a reader must reject).
-- Which minor version added which section types.
-- Do `.litertlm` files exist in an encrypted or compressed variant? Nothing seen in the sources read.
+
+- Map each minor version to its section additions.
+- Collect more public bundles to measure variants of section alignment and
+  unknown section types. Keep gaps opaque unless fill and extents agree.
 
 ## Test vectors
-None (no sample).
+
+| Bundle | header_end | Section offsets and lengths | Coverage by wrapper, sections and validated gaps |
+| --- | --- | --- | --- |
+| tokenizer | 240 | 16384 + 163 | 32768/32768 |
+| dummy audio | 416 | 16384 + 2040 | 18424/18424 |
+| external weights | 1976 | 16384 + 40; 32768 + 51080; 98304 + 374328; 475136 + 50720; 540672 + 330106; 884736 + 32000; 917504 + 768; 933888 + 32256 | 966144/966144 |
+
+Coverage here is container-level. The TFLite, tokenizer and protobuf parsers
+describe structure and coverage within their respective children.

@@ -1,166 +1,194 @@
-# FORMAT: mlnet
+# FORMAT: ML.NET
 
-Status: identified   Updated: 2026-12-04
-(identified = Phase A sources + a fingerprint check of three public samples; zip directory and the first/last 4 KiB of each member-bearing file only; no full byte-level confirmation)
-Blocked: none
-Producer(s): ML.NET (`Microsoft.ML`, .NET) `MLContext.Model.Save(...)` / `ITransformer.SaveTo`; ML.NET Model Builder / AutoML / CLI (same writer)   Extensions: `.zip` (samples, docs), `.mlnet` (Model Builder output)   Backlog: TASK-47
+Status: archive, component headers, schema, tensors, and pipeline graph
+Updated: 2026-12-15
+Producers: ML.NET `MLContext.Model.Save`, older model repositories, Model Builder
+Extensions: `.zip`, `.mlnet`, `.idv` and repository member `Model.key`
+Beads: `yannt-gyz`
 
-Resolution of the task name: "mlnet" is the ML.NET saved-model file: a plain **zip
-repository** in which every pipeline component ("transformer", "predictor", "data
-loader") owns a folder holding a `Model.key` stream plus optional side streams. The
-streams are written with the .NET `BinaryWriter` (little-endian, LEB128-prefixed
-strings), NOT protobuf. Statements in `ident/extensions.py` that do not match the
-sources: (a) the note "Binary .zip models (contains protobuf + metadata)" is wrong:
-the model is ML.NET's own versioned binary layout; protobuf shows up only when a
-`TensorFlowTransform` / image-classification transformer embeds a TensorFlow
-GraphDef (`TFModel`) or an `OnnxTransform` embeds an ONNX file (`OnnxModel`), verified on
-one sample below (`TFModel` starts with a protobuf NodeDef); (b) `.zip` is the generic
-zip extension, so identification must use member names; (c) `.mlnet` is confirmed
-as the same zip layout by one Model Builder sample (Samples). Not to be confused with
-the `.idv` binary DataView format, which appears inside the zip as the `Schema` and
-`TrainSchema` members.
+ML.NET saves a ZIP repository of independently versioned component streams.
+Each component has a `Model.key` and may have child components, a training
+schema, or named side streams. Windows-written archives use literal
+backslashes in ZIP member names. The parser retains the original names and
+uses slash-separated paths for component lookup. TensorFlow and ONNX data can
+appear inside length-prefixed side streams.
 
-Priority note: Phase A: status=identified schema=none netron=yes samples=public blockers=none family=none(zip of per-transformer folders with .NET BinaryWriter streams) effort=M
+## Sources and versions
 
-## Sources
-Access date for all: 2026-12-04. Upstream = `https://raw.githubusercontent.com/dotnet/machinelearning/main/...` (repo `https://github.com/dotnet/machinelearning`, MIT license: LICENSE line 1 "The MIT License (MIT)", (c) .NET Foundation and Contributors). Line numbers refer to the files as fetched from `main` on the access date (commit not recorded).
-
-| Source | Kind | Covers | Notes |
+| Source | Authority and license | Layout evidence | Accessed |
 | --- | --- | --- | --- |
-| Netron `source/mlnet.js` (local checkout dd82f5d) | RE reader, marked "Experimental" (line 1) | Match: zip with a top-level entry named `TransformerChain` or `Predictor`, splitting names on both `\` and `/` (mlnet.js:9-17). Model-header reader (391-440), `Model.key` lookup with `\` fallback (463-478), `TrainingInfo/Version.txt` (320-323), `Schema` / `TrainSchema` IDV reader (644-683), IDV column codecs (2021-2049), TransformerChain (685-699). 79 loader signatures mapped to readers (239-317), many transformer/predictor bodies (700-2337). Embedded `TFModel` (999-1003) and `OnnxModel` (1622-1625) handed to the tf/onnx readers. | MIT. Graph is a linear chain per `TransformerChain`, with nested chains as groups (mlnet.js:62-101). No tensor values are shown. |
-| Netron `source/mlnet-metadata.json` | RE | 135-line JSON: display metadata (description, category, attribute names) for a subset of loader signatures | Partial. |
-| Netron `test/models.json:3319-3475` | pointer | About 27 public sample models with ML.NET version strings ("ML.NET v1.0.0.0" .. "v3.0.0-preview.23323.1") and source URLs (mostly `dotnet/machinelearning-samples`) | MIT (Netron); samples have their own licenses. |
-| Upstream `docs/code/IdvFileFormat.md` | Official spec (IDV only) | Header 256 bytes, offsets 0..48, signature `CML\0DVB\0`, tail signature, version encoding, LEB128/BinaryWriter conventions (lines 20-81) | The only format spec ML.NET publishes. It documents the DataView file, not the model zip. |
-| Upstream `src/Microsoft.ML.Core/Data/ModelHeader.cs` | Official source | The 256-byte per-stream header struct, field offsets (lines 34-99), signature constants (21-22), header version constants (25-31) | Authoritative for `Model.key` layout. |
-| Upstream `src/Microsoft.ML.Core/Data/ModelLoading.cs`, `ModelSaving.cs`, `ModelLoadContext.cs`, `ModelSaveContext.cs` | Official source | `ModelStreamName = "Model.key"` (ModelLoading.cs:22); string-table ids with -1 = null (ModelLoadContext.cs:140-143); `SaveBinaryStream(name, action)` writes a side stream beside `Model.key` through a `BinaryWriter` (ModelSaveContext.cs:171-183) | |
-| Upstream `src/Microsoft.ML.Core/Data/Repository.cs` | Official source | Zip is a `System.IO.Compression.ZipArchive` (lines 292, 310, 466); `TrainingInfo/Version.txt` written first with the product version (299-304, 426-440); entry-name normalisation to the OS directory separator (220-224, 272) and the backslash fallback for "old zip files" (523-525) | Explains the `\` separators seen in samples. |
-| Upstream `src/Microsoft.ML.Data/Utilities/ModelFileUtils.cs` | Official source | Top-level directory names `Predictor`, `DataLoaderModel`, `TransformerChain`, `TrainingInfo` (26-31); `FeatureNames.bin`, role-mapping file (212, 253) | |
-| Upstream `src/Microsoft.ML.Data/Model/ModelOperationsCatalog.cs` | Official source | Public `Save`: writes `TransformerChain` through `ModelSaveContext.SaveModel` plus an optional `Schema` entry (`SchemaEntryName = "Schema"`, line 20; 83-92, 122-134) | |
-| Upstream `src/Microsoft.ML.Data/DataLoadSave/TransformerChain.cs` | Official source | Chain body: int32 count, then per transformer int32 scope and a child folder `Transform_NNN` (lines 60, 187-202) | |
-| Upstream `src/Microsoft.ML.Core/Utilities/Stream.cs` | Official source | `WriteByteArray`/`ReadByteArray`: int32 length prefix then raw bytes (112-126, 649-656) | Used for the embedded `OnnxModel` entry (`OnnxTransform.cs:424`, read at 167). |
-| Upstream `src/Microsoft.ML.OnnxTransformer/OnnxTransform.cs` | Official source | Loader signature `OnnxTransform` (116), `OnnxModel` side stream (167, 424) | One transformer only; the other ~70 loader signatures were not read upstream (the Netron reader was used for their field lists). |
+| [Microsoft ML.NET e33e0ef](https://github.com/dotnet/machinelearning/tree/e33e0efa061695b15a7380a964040ed74efebb4d) | Official, MIT | `ModelHeader.cs`, repository entry names, BinaryWriter fields, `TransformerChain.cs`, concatenation and prediction ports, linear and FastTree record readers and writers | 2026-12-15 |
+| [IDV specification](https://github.com/dotnet/machinelearning/blob/e33e0efa061695b15a7380a964040ed74efebb4d/docs/code/IdvFileFormat.md) | Official, MIT | DataView header, column TOC, codec descriptors, metadata and data-block indexes | 2026-12-15 |
+| [Netron ML.NET reader](https://github.com/lutzroeder/netron/blob/main/source/mlnet.js) | Independent reader, MIT | Component catalog, repository paths, IDV codecs and recorded layouts | 2026-12-15 |
+| [Microsoft ML.NET samples](https://github.com/dotnet/machinelearning-samples) | Public repository | Iris, SDCA, FastTree model files used by the local oracle | 2026-12-15 |
 
-Not consulted: Microsoft Learn pages on saving/loading models (content duplicates the API above); no vendor-confidential material used.
+The repository has no separate whole-file version. `TrainingInfo/Version.txt`
+provides the producer's product version. Each `Model.key` has separate header
+and component written/readable versions. The header reader understands
+0x00010001 and 0x00010002, including the assembly-name fields introduced in
+0x00010002. It preserves the shared header fields for a newer written version
+whose readable version fits. IDV uses a distinct four-part version. The
+column TOC decoder supports 1.1.1.4 through 1.1.1.6, with 1.1.1.6 confirmed
+on the public schema members.
 
-## Versions
-| Format version | Producer versions | Differences from previous | Samples |
-| --- | --- | --- | --- |
-| No whole-file version. Three independent version layers: (1) the 256-byte `Model.key` header version: `VerWritten`/`VerReadable` (current writer 0x00010002, minimum readable 0x00010001; the 0x00010002 step "Added AssemblyName", ModelHeader.cs:25-31); (2) a per-component `ModelVerWritten`/`ModelVerReadable` (header 0x4C-0x4F; each loader branches on them, e.g. Netron mlnet.js:648-652, 1040, 1637); (3) the IDV file version (u64, 1.1.1.6 in the samples; 1.1.1.4 is the oldest supported, IdvFileFormat.md:76-81). | `TrainingInfo/Version.txt` records the producing ML.NET product version: Netron's test list shows "1.0.0.0", "1.0.27701.1", "1.2.27902.10", "1.3.28006.10", "1.4.28230.4", "1.4.28305.1", "1.5.28926.5", "3.0.0-preview.23323.1" (models.json:3319-3475). | Per-component versions increase over time with fields added; see Structures. | Iris/SDCA samples: `Version.txt` = `1.0.0.0`; Model Builder sample: `3.0.0-preview.23323.1+<git sha>` (fingerprint check). |
-
-## Samples
-All downloaded to the scratchpad (`mlnet-samples/`); only zip directory + head/tail bytes read, never uploaded. Zoo-style samples are the `dotnet/machinelearning-samples` repo (license MIT per that repo's convention: unconfirmed, LICENSE not read) and a personal GitHub repo (license unknown, do not redistribute).
-
-| File | sha256 | Size | Version | Source | License | Produced by |
-| --- | --- | --- | --- | --- | --- | --- |
-| IrisClassificationModel.zip | 35d0da9dd368fb304ba62e8aaa4fda2bf1b955d2a8994cd851b2601621919bf2 | 4513 | Version.txt 1.0.0.0 | https://raw.githubusercontent.com/dotnet/machinelearning-samples/master/samples/csharp/getting-started/MulticlassClassification_Iris/IrisClassification/MLModels/IrisClassificationModel.zip | unconfirmed (MIT repo) | ML.NET sample app, 13 entries |
-| SDCAModel.zip | 847f9654ae174bd071487a9f99f846d123daa2dd9998da60dd2ecdee8353b62b | 3583 | Version.txt 1.0.0.0 | https://raw.githubusercontent.com/dotnet/machinelearning-samples/master/samples/csharp/getting-started/Regression_BikeSharingDemand/BikeSharingDemand/MLModels/SDCAModel.zip | unconfirmed (MIT repo) | as above, 9 entries, no `Schema` entry |
-| MLModel1.mlnet | not computed (only 4 KiB head + 4 KiB tail fetched by HTTP Range) | 95464183 (do not download whole) | Version.txt `3.0.0-preview.23323.1+8858ab6466300641ae6c82a7116675956871c895` | https://github.com/joesatriani10/Image-Recognition/raw/master/Image%20Recognition/MLModel1.mlnet | unknown | Model Builder (Netron-listed), image classifier with embedded `TFModel` |
-
-Other public samples: the Netron list above (about 27 files, mostly 2-80 KB; `FastTreeModel.zip` is 78254 bytes, not examined beyond its size). To generate small ones: a few lines of C# (`mlContext.Model.Save(model, schema, "model.zip")`, needs the .NET SDK + `Microsoft.ML` NuGet: toolchain, not a blocker; not tried). Local samples: none in `tests/data` or `tests/labs` (searched `*.mlnet`; `grep -il mlnet` hits only `ident/extensions.py`).
-
-## Schema and family
-- Schema: none. No `.proto`/`.fbs`. The layout is the hand-written C# `Save`/`Load` code of each component; the only published spec is IDV (`IdvFileFormat.md`, MIT). Nothing to ship.
-- Netron reader: yes (`source/mlnet.js`, `source/mlnet-metadata.json`), covering 79 loader signatures. Useful as a field-order cheat sheet for the common transformers; it throws on unknown signatures (mlnet.js:382-386).
-- Family: no catalog row fits well. It is a zip (copy `lazy/zip`) of many small members, each a self-describing binary stream (256-byte header + model block + UTF-16 string table + tail marker); the stream parser is new and small (closest template: `lazy/om` header/partition offsets or `lazy/gguf` for typed readers). Embedded `TFModel` (protobuf GraphDef) and `OnnxModel` (ONNX) should be parsed with the existing `lazy/protobuf` / `lazy/onnx`.
+There is no general component schema to ship. The ZIP parser supplies the
+entry and extraction machinery. Handwritten states implement the verified
+version-specific .NET BinaryWriter layouts.
 
 ## Identification
-- Container: zip (`PK\x03\x04` at 0; EOCD in the last 4 KiB; E4 on all three samples, central directory entirely inside the last 4 KiB for the two small ones and for the 95 MB one). Entry names use backslash as separator (`TransformerChain\Transform_000\Model.key`): all three samples (E4); upstream normalises `/` to the OS separator when writing and falls back to `\` when reading (Repository.cs:220-224, 523-525), so Linux-written files may use `/` (unconfirmed; none seen). Netron accepts both (mlnet.js:12-13).
-- Zip properties seen (E4): version-made-by 0x14 (zip 2.0, MS-DOS attributes), general flags 0 (no data descriptor), method 8 (deflate) for every member including the 95 MB `TFModel`, no zip comment. The first entry is `TrainingInfo\Version.txt`, followed by the leaf-first order (a child folder's entries before its parent's `Model.key`) with `TransformerChain\Model.key` last or second last, then `Schema` last (ZipArchive writes entries in creation order; consistent with RepositoryWriter queueing closed streams, Repository.cs:293-294: unconfirmed).
-- Signature rule (Netron): any entry whose first path component is `TransformerChain` or `Predictor` (mlnet.js:12-14). Sources also name `DataLoaderModel` (ModelFileUtils.cs:27). Stronger: the entry `<dir>\Model.key` exists and its decompressed first 8 bytes are `4D 4C 00 4D 4F 44 45 4C` (`ML\0MODEL`, little-endian u64 0x4C45444F4D004C4D, ModelHeader.cs:21) (E4, two `Model.key` members decoded in Iris) and the 8 bytes at `FpTail` (header offset 0x80) are `LEDOM\0LM` (ModelHeader.cs:22; Netron mlnet.js:445) (E4).
-- Cheap structural checks on a `Model.key` (decompressed, usually 400-600 bytes, i.e. cheap): `VerWritten >= VerReadable`; `FpModel = 0x100`; `FpModel + CbModel <= FpTail`; `FpTail + 8 = FpLim = stream length` (E4: `FpTail`=440, `FpLim`=448, length 448 for the `TransformerChain\Model.key` of Iris); loader signature = NUL-padded ASCII at 0x50 (e.g. `TransformerChain`, `MulticlassLinear`).
-- `Schema` / `TrainSchema` members start `CML\0DVB\0` and end with the 8 bytes `\0BVD\0LMC` at the tail offset (E4, Iris `Schema` 446 bytes: ToC offset 256, tail offset 438, 0 rows, 5 columns; IdvFileFormat.md:59-74).
-- Distinguish from: other zips (PyTorch `data.pkl`, ONNX-in-zip, DL4J `configuration.json`/`coefficients.bin`, Keras `.keras`): the discriminator is the `Model.key` + `ML\0MODEL` pair. A stand-alone `.idv` file (not a zip). `.mlnet` is also the name Model Builder uses for its zip output (sample 3); do not confuse with the `.mbconfig` JSON that Model Builder keeps beside it (unconfirmed, not read).
-- Probe design: Rank.STRUCTURE on zip with entry `TransformerChain\Model.key` (or `Predictor`), STRONG after the `ML\0MODEL` + tail check; Rank.EXTENSION is useless for `.zip`, weak for `.mlnet`. Weak signals: first entry `TrainingInfo\Version.txt`, `Schema` entry present.
 
-## File map
-Not covered in breadth pass, except what sources state. Outer: zip, one directory tree.
+- ZIP magic plus a central directory containing `TransformerChain/Model.key`,
+  `Predictor/Model.key`, or `DataLoaderModel/Model.key` gives a structural
+  ML.NET match. A partial ZIP can match on the version-member and model
+  path evidence. The `.mlnet` suffix alone is weak evidence. Generic `.zip`
+  remains available for other archives.
+- `ML\0MODEL` at byte 0 identifies a component, and the probe reports the
+  header version when the written-version field is present. The reader
+  verifies `LEDOM\0LM` at the declared tail offset.
+- `CML\0DVB\0` at byte 0 identifies IDV, and the probe reports its version.
+  The tail is the byte-reversed magic. Both fixed signatures were confirmed
+  on the public samples (E4).
 
-Entry tree as seen (E4, entry names verbatim, `\` separators; Iris, 13 entries, in file order):
-`TrainingInfo\Version.txt`; `TransformerChain\Transform_000\Vocabulary\Terms.txt`, `...\Vocabulary\Model.key`, `...\Transform_000\Model.key`; `TransformerChain\Transform_001\Transform_000\Model.key`, `...\Transform_001\Model.key`; `TransformerChain\Transform_002\Transform_000\Model\Model.key`, `...\Transform_000\TrainSchema`, `...\Transform_000\Model.key`, `...\Transform_001\Model.key`, `...\Transform_002\Model.key`; `TransformerChain\Model.key`; `Schema`.
-Reading: `TransformerChain\Model.key` has model block `03 00 00 00 | 07 00 00 00 | 07 00 00 00 | 07 00 00 00` = count 3 then three scope ints (7 = Everything, TransformerScope enum, TransformerChain.cs:28; Netron comment "1 Training, 2 Testing, 4 Scoring", mlnet.js:693) (E3: count equals the three `Transform_00n` folders). Folder `Transform_NNN` = child i (TransformerChain.cs:60). A predictor transformer has a `Model` sub-folder (its trained model parameters) and an optional `TrainSchema` IDV member (mlnet.js:814-818). SDCAModel is similar without a `Schema` entry (E4): the input schema is optional (ModelOperationsCatalog.cs:127-129).
+## Repository file map
 
-Each `Model.key`, per ModelHeader.cs and confirmed against Iris `TransformerChain\Model.key` (E4) and `...\Model\Model.key` (E4); all little-endian:
+Public Iris, 4,513 bytes, has the following outer ZIP layout (E4).
 
-| Offset | Length | Name | Type/Encoding | Evidence | Parsed? |
-| --- | --- | --- | --- | --- | --- |
-| 0x00 | 8 | Signature | `ML\0MODEL` | E4 | no |
-| 0x08 | 4 | VerWritten | u32 (0x00010002 in all samples) | E4 | no |
-| 0x0C | 4 | VerReadable | u32 (0x00010002) | E4 | no |
-| 0x10 | 8 | FpModel | i64 = 0x100 in samples | E4 | no |
-| 0x18 | 8 | CbModel | i64 (16 for the chain, 84 for the `MulticlassLinear` model; see sample numbers below) | E4 | no |
-| 0x20 | 8 | FpStringTable | i64, 0 if no strings (0 in the samples, strings unused) | E4 | no |
-| 0x28 | 8 | CbStringTable | i64, n strings x 8 bytes | sources only | no |
-| 0x30 | 8 | FpStringChars | i64 | sources only | no |
-| 0x38 | 8 | CbStringChars | i64 (UTF-16 chars) | sources only | no |
-| 0x40 | 8 | ModelSignature | ASCII, e.g. `XF\0CHAIN`, `MCLINEAR` | E4 | no |
-| 0x48 | 4 | ModelVerWritten | u32 (0x00010001 in samples) | E4 | no |
-| 0x4C | 4 | ModelVerReadable | u32 | E4 | no |
-| 0x50 | 24 | LoaderSignature | NUL-padded ASCII (`TransformerChain`, `MulticlassLinear`) | E4 | no |
-| 0x68 | 24 | LoaderSignatureAlt | NUL-padded ASCII (all NUL in samples) | E1 | no |
-| 0x80 | 8 | FpTail | i64: offset of the 8-byte `LEDOM\0LM` | E4 | no |
-| 0x88 | 8 | FpLim | i64: end of stream (= FpTail + 8) | E4 | no |
-| 0x90 | 8 | FpAssemblyName | i64, 0 if none | E4 | no |
-| 0x98 | 4 | CbAssemblyName | u32 | E4 | no |
-| 0x9C | to 0xFF | unused | dead space, "undefined content" (IdvFileFormat.md:50-55 states this for IDV; for ModelHeader the struct is `Size = 0x100`, line 99) | E1 | no |
-| FpModel | CbModel | model block | component-specific `BinaryWriter` bytes | E3 (chain: 16 bytes = 4 x i32) | no |
-| var. | var. | string table (i64 limits) then UTF-16 chars | only if FpStringTable != 0 | sources only | no |
-| FpAssemblyName | CbAssemblyName | assembly name | UTF-16 per ModelHeader.cs:87-98 comment; in the samples the bytes decode as UTF-16LE (`Microsoft.ML.Data, Version=1.0.0.0, ...`, 168 / 192 bytes) | E4 | no |
-| FpTail | 8 | tail | `LEDOM\0LM` | E4 | no |
+| Offset | Length | Region |
+| ---: | ---: | --- |
+| 0 | 3,337 | 13 local ZIP entries, including producer version, nine Model.key streams, two IDV schemas and a vocabulary text side stream |
+| 3,337 | 1,154 | ZIP central directory |
+| 4,491 | 22 | ZIP end of central directory |
 
-Sample numbers (Iris): chain `Model.key` 448 bytes: model block 16 at 256, assembly name 168 at 272, tail at 440; `MulticlassLinear` `Model.key` 540 bytes: model block 84 at 256, assembly name 192 at 340, tail at 532. Region order here is header, model block, (string table, chars), assembly name, tail, so every byte is accounted for by FpModel/CbModel/FpAssemblyName/CbAssemblyName/FpTail/FpLim (E3: 256+16+168+8 = 448 and 256+84+192+8 = 540).
+The wrapper records payload spans in compressed archive coordinates. It
+counts local headers and recognized entries as mapped, and labels unhandled
+side streams and the directory/footer opaque in the tree. ZIP entry
+timestamps remain in the ZIP metadata. Constituent streams report their own
+coverage in uncompressed, extraction-relative coordinates. Mapping a ZIP
+member does not imply that every byte of its body was decoded.
 
-## Structures
-- Primitive encodings (BinaryWriter, IdvFileFormat.md:28-46; Netron reader `string()` = LEB128 length + UTF-8, mlnet.js:608-621): little-endian numbers; strings LEB128-length-prefixed UTF-8; within model blocks, strings are mostly written as int32 ids into the stream's string table (`ModelHeader.string()`, mlnet.js:455-460; ModelLoadContext.cs:140-143, -1 = null). Model blocks of components in the samples have an empty string table (E4), so ids are absent there.
-- Model blocks per component are version-dependent and listed only through Netron, unconfirmed on bytes except two cases: TransformerChain (above, E3) and the multiclass linear predictor block of Iris (starts `04 00 00 00` (float size = 4: `cbFloat`, mlnet.js:982-985), `04 00 00 00` (number of classes, unconfirmed), `03 00 00 00`, then float32 data: E1).
-- Embedded model streams: `...\Model\TFModel` (ImageClassification) and `OnnxModel` use a `WriteByteArray`: int32 length then raw bytes (Stream.cs:112-126; Netron reads uint32, mlnet.js:998-1003, 1622-1626). Verified on the Model Builder sample (E3): decompressed `TFModel` usize 102626676 = 4 + int32 value 102626672 read from the first 4 bytes (E3), followed by protobuf bytes (`0A 49 0A 05 "input" 12 0B "Placeholder" ...`, a GraphDef NodeDef, E1).
-- IDV (`Schema`, `TrainSchema`, `Schema.idv`): 256-byte header (IdvFileFormat.md:57-65): u64 signature `CML\0DVB\0`, u64 version, u64 compatible version, i64 table-of-contents offset, i64 tail offset, i64 row count, i32 column count; ToC entries per column: name (string), codec load name (string), codec parameterization (LEB128 length + bytes), compression kind (byte, 0 none / 1 deflate), rows per block (LEB128), lookup table offset (i64) (IdvFileFormat.md:90-98, Netron mlnet.js:657-681; the Netron reader treats the metadata offset as i64 for the version seen; the doc has version-dependent fields at 99-100, not fully read).
-- Netron-listed loader signatures (79; names are 8-24 ASCII chars): `TransformerChain`, `CompositeLoader`/`PipeDataLoader`, `BinaryLoader`, `TextLoader`, `ConcatTransform`, `CopyTransform`, `Normalizer`, `TermTransform`, `KeyToValueTransform`, `NgramTransform`, `TokenizeTextTransform`, `OnnxTransform`, `TensorFlowTransform`, `ImageClassificationTrans`, `ImageLoaderTransform`, `FastTreeBinaryExec`, `FastTreeRegressionExec`, `LightGBMBinaryExec`, `Linear2CExec`, `LinearRegressionExec`, `MultiClassLRExec`, `KMeansPredictor`, `pcaAnomExec`, `MFPredictor`, `IidSpikeDetector`, `SSAModel`, ... (mlnet.js:239-317; many more not enumerated here).
+## Model.key structures
 
-## Tensors
-- No dedicated tensor table. "Tensors" in this format are three things: (a) IDV column types of `Schema`/`TrainSchema` (codec names `Boolean`, `Single`, `Double`, `Byte`, `Int32`, `UInt32`, `Int64`, `TextSpan`, `VBuffer` with item type and dims, `Key`/`Key2` with item type and count: Netron mlnet.js:2028-2045, dtype map at 189-196; incomplete: the full codec set in `CodecFactory.cs` was not read); (b) linear/tree/PCA/k-means predictor parameters inside model blocks, as inline arrays of float32/float64 (float size recorded as int32 4 or 8 at the start of many predictor blocks, mlnet.js:968-987; unconfirmed beyond Iris); (c) embedded TF/ONNX model files (above), which carry their own tensors.
-- Metadata for (b) is positional inside the component's model block: no names, no offsets table; offsets are derived by replaying the Load code (version-gated). Lengths: arrays are generally int32 count + elements (unconfirmed generally).
-- dtype mapping to registry (decision-2): Boolean->BOOL, Byte->U8, Int32->I32, UInt32->U32, Int64->I64, Single->F32, Double->F64, TextSpan->STRING-like (text, not a tensor dtype), Key/Key2 -> key (unsigned index with a cardinality; no registry dtype). Names from Netron's map (mlnet.js:189-196); registry names are the project's, not checked here. No float16/bfloat16/int8-quantised tensors in ML.NET's own parameters; those only occur inside embedded TF/ONNX models.
+All numeric fields use little-endian encoding. Microsoft’s header reader
+and the three sample archives agree on these fields and extent relationships
+(E4–E5).
 
-## Graph
-- ML.NET pipelines are a tree of transformers, not a dataflow graph: `TransformerChain` (ordered list of children, each with a scope) may nest (Netron flattens nested chains, mlnet.js:85-101). Edges are by column NAME: each transformer lists input and output column names (strings via string table), and the same name rewritten by a later transformer shadows the earlier one (Netron renames duplicates, mlnet.js:62-80).
-- Predictors: the last transformer is a `*PredictionTransformer` whose `Model` sub-folder holds the trained parameters (calibrators nest further: `CaliPredExec` etc.). Ensembles use `SubPredictor_NNN` folders (OVA, mlnet.js:1673-1687; `SubPredictor_NNN` at 1682).
-- Embedded graphs: `TFModel` (TensorFlow GraphDef), `OnnxModel` (ModelProto): Netron opens them with its tf/onnx readers (mlnet.js:341-366).
-- No subgraphs or control flow of its own.
+| Offset | Width | Field |
+| ---: | ---: | --- |
+| 0 | 8 | `ML\0MODEL` |
+| 8 | 8 | Header written and readable versions, u32 each |
+| 16 | 48 | Six i64 values giving model block, string table, and string character offsets and sizes |
+| 64 | 16 | Model signature and u32 written/readable component versions |
+| 80 | 48 | Primary and alternate 24-byte loader signatures |
+| 128 | 16 | i64 tail offset and limit |
+| 144 | 12 | i64 assembly name offset and u32 byte length, from header v1.2 |
+| 144 or 156 | To 256 | Reserved header bytes |
+| 256 | Declared model size | Component block |
+| End of model block | Declared string table size, if present | Cumulative UTF-16LE byte limits, i64 each |
+| End of string table | Declared character size | UTF-16LE character bytes |
+| End of previous region | Declared assembly name size, if present | UTF-16LE loader assembly name |
+| Tail | 8 | `LEDOM\0LM`, with limit equal to tail plus 8 |
+| Limit | Remaining bytes | Opaque trailer, if present |
 
-## Provenance metadata
-- `TrainingInfo\Version.txt`: UTF-8 text, product version, CRLF (E4: `1.0.0.0\r\n` 9 bytes in Iris/SDCA; `3.0.0-preview.23323.1+<40-hex git sha>\r\n` in the Model Builder sample), written by `GetProductVersion` (Repository.cs:301-304, 426-440).
-- Per-stream assembly-qualified name of the loader's assembly (`Microsoft.ML.Data, Version=..., PublicKeyToken=cc7b13ffcd2ddd51`, E4) at `FpAssemblyName`.
-- Zip entry timestamps; `FeatureNames.bin`, role-mapping file under `TrainingInfo` (ModelFileUtils.cs:212, 253; not seen in samples).
+String IDs are i32 indices, with -1 in nullable fields. Nonempty real tables
+occur in the Iris and SDCA transforms. The cumulative offsets are monotone,
+even, and terminate exactly at the declared character length. Zero-filled
+reserved bytes are marked as padding. Nonzero reserved bytes stay opaque.
+The loader name, component versions, producer version, and assembly name
+remain available as provenance. The parser never loads the named assembly.
 
-## Companion files and dependencies
-- No companion files: everything is inside the zip. Model Builder may keep a `.mbconfig` next to `.mlnet` (unconfirmed, not read).
-- Containers: zip (done, `lazy/zip`, incl. zip64; note the backslash entry names, see open question 4); protobuf (done, for embedded TF GraphDef) and ONNX parser exist. No pparse-cont task needed: there is no container type here that pparse lacks. IDV and `Model.key` need small new stream states (not containers).
-- Embedded ONNX/TF payloads are inside deflated members of up to ~100 MB: random access needs the codec layer and the `int32` length prefix handling (opaque `embedded:onnx` / `embedded:tf-graphdef` regions).
-- No encryption. Possible compression: the zip's deflate; IDV blocks may be deflate-compressed per column (compression byte).
+## Tensors and component bodies
 
-## Schemas
-None shipped (no schema exists; IDV spec is prose).
+- **Linear regression and related linear predictors.** The body starts with
+  F32 width, scalar bias, logical feature count, counted i32 index array and
+  counted F32 weights. Dense records have no indices. SDCA has 11 F32
+  weights in a 64-byte block (E5). Sparse access preserves the encoded
+  indices and exposes a dense NumPy view on request.
+- **Multiclass linear.** After F32 width, feature count and class count
+  come a bias per class, counted CSR row starts, counted column indices,
+  and counted F32 weights in row order. Iris has 3 classes, 4 features,
+  3 biases, no CSR indices, and 12 weights in an 84-byte block (E5).
+  A synthetic CSR fixture verifies reconstruction and validates index
+  ranges and row boundaries when materialized.
+- **FastTree regression v1.5.** After F32 width and tree count, each
+  regression tree carries a type byte, leaf count, maximum output,
+  weight, and counted arrays. Arrays include I32 child and split indices,
+  categorical split metadata, U32 thresholds, F32 raw and default
+  thresholds, and F64 leaf values and training statistics. The ensemble
+  ends with an F64 bias, two string IDs and a feature count. The 100-tree
+  public record tiles exactly to its declared end (E5).
+- **Other component bodies.** The header supplies an exact range. Unhandled
+  loader versions and unhandled body tails remain named opaque spans.
 
-## Inferences
-Fingerprint check, 2026-12-04, three public samples (Iris and SDCA are 4.5 KB and 3.6 KB, so their full bytes lie within head+tail 4 KiB; MLModel1.mlnet: only 4 KiB head and 4 KiB tail via HTTP Range):
-- I1 (E4): all three are zips; entries are listed in Samples/File map; entry names use `\`; deflate; flags 0; made-by 0x14; no comment. Netron's match rule (`TransformerChain` first component) holds for all three.
-- I2 (E4): Iris `Model.key` members start `ML\0MODEL`; header fields match ModelHeader.cs offsets exactly (VerWritten 0x00010002, FpModel 0x100, ModelSignature `XF\0CHAIN` = `TransformerChain`, loader signature at 0x50, `LEDOM\0LM` at FpTail, FpLim = length). Four independent consistency checks (E3): 256+CbModel+CbAssemblyName+8 = length for two members; chain count 3 = number of `Transform_00n` sibling folders; scopes 7.
-- I3 (E4): Iris `Schema` member is IDV (`CML\0DVB\0`, version bytes `06 00 01 00 01 00 01 00` = u64 0x0001000100010006 = 1.1.1.6 under the u64 reading of IdvFileFormat.md:76-78, compatible version equal, ToC 256, tail 438 with `\0BVD\0LMC`, 0 rows, 5 columns).
-- I4 (E3): Model Builder sample: central directory (11 entries) in the last 4 KiB; `TransformerChain\Transform_001\Model\TFModel` compressed 95460872, usize 102626676; first 4 decompressed bytes = int32 102626672 = usize - 4; the next bytes are protobuf. This confirms `.mlnet` = same zip layout, and the int32-prefixed embedded byte array. Counter-evidence: Netron reads the length as uint32 (same bytes when < 2 GiB); the int32 limit means models over 2 GiB cannot be embedded (Stream.cs:123, 653).
-- Negative finding: `.mlnet` was suspected to be a different (e.g. protobuf) container; it is not (I4). No other contradiction with `ident/extensions.py` except the "protobuf + metadata" note (see top).
+Typed arrays hold unloaded byte nodes. Their data offsets are relative to
+the `Model.key` extraction. Sparse-array descriptors record stored bytes
+and logical shape. Distinct submodel paths keep their own tensor identities.
 
-## Open questions / next session
-1. Model-block layouts per component beyond the TransformerChain and IDV: take Netron's reader as a field-order draft, but confirm each against upstream `Save`/`Load` code and samples (version-gated). Prioritise: `TransformerChain`, `ColumnConcatenating`, `Normalizer`, `ValueToKey`, linear predictors, `FastTree*` ensembles, ImageClassification/TF/ONNX, `OnnxTransform`.
-2. IDV details: ToC entry layout across versions 1.1.1.4-1.1.1.6 (the doc lists version-gated fields at IdvFileFormat.md:99+ that were not read), `CodecFactory.cs` codec set, block/lookup-table layout (only needed if data rows are stored: `Schema` has 0 rows; `.idv` data-view files are a separate task).
-3. String table content: all sampled `Model.key` members had FpStringTable = 0, so the table (ModelHeader.cs:44-60) is unconfirmed on bytes; find a sample with strings (text pipelines: `ngram.zip`, `termlookup_with_key.zip` from the Netron list).
-4. pparse zip: check that `lazy/zip` handles entry names with literal backslashes (no directory semantics) and decides directory structure for `\` and `/`; also mixed-case lookups (Repository.cs:508-510 uses lower-cased path map for temp files only).
-5. Whether Linux/macOS-written zips use `/` separators (Repository.cs:224, 272 suggest `Path.DirectorySeparatorChar`); Model Builder on Windows wrote `\` (I1).
-6. Zip entry order and why leaf-first (RepositoryWriter queue, Repository.cs:293-294): read RepositoryWriter's `Flush`/`Commit` to state the rule.
-7. `.mlnet` vs `.zip`: is there any header difference? (I4 says no); look for the `.mbconfig` companion and whether Model Builder adds other zip members.
-8. Conflict with `ident/extensions.py`: replace the "protobuf + metadata" note; keep `.zip` as a weak candidate only.
-9. Larger ML.NET releases (v2, v3, v4): any new `ModelHeader` version (ModelHeader.cs says 0x00010002 is current on `main`; the `Model.key` header version written by the Model Builder 3.0 sample was not checked: only its `Version.txt` and the `TFModel` prefix were decompressed).
+## Graph and schemas
+
+`TransformerChain` v1.1 stores an i32 count and one i32 scope per child.
+Each corresponding repository path is `Transform_NNN/Model.key`. The
+view retains nested ordered chains and scopes. Verified copying,
+concatenation v1.3, key/value, and regression/multiclass prediction
+transformers expose their column names. Concatenation keeps aliases and
+source order. Prediction wrappers retain the nested `Model/Model.key`
+reference, while trained parameters remain in their own component.
+The graph resolves inputs to the preceding version of a column and tracks
+rewrites as new tensor identities. It reports unresolved inputs when a
+schema is present. Graph outputs are the terminal columns the parser can
+derive from verified operations. Opaque components retain their place in
+the pipeline.
+
+IDV schema members store a 256-byte header, optional data/metadata regions,
+a column table of contents, and the tail signature. The column TOC stores
+length-prefixed UTF-8 names and codec descriptors, compression, rows per
+block, lookup offsets and metadata TOC offsets. The reader exposes common
+scalar types, vector dimensions and `Key2` cardinality. Unknown codec
+parameters remain bounded opaque ranges. The verified schema samples have
+zero rows. Row blocks and metadata payloads are mapped as opaque.
+
+## Embedded files and dependencies
+
+No external companions are required by the repository. `OnnxModel` and
+`TFModel` begin with signed little-endian i32 byte lengths and expose the
+following payloads as separate child extractions. The scanner delegates
+ONNX to its model parser and TensorFlow GraphDef to the generic protobuf
+reader. The 95 MB Model Builder sample was fingerprinted in Phase A only.
+Its TFModel declared 102,626,672 payload bytes in a 102,626,676-byte member
+(E3). Automated scanner tests use compact framed payloads instead of this
+large archive.
 
 ## Test vectors
-- IrisClassificationModel.zip (4513 B): 13 entries; EOCD at 4491, central directory 1154 bytes at 3337; `TransformerChain\Model.key` usize 448, signature `XF\0CHAIN`, count 3, scopes 7,7,7; `Schema` usize 446, 5 columns; `...\Transform_002\Transform_000\Model\Model.key` usize 540, loader `MulticlassLinear`, model block 84 bytes. Coverage: zip structure + two `Model.key` headers; remaining model blocks not mapped.
-- SDCAModel.zip (3583 B): 9 entries; EOCD at 3561, central directory 864 bytes at 2697; no `Schema` entry.
-- MLModel1.mlnet (95464183 B): 11 entries; central directory 916 bytes at offset 95463245; `TFModel` local header at 794, compressed 95460872, usize 102626676, int32 prefix 102626672; `Version.txt` usize 64.
+
+The [lab oracle](../../tests/labs/mlnet/README.md) checks full public model
+archives with ZIP and struct alone. The coverage below is for the outer
+archive, with recognized component members counted as mapped.
+
+| Sample | Size and SHA-256 | Verified contents | Outer coverage |
+| --- | --- | --- | --- |
+| IrisClassificationModel.zip | 4,513 B, `35d0da9dd368fb304ba62e8aaa4fda2bf1b955d2a8994cd851b2601621919bf2` | 3 root chain children, nested transforms, 5 input columns, F32 weights `[3,4]` and bias `[3]` | 3,284 / 4,513 (72.77%) |
+| SDCAModel.zip | 3,583 B, `847f9654ae174bd071487a9f99f846d123daa2dd9998da60dd2ecdee8353b62b` | Nested chains, 15 training schema columns, linear F32 weights `[11]` and scalar bias | 2,697 / 3,583 (75.27%) |
+| FastTreeModel.zip | 78,254 B, `8286f7f531f6fb0658120467d4aafe00baedffaa6df003f2e9d5cc1d75ca9060` | 100 regression trees and a 106,128-byte component model block | 77,368 / 78,254 (98.87%) |
+
+The independent oracle compares the Iris biases and weights, SDCA weights,
+and all 100 FastTree leaf arrays by SHA-256. The first FastTree leaf array
+has 20 F64 values and hash
+`03d944887cd1cf43f64f77985e3a9f403d57674303d972b6b68c2766a364793b`.
+
+## Open questions
+
+- `yannt-fwm` tracks additional component decoders for normalizers, additional tree families,
+  and image or ONNX transformer-specific column metadata.
+- `yannt-b2m` tracks IDV lookup and metadata indexes and nonempty data blocks.
+  The current schema reader exposes the indexes and preserves those
+  regions.
+- The environment lacks the .NET SDK and access to the Docker daemon.
+  Direct ML.NET re-export and runtime value comparison remain unverified.
+  The three Microsoft-produced models were checked against the published
+  source layout through a separate local byte oracle.
+
+## Usage
+
+Run `pparse mlnet view --print PATH` for the archive or component tree. In
+the interactive breakpoint use `obj.graph()`, `obj.schemas()`,
+`obj.metadata()`, or `obj.tensors()`. Tensor lookup keys have the form
+`component/path/Model.key:weights`.

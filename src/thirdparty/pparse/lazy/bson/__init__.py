@@ -109,6 +109,12 @@ def probe(sample: ProbeInput) -> Optional[Match]:
             # The terminator of a document longer than the head, where it is cheap to read.
             last = sample.read_at(size - 1, 1) if sample.read_at and size > len(sample.head) else b""
             if last in (b"", b"\x00"):
+                if size == total:
+                    from thirdparty.pparse.view.flux import probe_bson_head
+
+                    if probe_bson_head(sample.head):
+                        return Match(Rank.STRUCTURE, "BSON with a Flux.jl datatype tag", "Flux BSON",
+                                     {"defer_bytes": 0})
                 return Match(Rank.STRUCTURE, "document size and element headers", "BSON data")
     if named:
         return Match(Rank.EXTENSION, f"extension {sample.suffix}", "BSON data")

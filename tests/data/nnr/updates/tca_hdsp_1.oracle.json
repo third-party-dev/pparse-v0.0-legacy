@@ -1,0 +1,27 @@
+{
+ "a.weight": {
+  "dtype": "float32",
+  "shape": [
+   24,
+   40
+  ],
+  "sha256": "7f63319c9c6233604a23e718aa810f94c604aa9b03ac3f34f99959161230327f"
+ },
+ "a.bias": {
+  "dtype": "float32",
+  "shape": [
+   40
+  ],
+  "sha256": "1bc3e6db68a606a1a3cf463fd8dd9b62627e3e341fc734ff532643ca68cbdb5d"
+ },
+ "b.weight": {
+  "dtype": "float32",
+  "shape": [
+   8,
+   6,
+   3,
+   3
+  ],
+  "sha256": "6626885db2e1410b973b759673cb09be7be4f80f9bd39076f0301a434efbb0ac"
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "ends_at_eof": true,
+ "globals": [
+  "_codecs encode",
+  "numpy dtype",
+  "numpy ndarray",
+  "numpy._core.multiarray _reconstruct"
+ ],
+ "kind": "P3 pickle",
+ "marker_keys": [
+  "StructuredToParameterName@@"
+ ],
+ "payload_bytes": 0,
+ "payload_ops": 0,
+ "protocol": 2,
+ "sha256": "0260aacb796e8c11fc268fff780f7e249ad805cba442002edf9dffbf7207a19e",
+ "size": 1097,
+ "stop_offset": 1096
+}

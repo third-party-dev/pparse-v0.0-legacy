@@ -2,7 +2,7 @@
 
 Status: tensors | Updated: 2026-12-13
 
-Blocked: none for directory metadata and uncompressed chunks. Orbax OCDBT access needs `yannt-5bv.5`. Zstandard support for the observed Orbax store is tracked under `yannt-7j7`.
+Blocked: none for the verified directory and OCDBT layouts. Zstandard decoding requires the optional standard-library codec.
 
 Producers verified: TensorStore 0.1.84, Zarr-Python 3.4.2 and Orbax 0.12.13 with CPU JAX 0.12.1. Names: `.zarr` directory convention, v2 `.zarray` and `.zgroup`, v3 `zarr.json`. Beads: `yannt-5bv.16`.
 
@@ -190,3 +190,20 @@ provenance and regeneration rules under [Schema and family](#schema-and-family).
 - The published v2 Orbax chunk's payload was not fetched. End-to-end
   reconstruction for the generated and published OCDBT paths requires
   pparse's OCDBT and Zstandard integration.
+
+## Parser behavior
+
+`pparse zarr view PATH` accepts an array or group directory, a metadata file,
+or an OCDBT directory. `obj.array(path)` reports shape and chunk coordinates.
+Use `chunk(index)` for exact stored availability and `load_chunk(index)`
+for a clipped decoded chunk. The view only supplies fill after the key
+namespace or the shard index establishes absence. It preserves unavailable
+listed values and unsupported extension declarations. Direct metadata takes
+precedence over consolidated copies. Stale copies are reported.
+
+Verified directory and OCDBT layouts match the logical byte totals above.
+The generated Orbax store restores all 24 elements through two independent
+Zstandard layers. Its four stored shards use 41 bytes each. The scanner
+resolves both normal and archive companion keys and can expose Zarr arrays
+inside an OCDBT snapshot. Zarr v1, structured arrays, and unrecognized
+transformers and codec chains remain outside the supported projection.

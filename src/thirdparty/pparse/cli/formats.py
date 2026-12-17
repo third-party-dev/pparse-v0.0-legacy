@@ -64,6 +64,37 @@ class FormatCommands:
 
 
 VIEWS: Dict[str, FormatCommands] = {
+    "flux": FormatCommands("flux", "Flux command",
+        (ViewCommand("view", "Inspect Flux BSON", "thirdparty.pparse.view.flux:Flux", "Flux",
+                     locals=lambda obj: {"tensors": obj.tensors, "graph": obj.graph}),)),
+    "hickle": FormatCommands("hickle", "Hickle command",
+        (ViewCommand("view", "Inspect a Hickle dump", "thirdparty.pparse.view.hickle:Hickle", "Hickle",
+                     locals=lambda obj: {"tensors": obj.tensors, "objects": obj.objects}),)),
+    "rknn": FormatCommands("rknn", "RKNN command",
+        (ViewCommand("view", "Inspect a Rockchip RKNN model", "thirdparty.pparse.view.rknn:Rknn", "RKNN"),)),
+    "tosa": FormatCommands("tosa", "TOSA command",
+        (ViewCommand("view", "Inspect a TOSA graph", "thirdparty.pparse.view.tosa:Tosa", "TOSA",
+                     locals=lambda obj: {"tensors": obj.tensors, "graph": obj.graph}),)),
+    "tvm": FormatCommands("tvm", "TVM command",
+        (ViewCommand("view", "Inspect a TVM artifact", "thirdparty.pparse.view.tvm:Tvm", "TVM"),)),
+    "mxnet": FormatCommands(
+        "mxnet", "MXNet command",
+        (ViewCommand("view", "Inspect an MXNet checkpoint", "thirdparty.pparse.view.mxnet:Mxnet", "MXNet"),),
+    ),
+    "nnr": FormatCommands("nnr", "MPEG NNR command",
+        (ViewCommand("view", "Inspect an MPEG NNR bitstream", "thirdparty.pparse.view.nnr:NNR", "NNR"),)),
+    "nnc": FormatCommands(
+        "nnc", "Samsung NNC command",
+        (ViewCommand("view", "Inspect a Samsung .nnc model", "thirdparty.pparse.view.nnc:NNC", "NNC"),),
+    ),
+    "litertlm": FormatCommands(
+        "litertlm", "LiteRT-LM command",
+        (ViewCommand("view", "Inspect a LiteRT-LM bundle", "thirdparty.pparse.view.litertlm:LiteRtLm", "LiteRT-LM"),),
+    ),
+    "jax-export": FormatCommands(
+        "jax-export", "JAX Export command",
+        (ViewCommand("view", "Inspect a JAX export", "thirdparty.pparse.view.jax_export:JaxExport", "JAX Export"),),
+    ),
     "json": FormatCommands(
         "json",
         "json command",
@@ -152,6 +183,180 @@ VIEWS: Dict[str, FormatCommands] = {
             ),
         ),
     ),
+    "keras": FormatCommands(
+        "keras",
+        "Keras command",
+        (
+            ViewCommand(
+                "view",
+                "Keras layers, tensors, graph and provenance",
+                "thirdparty.pparse.view.keras:Keras",
+                "keras",
+                locals=lambda obj: {"kind": obj.kind, "layout": obj.layout()},
+                hints=(
+                    "Example:",
+                    "  obj.metadata(); [(t.name, t.get_type(), t.get_shape()) for t in obj.tensors()]",
+                    "  obj.graph(); obj.check_graph(); obj.coverage(); obj.shards()",
+                ),
+            ),
+        ),
+    ),
+    "java-serialization": FormatCommands(
+        "java-serialization",
+        "Java object stream command",
+        (
+            ViewCommand(
+                "view",
+                "inspect Java object stream records",
+                "thirdparty.pparse.view.java_serialization:JavaSerialization",
+                "java_serialization",
+                args=((("--collection-profile",), {"action": "store_true", "help": "interpret verified JDK collection slots"}),),
+                view_kwargs=("collection_profile",),
+                hints=("  list(obj.roots())", "  list(obj.references())", "  obj.coverage()"),
+            ),
+        ),
+    ),
+    "weka": FormatCommands(
+        "weka",
+        "Weka model command",
+        (
+            ViewCommand(
+                "view",
+                "inspect Weka model classifier, header and numeric arrays",
+                "thirdparty.pparse.view.weka:Weka",
+                "java_serialization",
+                hints=("  obj.metadata()", "  obj.classifier(); obj.header()", "  [t.name for t in obj.tensors()]", "  obj.coverage()"),
+            ),
+        ),
+    ),
+    "zarr": FormatCommands(
+        "zarr",
+        "Zarr command",
+        (
+            ViewCommand(
+                "view",
+                "inspect Zarr arrays and shards",
+                "thirdparty.pparse.view.zarr:Zarr",
+                "zarr",
+                hints=("  obj.arrays", "  obj.array().chunk((0,))", "  obj.coverage()"),
+            ),
+        ),
+    ),
+    "gguf": FormatCommands(
+        "gguf",
+        "GGUF command",
+        (
+            ViewCommand(
+                "view",
+                "inspect GGUF metadata, tensors and regions",
+                "thirdparty.pparse.view.gguf:Gguf",
+                "gguf",
+                hints=("  obj.metadata()", "  obj.tensor_names()", "  obj.regions()", "  obj.coverage()"),
+            ),
+        ),
+    ),
+    "dl4j": FormatCommands(
+        "dl4j",
+        "DL4J command",
+        (
+            ViewCommand(
+                "view",
+                "inspect a DL4J model zip: layers, ND4J arrays and parameter tensors",
+                "thirdparty.pparse.view.dl4j:Dl4j",
+                "dl4j",
+                hints=("  obj.metadata()", "  obj.layers()", "  obj.arrays()", "  obj.tensor_names()", "  obj.regions()"),
+            ),
+        ),
+    ),
+    "darknet": FormatCommands(
+        "darknet",
+        "Darknet command",
+        (
+            ViewCommand(
+                "view",
+                "inspect Darknet weights laid out by a cfg",
+                "thirdparty.pparse.view.darknet:Darknet",
+                "darknet",
+                args=((("--cfg",), {"default": None, "help": "network description (default: group member or <stem>.cfg)"}),),
+                view_kwargs=("cfg",),
+                hints=("  obj.header()", "  obj.layers()", "  obj.tensor_names()", "  obj.status()"),
+            ),
+            ViewCommand(
+                "cfg",
+                "inspect a Darknet cfg: sections, layout and graph",
+                "thirdparty.pparse.view.darknet:DarknetCfg",
+                "darknet cfg",
+                hints=("  obj.sections()", "  obj.layout()", "  obj.expected_bytes()", "  obj.graph()"),
+            ),
+        ),
+    ),
+    "paddle": FormatCommands(
+        "paddle",
+        "PaddlePaddle command",
+        (
+            ViewCommand(
+                "view",
+                "inspect a Paddle program with its parameters (.pdmodel/.json + .pdiparams)",
+                "thirdparty.pparse.view.paddle:PaddleModel",
+                "paddle",
+                hints=("  obj.program_format()", "  obj.mapping()", "  obj.tensor_names()", "  obj.status()", "  obj.info()"),
+            ),
+            ViewCommand(
+                "tensors",
+                "inspect a .pdiparams record stream (dtype, dims, offsets; names need the program)",
+                "thirdparty.pparse.view.paddle:PaddleTensors",
+                "paddle tensors",
+                hints=("  obj.records()", "  obj.tensors()", "  obj.status()", "  obj.coverage()"),
+            ),
+            ViewCommand(
+                "program",
+                "inspect a Paddle ProgramDesc (.pdmodel, __model__)",
+                "thirdparty.pparse.view.paddle:PaddleProgram",
+                "paddle program",
+                hints=("  obj.blocks()", "  obj.vars()", "  obj.ops()", "  obj.persistable()", "  obj.graph()"),
+            ),
+        ),
+    ),
+    "ocdbt": FormatCommands(
+        "ocdbt",
+        "TensorStore OCDBT command",
+        (
+            ViewCommand(
+                "view",
+                "inspect OCDBT generations and values",
+                "thirdparty.pparse.view.tensorstore_ocdbt:Ocdbt",
+                "tensorstore_ocdbt",
+                hints=("  obj.versions()", "  obj.snapshot()", "  obj.coverage()"),
+            ),
+        ),
+    ),
+    "tf-table": FormatCommands(
+        "tf-table",
+        "sorted-string table command",
+        (
+            ViewCommand(
+                "view",
+                "inspect a sorted-string table",
+                "thirdparty.pparse.view.tf_table:TfTable",
+                "tf_table",
+                hints=("  list(obj.entries())", "  obj.checkpoint()", "  obj.coverage()"),
+            ),
+        ),
+    ),
+    "tfrecord": FormatCommands(
+        "tfrecord",
+        "TFRecord command",
+        (
+            ViewCommand(
+                "view",
+                "inspect TFRecord framing",
+                "thirdparty.pparse.view.tfrecord:TfRecord",
+                "tfrecord",
+                locals=lambda obj: {"records": obj.records},
+                hints=("  obj.coverage()", "  obj.payload(0)", "  obj.graphs()"),
+            ),
+        ),
+    ),
     "ubjson": FormatCommands(
         "ubjson",
         "ubjson command",
@@ -235,6 +440,25 @@ VIEWS: Dict[str, FormatCommands] = {
             ),
         ),
     ),
+    "tensorrt": FormatCommands(
+        "tensorrt",
+        "TensorRT plan commands",
+        (
+            ViewCommand(
+                "view",
+                "inspect TensorRT plan headers and ranges",
+                "thirdparty.pparse.view.tensorrt:TensorRT",
+                "tensorrt",
+                locals=lambda obj: {"metadata": obj.metadata, "regions": list(obj.regions())},
+            ),
+            ViewCommand(
+                "payload",
+                "inspect compiled NGNE metadata and embedded CUDA bundles",
+                "thirdparty.pparse.view.tensorrt:TensorRTPayload",
+                "tensorrt payload",
+            ),
+        ),
+    ),
     "onnx": FormatCommands(
         "onnx",
         "onnx command",
@@ -250,6 +474,20 @@ VIEWS: Dict[str, FormatCommands] = {
                 "thirdparty.pparse.view.tflite:TFLite",
                 "tflite",
                 locals=lambda obj: {"tflite": obj.root_node().value},
+            ),
+        ),
+    ),
+    "mlir": FormatCommands(
+        "mlir",
+        "MLIR bytecode command",
+        (
+            ViewCommand(
+                "view",
+                "inspect MLIR bytecode sections, tensors and IR",
+                "thirdparty.pparse.view.mlir:Mlir",
+                "mlir",
+                locals=lambda obj: {"sections": obj.sections()},
+                hints=("  obj.tensor_names()", "  obj.graph()", "  obj.metadata()", "  obj.coverage()"),
             ),
         ),
     ),
@@ -297,6 +535,66 @@ VIEWS: Dict[str, FormatCommands] = {
                     "Pattern:",
                     "  root.value[_field1_].value[_field2_].value[_field3_].value ...",
                 ),
+            ),
+        ),
+    ),
+    "xmodel": FormatCommands(
+        "xmodel", "inspect Xilinx XIR model graphs",
+        (ViewCommand("view", "inspect Xilinx XIR model graphs", "thirdparty.pparse.view.xmodel:XModel", "xmodel"),),
+    ),
+    "hailo": FormatCommands(
+        "hailo", "inspect Hailo HEF, HN, HAR and manifests",
+        (ViewCommand("view", "inspect Hailo HEF, HN, HAR and manifests", "thirdparty.pparse.view.hailo:Hailo", "hailo"),),
+    ),
+    "nnef": FormatCommands(
+        "nnef", "inspect NNEF graphs, quantization and tensors",
+        (ViewCommand("view", "inspect NNEF graphs, quantization and tensors", "thirdparty.pparse.view.nnef:Nnef", "nnef"),),
+    ),
+    "sentencepiece": FormatCommands(
+        "sentencepiece",
+        "inspect SentencePiece .model tokenizer files",
+        (
+            ViewCommand(
+                "view",
+                "parse a SentencePiece model",
+                "thirdparty.pparse.view.sentencepiece:SentencePiece",
+                "sentencepiece",
+            ),
+        ),
+    ),
+    "bigdl": FormatCommands(
+        "bigdl",
+        "inspect native BigDL models and weight files",
+        (
+            ViewCommand("view", "parse a BigDL model", "thirdparty.pparse.view.bigdl:BigDL", "BigDL model"),
+            ViewCommand("weights", "parse companion weights", "thirdparty.pparse.view.bigdl:BigDLWeights", "BigDL weights"),
+        ),
+    ),
+    "nnabla": FormatCommands(
+        "nnabla", "inspect NNabla NNP, NNTXT and NNB",
+        (
+            ViewCommand(
+                "view", "inspect NNabla model data", "thirdparty.pparse.view.nnabla:Nnabla", "NNabla",
+                hints=("  obj.graphs()", "  list(obj.tensors())", "  obj.metadata()"),
+            ),
+        ),
+    ),
+    "mlnet": FormatCommands(
+        "mlnet", "inspect ML.NET model archives, components, and schemas",
+        (
+            ViewCommand(
+                "view", "inspect ML.NET model data", "thirdparty.pparse.view.mlnet:Mlnet", "ML.NET",
+                hints=("  obj.graph()", "  list(obj.tensors())", "  obj.metadata()"),
+            ),
+        ),
+    ),
+    "numpy": FormatCommands(
+        "numpy",
+        "inspect NumPy arrays and archives",
+        (
+            ViewCommand(
+                "view", "inspect NPY or NPZ", "thirdparty.pparse.view.numpy:Numpy", "NumPy",
+                hints=("  obj.tensor().as_numpy()", "  obj.array_names()", "  obj.tensor('weight').as_numpy()"),
             ),
         ),
     ),

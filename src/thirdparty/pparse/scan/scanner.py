@@ -35,8 +35,10 @@ from thirdparty.pparse.lib import (
     LoadPolicy,
     Match,
     ProbeInput,
+    ScopedContainer,
     TypeRegistry,
 )
+
 
 from . import report as R
 from .config import ScanConfig
@@ -261,9 +263,7 @@ class Scanner:
                 reason = self._excluded(entry.path + "/")  # ".git/*" also excludes ".git"
             if entry.is_dir:
                 if reason is None or reason == "not included":
-                    child = batch.container.open_entry(batch.extraction, entry)
-                    self.governor.note_scan_extraction(child)
-                    self.result.extractions[entry.path] = child
+                    child = self._open_entry(batch, entry)
                     queue.append(_Batch(child, batch.container, batch.name, batch.depth))
                     self.report.entry({"path": entry.path, "kind": "dir", "status": R.DIRECTORY})
                 else:
@@ -317,11 +317,66 @@ class Scanner:
                 for module in record.winners:
                     container = self.infos[module].container
                     if container is not None and results[module]["status"] in (R.MATCHED, R.PARTIAL):
-                        queue.append(_Batch(extraction, container, module, batch.depth + 1))
+                        queue.append(self._child_batch(extraction, container, module, record))
 
         for group in [g for g in self.result.groups.values() if g.extraction.source() is batch.extraction]:
             if not group.result:
                 self._parse_group(group)
+                module = group.claim.parser
+                container = self.infos[module].container
+                if (container is not None and batch.depth < self.config.max_container_depth
+                        and group.result["status"] in (R.MATCHED, R.PARTIAL)):
+                    queue.append(self._child_batch(group.extraction, container, module, by_path[group.claim.anchor]))
+
+
+    def _child_batch(self, extraction: Any, container: Container, module: str, record: _Record) -> _Batch:
+        if isinstance(container, ScopedContainer):
+            try:
+                files, complete = self._companion_scope(record)
+                container = container.with_scope(files, complete)
+            except (OSError, ValueError) as error:
+                self.report.event("container-error", path=record.entry.path, container=module, error=_err(error))
+        return _Batch(extraction, container, module, record.batch.depth + 1)
+
+
+    def _companion_scope(self, record: _Record) -> tuple[dict, bool]:
+        """Collect entry openers under the anchor's directory using scan filters."""
+        anchor, batch = record.entry, record.batch
+        prefix = anchor.dirname + "/" if anchor.dirname else ""
+        pending = [(batch, 0)]
+        files = {}
+        visited = 0
+        complete = True
+        while pending:
+            current, nesting = pending.pop()
+            if nesting > 64:
+                raise ValueError("companion directory depth limit exceeded")
+            entries, all_keys = current.container.companion_entries(current.extraction)
+            complete = complete and all_keys
+            for entry in entries:
+                if not entry.path.startswith(prefix) or entry.path == anchor.path:
+                    continue
+                visited += 1
+                if visited > 100_000:
+                    raise ValueError("companion scope listing limit exceeded")
+                if entry.is_dir:
+                    if isinstance(current.extraction, DirectoryExtraction) and self._excluded(entry.path + "/") is None:
+                        owner = self._open_entry(current, entry)
+                        pending.append((_Batch(owner, current.container, current.name, current.depth), nesting + 1))
+                    elif isinstance(current.extraction, DirectoryExtraction):
+                        complete = False
+                    continue
+                if self._excluded(entry.path) is not None:
+                    complete = False
+                    continue
+                if isinstance(entry.key, tuple) and entry.key and entry.key[0] in ("symlink", "unreadable", "special"):
+                    complete = False
+                    continue
+                if self.config.max_entry_size is not None and (entry.size or 0) > self.config.max_entry_size:
+                    complete = False
+                    continue
+                files[entry.path[len(prefix):]] = lambda batch=current, item=entry: self._open_entry(batch, item)
+        return files, complete
 
 
     def _probe_fields(self, extraction: Any, path: str, max_nodes: int = 100_000) -> List[Any]:
@@ -387,15 +442,23 @@ class Scanner:
         return record
 
 
+    def _open_entry(self, batch: _Batch, entry: EntryDesc) -> Any:
+        existing = self.result.extractions.get(entry.path)
+        if existing is not None:
+            return existing
+        extraction = batch.container.open_entry(batch.extraction, entry)
+        self.governor.note_scan_extraction(extraction)
+        self.result.extractions[entry.path] = extraction
+        return extraction
+
+
     def _open(self, record: _Record) -> Any:
         if record.extraction is None:
             try:
-                record.extraction = record.batch.container.open_entry(record.batch.extraction, record.entry)
+                record.extraction = self._open_entry(record.batch, record.entry)
             except Exception as e:
                 record.errors.append(f"open: {_err(e)}")
                 return None
-            self.governor.note_scan_extraction(record.extraction)
-            self.result.extractions[record.entry.path] = record.extraction
         return record.extraction
 
 

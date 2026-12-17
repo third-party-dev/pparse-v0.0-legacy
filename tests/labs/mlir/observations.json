@@ -1,0 +1,5028 @@
+{
+ "tool": "walk.py",
+ "samples": [
+  {
+   "file": "dense.v0.mlirbc",
+   "sha256": "c9b98a50fdf50ae7f107a9ebfb6be9ddf9758a2c3569f35733f02f1a2d785d1c",
+   "size": 385,
+   "version": 0,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 15,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 36,
+     "offset": 38,
+     "length": 35,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 73,
+     "offset": 76,
+     "length": 143,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 219,
+     "offset": 221,
+     "length": 51,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 272,
+     "offset": 274,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 275,
+     "offset": 277,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 277,
+     "offset": 279,
+     "length": 106,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 13,
+   "num_attrs": 23,
+   "num_types": 6,
+   "num_ops": 7,
+   "resources": [],
+   "dense_count": 3,
+   "dense_bytes": 44,
+   "dense_first": [
+    {
+     "type": "dense<tensor<4xf32>>",
+     "blob_offset": 119,
+     "blob_len": 16
+    },
+    {
+     "type": "dense<tensor<2x3xi32>>",
+     "blob_offset": 146,
+     "blob_len": 24
+    },
+    {
+     "type": "dense<tensor<8xf32>>",
+     "blob_offset": 181,
+     "blob_len": 4
+    }
+   ]
+  },
+  {
+   "file": "dense.v1.mlirbc",
+   "sha256": "cf036d844bfe79eb35e1be080f62474e19d4da830eb30fb27752a93f5b779d8c",
+   "size": 391,
+   "version": 1,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 21,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 42,
+     "offset": 44,
+     "length": 35,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 79,
+     "offset": 82,
+     "length": 143,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 225,
+     "offset": 227,
+     "length": 51,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 278,
+     "offset": 280,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 281,
+     "offset": 283,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 283,
+     "offset": 285,
+     "length": 106,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 13,
+   "num_attrs": 23,
+   "num_types": 6,
+   "num_ops": 7,
+   "resources": [],
+   "dense_count": 3,
+   "dense_bytes": 44,
+   "dense_first": [
+    {
+     "type": "dense<tensor<4xf32>>",
+     "blob_offset": 125,
+     "blob_len": 16
+    },
+    {
+     "type": "dense<tensor<2x3xi32>>",
+     "blob_offset": 152,
+     "blob_len": 24
+    },
+    {
+     "type": "dense<tensor<8xf32>>",
+     "blob_offset": 187,
+     "blob_len": 4
+    }
+   ]
+  },
+  {
+   "file": "dense.v2.mlirbc",
+   "sha256": "1e35cea66d107f7a253d50ac4f7f12a716357e3da6881f8353e563bb382bb388",
+   "size": 395,
+   "version": 2,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 21,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 42,
+     "offset": 44,
+     "length": 35,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 79,
+     "offset": 82,
+     "length": 143,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 225,
+     "offset": 227,
+     "length": 55,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 282,
+     "offset": 284,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 285,
+     "offset": 287,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 287,
+     "offset": 289,
+     "length": 106,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 13,
+   "num_attrs": 23,
+   "num_types": 6,
+   "num_ops": 7,
+   "resources": [],
+   "dense_count": 3,
+   "dense_bytes": 44,
+   "dense_first": [
+    {
+     "type": "dense<tensor<4xf32>>",
+     "blob_offset": 125,
+     "blob_len": 16
+    },
+    {
+     "type": "dense<tensor<2x3xi32>>",
+     "blob_offset": 152,
+     "blob_len": 24
+    },
+    {
+     "type": "dense<tensor<8xf32>>",
+     "blob_offset": 187,
+     "blob_len": 4
+    }
+   ]
+  },
+  {
+   "file": "dense.v3.mlirbc",
+   "sha256": "93ff101da4412416d5b4688e6650f3554d1ce3cba03e304cd66f60b83f83d949",
+   "size": 396,
+   "version": 3,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 21,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 42,
+     "offset": 44,
+     "length": 35,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 79,
+     "offset": 82,
+     "length": 143,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 225,
+     "offset": 227,
+     "length": 56,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 283,
+     "offset": 285,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 286,
+     "offset": 288,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 288,
+     "offset": 290,
+     "length": 106,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 13,
+   "num_attrs": 23,
+   "num_types": 6,
+   "num_ops": 7,
+   "resources": [],
+   "dense_count": 3,
+   "dense_bytes": 44,
+   "dense_first": [
+    {
+     "type": "dense<tensor<4xf32>>",
+     "blob_offset": 125,
+     "blob_len": 16
+    },
+    {
+     "type": "dense<tensor<2x3xi32>>",
+     "blob_offset": 152,
+     "blob_len": 24
+    },
+    {
+     "type": "dense<tensor<8xf32>>",
+     "blob_offset": 187,
+     "blob_len": 4
+    }
+   ]
+  },
+  {
+   "file": "dense.v4.mlirbc",
+   "sha256": "72769ea57deba4f6134c888127b041177a124ca68174fe5a4f61d98c4139a12a",
+   "size": 397,
+   "version": 4,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 22,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 43,
+     "offset": 45,
+     "length": 35,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 80,
+     "offset": 83,
+     "length": 143,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 226,
+     "offset": 228,
+     "length": 56,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 284,
+     "offset": 286,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 287,
+     "offset": 289,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 289,
+     "offset": 291,
+     "length": 106,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 13,
+   "num_attrs": 23,
+   "num_types": 6,
+   "num_ops": 7,
+   "resources": [],
+   "dense_count": 3,
+   "dense_bytes": 44,
+   "dense_first": [
+    {
+     "type": "dense<tensor<4xf32>>",
+     "blob_offset": 126,
+     "blob_len": 16
+    },
+    {
+     "type": "dense<tensor<2x3xi32>>",
+     "blob_offset": 153,
+     "blob_len": 24
+    },
+    {
+     "type": "dense<tensor<8xf32>>",
+     "blob_offset": 188,
+     "blob_len": 4
+    }
+   ]
+  },
+  {
+   "file": "dense.v5.mlirbc",
+   "sha256": "618593161148c2deaad3b47bb0cf57a15a8fd4183e7a78425a284c353fbfaa2f",
+   "size": 349,
+   "version": 5,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 22,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 43,
+     "offset": 45,
+     "length": 27,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 72,
+     "offset": 74,
+     "length": 115,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 189,
+     "offset": 191,
+     "length": 56,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 247,
+     "offset": 249,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 250,
+     "offset": 252,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 252,
+     "offset": 254,
+     "length": 74,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 8,
+     "name": "properties",
+     "header_offset": 328,
+     "offset": 330,
+     "length": 19,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 10,
+   "num_attrs": 15,
+   "num_types": 6,
+   "num_ops": 7,
+   "resources": [],
+   "dense_count": 3,
+   "dense_bytes": 44,
+   "dense_first": [
+    {
+     "type": "dense<tensor<4xf32>>",
+     "blob_offset": 97,
+     "blob_len": 16
+    },
+    {
+     "type": "dense<tensor<2x3xi32>>",
+     "blob_offset": 120,
+     "blob_len": 24
+    },
+    {
+     "type": "dense<tensor<8xf32>>",
+     "blob_offset": 151,
+     "blob_len": 4
+    }
+   ]
+  },
+  {
+   "file": "dense.v6.mlirbc",
+   "sha256": "e8b0f4f4b2548205793656b1fe9a3dce7ea4c6e08c7a9d5c107867b3b4021e71",
+   "size": 349,
+   "version": 6,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 22,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 43,
+     "offset": 45,
+     "length": 27,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 72,
+     "offset": 74,
+     "length": 115,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 189,
+     "offset": 191,
+     "length": 56,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 247,
+     "offset": 249,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 250,
+     "offset": 252,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 252,
+     "offset": 254,
+     "length": 74,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 8,
+     "name": "properties",
+     "header_offset": 328,
+     "offset": 330,
+     "length": 19,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 10,
+   "num_attrs": 15,
+   "num_types": 6,
+   "num_ops": 7,
+   "resources": [],
+   "dense_count": 3,
+   "dense_bytes": 44,
+   "dense_first": [
+    {
+     "type": "dense<tensor<4xf32>>",
+     "blob_offset": 97,
+     "blob_len": 16
+    },
+    {
+     "type": "dense<tensor<2x3xi32>>",
+     "blob_offset": 120,
+     "blob_len": 24
+    },
+    {
+     "type": "dense<tensor<8xf32>>",
+     "blob_offset": 151,
+     "blob_len": 4
+    }
+   ]
+  },
+  {
+   "file": "dense.vd.mlirbc",
+   "sha256": "e8b0f4f4b2548205793656b1fe9a3dce7ea4c6e08c7a9d5c107867b3b4021e71",
+   "size": 349,
+   "version": 6,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 22,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 43,
+     "offset": 45,
+     "length": 27,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 72,
+     "offset": 74,
+     "length": 115,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 189,
+     "offset": 191,
+     "length": 56,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 247,
+     "offset": 249,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 250,
+     "offset": 252,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 252,
+     "offset": 254,
+     "length": 74,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 8,
+     "name": "properties",
+     "header_offset": 328,
+     "offset": 330,
+     "length": 19,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 10,
+   "num_attrs": 15,
+   "num_types": 6,
+   "num_ops": 7,
+   "resources": [],
+   "dense_count": 3,
+   "dense_bytes": 44,
+   "dense_first": [
+    {
+     "type": "dense<tensor<4xf32>>",
+     "blob_offset": 97,
+     "blob_len": 16
+    },
+    {
+     "type": "dense<tensor<2x3xi32>>",
+     "blob_offset": 120,
+     "blob_len": 24
+    },
+    {
+     "type": "dense<tensor<8xf32>>",
+     "blob_offset": 151,
+     "blob_len": 4
+    }
+   ]
+  },
+  {
+   "file": "empty.v0.mlirbc",
+   "sha256": "d4a8d5030fe6a6c597af14feb069b9db8b2f268d5122f8f0a55ceddd2cf98503",
+   "size": 80,
+   "version": 0,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 5,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 26,
+     "offset": 28,
+     "length": 6,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 34,
+     "offset": 36,
+     "length": 6,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 42,
+     "offset": 44,
+     "length": 8,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 52,
+     "offset": 54,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 55,
+     "offset": 57,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 57,
+     "offset": 59,
+     "length": 21,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin"
+   ],
+   "num_op_names": 1,
+   "num_strings": 3,
+   "num_attrs": 2,
+   "num_types": 0,
+   "num_ops": 1,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "empty.v1.mlirbc",
+   "sha256": "6ef8ae499c8ec1261c81fc87b5753720e927a2e0791a8ed28e9f900bd659b040",
+   "size": 83,
+   "version": 1,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 8,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 29,
+     "offset": 31,
+     "length": 6,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 37,
+     "offset": 39,
+     "length": 6,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 45,
+     "offset": 47,
+     "length": 8,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 55,
+     "offset": 57,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 58,
+     "offset": 60,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 60,
+     "offset": 62,
+     "length": 21,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin"
+   ],
+   "num_op_names": 1,
+   "num_strings": 3,
+   "num_attrs": 2,
+   "num_types": 0,
+   "num_ops": 1,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "empty.v2.mlirbc",
+   "sha256": "d6f9dac33f3f7f8ac544b4a81d8b276e17c39780a2077454ea959b91f8c41451",
+   "size": 85,
+   "version": 2,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 8,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 29,
+     "offset": 31,
+     "length": 6,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 37,
+     "offset": 39,
+     "length": 6,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 45,
+     "offset": 47,
+     "length": 10,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 57,
+     "offset": 59,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 60,
+     "offset": 62,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 62,
+     "offset": 64,
+     "length": 21,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin"
+   ],
+   "num_op_names": 1,
+   "num_strings": 3,
+   "num_attrs": 2,
+   "num_types": 0,
+   "num_ops": 1,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "empty.v3.mlirbc",
+   "sha256": "d650880bb54bd1a85ceb0a22416b085383928f8518b7dc86ceb942ed8ff36d2e",
+   "size": 85,
+   "version": 3,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 8,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 29,
+     "offset": 31,
+     "length": 6,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 37,
+     "offset": 39,
+     "length": 6,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 45,
+     "offset": 47,
+     "length": 10,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 57,
+     "offset": 59,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 60,
+     "offset": 62,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 62,
+     "offset": 64,
+     "length": 21,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin"
+   ],
+   "num_op_names": 1,
+   "num_strings": 3,
+   "num_attrs": 2,
+   "num_types": 0,
+   "num_ops": 1,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "empty.v4.mlirbc",
+   "sha256": "4ad30bbc08869737a6c239d6f1c327210d039b6b7b87e06ef37d370b4a0e3957",
+   "size": 86,
+   "version": 4,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 9,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 30,
+     "offset": 32,
+     "length": 6,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 38,
+     "offset": 40,
+     "length": 6,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 46,
+     "offset": 48,
+     "length": 10,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 58,
+     "offset": 60,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 61,
+     "offset": 63,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 63,
+     "offset": 65,
+     "length": 21,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin"
+   ],
+   "num_op_names": 1,
+   "num_strings": 3,
+   "num_attrs": 2,
+   "num_types": 0,
+   "num_ops": 1,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "empty.v5.mlirbc",
+   "sha256": "f9ed83810f67c18ce17d7d138a392c2045a1f06b37ef1b9d9d778b52bdd3947d",
+   "size": 94,
+   "version": 5,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 9,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 30,
+     "offset": 32,
+     "length": 6,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 38,
+     "offset": 40,
+     "length": 6,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 46,
+     "offset": 48,
+     "length": 11,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 59,
+     "offset": 61,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 62,
+     "offset": 64,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 64,
+     "offset": 66,
+     "length": 21,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 8,
+     "name": "properties",
+     "header_offset": 87,
+     "offset": 89,
+     "length": 5,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin"
+   ],
+   "num_op_names": 1,
+   "num_strings": 3,
+   "num_attrs": 2,
+   "num_types": 0,
+   "num_ops": 1,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "empty.v6.mlirbc",
+   "sha256": "a25ea9d02766964e86449487ef5a270b18cb2869500a2a9ccba29f8942c7dc02",
+   "size": 94,
+   "version": 6,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 9,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 30,
+     "offset": 32,
+     "length": 6,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 38,
+     "offset": 40,
+     "length": 6,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 46,
+     "offset": 48,
+     "length": 11,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 59,
+     "offset": 61,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 62,
+     "offset": 64,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 64,
+     "offset": 66,
+     "length": 21,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 8,
+     "name": "properties",
+     "header_offset": 87,
+     "offset": 89,
+     "length": 5,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin"
+   ],
+   "num_op_names": 1,
+   "num_strings": 3,
+   "num_attrs": 2,
+   "num_types": 0,
+   "num_ops": 1,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "empty.vd.mlirbc",
+   "sha256": "a25ea9d02766964e86449487ef5a270b18cb2869500a2a9ccba29f8942c7dc02",
+   "size": 94,
+   "version": 6,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 9,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 30,
+     "offset": 32,
+     "length": 6,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 38,
+     "offset": 40,
+     "length": 6,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 46,
+     "offset": 48,
+     "length": 11,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 59,
+     "offset": 61,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 62,
+     "offset": 64,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 64,
+     "offset": 66,
+     "length": 21,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 8,
+     "name": "properties",
+     "header_offset": 87,
+     "offset": 89,
+     "length": 5,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin"
+   ],
+   "num_op_names": 1,
+   "num_strings": 3,
+   "num_attrs": 2,
+   "num_types": 0,
+   "num_ops": 1,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "func.v0.mlirbc",
+   "sha256": "bf264c605790bbc349f261b88e4f300223e919faec0d324e5788d65f34e7a12b",
+   "size": 276,
+   "version": 0,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 15,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 36,
+     "offset": 38,
+     "length": 24,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 62,
+     "offset": 64,
+     "length": 62,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 126,
+     "offset": 128,
+     "length": 43,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 171,
+     "offset": 173,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 174,
+     "offset": 176,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 176,
+     "offset": 178,
+     "length": 98,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 12,
+   "num_attrs": 15,
+   "num_types": 3,
+   "num_ops": 5,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "func.v1.mlirbc",
+   "sha256": "8adef5fa890caf0f22b24cb27f0e35012ed76018859c3f96aa50845cea039198",
+   "size": 282,
+   "version": 1,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 21,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 42,
+     "offset": 44,
+     "length": 24,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 68,
+     "offset": 70,
+     "length": 62,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 132,
+     "offset": 134,
+     "length": 43,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 177,
+     "offset": 179,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 180,
+     "offset": 182,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 182,
+     "offset": 184,
+     "length": 98,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 12,
+   "num_attrs": 15,
+   "num_types": 3,
+   "num_ops": 5,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "func.v2.mlirbc",
+   "sha256": "625b22ad856c78de7b9c61b49b5b041faae43310c13dec2a70e021cafbf7d813",
+   "size": 286,
+   "version": 2,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 21,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 42,
+     "offset": 44,
+     "length": 24,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 68,
+     "offset": 70,
+     "length": 62,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 132,
+     "offset": 134,
+     "length": 47,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 181,
+     "offset": 183,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 184,
+     "offset": 186,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 186,
+     "offset": 188,
+     "length": 98,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 12,
+   "num_attrs": 15,
+   "num_types": 3,
+   "num_ops": 5,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "func.v3.mlirbc",
+   "sha256": "e5780387c7b87601d1db0100cc90448ef32c0c64cd5e59d5520c92bc594e3556",
+   "size": 287,
+   "version": 3,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 21,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 42,
+     "offset": 44,
+     "length": 24,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 68,
+     "offset": 70,
+     "length": 62,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 132,
+     "offset": 134,
+     "length": 48,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 182,
+     "offset": 184,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 185,
+     "offset": 187,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 187,
+     "offset": 189,
+     "length": 98,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 12,
+   "num_attrs": 15,
+   "num_types": 3,
+   "num_ops": 5,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "func.v4.mlirbc",
+   "sha256": "7435951d3a78c1dd38bbf37728eee62b253c0fb3f4887efd843643b1b522eb54",
+   "size": 288,
+   "version": 4,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 22,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 43,
+     "offset": 45,
+     "length": 24,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 69,
+     "offset": 71,
+     "length": 62,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 133,
+     "offset": 135,
+     "length": 48,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 183,
+     "offset": 185,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 186,
+     "offset": 188,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 188,
+     "offset": 190,
+     "length": 98,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 12,
+   "num_attrs": 15,
+   "num_types": 3,
+   "num_ops": 5,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "func.v5.mlirbc",
+   "sha256": "a6136cb83d4b21da2736af7392389f1d24507e8276629bf8587642aa9901d850",
+   "size": 260,
+   "version": 5,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 22,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 43,
+     "offset": 45,
+     "length": 20,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 65,
+     "offset": 67,
+     "length": 48,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 115,
+     "offset": 117,
+     "length": 48,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 165,
+     "offset": 167,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 168,
+     "offset": 170,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 170,
+     "offset": 172,
+     "length": 73,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 8,
+     "name": "properties",
+     "header_offset": 245,
+     "offset": 247,
+     "length": 13,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 10,
+   "num_attrs": 11,
+   "num_types": 3,
+   "num_ops": 5,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "func.v6.mlirbc",
+   "sha256": "9f4cf86293c62be4691191accd113dbe34df52452ba00eb507996686e189711a",
+   "size": 260,
+   "version": 6,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 22,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 43,
+     "offset": 45,
+     "length": 20,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 65,
+     "offset": 67,
+     "length": 48,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 115,
+     "offset": 117,
+     "length": 48,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 165,
+     "offset": 167,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 168,
+     "offset": 170,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 170,
+     "offset": 172,
+     "length": 73,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 8,
+     "name": "properties",
+     "header_offset": 245,
+     "offset": 247,
+     "length": 13,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 10,
+   "num_attrs": 11,
+   "num_types": 3,
+   "num_ops": 5,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "func.vd.mlirbc",
+   "sha256": "9f4cf86293c62be4691191accd113dbe34df52452ba00eb507996686e189711a",
+   "size": 260,
+   "version": 6,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 22,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 43,
+     "offset": 45,
+     "length": 20,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 65,
+     "offset": 67,
+     "length": 48,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 115,
+     "offset": 117,
+     "length": 48,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 165,
+     "offset": 167,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 168,
+     "offset": 170,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 170,
+     "offset": 172,
+     "length": 73,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 8,
+     "name": "properties",
+     "header_offset": 245,
+     "offset": 247,
+     "length": 13,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 10,
+   "num_attrs": 11,
+   "num_types": 3,
+   "num_ops": 5,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "jax_export.vhlo.mlirbc",
+   "sha256": "1270ec3fa0097cd18054aae4b664588660ba44ed391ab4a6b0b27035bc9604fa",
+   "size": 814,
+   "version": 6,
+   "producer": "StableHLO_v1.22.0",
+   "header_end": 23,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 23,
+     "offset": 25,
+     "length": 16,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 41,
+     "offset": 43,
+     "length": 68,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 111,
+     "offset": 114,
+     "length": 197,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 311,
+     "offset": 313,
+     "length": 72,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 385,
+     "offset": 387,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 388,
+     "offset": 390,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 390,
+     "offset": 393,
+     "length": 390,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 8,
+     "name": "properties",
+     "header_offset": 783,
+     "offset": 785,
+     "length": 29,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "vhlo"
+   ],
+   "num_op_names": 8,
+   "num_strings": 26,
+   "num_attrs": 46,
+   "num_types": 12,
+   "num_ops": 8,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "locs.v0.mlirbc",
+   "sha256": "884917e4c6a1602b896d3e971674ffe70421288d8d456bcfacda83f0ff79138e",
+   "size": 284,
+   "version": 0,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 15,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 36,
+     "offset": 38,
+     "length": 26,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 64,
+     "offset": 66,
+     "length": 59,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 125,
+     "offset": 127,
+     "length": 38,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 165,
+     "offset": 167,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 168,
+     "offset": 170,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 170,
+     "offset": 172,
+     "length": 112,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 14,
+   "num_attrs": 17,
+   "num_types": 3,
+   "num_ops": 5,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "locs.v1.mlirbc",
+   "sha256": "b846d06df103f2cda8701576b6d1859d5027807628ab23ab543eaa927eeb4e68",
+   "size": 290,
+   "version": 1,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 21,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 42,
+     "offset": 44,
+     "length": 26,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 70,
+     "offset": 72,
+     "length": 59,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 131,
+     "offset": 133,
+     "length": 38,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 171,
+     "offset": 173,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 174,
+     "offset": 176,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 176,
+     "offset": 178,
+     "length": 112,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 14,
+   "num_attrs": 17,
+   "num_types": 3,
+   "num_ops": 5,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "locs.v2.mlirbc",
+   "sha256": "b9c39902c69338cd924467cead02e625600107718e624432f418aa55990eb4bf",
+   "size": 294,
+   "version": 2,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 21,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 42,
+     "offset": 44,
+     "length": 26,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 70,
+     "offset": 72,
+     "length": 59,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 131,
+     "offset": 133,
+     "length": 42,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 175,
+     "offset": 177,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 178,
+     "offset": 180,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 180,
+     "offset": 182,
+     "length": 112,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 14,
+   "num_attrs": 17,
+   "num_types": 3,
+   "num_ops": 5,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "locs.v3.mlirbc",
+   "sha256": "17e6f70d83b286ed195e1165ee918dc42caa482ad8431b1008a2f9bf960e4a5f",
+   "size": 295,
+   "version": 3,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 21,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 42,
+     "offset": 44,
+     "length": 26,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 70,
+     "offset": 72,
+     "length": 59,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 131,
+     "offset": 133,
+     "length": 43,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 176,
+     "offset": 178,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 179,
+     "offset": 181,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 181,
+     "offset": 183,
+     "length": 112,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 14,
+   "num_attrs": 17,
+   "num_types": 3,
+   "num_ops": 5,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "locs.v4.mlirbc",
+   "sha256": "9215bab98ed4abedf2dff9f2645491b8648a449692948999df9918644b07a944",
+   "size": 296,
+   "version": 4,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 22,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 43,
+     "offset": 45,
+     "length": 26,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 71,
+     "offset": 73,
+     "length": 59,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 132,
+     "offset": 134,
+     "length": 43,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 177,
+     "offset": 179,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 180,
+     "offset": 182,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 182,
+     "offset": 184,
+     "length": 112,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 14,
+   "num_attrs": 17,
+   "num_types": 3,
+   "num_ops": 5,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "locs.v5.mlirbc",
+   "sha256": "95348ed86a5a6dbc20b7a398e717db061b48897c2107df4656f175a2fdfcdab0",
+   "size": 274,
+   "version": 5,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 22,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 43,
+     "offset": 45,
+     "length": 23,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 68,
+     "offset": 70,
+     "length": 49,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 119,
+     "offset": 121,
+     "length": 44,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 165,
+     "offset": 167,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 168,
+     "offset": 170,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 170,
+     "offset": 172,
+     "length": 87,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 8,
+     "name": "properties",
+     "header_offset": 259,
+     "offset": 261,
+     "length": 13,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 12,
+   "num_attrs": 14,
+   "num_types": 3,
+   "num_ops": 5,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "locs.v6.mlirbc",
+   "sha256": "854111eb6ab55b98e85855def4e5c0001dff55b98e53d7d5d96512027e55f128",
+   "size": 274,
+   "version": 6,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 22,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 43,
+     "offset": 45,
+     "length": 23,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 68,
+     "offset": 70,
+     "length": 49,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 119,
+     "offset": 121,
+     "length": 44,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 165,
+     "offset": 167,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 168,
+     "offset": 170,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 170,
+     "offset": 172,
+     "length": 87,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 8,
+     "name": "properties",
+     "header_offset": 259,
+     "offset": 261,
+     "length": 13,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 12,
+   "num_attrs": 14,
+   "num_types": 3,
+   "num_ops": 5,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "locs.vd.mlirbc",
+   "sha256": "854111eb6ab55b98e85855def4e5c0001dff55b98e53d7d5d96512027e55f128",
+   "size": 274,
+   "version": 6,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 22,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 43,
+     "offset": 45,
+     "length": 23,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 68,
+     "offset": 70,
+     "length": 49,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 119,
+     "offset": 121,
+     "length": 44,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 165,
+     "offset": 167,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 168,
+     "offset": 170,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 170,
+     "offset": 172,
+     "length": 87,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 8,
+     "name": "properties",
+     "header_offset": 259,
+     "offset": 261,
+     "length": 13,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 12,
+   "num_attrs": 14,
+   "num_types": 3,
+   "num_ops": 5,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "resource.v0.mlirbc",
+   "sha256": "82df850e77ad6cf5b09cbf72ab68ee54dff51fecbdf017221afb64cd7021b016",
+   "size": 390,
+   "version": 0,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 15,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 36,
+     "offset": 38,
+     "length": 31,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 69,
+     "offset": 71,
+     "length": 82,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 153,
+     "offset": 155,
+     "length": 45,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 200,
+     "offset": 202,
+     "length": 9,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 211,
+     "offset": 224,
+     "length": 42,
+     "align": 16,
+     "pad": 10
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 266,
+     "offset": 268,
+     "length": 122,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 15,
+   "num_attrs": 20,
+   "num_types": 5,
+   "num_ops": 6,
+   "resources": [
+    {
+     "owner": "builtin",
+     "key": "weight0",
+     "kind": "blob",
+     "entry_offset": 224,
+     "entry_size": 32,
+     "blob_align": 16,
+     "blob_offset": 240,
+     "blob_size": 16
+    },
+    {
+     "owner": "builtin",
+     "key": "weight1",
+     "kind": "blob",
+     "entry_offset": 256,
+     "entry_size": 10,
+     "blob_align": 2,
+     "blob_offset": 258,
+     "blob_size": 8
+    }
+   ],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "resource.v1.mlirbc",
+   "sha256": "1bb5de9b9c64373980688dc504b9fb3103c40b731e09086f2e7ab6d5a470e24d",
+   "size": 390,
+   "version": 1,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 21,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 42,
+     "offset": 44,
+     "length": 31,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 75,
+     "offset": 77,
+     "length": 82,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 159,
+     "offset": 161,
+     "length": 45,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 206,
+     "offset": 208,
+     "length": 9,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 217,
+     "offset": 224,
+     "length": 42,
+     "align": 16,
+     "pad": 4
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 266,
+     "offset": 268,
+     "length": 122,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 15,
+   "num_attrs": 20,
+   "num_types": 5,
+   "num_ops": 6,
+   "resources": [
+    {
+     "owner": "builtin",
+     "key": "weight0",
+     "kind": "blob",
+     "entry_offset": 224,
+     "entry_size": 32,
+     "blob_align": 16,
+     "blob_offset": 240,
+     "blob_size": 16
+    },
+    {
+     "owner": "builtin",
+     "key": "weight1",
+     "kind": "blob",
+     "entry_offset": 256,
+     "entry_size": 10,
+     "blob_align": 2,
+     "blob_offset": 258,
+     "blob_size": 8
+    }
+   ],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "resource.v2.mlirbc",
+   "sha256": "caf394aed924910ccb927d2151135f6bd94fc7c862ecf716d597e534a1863288",
+   "size": 390,
+   "version": 2,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 21,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 42,
+     "offset": 44,
+     "length": 31,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 75,
+     "offset": 77,
+     "length": 82,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 159,
+     "offset": 161,
+     "length": 49,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 210,
+     "offset": 212,
+     "length": 9,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 221,
+     "offset": 224,
+     "length": 42,
+     "align": 16,
+     "pad": 0
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 266,
+     "offset": 268,
+     "length": 122,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 15,
+   "num_attrs": 20,
+   "num_types": 5,
+   "num_ops": 6,
+   "resources": [
+    {
+     "owner": "builtin",
+     "key": "weight0",
+     "kind": "blob",
+     "entry_offset": 224,
+     "entry_size": 32,
+     "blob_align": 16,
+     "blob_offset": 240,
+     "blob_size": 16
+    },
+    {
+     "owner": "builtin",
+     "key": "weight1",
+     "kind": "blob",
+     "entry_offset": 256,
+     "entry_size": 10,
+     "blob_align": 2,
+     "blob_offset": 258,
+     "blob_size": 8
+    }
+   ],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "resource.v3.mlirbc",
+   "sha256": "1ac63ba2d4e46ae79a24b77f121ee6a7176e04d1a6d48332fdd9aedeca286e15",
+   "size": 390,
+   "version": 3,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 21,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 42,
+     "offset": 44,
+     "length": 31,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 75,
+     "offset": 77,
+     "length": 82,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 159,
+     "offset": 161,
+     "length": 50,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 211,
+     "offset": 213,
+     "length": 9,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 222,
+     "offset": 224,
+     "length": 42,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 266,
+     "offset": 268,
+     "length": 122,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 15,
+   "num_attrs": 20,
+   "num_types": 5,
+   "num_ops": 6,
+   "resources": [
+    {
+     "owner": "builtin",
+     "key": "weight0",
+     "kind": "blob",
+     "entry_offset": 224,
+     "entry_size": 32,
+     "blob_align": 16,
+     "blob_offset": 240,
+     "blob_size": 16
+    },
+    {
+     "owner": "builtin",
+     "key": "weight1",
+     "kind": "blob",
+     "entry_offset": 256,
+     "entry_size": 10,
+     "blob_align": 2,
+     "blob_offset": 258,
+     "blob_size": 8
+    }
+   ],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "resource.v4.mlirbc",
+   "sha256": "e954a411d448911febbda4254c9119f9f55a928da9f2f630fe05ad17e837c8c5",
+   "size": 406,
+   "version": 4,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 22,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 43,
+     "offset": 45,
+     "length": 31,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 76,
+     "offset": 78,
+     "length": 82,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 160,
+     "offset": 162,
+     "length": 50,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 212,
+     "offset": 214,
+     "length": 9,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 223,
+     "offset": 240,
+     "length": 42,
+     "align": 16,
+     "pad": 14
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 282,
+     "offset": 284,
+     "length": 122,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 15,
+   "num_attrs": 20,
+   "num_types": 5,
+   "num_ops": 6,
+   "resources": [
+    {
+     "owner": "builtin",
+     "key": "weight0",
+     "kind": "blob",
+     "entry_offset": 240,
+     "entry_size": 32,
+     "blob_align": 16,
+     "blob_offset": 256,
+     "blob_size": 16
+    },
+    {
+     "owner": "builtin",
+     "key": "weight1",
+     "kind": "blob",
+     "entry_offset": 272,
+     "entry_size": 10,
+     "blob_align": 2,
+     "blob_offset": 274,
+     "blob_size": 8
+    }
+   ],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "resource.v5.mlirbc",
+   "sha256": "b7ffc992cc3fce91f5cd5e674088df9a957683298ee058712e23d03ef7fcf620",
+   "size": 361,
+   "version": 5,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 22,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 43,
+     "offset": 45,
+     "length": 24,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 69,
+     "offset": 71,
+     "length": 58,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 129,
+     "offset": 131,
+     "length": 50,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 181,
+     "offset": 183,
+     "length": 9,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 192,
+     "offset": 208,
+     "length": 42,
+     "align": 16,
+     "pad": 13
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 250,
+     "offset": 252,
+     "length": 90,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 8,
+     "name": "properties",
+     "header_offset": 342,
+     "offset": 344,
+     "length": 17,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 12,
+   "num_attrs": 13,
+   "num_types": 5,
+   "num_ops": 6,
+   "resources": [
+    {
+     "owner": "builtin",
+     "key": "weight0",
+     "kind": "blob",
+     "entry_offset": 208,
+     "entry_size": 32,
+     "blob_align": 16,
+     "blob_offset": 224,
+     "blob_size": 16
+    },
+    {
+     "owner": "builtin",
+     "key": "weight1",
+     "kind": "blob",
+     "entry_offset": 240,
+     "entry_size": 10,
+     "blob_align": 2,
+     "blob_offset": 242,
+     "blob_size": 8
+    }
+   ],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "resource.v6.mlirbc",
+   "sha256": "6e866b820ff12f88ebda7308216950f60e538b486ec5674128a8da4746e8b513",
+   "size": 361,
+   "version": 6,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 22,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 43,
+     "offset": 45,
+     "length": 24,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 69,
+     "offset": 71,
+     "length": 58,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 129,
+     "offset": 131,
+     "length": 50,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 181,
+     "offset": 183,
+     "length": 9,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 192,
+     "offset": 208,
+     "length": 42,
+     "align": 16,
+     "pad": 13
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 250,
+     "offset": 252,
+     "length": 90,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 8,
+     "name": "properties",
+     "header_offset": 342,
+     "offset": 344,
+     "length": 17,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 12,
+   "num_attrs": 13,
+   "num_types": 5,
+   "num_ops": 6,
+   "resources": [
+    {
+     "owner": "builtin",
+     "key": "weight0",
+     "kind": "blob",
+     "entry_offset": 208,
+     "entry_size": 32,
+     "blob_align": 16,
+     "blob_offset": 224,
+     "blob_size": 16
+    },
+    {
+     "owner": "builtin",
+     "key": "weight1",
+     "kind": "blob",
+     "entry_offset": 240,
+     "entry_size": 10,
+     "blob_align": 2,
+     "blob_offset": 242,
+     "blob_size": 8
+    }
+   ],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "resource.vd.mlirbc",
+   "sha256": "6e866b820ff12f88ebda7308216950f60e538b486ec5674128a8da4746e8b513",
+   "size": 361,
+   "version": 6,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 22,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 43,
+     "offset": 45,
+     "length": 24,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 69,
+     "offset": 71,
+     "length": 58,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 129,
+     "offset": 131,
+     "length": 50,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 181,
+     "offset": 183,
+     "length": 9,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 192,
+     "offset": 208,
+     "length": 42,
+     "align": 16,
+     "pad": 13
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 250,
+     "offset": 252,
+     "length": 90,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 8,
+     "name": "properties",
+     "header_offset": 342,
+     "offset": 344,
+     "length": 17,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "stablehlo"
+   ],
+   "num_op_names": 5,
+   "num_strings": 12,
+   "num_attrs": 13,
+   "num_types": 5,
+   "num_ops": 6,
+   "resources": [
+    {
+     "owner": "builtin",
+     "key": "weight0",
+     "kind": "blob",
+     "entry_offset": 208,
+     "entry_size": 32,
+     "blob_align": 16,
+     "blob_offset": 224,
+     "blob_size": 16
+    },
+    {
+     "owner": "builtin",
+     "key": "weight1",
+     "kind": "blob",
+     "entry_offset": 240,
+     "entry_size": 10,
+     "blob_align": 2,
+     "blob_offset": 242,
+     "blob_size": 8
+    }
+   ],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "unregistered.v0.mlirbc",
+   "sha256": "ed98ca91b5507e990cca7d217b0b3b96426d01542195da3d67b8a2cae84a7e52",
+   "size": 200,
+   "version": 0,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 11,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 32,
+     "offset": 34,
+     "length": 21,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 55,
+     "offset": 57,
+     "length": 49,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 106,
+     "offset": 108,
+     "length": 31,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 139,
+     "offset": 141,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 142,
+     "offset": 144,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 144,
+     "offset": 146,
+     "length": 54,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "foo"
+   ],
+   "num_op_names": 4,
+   "num_strings": 10,
+   "num_attrs": 11,
+   "num_types": 4,
+   "num_ops": 4,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "unregistered.v1.mlirbc",
+   "sha256": "9069d8a2ac4f3c1c004684157a438207f237e8ec04437ede113e8d32005f2d79",
+   "size": 203,
+   "version": 1,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 14,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 35,
+     "offset": 37,
+     "length": 21,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 58,
+     "offset": 60,
+     "length": 49,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 109,
+     "offset": 111,
+     "length": 31,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 142,
+     "offset": 144,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 145,
+     "offset": 147,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 147,
+     "offset": 149,
+     "length": 54,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "foo"
+   ],
+   "num_op_names": 4,
+   "num_strings": 10,
+   "num_attrs": 11,
+   "num_types": 4,
+   "num_ops": 4,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "unregistered.v2.mlirbc",
+   "sha256": "862e37fb99a41bfff82b610899c6877d8fae0a154f9796410cca425658cc4e42",
+   "size": 207,
+   "version": 2,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 14,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 35,
+     "offset": 37,
+     "length": 21,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 58,
+     "offset": 60,
+     "length": 49,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 109,
+     "offset": 111,
+     "length": 35,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 146,
+     "offset": 148,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 149,
+     "offset": 151,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 151,
+     "offset": 153,
+     "length": 54,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "foo"
+   ],
+   "num_op_names": 4,
+   "num_strings": 10,
+   "num_attrs": 11,
+   "num_types": 4,
+   "num_ops": 4,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "unregistered.v3.mlirbc",
+   "sha256": "853fe4076e9993ce0dbfa3f799be0bf331a18029e7ab3f5d3b06ddf5d390847d",
+   "size": 208,
+   "version": 3,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 14,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 35,
+     "offset": 37,
+     "length": 21,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 58,
+     "offset": 60,
+     "length": 49,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 109,
+     "offset": 111,
+     "length": 36,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 147,
+     "offset": 149,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 150,
+     "offset": 152,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 152,
+     "offset": 154,
+     "length": 54,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "foo"
+   ],
+   "num_op_names": 4,
+   "num_strings": 10,
+   "num_attrs": 11,
+   "num_types": 4,
+   "num_ops": 4,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "unregistered.v4.mlirbc",
+   "sha256": "14595214c3d92f4fb305741d0c8b9753b36e36333354d0cd1d98080edfeff496",
+   "size": 209,
+   "version": 4,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 15,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 36,
+     "offset": 38,
+     "length": 21,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 59,
+     "offset": 61,
+     "length": 49,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 110,
+     "offset": 112,
+     "length": 36,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 148,
+     "offset": 150,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 151,
+     "offset": 153,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 153,
+     "offset": 155,
+     "length": 54,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "foo"
+   ],
+   "num_op_names": 4,
+   "num_strings": 10,
+   "num_attrs": 11,
+   "num_types": 4,
+   "num_ops": 4,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "unregistered.v5.mlirbc",
+   "sha256": "4085df8a394ff4978d9add166527893a3d35631b050a0b64f605fa0b9d7c99e5",
+   "size": 217,
+   "version": 5,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 15,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 36,
+     "offset": 38,
+     "length": 21,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 59,
+     "offset": 61,
+     "length": 49,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 110,
+     "offset": 112,
+     "length": 37,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 149,
+     "offset": 151,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 152,
+     "offset": 154,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 154,
+     "offset": 156,
+     "length": 54,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 8,
+     "name": "properties",
+     "header_offset": 210,
+     "offset": 212,
+     "length": 5,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "foo"
+   ],
+   "num_op_names": 4,
+   "num_strings": 10,
+   "num_attrs": 11,
+   "num_types": 4,
+   "num_ops": 4,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "unregistered.v6.mlirbc",
+   "sha256": "d64a790997ddacb7de87c35faff31b274bd02ea14cef7f8472674086b6fcfe34",
+   "size": 217,
+   "version": 6,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 15,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 36,
+     "offset": 38,
+     "length": 21,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 59,
+     "offset": 61,
+     "length": 49,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 110,
+     "offset": 112,
+     "length": 37,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 149,
+     "offset": 151,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 152,
+     "offset": 154,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 154,
+     "offset": 156,
+     "length": 54,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 8,
+     "name": "properties",
+     "header_offset": 210,
+     "offset": 212,
+     "length": 5,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "foo"
+   ],
+   "num_op_names": 4,
+   "num_strings": 10,
+   "num_attrs": 11,
+   "num_types": 4,
+   "num_ops": 4,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "unregistered.vd.mlirbc",
+   "sha256": "d64a790997ddacb7de87c35faff31b274bd02ea14cef7f8472674086b6fcfe34",
+   "size": 217,
+   "version": 6,
+   "producer": "MLIR24.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 15,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 36,
+     "offset": 38,
+     "length": 21,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 59,
+     "offset": 61,
+     "length": 49,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 110,
+     "offset": 112,
+     "length": 37,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 149,
+     "offset": 151,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 152,
+     "offset": 154,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 154,
+     "offset": 156,
+     "length": 54,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 8,
+     "name": "properties",
+     "header_offset": 210,
+     "offset": 212,
+     "length": 5,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "foo"
+   ],
+   "num_op_names": 4,
+   "num_strings": 10,
+   "num_attrs": 11,
+   "num_types": 4,
+   "num_ops": 4,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "model.mlirbc",
+   "sha256": "d33f22c623f3810942b0f4a468817f93cd677ae6e05ba6859e05d71ee1496533",
+   "size": 418011,
+   "version": 6,
+   "producer": "MLIR19.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 57,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 78,
+     "offset": 82,
+     "length": 21051,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 21133,
+     "offset": 21137,
+     "length": 171315,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 192452,
+     "offset": 192456,
+     "length": 176838,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 369294,
+     "offset": 369296,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 369297,
+     "offset": 369299,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 369299,
+     "offset": 369303,
+     "length": 38998,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 8,
+     "name": "properties",
+     "header_offset": 408301,
+     "offset": 408304,
+     "length": 9707,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "util",
+    "stream",
+    "func",
+    "torch",
+    "torch_c"
+   ],
+   "num_op_names": 39,
+   "num_strings": 735,
+   "num_attrs": 20234,
+   "num_types": 117,
+   "num_ops": 18125,
+   "resources": [],
+   "dense_count": 0,
+   "dense_bytes": 0,
+   "dense_first": []
+  },
+  {
+   "file": "resnet50.mlirbc",
+   "sha256": "caaf8318eda7a4beb89a053db16a762e00bf540621d110d39080d7bac0988aa6",
+   "size": 148459,
+   "version": 6,
+   "producer": "MLIR19.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 53,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 74,
+     "offset": 77,
+     "length": 7749,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 7826,
+     "offset": 7830,
+     "length": 72382,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 80212,
+     "offset": 80216,
+     "length": 47747,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 127963,
+     "offset": 127965,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 127966,
+     "offset": 127968,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 127968,
+     "offset": 127971,
+     "length": 12538,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 8,
+     "name": "properties",
+     "header_offset": 140509,
+     "offset": 140512,
+     "length": 7947,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "util",
+    "stream",
+    "hal",
+    "arith",
+    "tensor",
+    "linalg"
+   ],
+   "num_op_names": 32,
+   "num_strings": 688,
+   "num_attrs": 7201,
+   "num_types": 99,
+   "num_ops": 3921,
+   "resources": [],
+   "dense_count": 6,
+   "dense_bytes": 104,
+   "dense_first": [
+    {
+     "type": "dense<vector<2xi64>>",
+     "blob_offset": 7879,
+     "blob_len": 8
+    },
+    {
+     "type": "array<i64>",
+     "blob_offset": 7891,
+     "blob_len": 32
+    },
+    {
+     "type": "dense<vector<2xi64>>",
+     "blob_offset": 7949,
+     "blob_len": 8
+    }
+   ]
+  },
+  {
+   "file": "squeezenet.mlirbc",
+   "sha256": "f701271587d5afa65fcb277363bf8e58e986fa5cf90469e090d67e6ceb4f6c30",
+   "size": 5001310,
+   "version": 1,
+   "producer": "MLIR18.0.0git",
+   "header_end": 19,
+   "sections": [
+    {
+     "id": 1,
+     "name": "dialect",
+     "header_offset": 19,
+     "offset": 21,
+     "length": 26,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 3,
+     "name": "attr_type_offset",
+     "header_offset": 47,
+     "offset": 50,
+     "length": 481,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 2,
+     "name": "attr_type",
+     "header_offset": 531,
+     "offset": 536,
+     "length": 4997534,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 4,
+     "name": "ir",
+     "header_offset": 4998070,
+     "offset": 4998073,
+     "length": 1050,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 6,
+     "name": "resource_offset",
+     "header_offset": 4999123,
+     "offset": 4999125,
+     "length": 1,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 5,
+     "name": "resource",
+     "header_offset": 4999126,
+     "offset": 4999128,
+     "length": 0,
+     "align": null,
+     "pad": null
+    },
+    {
+     "id": 0,
+     "name": "string",
+     "header_offset": 4999128,
+     "offset": 4999131,
+     "length": 2179,
+     "align": null,
+     "pad": null
+    }
+   ],
+   "dialects": [
+    "builtin",
+    "func",
+    "tosa"
+   ],
+   "num_op_names": 16,
+   "num_strings": 130,
+   "num_attrs": 342,
+   "num_types": 55,
+   "num_ops": 126,
+   "resources": [],
+   "dense_count": 60,
+   "dense_bytes": 4995924,
+   "dense_first": [
+    {
+     "type": "array<i64>",
+     "blob_offset": 583,
+     "blob_len": 16
+    },
+    {
+     "type": "array<i64>",
+     "blob_offset": 621,
+     "blob_len": 32
+    },
+    {
+     "type": "array<i64>",
+     "blob_offset": 666,
+     "blob_len": 16
+    }
+   ]
+  }
+ ]
+}

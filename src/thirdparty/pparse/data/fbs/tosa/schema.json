@@ -1,0 +1,3124 @@
+{
+  "objects": [
+    {
+      "name": "tosa.AbsAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.AddAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.ArgMaxAttribute",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "nan_mode",
+          "type": {
+            "base_type": "UInt",
+            "index": 2,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.ArithmeticRightShiftAttribute",
+      "fields": [
+        {
+          "name": "round",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.AvgPool2dAttribute",
+      "fields": [
+        {
+          "name": "acc_type",
+          "type": {
+            "base_type": "UInt",
+            "index": 1,
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "input_zp",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "kernel",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "output_zp",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "pad",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "stride",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.BitwiseAndAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.BitwiseNotAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.BitwiseOrAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.BitwiseXorAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.CastAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.CeilAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.ClampAttribute",
+      "fields": [
+        {
+          "name": "max_val",
+          "type": {
+            "base_type": "Vector",
+            "element": "UByte",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "min_val",
+          "type": {
+            "base_type": "Vector",
+            "element": "UByte",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "nan_mode",
+          "type": {
+            "base_type": "UInt",
+            "index": 2,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.ClzAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.ConcatAttribute",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.CondIfAttribute",
+      "fields": [
+        {
+          "name": "else_graph",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "then_graph",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.ConstAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.ConstShapeAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.Conv2dAttribute",
+      "fields": [
+        {
+          "name": "acc_type",
+          "type": {
+            "base_type": "UInt",
+            "index": 1,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "dilation",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "local_bound",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "pad",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "stride",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.Conv3dAttribute",
+      "fields": [
+        {
+          "name": "acc_type",
+          "type": {
+            "base_type": "UInt",
+            "index": 1,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "dilation",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "local_bound",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "pad",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "stride",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.CosAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.CustomAttribute",
+      "fields": [
+        {
+          "name": "domain_name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "implementation_attrs",
+          "type": {
+            "base_type": "Vector",
+            "element": "UByte",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "operator_name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.DepthwiseConv2dAttribute",
+      "fields": [
+        {
+          "name": "acc_type",
+          "type": {
+            "base_type": "UInt",
+            "index": 1,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "dilation",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "local_bound",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "pad",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "stride",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.EqualAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.ErfAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.ExpAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.FFT2dAttribute",
+      "fields": [
+        {
+          "name": "inverse",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "local_bound",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.FloorAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.GatherAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.GreaterAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.GreaterEqualAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.IdentityAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.IntDivAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.LogAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.LogicalAndAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.LogicalLeftShiftAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.LogicalNotAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.LogicalOrAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.LogicalRightShiftAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.LogicalXorAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.MatMulAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.MaxPool2dAttribute",
+      "fields": [
+        {
+          "name": "kernel",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "nan_mode",
+          "type": {
+            "base_type": "UInt",
+            "index": 2,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "pad",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "stride",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.MaximumAttribute",
+      "fields": [
+        {
+          "name": "nan_mode",
+          "type": {
+            "base_type": "UInt",
+            "index": 2,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.MinimumAttribute",
+      "fields": [
+        {
+          "name": "nan_mode",
+          "type": {
+            "base_type": "UInt",
+            "index": 2,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.MulAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.NegateAttribute",
+      "fields": [
+        {
+          "name": "input1_zp",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "output_zp",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.PadAttribute",
+      "fields": [
+        {
+          "name": "pad_const",
+          "type": {
+            "base_type": "Vector",
+            "element": "UByte",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.PowAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.RFFT2dAttribute",
+      "fields": [
+        {
+          "name": "local_bound",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.ReciprocalAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.ReduceAllAttribute",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.ReduceAnyAttribute",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.ReduceMaxAttribute",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "nan_mode",
+          "type": {
+            "base_type": "UInt",
+            "index": 2,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.ReduceMinAttribute",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "nan_mode",
+          "type": {
+            "base_type": "UInt",
+            "index": 2,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.ReduceProductAttribute",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.ReduceSumAttribute",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.RescaleAttribute",
+      "fields": [
+        {
+          "name": "double_round",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "input_unsigned",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "input_zp",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "output_unsigned",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        },
+        {
+          "name": "output_zp",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "per_channel",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "scale32",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.ReshapeAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.ResizeAttribute",
+      "fields": [
+        {
+          "name": "mode",
+          "type": {
+            "base_type": "UInt",
+            "index": 4,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.ReverseAttribute",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.RsqrtAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.ScatterAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.SelectAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.SigmoidAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.SinAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.SliceAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.SubAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.TableAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.TanhAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.TileAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.TosaBasicBlock",
+      "fields": [
+        {
+          "name": "inputs",
+          "type": {
+            "base_type": "Vector",
+            "element": "String",
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "operators",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 71,
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "outputs",
+          "type": {
+            "base_type": "Vector",
+            "element": "String",
+            "element_size": 4
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        },
+        {
+          "name": "tensors",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 73,
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.TosaGraph",
+      "fields": [
+        {
+          "name": "regions",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 72,
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "version",
+          "type": {
+            "base_type": "Obj",
+            "index": 79,
+            "element_size": 1
+          },
+          "offset": 4,
+          "required": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.TosaOperator",
+      "fields": [
+        {
+          "name": "attribute",
+          "type": {
+            "base_type": "Union",
+            "index": 0,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "attribute_type",
+          "type": {
+            "base_type": "UType",
+            "index": 0,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "inputs",
+          "type": {
+            "base_type": "Vector",
+            "element": "String",
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "op",
+          "type": {
+            "base_type": "UInt",
+            "index": 3,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "outputs",
+          "type": {
+            "base_type": "Vector",
+            "element": "String",
+            "element_size": 4
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.TosaRegion",
+      "fields": [
+        {
+          "name": "blocks",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 69,
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.TosaTensor",
+      "fields": [
+        {
+          "name": "data",
+          "type": {
+            "base_type": "Vector",
+            "element": "UByte",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "is_unranked",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "shape",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "type",
+          "type": {
+            "base_type": "UInt",
+            "index": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "variable",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "variable_name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.TransposeAttribute",
+      "fields": [
+        {
+          "name": "perms",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.TransposeConv2dAttribute",
+      "fields": [
+        {
+          "name": "acc_type",
+          "type": {
+            "base_type": "UInt",
+            "index": 1,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "local_bound",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "out_pad",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "stride",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.VariableAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.VariableReadAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.VariableWriteAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.Version",
+      "fields": [
+        {
+          "name": "_draft",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "default_integer": 1
+        },
+        {
+          "name": "_major",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4,
+          "default_integer": -1
+        },
+        {
+          "name": "_minor",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "default_integer": -1
+        },
+        {
+          "name": "_patch",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "default_integer": -1
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.WhileLoopAttribute",
+      "fields": [
+        {
+          "name": "body_graph",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "cond_graph",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.YieldAttribute",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    }
+  ],
+  "enums": [
+    {
+      "name": "tosa.Attribute",
+      "values": [
+        {
+          "name": "NONE",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ArgMaxAttribute",
+          "value": 1,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 2,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "AvgPool2dAttribute",
+          "value": 2,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 4,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Conv2dAttribute",
+          "value": 3,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 17,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Conv3dAttribute",
+          "value": 4,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 18,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "DepthwiseConv2dAttribute",
+          "value": 5,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 21,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FFT2dAttribute",
+          "value": 6,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 25,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MatMulAttribute",
+          "value": 7,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 39,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MaxPool2dAttribute",
+          "value": 8,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 40,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "RFFT2dAttribute",
+          "value": 9,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 47,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TransposeConv2dAttribute",
+          "value": 10,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 75,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ClampAttribute",
+          "value": 11,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 11,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ErfAttribute",
+          "value": 12,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 23,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SigmoidAttribute",
+          "value": 13,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 62,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TanhAttribute",
+          "value": 14,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 67,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "AddAttribute",
+          "value": 15,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ArithmeticRightShiftAttribute",
+          "value": 16,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 3,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BitwiseAndAttribute",
+          "value": 17,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 5,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BitwiseOrAttribute",
+          "value": 18,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 7,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BitwiseXorAttribute",
+          "value": 19,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 8,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "IntDivAttribute",
+          "value": 20,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 31,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LogicalAndAttribute",
+          "value": 21,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 33,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LogicalLeftShiftAttribute",
+          "value": 22,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 34,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LogicalRightShiftAttribute",
+          "value": 23,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 37,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LogicalOrAttribute",
+          "value": 24,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 36,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LogicalXorAttribute",
+          "value": 25,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 38,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MaximumAttribute",
+          "value": 26,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 41,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MinimumAttribute",
+          "value": 27,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 42,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MulAttribute",
+          "value": 28,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 43,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "PowAttribute",
+          "value": 29,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 46,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SubAttribute",
+          "value": 30,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 65,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TableAttribute",
+          "value": 31,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 66,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "AbsAttribute",
+          "value": 32,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 0,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BitwiseNotAttribute",
+          "value": 33,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 6,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CeilAttribute",
+          "value": 34,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 10,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ClzAttribute",
+          "value": 35,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 12,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CosAttribute",
+          "value": 36,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 19,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ExpAttribute",
+          "value": 37,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 24,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FloorAttribute",
+          "value": 38,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 26,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LogAttribute",
+          "value": 39,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 32,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LogicalNotAttribute",
+          "value": 40,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 35,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "NegateAttribute",
+          "value": 41,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 44,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ReciprocalAttribute",
+          "value": 42,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 48,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "RsqrtAttribute",
+          "value": 43,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 59,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SinAttribute",
+          "value": 44,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 63,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SelectAttribute",
+          "value": 45,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 61,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "EqualAttribute",
+          "value": 46,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "GreaterAttribute",
+          "value": 47,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 28,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "GreaterEqualAttribute",
+          "value": 48,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 29,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ReduceAllAttribute",
+          "value": 49,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 49,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ReduceAnyAttribute",
+          "value": 50,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 50,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ReduceMaxAttribute",
+          "value": 51,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 51,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ReduceMinAttribute",
+          "value": 52,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 52,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ReduceProductAttribute",
+          "value": 53,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 53,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ReduceSumAttribute",
+          "value": 54,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 54,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ConcatAttribute",
+          "value": 55,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 13,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "PadAttribute",
+          "value": 56,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 45,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ReshapeAttribute",
+          "value": 57,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 56,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ReverseAttribute",
+          "value": 58,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SliceAttribute",
+          "value": 59,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 64,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TileAttribute",
+          "value": 60,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 68,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TransposeAttribute",
+          "value": 61,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 74,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "GatherAttribute",
+          "value": 62,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 27,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ScatterAttribute",
+          "value": 63,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 60,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ResizeAttribute",
+          "value": 64,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 57,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CastAttribute",
+          "value": 65,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 9,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "RescaleAttribute",
+          "value": 66,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 55,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ConstAttribute",
+          "value": 67,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 15,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "IdentityAttribute",
+          "value": 68,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 30,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CustomAttribute",
+          "value": 69,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 20,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CondIfAttribute",
+          "value": 70,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 14,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "WhileLoopAttribute",
+          "value": 71,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 80,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "YieldAttribute",
+          "value": 72,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 81,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "VariableAttribute",
+          "value": 73,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 76,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "VariableWriteAttribute",
+          "value": 74,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 78,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "VariableReadAttribute",
+          "value": 75,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 77,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ConstShapeAttribute",
+          "value": 76,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 16,
+            "element_size": 1
+          }
+        }
+      ],
+      "is_union": true,
+      "underlying_type": {
+        "base_type": "UType",
+        "index": 0,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.DType",
+      "values": [
+        {
+          "name": "UNKNOWN",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BOOL",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "UINT8",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "INT4",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "INT8",
+          "value": 4,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "INT16",
+          "value": 5,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "INT32",
+          "value": 6,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "INT48",
+          "value": 7,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FP32",
+          "value": 8,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "UINT16",
+          "value": 9,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FP16",
+          "value": 10,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BF16",
+          "value": 11,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SHAPE",
+          "value": 12,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FP8E4M3",
+          "value": 13,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FP8E5M2",
+          "value": 14,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "UInt",
+        "index": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.NanPropagationMode",
+      "values": [
+        {
+          "name": "UNKNOWN",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "PROPAGATE",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "IGNORE",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "UInt",
+        "index": 2,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.Op",
+      "values": [
+        {
+          "name": "UNKNOWN",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ARGMAX",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "AVG_POOL2D",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CONV2D",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CONV3D",
+          "value": 4,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "DEPTHWISE_CONV2D",
+          "value": 5,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FFT2D",
+          "value": 6,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MATMUL",
+          "value": 7,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MAX_POOL2D",
+          "value": 8,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "RFFT2D",
+          "value": 9,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TRANSPOSE_CONV2D",
+          "value": 10,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CLAMP",
+          "value": 11,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ERF",
+          "value": 12,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SIGMOID",
+          "value": 13,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TANH",
+          "value": 14,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ADD",
+          "value": 15,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ARITHMETIC_RIGHT_SHIFT",
+          "value": 16,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BITWISE_AND",
+          "value": 17,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BITWISE_OR",
+          "value": 18,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BITWISE_XOR",
+          "value": 19,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "INTDIV",
+          "value": 20,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LOGICAL_AND",
+          "value": 21,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LOGICAL_LEFT_SHIFT",
+          "value": 22,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LOGICAL_RIGHT_SHIFT",
+          "value": 23,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LOGICAL_OR",
+          "value": 24,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LOGICAL_XOR",
+          "value": 25,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MAXIMUM",
+          "value": 26,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MINIMUM",
+          "value": 27,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MUL",
+          "value": 28,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "POW",
+          "value": 29,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SUB",
+          "value": 30,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TABLE",
+          "value": 31,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ABS",
+          "value": 32,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BITWISE_NOT",
+          "value": 33,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CEIL",
+          "value": 34,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CLZ",
+          "value": 35,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "COS",
+          "value": 36,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "EXP",
+          "value": 37,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FLOOR",
+          "value": 38,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LOG",
+          "value": 39,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LOGICAL_NOT",
+          "value": 40,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "NEGATE",
+          "value": 41,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "RECIPROCAL",
+          "value": 42,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "RSQRT",
+          "value": 43,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SIN",
+          "value": 44,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SELECT",
+          "value": 45,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "EQUAL",
+          "value": 46,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "GREATER",
+          "value": 47,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "GREATER_EQUAL",
+          "value": 48,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "REDUCE_ALL",
+          "value": 49,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "REDUCE_ANY",
+          "value": 50,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "REDUCE_MAX",
+          "value": 51,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "REDUCE_MIN",
+          "value": 52,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "REDUCE_PRODUCT",
+          "value": 53,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "REDUCE_SUM",
+          "value": 54,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CONCAT",
+          "value": 55,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "PAD",
+          "value": 56,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "RESHAPE",
+          "value": 57,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "REVERSE",
+          "value": 58,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SLICE",
+          "value": 59,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TILE",
+          "value": 60,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TRANSPOSE",
+          "value": 61,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "GATHER",
+          "value": 62,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SCATTER",
+          "value": 63,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "RESIZE",
+          "value": 64,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CAST",
+          "value": 65,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "RESCALE",
+          "value": 66,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CONST",
+          "value": 67,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "IDENTITY",
+          "value": 68,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CUSTOM",
+          "value": 69,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "COND_IF",
+          "value": 70,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "WHILE_LOOP",
+          "value": 71,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "YIELD",
+          "value": 72,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "VARIABLE",
+          "value": 73,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "VARIABLE_WRITE",
+          "value": 74,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "VARIABLE_READ",
+          "value": 75,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CONST_SHAPE",
+          "value": 76,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "UInt",
+        "index": 3,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.ResizeMode",
+      "values": [
+        {
+          "name": "UNKNOWN",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "NEAREST",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BILINEAR",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "UInt",
+        "index": 4,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    }
+  ],
+  "file_ident": "TOSA",
+  "file_ext": "tosa",
+  "root_table": {
+    "name": "tosa.TosaGraph",
+    "fields": [
+      {
+        "name": "regions",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 72,
+          "element_size": 4
+        },
+        "id": 1,
+        "offset": 6,
+        "optional": true
+      },
+      {
+        "name": "version",
+        "type": {
+          "base_type": "Obj",
+          "index": 79,
+          "element_size": 1
+        },
+        "offset": 4,
+        "required": true
+      }
+    ],
+    "minalign": 1,
+    "declaration_file": ""
+  },
+  "services": [
+
+  ]
+}

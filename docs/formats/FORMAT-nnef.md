@@ -2,8 +2,7 @@
 
 Resolution: "nnef" is Khronos' Neural Network Exchange Format (spec 1.0.5). It is not one file but a **model layout**: a text graph `graph.nnef`, one binary tensor file `<label>.dat` per variable (in sub-folders named by the variable label), and an optional text `graph.quant`. The layout is a plain folder, or, by the spec's recommendation, the same tree inside a tar archive with optional compression (the container is explicitly "not part of the NNEF specification", S1 5, 5.1); the Khronos model zoo ships `.nnef.tgz`. Three distinct things therefore carry the name: `graph.nnef` (text language), `*.dat` (a 128-byte-header tensor file, magic `4E EF`), and the archive. `ident/extensions.py:536-548` (`.nnef`, `.dat`, "Text-based .nnef + binary weight files") is right about the two extensions but does not mention `graph.quant` or the tar/tgz packaging; `.dat` is also listed under `tensorrt` (line 737) and `tflite` (line 765), so a bare `.dat` needs the `4E EF` check.
 
-Status: identified   Updated: 2026-12-04
-(identified = fingerprint check on the public 2.9 MB `mobilenet_v2_1.0_quant.tflite.nnef.tgz` (first and last 4 KiB only): gzip wrapper, PAX tar, and one `.dat` header decoded in full matched the spec; the graph text itself was not inside the 4 KiB read)
+Status: graph   Updated: 2026-12-17
 Blocked: none (tar, gzip and zip parsers already exist in pparse; the graph text needs a small hand-written tokenizer, no pparse-cont task)
 Producer(s): NNEF-Tools `nnef_tools` converters (TensorFlow/Caffe/Caffe2/ONNX/TFLite to NNEF), `nnef` Python package `save_graph` (nnef 1.0.10 in `pyproject.toml`), vendor exporters        Extensions: .nnef, .dat (also `graph.quant`, `.nnef.tgz`, `.tar`, `.tgz`)        Backlog: TASK-53
 
@@ -21,7 +20,7 @@ Access date for all web sources and the local Netron checkout: 2026-12-04. Fetch
 | S4 | https://sfo2.digitaloceanspaces.com/nnef-public/mobilenet_v2_1.0_quant.tflite.nnef.tgz (2906520 bytes; `content-length`, `last-modified: 2021-06-02`), listed in S2 `models/README.md` | sample (public) | fingerprint check, first and last 4096 bytes only | Converted from the TF-Lite MobileNet v2 quantised model (S2 models README). Licence of the weights: not stated by the zoo (Apache-2.0 for the TF original is a guess: unconfirmed). |
 | S5 | `src/thirdparty/pparse/ident/extensions.py:536-548` | project seed | exts, maintainer, links | see Resolution for corrections. |
 
-Netron reader: sniff only (`source/nnef.js`), no parser; no Netron schema. pparse today: no NNEF parser (`lazy/` and `view/` have no nnef; ident has the extension entry only). Existing parsers that matter: `lazy/tar`, `lazy/gzip`, `lazy/zip` (container side).
+Netron reader: sniff only (`source/nnef.js`), no parser; no Netron schema. The pparse implementation reuses: `lazy/tar`, `lazy/gzip`, `lazy/zip` (container side).
 
 ## Versions
 
@@ -128,14 +127,36 @@ None shipped yet. Candidate data files: the NNEF operation declarations from `st
 
 ## Open questions / next session
 
-- Whole-file read of the 2.9 MB sample (allowed for Phase B): locate `graph.nnef` and `graph.quant` members, check how this converter wrote quantisation for uint8 weights (item type 1 plus `graph.quant`, versus type 2), and verify that every `variable` label has a `.dat` and every shape matches.
-- Item-type vendor code endianness reading (low vs high half of the u32) and whether any vendor-coded types occur.
-- 1-bit and 8-bit bool storage in practice; non-multiple-of-8 `bits` widths.
-- Does `lazy/tar` parse PAX extended headers and long names; do we need the `.dat` file to be claimable inside a tar (member-level claim) and as a loose file with no graph.
-- NNEF 2.0 (NNEF-Docs repo) not read: unknown whether the 2.0 tensor header or container changes.
-- Complete grammar of `graph.quant` and the binary `.dat.<ext>` variants ("additional arbitrary extensions after .dat", S1 5.1) not seen on a sample.
-- Sibling (no task created): none identified; NNEF-Tools also converts to/from TFLite, ONNX, TensorFlow, Caffe, Caffe2 (tool list from S2 README), these are covered by their own format tasks.
+- Obtain samples covering vendor item types, uncommon packed widths, and historical 132-byte headers.
+- Parse compound fragment definitions and extended expressions from official grammar and test samples.
+- Compare the NNEF 2.0 text grammar and binary tensor layout.
+- Verify alternate tensor filenames such as `.dat.<ext>` and additional archival carriers.
 
 ## Test vectors
 
-Sample S4 (only head/tail read): gzip magic at 0; tar entry at 0 `././@PaxHeader` (typeflag `x`); entry at 1024 `variable34.dat` size 55424 (decoded from the octal size field); tensor header at tar offset 1536: `4e ef 01 00`, `00 d8 00 00` (data_length 55296), rank 4, extents 96/576/1/1, bits 8, item type 1; expected `.dat` size 128 + 55296 = 55424. Tensor count, op count and coverage: not computed (graph member not read).
+Sample S4 (only head/tail read): gzip magic at 0; tar entry at 0 `././@PaxHeader` (typeflag `x`); entry at 1024 `variable34.dat` size 55424 (decoded from the octal size field); tensor header at tar offset 1536: `4e ef 01 00`, `00 d8 00 00` (data_length 55296), rank 4, extents 96/576/1/1, bits 8, item type 1; expected `.dat` size 128 + 55296 = 55424. Counts and coverage for the full archive are recorded below.
+
+## Full-sample verification (2026-12-17)
+
+The public MobileNet archive SHA-256 is
+`5bf22939c5af575320fb88c876c7907d566cdedb9b9184db91ddc449d2c8f7b9`.
+Tar extraction yielded the 14970-byte v1.0 graph (174 assignments), 22962-byte
+`graph.quant` (174 entries), and 106 tensor files. Every variable label
+resolved and all 106 shapes matched (E3). Fifty-three tensors use item type 1
+at 8 bits and 53 use item type 4 at 32 bits (3,543,268 payload bytes total).
+Quantization is external, using `zero_point_linear_quantize` parameters.
+The graph input is `external1` and output is `reshape1`.
+
+## Implemented support
+
+Flat graph calls, graph I/O and quantization entries parse incrementally.
+The view accepts a loose graph, a model directory or a tar/gzip model archive.
+The scanner groups graph siblings and the view can find nested variable labels
+in the enclosing tar. Tensor data stays deferred at its extraction-relative
+offset. The legacy 132-byte header variant is exercised by a synthetic fixture.
+The PAX MobileNet archive parses all 174 graph calls, 174 quantization entries
+and 106 tensor files. The graph, quantization and DAT members are fully mapped,
+and all 106 raw payload hashes were independently verified against tar members.
+Compound fragment and extension expressions can leave named opaque spans.
+
+Follow-up `yannt-7e7` tracks compound grammar, NNEF 2.0 and additional tensor variants.

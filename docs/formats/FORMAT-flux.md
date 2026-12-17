@@ -1,7 +1,6 @@
 # FORMAT: flux
 
-Status: identified   Updated: 2026-12-04
-(identified = one tiny public sample fingerprint-checked on first/last 4 KiB; nothing else confirmed on bytes)
+Status: graph   Updated: 2026-12-16
 Blocked: none (the BSON container is parsed by `lazy/bson`, see [FORMAT-bson.md](FORMAT-bson.md))
 Producer(s): BSON.jl `@save`/`bson` (Julia); Flux.jl models saved with it (sample: Flux with Tracker-era types)        Extensions: .bson        Backlog: TASK-37
 
@@ -14,10 +13,7 @@ format: a "Flux model file" is a BSON.jl serialization of Julia objects
 (`@save "m.bson" model`, as in the sample's producer script). The wire format
 is plain BSON 1.1; Flux/Julia meaning lives in a tagged-document convention
 layered on top (BSON.jl). `.bson` is also the MongoDB dump extension, so
-identification must look at the tags, not the extension. Flux itself now
-recommends JLD2 (HDF5-based) for new saves and treats `.bson` as "older
-files"; a JLD2 sample would need `pparse-cont: HDF5` (TASK-18.1) and is out of
-scope here (not in ident). The ident note "BSON/JSON or custom state/weights"
+identification must look at the tags, not the extension. Flux recommends saving `Flux.state` with either JLD2 or BSON.jl. The .bson convention analyzed here includes both whole-model structs and BSON state. The ident note "BSON/JSON or custom state/weights"
 (`extensions.py:285`) is only half right: BSON yes, JSON not for this
 extension.
 
@@ -49,12 +45,12 @@ Priority note: Phase A: status=identified schema=none netron=yes samples=public 
 | --- | --- | --- | --- | --- | --- | --- |
 | helloworld.bson | 3b00114c8bfa4585acab1310c6f09770dd449d68d4a71b2931341fe046b0104b | 7873 B | Flux Tracker-era `Chain(Dense(10,5,relu),Dense(5,2),softmax)` | https://github.com/lutzroeder/netron/files/3638212/helloworld.zip (zip 2986 B, also holds helloworld.jl and helloworld.json 19901 B; netron issue 334) | unstated (user attachment) | `using Flux; using BSON: @save; model = Chain(Dense(10,5,relu),Dense(5,2),softmax); @save "helloworld.bson" model` (contents of helloworld.jl) |
 
-Downloaded to scratchpad only (`.../scratchpad/flux-sample/`), not in PKG tests. No `.bson` in `tests/data`/`tests/labs`. Producer toolchain: Julia + Flux + BSON (not installed locally; `julia` not found).
+Downloaded to scratchpad only (`.../scratchpad/flux-sample/`), not in PKG tests. Modern fixtures are in `tests/data/flux`. The separate Julia producer uses the pinned versions below.
 
 ## Schema and family
 - Schema: none (no Flux-specific schema). BSON itself is specified in prose (bsonspec.org); the Julia tag convention is defined only by BSON.jl source (MIT). Shippable: nothing to ship; a pparse reader would be hand-written from the spec.
 - Netron reader: yes (`source/flux.js`, experimental, identifies only; generic BSON in `source/json.js`).
-- Family (§4 catalog): no row fits. Closest in spirit: `lazy/pickle` (a typed object graph whose arrays are the tensors; must never be executed, only walked) and `lazy/json` (tree of named values). Neither parses BSON; the BSON layer is a new container (pparse-cont task).
+- Family (§4 catalog): no row fits. Closest in spirit: `lazy/pickle` (a typed object graph whose arrays are the tensors; must never be executed, only walked) and `lazy/json` (tree of named values). The BSON layer is provided by the existing BSON parser.
 
 ## Identification
 - Magic / signature: none. Structural: `int32 LE at 0 == file size`, last byte 0x00, byte at 4 is an element type (E3, sample: `c1 1e 00 00` = 7873 = file size, final byte 0x00).
@@ -63,13 +59,13 @@ Downloaded to scratchpad only (`.../scratchpad/flux-sample/`), not in PKG tests.
 - Probe design: Rank.STRUCTURE for "valid BSON document tiling the whole file"; Rank.MAGIC-equivalent only after finding Julia tags and a `Flux` name; extension `.bson` is a weak signal. Beware: matching requires a full size check, and scanning for `Flux` strings needs a bounded document walk, not a substring search.
 
 ## File map
-Not covered in breadth pass beyond the fingerprint check (unconfirmed, from the sample):
+The legacy sample is one BSON document:
 | Offset | Length | Name | Type/Encoding | Evidence | Parsed? |
 | --- | --- | --- | --- | --- | --- |
 | 0 | 4 | document size | int32 LE = 7873 = file size | E3 | no |
 | 4 | .. | elements (first: `model`, type 0x03) | BSON elements | E3 | no |
 | 7872 | 1 | document terminator 0x00 | byte | E3 | no |
-Everything between is BSON elements of one document; a full tiling map awaits Phase B.
+The generic BSON view accounts for all elements and byte extents.
 
 ## Structures
 Per the sources (unconfirmed on bytes except where stated):
@@ -81,18 +77,18 @@ Per the sources (unconfirmed on bytes except where stated):
 
 ## Tensors
 - Where metadata lives: `array` documents (element type via the `type` datatype, shape via `size`), usually inside `struct` fields of Flux layers (`Dense` weight/bias, etc.). Layer names are Julia type names in `datatype.name`.
-- Where data lives: the `data` binary element of the same document, in this file; offset = position of the binary value; length = its int32 count; no alignment (BSON gives none). Unconfirmed: shape order (Julia is column-major, so `size` is Julia dimension order).
+- Where data lives: the `data` binary element of the same document, in this file; offset = position of the binary value; length = its int32 count; no alignment (BSON gives none). A generated non-square matrix confirms column-major data in Julia dimension order.
 - dtype: derived from the element type datatype name (Core Float32 in the sample, `sizeof(type)` bytes per element, `extensions.jl:102-106`); map to registry names (F32 for Float32, plus F64, F16, I8... for corresponding Julia types, `Int` = I64). Unconfirmed: which wrapper types (Tracker.TrackedArray, `Array` params) hold the data in each Flux version.
 - Packed/quantized: none known.
 
 ## Graph
-Not covered in breadth pass. Note: there is no graph IR. A Flux model is a Julia struct tree (`Chain` holding a tuple of layers, `Dense` with weight/bias/activation function as `struct` of a function type such as `NNlib.relu`; sample strings show these). Layers are applied in tuple order for `Chain`; richer topologies (`Parallel`, `SkipConnection`, custom structs) are just structs. Decision-3 Graph view would be a derived, lossy view.
+There is no serialized graph IR. A Flux model is a Julia struct tree (`Chain` holding a tuple of layers, `Dense` with weight/bias/activation function as `struct` of a function type such as `NNlib.relu`; sample strings show these). Layers are applied in tuple order for `Chain`; richer topologies (`Parallel`, `SkipConnection`, custom structs) are just structs. The view derives the ordered links for Chain from its stored tuple and keeps nested Chains as subgraphs.
 
 ## Provenance metadata
-Not covered in breadth pass. No producer/version fields known; Julia/BSON/Flux versions are not recorded in the sample strings (not verified beyond the 4 KiB windows).
+The tested BSON documents do not store Julia, BSON.jl or Flux version numbers. The view exposes stored variable names and the size of the backref table.
 
 ## Companion files and dependencies
-- Needs a BSON reader: no pparse parser (`lazy/` has no bson). See `pparse-cont: BSON`.
+- Uses the existing BSON parser in `lazy/bson`.
 - No companion files. Custom layer types reference Julia modules by name only (`Main`, `Flux`, `NNlib`); no code is stored except possibly anonymous functions (BSON.jl `anonymous.jl`, not read). Never evaluate.
 - JLD2 (Flux's current default) is HDF5-based and would depend on TASK-18.1 (not part of ident's `flux` entry).
 
@@ -108,16 +104,64 @@ None.
 | Float32 `array` documents store raw bytes in a binary element with subtype 0 | E1/E3 on the one tail fragment (`05 data 00`, length 8, subtype 0, zero bytes; `size` int64 elements) | only one fragment seen; full walk not done |
 | No Flux-specific magic exists | E3 absence in head and tail of the sample | n/a |
 
+## Byte confirmation and test vectors
+
+Julia 1.10.10 and BSON.jl 0.3.9 parsed the legacy sample statically with
+`BSON.parse`. Its single BSON document tiles all 7873 bytes (E4). The
+Flux Chain wraps a tuple of two Dense structs and an NNlib softmax
+reference. Both Dense structs contain Tracker.TrackedArray fields.
+Physical BSON binary offsets for the direct value fields are:
+
+| Role | Offset | Length | Julia shape |
+| --- | ---: | ---: | --- |
+| Dense 0 weight | 1275 | 200 | [5,10] |
+| Dense 0 bias | 2313 | 20 | [5] |
+| Dense 1 weight | 3372 | 40 | [2,5] |
+| Dense 1 bias | 4250 | 8 | [2] |
+
+The _backrefs table occupies the end of the document and has four more
+physical array buffers at 5807, 6565, 7330, 7862. The table buffers and
+the corresponding direct value buffers have different byte hashes in
+the two weight cases. Preserve their locations independently and
+resolve a reference only by its one-based index (E4/E5). Tracker's
+additional buffers are not inferred to be Dense weights. Float32 bytes
+and dimensions agree with source and with BSON.parse. Julia array
+elements are column-major.
+
+The legacy tracker source confirms fields `tracker, data, grad` in
+[`TrackedArray`](https://github.com/FluxML/Tracker.jl/blob/v0.2.6/src/lib/array.jl)
+and `ref, f, isleaf, grad` in
+[`Tracked`](https://github.com/FluxML/Tracker.jl/blob/v0.2.6/src/Tracker.jl)
+(MIT, accessed 2026-12-16). The four direct values are the model parameters,
+and each gradient has two logical paths to the backref table. The 16 bytes
+of scalar Tracker identifiers remain opaque to the Flux view. BSON coverage
+is 7873/7873 and Flux layout coverage excluding those regions is 7857/7873.
+
+Modern CPU fixtures were generated with Julia 1.10.10, Flux 0.16.5 and
+BSON.jl 0.3.9 (`tests/labs/flux/generate.jl`).
+
+| File | Bytes | SHA-256 | Evidence |
+| --- | ---: | --- | --- |
+| modern.bson | 3288 | a78070aa468f148518f45116fed6ebe81e46b955a744088eb325bb8624449978 | Dense arrays at 1183, 1343, 1892, 2036 (E5); two Dense nodes and softmax |
+| state.bson | 4077 | a74f2bbd2d17b25a17668f0a00185a2fb2d2c0504ffbf45bef45176ddf0ea426 | NamedTuple field names via symbol tuple in datatype parameters; no graph (E5) |
+| aliases.bson | 2904 | 0566907d6519b7e97770968051bc9f5bc514176fcfb06c368461b33cade946c9 | refs 7 and 8 share buffers at 2733 and 2893 across two Dense layers (E5) |
+| bits.bson | 518 | 2c180178f4bf896143dc9766570b7ac7fa5f7e6780742277c983f9b22205550b | Complex with Float32 type parameter, Bool vector and rank-zero I16 (E5) |
+
+Each modern fixture tiles fully (100%). A state-only document without a
+Flux datatype receives generic BSON identification, since NamedTuple is
+a Julia value shared by applications. The explicit Flux view reads its
+BSON.jl fields and arrays.
+
+The [Flux save guide](https://fluxml.ai/Flux.jl/stable/guide/saving/)
+(accessed 2026-12-16) covers BSON whole structs and Flux.state.
+The [Flux 0.16.5 field declarations](https://github.com/FluxML/Flux.jl/blob/v0.16.5/src/layers/basic.jl)
+(MIT, accessed 2026-12-16) define Chain.layers and the Dense weights,
+bias and activation positions.
+
 ## Open questions / next session
-- Walk the whole sample with a BSON reader (hostile-input checks) and list tensors and their layer paths; confirm tiling (E4) and coverage.
-- Obtain a modern-Flux sample (Zygote era) and a `Flux.state` BSON sample; check how `Dense`, `Conv`, `BatchNorm`, `Parallel` are laid out; confirm that Tracker types are gone.
-- Confirm the `ref` tag (`extensions.jl:19`, path-based reference to a named module global) vs `backref` usage in practice; and `anonymous.jl` closures.
-- Is `0x11` timestamp used (Netron supports it as uint64; BSON.jl writer does not emit it)? Probably only needed for reading.
-- Hash/CRC: none known.
-- Decide whether to treat generic non-Julia BSON (MongoDB single documents) as a separate identification, since BSON is generic and the Flux claim needs the tags.
-- Decide whether pparse should add `.jld2` (HDF5) under Flux or a separate ident entry.
 
-## Test vectors
-helloworld.bson: size 7873; top-level keys seen: `model`, `_backrefs`; expected layers: Chain of Dense(10,5,relu), Dense(5,2), softmax (from producer script); tensors expected: 2 weights + 2 biases (not verified, would need full walk); coverage: not measured.
-
-What this doc adds: nothing existed for this format in pparse (no `lazy/` parser, no notes, no tests).
+- BatchNorm, Conv and higher-level combinators may contain additional
+  named fields. Preserve their typed object tree and avoid assuming how
+  custom layers are wired or calling Julia functions.
+- Julia's bits payloads use host byte order. The tested fixtures are
+  little-endian, and no independent byte-order flag is present.

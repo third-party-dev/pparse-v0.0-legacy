@@ -1,193 +1,251 @@
 # FORMAT: safetensors
 
-Status: identified   Updated: 2026-12-04
-(identified = one local sample checked: first 4 KiB, the JSON header it announces (39 440 B) and the last 32 B of the file; everything else from sources only)
-Blocked: none
-Producer(s): Hugging Face `safetensors` library (Rust core with Python bindings; also written by `transformers` `save_pretrained`, `huggingface_hub`, and third-party tools that re-implement the layout)        Extensions: `.safetensors` (shard index: `*.safetensors.index.json`, variants `*.safetensors.index.<variant>.json`)        Backlog: TASK-79
-
-Resolution: "SafeTensors" is a real, single-file, distinct format (`ident/extensions.py:684-696`
-lists `.safetensors` and `.safetensors.index.json`; its link list repeats the same URL twice and
-its notes are generic, nothing contradicts the sources below). The sharded form is a set of
-`.safetensors` files plus one JSON index (a companion-file set), documented in
-[FORMAT-transformers.md](FORMAT-transformers.md) (index conventions, loader precedence, variants,
-scanner pitfalls); the Flax variant (`metadata.format == "flax"`) is in
-[FORMAT-flax.md](FORMAT-flax.md). This doc does not repeat either; it covers the file layout, the
-reference validation rules, the dtype list, and the gaps in the existing pparse parser.
-
-What this FORMAT doc adds beyond the existing parser (`lazy/safetensors`, `view/safetensors.py`):
-the reference implementation's validation rules (the pparse parser enforces none of them), the
-full dtype list (pparse's view knows 10 of 22), the 100 MB header cap, the file-map/coverage
-arithmetic, the index-probe defects (verified below), and a first sample check.
+- Status: complete
+- Updated: 2026-12-14
+- Blocked: none
+- Producers: Safetensors Rust/Python, Transformers, Hugging Face Hub exporters
+- Extensions: `.safetensors`, `*.safetensors.index.json`, `*.safetensors.index.<variant>.json`
+- Beads: `yannt-nln` (TASK-79)
 
 ## Sources
-| Source | Kind (official / RE / folklore) | Covers | Notes |
-| --- | --- | --- | --- |
-| https://raw.githubusercontent.com/huggingface/safetensors/main/README.md (accessed 2026-12-04) | official | "Format" section l.74-106: 8-byte LE u64 `N`, `N` bytes UTF-8 JSON starting `{` (l.76-78), optional trailing 0x20 padding (l.79), entry shape `{"dtype", "shape", "data_offsets": [BEGIN, END]}` relative to the byte buffer (l.80-82), `__metadata__` string-to-string map only (l.83), duplicate keys disallowed (l.87), byte buffer fully indexed, no holes (l.100-101), little-endian (l.102), C order (l.163), no strides (l.164), empty and rank-0 tensors allowed (l.95-99), header cap 100 MB (l.173), no overlap (l.174-175) | Apache-2.0 (l.194, LICENSE file is Apache 2.0). No format version number is stated anywhere in the README |
-| https://raw.githubusercontent.com/huggingface/safetensors/main/safetensors/src/tensor.rs (accessed 2026-12-04, 1876 lines) | official (reference implementation) | `MAX_HEADER_SIZE = 100_000_000` l.12; `read_metadata` l.464-499 (length checks, UTF-8, JSON, whole-file coverage); `Metadata::validate` l.736-773; `UniqueMap` duplicate-key rejection l.622-648; sort by offsets on read l.660-667; writer `prepare` l.222-272 (sort by descending dtype then name l.230-234; pad header to 8 bytes with spaces l.256-258); `Dtype` enum l.917-969 and `bitsize` l.976-1000 | Apache-2.0. Line numbers are of `main` as fetched, not of a tagged release; the release tag was not checked |
-| https://github.com/huggingface/safetensors and https://huggingface.co/docs/safetensors/index | official | project and docs home (links from `ident/extensions.py:690-691` and README l.71) | docs site not fetched in this pass |
-| `/tmp/claude-1000/s/807194241304/scratchpad/netron/source/safetensors.js` (Netron dd82f5d, 2026-12-03) | RE (viewer) | l.183-199 detection; l.122-145 dtype map; l.30-45 sharded index; registered at `view.js:7292` for `.safetensors`, `.safetensors.index.json`, `safetensors-index.json` | MIT. Netron has a reader, no schema file (none exists) |
-| [FORMAT-transformers.md](FORMAT-transformers.md) | repo doc | index JSON, `weight_map`, shard naming, variants, public tiny sharded sample, loader order | linked, not duplicated |
-| [FORMAT-flax.md](FORMAT-flax.md) | repo doc | safetensors export of Flax params (`metadata {"format": "flax"}`) | linked |
-| pparse code read: `src/thirdparty/pparse/lazy/safetensors/{__init__,state}.py`, `lazy/safetensors/index/{__init__,state}.py`, `view/safetensors.py` | repo | existing parser | see "Existing parser: gaps" |
 
-Notes in `docs/notes/` that mention safetensors (`caps.md:134`, `pytorch-view.md:98,117,275,318`) are
-incidental (a CLI example and the PyTorch view's `as_safetensors` export); no safetensors design note.
+| Source | Kind and license | Covers |
+| --- | --- | --- |
+| [Safetensors Format section](https://github.com/safetensors/safetensors#format) (accessed 2026-12-14) | Official, Apache-2.0 | Binary envelope, JSON header, writer conventions, contiguous payload. |
+| [Rust reader 0.7.0](https://github.com/safetensors/safetensors/blob/v0.7.0/safetensors/src/tensor.rs), [0.8.0](https://github.com/safetensors/safetensors/blob/v0.8.0/safetensors/src/tensor.rs), and [main](https://github.com/safetensors/safetensors/blob/main/safetensors/src/tensor.rs) (accessed 2026-12-14) | Official, Apache-2.0 | `read_metadata`, `Metadata::validate`, `Dtype::bitsize`, duplicate-key handling on main. |
+| [Header JSON Schema on main](https://github.com/safetensors/safetensors/blob/main/docs/safetensors.schema.json) (accessed 2026-12-14) | Official repository, Apache-2.0 | Header fields and types. Its constraints differ from the reader. |
+| [Safetensors releases](https://github.com/safetensors/safetensors/releases) and [0.6.2 dtype enum](https://github.com/safetensors/safetensors/blob/v0.6.2/safetensors/src/tensor.rs) (accessed 2026-12-14) | Official, Apache-2.0 | Dtype additions and reader changes. |
+| [Netron reader](https://github.com/lutzroeder/netron/blob/main/source/safetensors.js) (accessed 2026-12-14) | Independent viewer, MIT | Binary probe, shard index recognition, tensor-name grouping and dtype mappings. |
+| [FORMAT-transformers.md](FORMAT-transformers.md), [FORMAT-flax.md](FORMAT-flax.md) | Repository docs | Shard naming, loader precedence and Flax metadata. |
 
 ## Versions
-| Format version | Producer versions | Differences from previous | Samples |
-| --- | --- | --- | --- |
-| none stated (no version field in the file; README states none) | `safetensors` library: not checked | The reader sorts tensors by `data_offsets` because "previous versions might have a different ordering" (`tensor.rs:660-665`), i.e. older writers emitted other tensor orders. Sub-byte dtypes (F4, F6_*) and F8_E8M0 were added later ("Some smaller than 1 byte dtypes appeared", README l.105); which release added them was not checked | local sample below |
 
-The `Dtype` enum is `#[non_exhaustive]` (`tensor.rs:919`) and "MUST be in increasing alignment
-order" (l.917), so new dtypes are inserted by alignment; readers must tolerate unknown dtype
-strings (report as unsupported dtype, keep the bytes).
+There is no on-disk version field. Dtypes and validation have evolved across
+library releases.
+
+| Library version | Format or reader changes | Evidence |
+| --- | --- | --- |
+| 0.6.x | F4 and F6 support was announced for the 0.6 line. F8_E8M0 is present by 0.6.2. | Release notes and the tagged 0.6.2 enum. |
+| 0.7.0 | Adds C64. Accepts 20 of the dtype names below. Accepts leading JSON whitespace, despite the README's first-byte rule. | Tagged source and local oracle. |
+| 0.8.0 | Adds the two FNUZ FP8 names. The release source explicitly accepts leading JSON whitespace. | Tagged source and release notes. |
+| main | `UniqueMap` rejects duplicate tensor names and duplicate entries in `__metadata__`; 0.7.0 accepted both in the vectors below. | Upstream source and 0.7.0 oracle. |
 
 ## Samples
-| File | sha256 | Size | Version | Source | License | Produced by (tool + command) |
-| --- | --- | --- | --- | --- | --- | --- |
-| `tests/data/models/yolo/yolov5su.safetensors` (local, not uploaded) | `94c04eba8af3c6f631b6616ed31ea94098ca80d70538e9f9523d6ba406e0c221` | 18 388 928 B | n/a | converted from Ultralytics `yolov5su.pt` (local sibling file) | unknown (Ultralytics weights are AGPL-3.0 per upstream, not checked here) | unknown converter (no `__metadata__` in the file) |
-| `tests/data/models/yolo/yolov5su.safetensors.headers` (local) | not computed | 68 483 B | n/a | a pretty-printed copy of this file's JSON header (first 300 B looked at) | as above | unknown |
-| `tests/labs/refonly/do_safetensors_{view,index_parser,index_view}.py` (local scripts, not read) | | | | | | existing lab drivers |
 
-Public samples: the tiny sharded `tiny-random-bert-sharded` repo listed in
-[FORMAT-transformers.md](FORMAT-transformers.md) (Samples section; shards 4.2 to 144 KB, plus a
-7.8 KB index) and `hf-internal-testing/tiny-random-gpt2` `model.safetensors` (454 KB, file listing
-only, not fetched). The 18 MB local sample is over the 5 MB cap for new downloads but is already
-on disk. Small files can be produced with the Python `safetensors.torch.save_file` / `numpy.save_file`
-(not run in this pass; needs a toolchain outside pparse, used as oracle only per SKILL §5).
+Paths are relative to the YanNT workspace unless noted.
+
+| File | SHA-256 | Size | Source, producer and license |
+| --- | --- | ---: | --- |
+| `tiny.safetensors` | `a6f99a107a385ac36001d01d3699770a32fe9454a3c4406d5d7d572e52b34948` | 220 B | Generated for this investigation with Safetensors 0.7.0. Recipe below. |
+| `../yannt-dirty/packages/thirdparty_pparse/tests/data/models/yolo/yolov5su.safetensors` | `94c04eba8af3c6f631b6616ed31ea94098ca80d70538e9f9523d6ba406e0c221` | 18,388,928 B | Local conversion from Ultralytics weights. Converter and sample license unverified. Same hash as the Phase A sample. |
+| `imports/models/bert/safetensors_sharded/model.safetensors.index.json` | `71c251a59a98d1ae4c86eb51947cf0dd1b6644bc0f2c48021ebeb858bac9b01b` | 16,966 B | Local BERT import with five F32 shards. Export command and sample license unverified. |
+
+The [tiny random sharded BERT repository](https://huggingface.co/hf-internal-testing/tiny-random-bert-sharded/tree/04a52fc6ff50bf21639d65be441bd2bd8410ef5d)
+is a separate public sample described in [FORMAT-transformers.md](FORMAT-transformers.md).
 
 ## Schema and family
-- Schema: none. The "schema" is the prose Format section in the README plus the Rust validation
-  code. A JSON-Schema-like description is simple enough to hand-write; nothing to ship.
-- Netron reader: yes (`source/safetensors.js`).
-- Family (SKILL §4 catalog): "Length-prefixed JSON header + raw data". Existing parser to copy:
-  `lazy/safetensors` (it is that row's template). The index half is "Companion-file sets" with
-  `lazy/safetensors/index` and a scanner `claim()`.
+
+- Family is length-prefixed JSON header plus raw data. The existing parser is
+  `lazy/safetensors`, with the companion set under `lazy/safetensors/index`.
+- Netron has a reader in `source/safetensors.js`.
+- The upstream draft 2020-12 schema covers the decoded header. Its dtype pattern
+  excludes several verified dtype names, its tensor objects forbid extra fields
+  accepted by the reference reader, and it cannot express file extent or
+  duplicate-key validation after JSON materialization.
 
 ## Identification
-- Magic / signature: none. Bytes 0-7 are a LE u64 header length `N`; byte 8 is `{` (0x7B)
-  (README l.76-78; Netron `safetensors.js:188-192`; pparse `probe`, `lazy/safetensors/__init__.py:94-104`). Sample: `N` = 39 440, byte 8 = `{` (E3, see Inferences).
-- Cheap structural checks (head only, plus file size):
-  1. `8 + N <= file size` (reference: `read_metadata` fails `InvalidHeaderLength` otherwise, `tensor.rs:479-488`).
-  2. `N <= 100 000 000` (`tensor.rs:476`). Because the high 4 bytes of `N` are therefore always zero in a valid file, Netron checks bytes 4-7 are 0 (`safetensors.js:191`); this is a strong 8-byte test, implied by the cap.
-  3. header bytes 8..8+N are UTF-8 JSON, last non-space byte `}`; trailing bytes are only 0x20 (sample: one trailing space, last non-space byte `}`).
-  4. exact size arithmetic, needs the whole header: max `data_offsets` end + 8 + N == file size (`tensor.rs:494-496`). Passes on the sample: 17 300 904 + 1 048 576 = 18 349 480; 18 349 480 + 8 + 39 440 = 18 388 928 = file size.
-  Tail check: nothing to find (raw tensor bytes, no trailer). The last 32 B of the sample are tensor data.
-- Distinguish from: other u64-length-prefixed files (look at byte 8 `{`); GGUF (`GGUF` magic); NumPy `.npy`/`.npz` (`\x93NUMPY` / `PK`); a git-lfs pointer file named `.safetensors` (text starting `version https://git-lfs...`, per the git-lfs pointer convention also noted in FORMAT-flax.md; its first 8 bytes are ASCII, read as a huge `N`, so checks 1 and 2 reject it); `pytorch_model.bin.index.json` vs `model.safetensors.index.json` (same JSON shape; discriminate by shard name suffix, see FORMAT-transformers.md).
-- Probe design: `Rank.STRUCTURE` for (1)+(2)+byte 8 `{` (a missing cap check is the only gap in the existing probe); `Rank.EXTENSION` for `.safetensors`; no `Rank.MAGIC` is possible. Index JSON: `Rank.STRUCTURE` on `"weight_map"` object whose values all end `.safetensors` (as Netron `safetensors.js:14-17`), `Rank.EXTENSION` on the name patterns below.
-- Weak signals: the first tensor key and dtype string `"I64"` or `"F16"` right after `{"`; `__metadata__` absent or with `"format":"pt"` (value seen in the public sample header quoted in FORMAT-transformers.md).
+
+- The first eight bytes are an unsigned little-endian length `N`. There is no
+  fixed magic or trailer. Valid JSON needs at least two bytes and the reference
+  caps `N` at 100,000,000 bytes. When the extraction size is known,
+  `8 + N <= size` must hold for a complete header.
+- A normal writer puts `{` at byte 8. Readers can accept bounded leading JSON
+  whitespace. With the full header in the probe window, check its object shape,
+  descriptor fields and available size arithmetic before giving structural rank.
+  A prefix with plausible length and tensor or metadata fields is evidence for a
+  large or partial header. The `.safetensors` extension supplies a weak match.
+- A generic length-prefixed JSON object also passes pparse's current probe.
+  GGUF, NPY, ZIP, and Git LFS pointers lack the Safetensors structure.
+- An index is a JSON object with a nonempty `weight_map` mapping tensor names to
+  `.safetensors` filenames. A complete map with typed values supplies stronger
+  evidence than a substring. Canonical and variant suffixes supply weak
+  evidence when the map is outside the probe window. A `.bin` map belongs to
+  the PyTorch checkpoint convention.
 
 ## File map
-Layout (README l.74-106; `tensor.rs:464-499`), checked on the local sample:
-| Offset | Length | Name | Type/Encoding | Evidence | Parsed? |
-| --- | --- | --- | --- | --- | --- |
-| 0 | 8 | `header_length` N | u64 LE | README l.76; sample N = 39 440 | yes (`state.py: SafetensorsParsingLength`) |
-| 8 | N | header | UTF-8 JSON object `{`...`}` then 0x20 padding | README l.77-79; sample ends `}` + 1 space | yes (via `lazy/json`; padding is inside the JSON node, not a named region) |
-| 8 + N | max end offset | tensor data | raw LE bytes, C order, tensors packed back-to-back in offset order | README l.81, l.100; `validate` `tensor.rs:742-748` | per-tensor on load; no region accounting |
-| 8 + N + max end | 0 | end of file | the reference rejects any trailing byte (`tensor.rs:494-496`) | `read_metadata` | no check in pparse |
 
-Header padding (reference writer, not mandated for readers): JSON text padded with spaces to a
-multiple of 8 (`tensor.rs:256-258`), so tensor data starts 8-byte aligned (8 + N is a multiple of 8);
-tensors are written sorted by descending dtype alignment then name (`tensor.rs:230-234`), so each
-tensor starts aligned to its element size; a reader must not rely on either (README says readers
-must not rely on key order, l.88; older files have other orders, `tensor.rs:660-665`). Sample:
-N = 39 440 (multiple of 8), 69 `I64` tensors first then 358 `F16` tensors (E3).
+All offsets below are relative to the start of the extraction. Ranges are
+half-open. The examples tile the complete files (E4 for extents).
+
+| Offset | Length | Name | Encoding | Tiny length | YOLO length |
+| ---: | ---: | --- | --- | ---: | ---: |
+| 0 | 8 | Header length `N` | u64 little-endian | 8 | 8 |
+| 8 | `N - P` | Header object | UTF-8 JSON | 194 | 39,439 |
+| `8 + N - P` | `P` | Writer padding | ASCII spaces in these samples | 6 | 1 |
+| `8 + N` | Final `end` | Tensor data | Little-endian, C order | 12 | 18,349,480 |
+
+The writer rounds the header length to a multiple of eight with spaces. A
+reader can accept an unaligned data start and other trailing JSON whitespace.
+The JSON header has a declared byte window even if its object ends early.
+The pparse tree exposes the length, a bounded JSON header node, and lazy
+tensor data nodes. The header decoder checks UTF-8, JSON structure and decoded
+key uniqueness within that window. It accepts JSON whitespace and records
+trailing whitespace as padding. Root `diagnostics` and `regions` describe
+unavailable or unvalidated payload bytes. `coverage` reports known, padding,
+opaque and total bytes. The total stays unknown for a pending extraction whose
+end is unavailable without reading the payload.
 
 ## Structures
-Header JSON (README l.80-83; `tensor.rs:600-615,908-915`), all facts from the reference:
-- Top level: object. Key `__metadata__` is optional, its value a string-to-string map (`HashMap<String,String>`, `tensor.rs:607,615`; README l.83: values must all be strings). Every other key is a tensor name.
-- Tensor entry: `dtype` (string from the dtype table), `shape` (array of non-negative integers, usize, may be `[]`), `data_offsets` (array of exactly two non-negative integers `[begin, end]`, `TensorInfo`, `tensor.rs:908-915`).
-- No other keys per entry in the reference struct. Whether unknown extra keys inside an entry are tolerated depends on serde settings (no `deny_unknown_fields` seen in the lines read); unconfirmed.
-- Extent: header is exactly N bytes; N from the u64.
 
-Validation rules of the reference reader (`read_metadata` and `Metadata::validate`, facts only):
-| Rule | Where |
-| --- | --- |
-| file has at least 8 bytes | `tensor.rs:465-468` |
-| `N` fits usize and `N <= 100 000 000` else `HeaderTooLarge` | l.470-478 |
-| `8 + N` does not overflow and is within the file | l.480-488 |
-| header is valid UTF-8, valid JSON | l.489-491 |
-| duplicate keys rejected (also inside `__metadata__`) | l.622-648 |
-| tensors sorted by `data_offsets` begin before validation | l.660-667 |
-| first tensor starts at 0; every tensor starts exactly where the previous ended; `end >= begin` (no holes, no overlap) | l.739-748 |
-| element count x `bitsize` computed with overflow checks; dimensions that are 0 make the tensor empty (0 bytes) | l.752-760 |
-| total bits of a tensor must be a multiple of 8 (`MisalignedSlice`; matters for F4/F6) | l.761-763 |
-| `end - begin` equals the computed byte size else `TensorInvalidInfo` | l.768-770 |
-| last end + 8 + N equals the file length, else `MetadataIncompleteBuffer` ("file not fully covered") | l.494-496 |
+| Scope | Field | Representation and validation |
+| --- | --- | --- |
+| Binary prefix | `header_length` | Eight bytes at offset 0. Reject a length above 100,000,000 before reading the header. |
+| Header object | Tensor name | A JSON object key identifying a tensor descriptor. Duplicate names violate the published format. |
+| Header object | `__metadata__` | Optional map from strings to strings. The 0.7.0 oracle rejected an integer value and treated a null map as absent. |
+| Tensor descriptor | `dtype` | Case-sensitive wire dtype name. |
+| Tensor descriptor | `shape` | Array of nonnegative integer dimensions. Empty array is rank zero and contributes one element. Any zero dimension makes the tensor empty. |
+| Tensor descriptor | `data_offsets` | Exactly two nonnegative integers, `[begin, end]`. Both are relative to `8 + N`. |
+
+Validate extents in `(begin, end)` order. This puts an empty entry
+`[k, k]` before a nonempty entry starting at `k`. The first begin must
+equal zero. Every subsequent begin must equal the previous end, and every
+end must be at least its begin. For a complete file the last end must
+equal `file_size - 8 - N`, including zero for a tensorless file. Compute
+`product(shape) * element_bits` with checked arithmetic. Require a whole
+number of bytes and equality with `end - begin`.
+
+pparse retains the header and complete tensor ranges on a short payload.
+Prefix, header and payload reads can resume when the input grows. In a
+complete file, a gap or trailing bytes produce diagnostics and opaque
+regions. Participating overlaps and invalid tensor extents are excluded
+from the data-node map. An invalid length prefix or malformed JSON header
+stops the parse with an error.
 
 ## Tensors
-- Where metadata lives: the header JSON (above). Where data lives: this file, after the header; `data_offsets` are relative to byte `8 + N`, not to file start (README l.81; pparse `tensor_node_from` adds `8 + header_length`, `lazy/safetensors/__init__.py:87`, and `view/safetensors.py:69`).
-- Byte length: `bitsize x product(shape) / 8`, must be integral and equal `end - begin` (rules above). Row-major, little-endian, no strides (README l.102,163-164).
-- Quantization: none in the format. Packed sub-byte dtypes F4 (4 bits) and F6_E2M3/F6_E3M2 (6 bits) exist as plain dtypes with `bitsize` 4/6 (`tensor.rs:976-981`); scale tensors are separate named tensors by the producer's convention (unconfirmed, not in the format). `data_offsets` in bytes, so sub-byte tensors must total a whole number of bytes.
-- Dtype list from the reference `Dtype` enum (`tensor.rs:920-969`, `bitsize` l.976-1000, string names l.1014-1036); registry mapping (decision-2) is for the shared registry, "Netron" is Netron's `dataType` (`safetensors.js:126-141`):
-| JSON dtype | bits | Netron | Notes |
-| --- | --- | --- | --- |
-| `BOOL` | 8 | boolean | |
-| `F4` | 4 | unsupported (throws) | MX FP4; OCP MX spec link in the enum doc comment |
-| `F6_E2M3`, `F6_E3M2` | 6 | unsupported | MX FP6 |
-| `U8`, `I8` | 8 | uint8, int8 | |
-| `F8_E5M2`, `F8_E4M3` | 8 | float8e5m2, float8e4m3fn | Netron maps `F8_E4M3` to `float8e4m3fn` (the "fn" variant); the reference doc comment cites the FP8 paper arXiv 2209.05433, exact finite-value convention unconfirmed |
-| `F8_E8M0` | 8 | float8e8m0 | MX scale type |
-| `F8_E4M3FNUZ`, `F8_E5M2FNUZ` | 8 | unsupported | arXiv 2206.02915 |
-| `I16`, `U16` | 16 | int16, uint16 | |
-| `F16`, `BF16` | 16 | float16, bfloat16 | |
-| `I32`, `U32`, `F32` | 32 | | |
-| `C64` | 64 | unsupported | complex, two 32-bit parts |
-| `F64`, `I64`, `U64` | 64 | | |
-  22 names in the reference, 16 in Netron, 10 in pparse's view (`STTYPE_STRUCT`, `view/safetensors.py:19-43`: I8..U64, F32, F64; it lacks `F16`, `BF16`, `BOOL`, every F8, F4, F6 and C64). numpy has no native BF16/F8 dtype: the pparse numpy path needs a raw-bytes fallback or a registry-driven dtype.
-- Empty tensors (a 0 dim) have `begin == end`; rank-0 shape `[]` is one element (README l.95-99).
-- Tensor names are free strings; the dotted-name convention (`model.layers.0.self_attn.q_proj.weight`) is the producers' (PyTorch `state_dict`), not the format's. Netron groups by the prefix before the last `.` (`safetensors.js:69-84`).
+
+| Wire dtype | Bits per element | Notes |
+| --- | ---: | --- |
+| `F4` | 4 | Packed in the byte stream. Two elements per byte. |
+| `F6_E2M3`, `F6_E3M2` | 6 | Four elements occupy three bytes. |
+| `BOOL`, `U8`, `I8` | 8 | BOOL occupies a full byte. |
+| `F8_E4M3`, `F8_E5M2`, `F8_E8M0` | 8 | Preserve the raw wire names. Netron maps F8_E4M3 to float8e4m3fn. |
+| `F8_E4M3FNUZ`, `F8_E5M2FNUZ` | 8 | Verified in the 0.8.0 source. |
+| `I16`, `U16`, `F16`, `BF16` | 16 | |
+| `I32`, `U32`, `F32` | 32 | |
+| `I64`, `U64`, `F64`, `C64` | 64 | C64 stores two 32-bit components. |
+
+The 22 names above have authoritative bit widths (E5). The 0.7.0 oracle
+accepted byte-aligned eight-element descriptors for the 20 names it supports
+and rejected the two FNUZ names. These cases test layout, without interpreting
+packed numeric values. Byte-aligned F4 and F6 payloads passed, while a one-element
+F4 and a three-element F6 failed. The format defines no strides or quantization
+parameters. Scale tensors can be named independently by the producer.
+
+An unloaded tensor range has extraction-relative offset `8 + N + begin` and
+length `end - begin`. The standalone and index views expose the wire dtype
+and raw bytes for each usable range. NumPy conversion covers the byte-aligned
+native types, including BOOL, F16 and C64. BF16, FP8, and packed F4/F6 use raw
+bytes in the view. For unknown future dtypes, pparse retains a safe declared
+span as opaque and leaves the independently computed byte count unknown.
 
 ## Graph
-No graph: only a flat name -> tensor table (Netron makes one `Module` node per dotted prefix,
-`safetensors.js:62-120`, with no edges). A pparse Graph view, if any, is the dotted-name tree of
-tensors (shared with FORMAT-transformers.md). decision-3: none.
+
+The file stores a flat tensor table. Dotted names are a producer convention.
+Netron groups them for display. No operator, edge, input/output or subgraph
+records are defined.
 
 ## Provenance metadata
-`__metadata__` string map, free-form, optional. The library lets callers pass any strings
-(`data_info` argument, `tensor.rs:223,282`); the public sample in FORMAT-transformers.md carries
-`{"format":"pt"}` and Flax exports carry `{"format":"flax"}` (FORMAT-flax.md). The local sample has
-no `__metadata__` at all. No producer string, version or timestamp is defined by the format.
-For a sharded set, `metadata.total_size` / `total_parameters` live in the index JSON, not the shards (FORMAT-transformers.md).
+
+`__metadata__` is a free-form string map. The local BERT shards carry
+`{"format":"pt"}`, the tiny fixture carries `{"format":"lab"}`, and YOLO
+has no metadata entry. A producer name, timestamp or tool version is optional
+application metadata. A shard index can independently include
+`metadata.total_size` and `metadata.total_parameters`.
 
 ## Companion files and dependencies
-- Shard index `<stem>.safetensors.index.json` (or `.index.<variant>.json`) with `weight_map`: tensor name -> shard file name in the same directory. Details, loader order, variants and scanner pitfalls are in FORMAT-transformers.md; not repeated.
-- Hugging Face `config.json` / tokenizer files sit beside the weights (FORMAT-transformers.md); safetensors itself needs no companion file.
-- pparse-cont: none needed. The container is JSON plus raw bytes, both already handled (`lazy/json`).
+
+The standalone binary needs no companion. In the Transformers convention, an
+index JSON maps each tensor name to a shard in the same directory. Variant
+index names insert the variant before `.json`, for example
+`model.safetensors.index.fp32.json`. Read each distinct named shard once and
+resolve an indexed tensor using its designated shard. The index does not
+supply tensor extents, dtypes or shapes. pparse validates the complete index
+within the scanner claim budget before grouping a complete sibling set.
+Direct parsing bounds the index JSON to 64 MiB and keeps the mapping and
+metadata when a shard is missing. Entries for missing shards retain the
+stored filename and report unknown dtype, shape and extent. See
+[FORMAT-transformers.md](FORMAT-transformers.md) for naming and loader
+precedence.
 
 ## Schemas
-None to ship. No schema file exists upstream; nothing under `data/`.
 
-## Existing parser: gaps (read from the PKG, nothing run)
-1. Index probe name test (`lazy/safetensors/index/__init__.py:58`) is `endswith(".safetensors.index.json")`. Variants such as `model.safetensors.index.fp32.json` (naming in FORMAT-transformers.md, `modeling_utils.py:886-890`) fail it (verified by reading). They are still caught by the STRUCTURE test at l.56 (`first_byte() == b"{"` and `b'"weight_map"' in sample.head`, with head up to `PROBE_HEAD` = 64 KiB, `lib/identify.py:35`) so they come out as `Rank.STRUCTURE`, not `Rank.EXTENSION`, and only if `weight_map` falls inside the first 64 KiB. For HF-written files `metadata` sorts before `weight_map` (`sort_keys=True`, FORMAT-transformers.md) so this holds unless metadata is huge.
-2. Same STRUCTURE test also matches `pytorch_model.bin.index.json` (any JSON with a `weight_map` key; verified by reading). `claim()` (`index/__init__.py:63-84`) then collects its `.bin` shards by name and hands them to the safetensors index parser. Neither the probe nor `claim()` checks that shard names end `.safetensors` (Netron does, `safetensors.js:16`). Also `match_extension` (`index/__init__.py:22-29`) accepts every `.json`.
-3. Header-length checks: `probe` (`lazy/safetensors/__init__.py:97-100`) tests `2 <= N`, `8 + N <= size` and byte 8 `{`, but not `N <= 100 000 000`; `match_magic` is a TODO returning False (l.33-36). The state parser (`state.py`, class `SafetensorsParsingLength`) does not check `N` at all (no cap, no check against the file size) before handing the range to `lazy/json`; hostile input per SKILL §1.8.
-4. No reference validation is applied (rule table above): no duplicate-key rejection, no contiguity/overlap check, no `size == bitsize x elements` check, no end-of-file coverage check. `partial_ok=True` (`__init__.py:112`) means a truncated file still yields the tensors whose bytes exist, which is the right pparse behaviour, but tensors beyond EOF need an explicit "truncated" state, not a silent short read. `view/safetensors.py:73-74` raises a bare `Exception` on short data.
-5. dtype support in the view: 10 of 22 dtypes (see Tensors), no F16/BF16 although those are the most common LLM dtypes; `as_array` uses `struct.unpack`, `as_numpy` a `numpy.frombuffer` over a struct-code map. Unknown dtype raises `KeyError`.
-6. `view.metadata()` returns `hdr_map["__metadata__"]` and raises `KeyError` when absent (the local sample has none); marked `# ! UNTESTED` (`view/safetensors.py:121`). `SafeTensorsIndex` is also `# ! UNTESTED` (l.230).
-7. Opaque-region accounting: the 8-byte length, header (with padding) and data regions are not exposed as named regions; the data region is the union of the tensor nodes, which the reference guarantees to be gap-free, so coverage can be exact once validation exists. Any holes or trailing bytes in a hostile/non-reference file should become `opaque` regions (decision-1).
-8. Index parser: `SafetensorsIndexParsingShards` opens shards relative to the index file or via scan members and dedupes by path (`index/state.py:53-70`); it assumes every `weight_map` value exists and parses (no missing-shard handling beyond the scanner's all-required `claim`).
+No schema is shipped with pparse. Use the upstream JSON schema as a field
+reference and the binary layout and reader checks for validation.
 
 ## Inferences
-| Claim | Evidence | Counter-evidence checked |
-| --- | --- | --- |
-| The local `yolov5su.safetensors` is a reference-layout safetensors file | E3: bytes 0-7 give N = 39 440, byte 8 is `{`, header parsed as JSON (427 keys, no `__metadata__`), tensors contiguous from offset 0 in offset order (tested), last end 18 349 480 + 8 + 39 440 = 18 388 928 = file size, `(8 + N) % 8 == 0`, header ends `}` plus one space, 69 `I64` then 358 `F16` entries | not E4/E5: no tensor data was decoded and no reference library was run; per-tensor `size == bitsize x elements` was not checked |
-| The reference writer pads the header to a multiple of 8 and sorts by descending dtype alignment then name | E1 (source `tensor.rs:230-234,256-258`) plus E3 consistency on the sample (padding of 1 space, I64 before F16) | other writers may differ; readers must not rely on it |
 
-Check scope: the first 4 KiB were read, then the 39 440-byte header (the brief says first and
-last 4 KiB only; the header read was needed for the offset arithmetic and exceeds that limit), and
-the last 4 KiB. No byte of tensor data beyond the last 4 KiB was read.
+| Claim | Evidence | Countercheck |
+| --- | --- | --- |
+| Tiny and YOLO have contiguous, correctly sized payloads. | E4: independently decoded every descriptor and checked the length equation and EOF. E5: Safetensors 0.7.0 matched names, dtypes, shapes and all 430 per-tensor byte hashes against raw slices. | Includes rank zero and empty tensors in the tiny file. |
+| The on-disk JSON order is irrelevant to contiguity. | E5: tagged reader sorts pairs and the oracle accepted reverse key order and a zero-length tie. | Gaps, overlapping spans, reversed offsets, wrong lengths and extra or short payloads failed. |
+| A reader may accept layout details beyond the README writer conventions. | E5: 0.7.0 accepted an extra tensor field, null metadata, leading space and trailing tab inside the header. | It rejected non-string metadata values, invalid UTF-8 and a header length above the cap. |
+| Duplicate-key behavior differs by version. | E5: 0.7.0 accepted repeated tensor names and repeated metadata keys, while repeated `dtype` failed. Main's `UniqueMap` rejects duplicate names and metadata keys. | The published format disallows duplicate keys. Strict parser validation can follow that rule without copying 0.7.0's overwrite behavior. |
+| The local BERT index agrees with all five shards. | E3: 199 names matched their designated shard and totaled 109,482,240 F32 elements. E4: each shard's extents tile its file and total payload equals index `total_size`. Safetensors 0.7.0 confirmed all names, dtypes and shapes. | Only shard headers and file lengths were checked for BERT. |
+| Index identification requires a top-level map and Safetensors shard names. | E3: the pre-Phase-E probe promoted nested keys and claimed `.bin` indexes. Current regression tests confirm that those files fail Safetensors structural identification and claims. | Canonical and variant names fall back to an extension match. A large variant with a map beyond the probe window groups after a bounded complete read and remains unclaimed when the read budget is too small. |
 
 ## Open questions / next session
-- Per-tensor size check (`bitsize x elements == end - begin`) over the whole sample; run the reference loader as oracle (SKILL §5) on a small file.
-- Which `safetensors` release introduced F8_E8M0, F4/F6 and C64, and whether `safetensors` has a release/format version to record under Versions (tag not checked).
-- Whether the reference tolerates unknown keys inside a tensor entry or non-string `__metadata__` values (the README says values must be strings; serde type is `HashMap<String,String>`, so it should fail; unconfirmed).
-- Whether non-reference writers (MLX, `safetensors` JS/other ports, llama.cpp converters) emit holes, non-8-aligned data, trailing bytes, or F-dtype names outside the table; check on public samples.
-- Convention for packed-quantized models stored as safetensors (GPTQ/AWQ `qweight`, `scales`, `zeros` tensors; FP8 `weight_scale`): sits above the format, belongs to the transformers/quantization config; not researched here.
-- Netron's `safetensors.js` accepts `safetensors-index.json` as a name (`view.js:7292`); no producer for that name was found.
-- How the `.safetensors.index.json` of the Diffusers and PEFT layouts (`diffusion_pytorch_model.safetensors.index.json`, `adapter_model.safetensors`) differ, if at all (names only; see FORMAT-transformers.md for siblings with no task).
+
+- The executable oracle was 0.7.0. Parser fixtures exercise both FNUZ widths
+  and duplicate-key rejection against the tagged-source rules. Runtime oracle
+  comparison for those newer upstream behaviors remains unverified.
+- A standalone `safetensors-index.json` alias is recognized by Netron. Its
+  producer convention remains unverified. Structural recognition is enough
+  when the map identifies its shard type.
 
 ## Test vectors
-Sample `yolov5su.safetensors` (E3 above): `header_length` = 39 440; tensor count 427 (69 I64 + 358 F16); first tensor `model.0.bn.num_batches_tracked` I64 `[]` `[0, 8]`; last by offset `model.9.cv2.conv.weight` F16 `[17300904, 18349480]`; data base offset 39 448; `__metadata__` absent; coverage expected 100 % (header 8 + 39 440, data 18 349 480, total 18 388 928). Coverage not measured with pparse in this pass.
 
-Priority note: Phase A: status=identified schema=none netron=yes samples=local blockers=none family=Length-prefixed JSON header + raw data effort=S. Parser exists; the work is validation rules, the full dtype set (BF16/F16/F8/F4/F6/C64), the 100 MB header cap, and the index probe/claim fixes (variant names, `.bin` index misclaim).
+Generate the tiny binary with the raw writer from the `safetensors==0.7.0`
+wheel in an isolated lab environment.
+
+```python
+from pathlib import Path
+from struct import pack
+
+from safetensors import serialize
+
+tensors = {
+    "s": {"dtype": "int64", "shape": [], "data": pack("<q", 7)},
+    "e": {"dtype": "float16", "shape": [0, 2], "data": b""},
+    "v": {"dtype": "float16", "shape": [2], "data": pack("<ee", 1.5, -2)},
+}
+Path("tiny.safetensors").write_bytes(serialize(tensors, metadata={"format": "lab"}))
+```
+
+| Fixture | Header length | Data base | Tensor count | Payload bytes | Coverage |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Tiny | 200 | 208 | 3 | 12 | 100% |
+| YOLO | 39,440 | 39,448 | 427 (69 I64, 358 F16) | 18,349,480 | 100% |
+| BERT shard 1 | 744 | 752 | 7 | 97,711,104 | 100% |
+| BERT shard 2 | 6,208 | 6,216 | 56 | 92,147,712 | 100% |
+| BERT shard 3 | 5,552 | 5,560 | 50 | 94,503,936 | 100% |
+| BERT shard 4 | 6,192 | 6,200 | 56 | 99,225,600 | 100% |
+| BERT shard 5 | 3,296 | 3,304 | 30 | 54,340,608 | 100% |
+
+Coverage in the table includes the prefix, JSON, padding and payload extents.
+pparse measured the same coverage with zero opaque bytes in every file. Its
+known-byte count excludes padding (6 bytes on the tiny fixture
+and 1 byte on YOLO). Each sample encodes zero graph records. BERT's index and
+shards are separate extractions. Its five payloads total 437,928,960 bytes.
+The Phase E lab compared hashes through the pparse views with Safetensors
+0.7.0 for all 629 tensors across the three fixtures.
+
+Tiny offsets relative to the data base are `s [0, 8]`, `e [8, 8]` and
+`v [8, 12]`. YOLO starts with `model.0.bn.num_batches_tracked` (I64, shape
+`[]`, offsets `[0, 8]`, SHA-256
+`7c9fa136d4413fa6173637e883b6998d32e1d675f88cddff9dcbcf331820f4b8`).
+It ends with `model.9.cv2.conv.weight` (F16, shape `[512, 1024, 1, 1]`,
+offsets `[17300904, 18349480]`, SHA-256
+`d6607bef9bc506fca1fda34bbd47344a1c29af7db438718cc0b4d6eb405aacc7`).
+For the byte-hash comparison, hash the direct slice and the bytes from
+`safe_open(path, framework="numpy", device="cpu").get_tensor(name).tobytes()`
+on a little-endian host.

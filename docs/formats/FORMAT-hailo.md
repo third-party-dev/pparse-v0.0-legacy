@@ -1,8 +1,7 @@
 # FORMAT: hailo
 
-Status: identified   Updated: 2026-12-04
-(identified = HEF header fingerprint-checked on the first 4 KiB of one public sample; HAR/HN still researched only)
-Blocked: none for HEF/HN; HAR samples need the Hailo Dataflow Compiler (toolchain, registration-gated)
+Status: metadata   Updated: 2026-12-17
+Blocked: none for the verified HEF/HN and quantized plain-tar HAR; other HAR states need samples
 Producer(s): Hailo Dataflow Compiler (DFC, `hailo` CLI / `ClientRunner`), Hailo Model Zoo (`hailomz`)
 Extensions: `.hef`, `.har`, `.hn`, `.metadata.json` (HAR member), `.npz` / `.q.npz` / `.fpo.npz` (HAR members)
 Backlog: TASK-38
@@ -60,7 +59,7 @@ Not used: Hailo Developer Zone DFC user guide (login-gated; not read).
 | --- | --- | --- | --- | --- | --- | --- |
 | hardnet39ds.hef (hailo8) | not computed (only 4 KiB head+tail read) | 4,276,016 B | HEF v2, SDK 3.34.0 | https://hailo-model-zoo.s3.eu-west-2.amazonaws.com/ModelZoo/Compiled/v2.20.0/hailo8/hardnet39ds.hef | Model Zoo (MIT repo; model weights per upstream) | Hailo Model Zoo v2.20.0 |
 | Many other `.hef` | | 1-100+ MB | | same S3 bucket, listed in `docs/public_models/HAILO*/*.rst` | | |
-| `.har` / `.hn` | | | | none public found; local `tests/` has none | | DFC `hailo parser onnx ...` (registration-gated toolchain) |
+| `.har` / `.hn` | | | | public SDK 5.3.0 quantized HAR with HN members (see below) | | DFC `hailo parser onnx ...` (registration-gated toolchain) |
 
 ## Schema and family
 
@@ -158,16 +157,61 @@ Candidate: ship `hef.proto` (HailoRT, MIT) under `data/proto/` with a generated 
 
 ## Open questions / next session
 
-- HAR container: plain tar vs tar.gz? (forum sources disagree; check `ustar`@257 vs `1f 8b`@0 on a real HAR).
-  Full member list for each state; is the HEF stored under a fixed name?
-- Public HAR/HN samples: none found; DFC (registration-gated) needed to make one.
-- Why `hw_arch=HAILO8P` in a Model Zoo `hailo8` HEF (compatibility convention?).
-- v3 HEF: confirm 4 KiB padding and external-resource chunks on a newer sample.
-- `timestamp` unit; CCWS internal structure (likely remains opaque).
+- Check additional HAR states and whether any producers write gzip-compressed archives.
+- Obtain v0/v1 producer samples and v3 samples with named resource entries.
+- Check the unit of the protobuf timestamp and the meaning of the Hailo8P architecture selector in the Hailo8 zoo sample.
+- Investigate CCWS structure and validate stored integrity hashes where supported.
 
 ## Test vectors
 
 hardnet39ds.hef (v2.20.0/hailo8): header v2, proto_size 1,236,324 @44, CCWS 3,039,648 @1,236,368, size 4,276,016.
-Coverage/op counts: not covered in breadth pass.
+Coverage and stream details are recorded below.
 
 Priority note: Phase A: status=identified schema=official netron=yes samples=public blockers=toolchain:hailo-dfc(HAR samples) family=none(HEF hdr+protobuf+blob; HAR tar of JSON+npz) effort=M
+
+## Full-sample verification (2026-12-17)
+
+- `hardnet39ds.hef` SHA-256
+  `ffcd6f66f7d97830263d3a81c60377b98600c5f9dff69724dea70b6e22b31d93`.
+  Protoc consumed exactly the declared 1,236,324-byte protobuf, with one
+  header and one network group (E5). Header plus protobuf covers 28.91%
+  of the file. HailoRT's packed v3 header size is **56**, including the
+  common 12 bytes. Its CCWS stored size includes the pre-CCWS alignment bytes.
+- [Public quantized HAR](https://huggingface.co/chibifire/hailo-ugen300-artifacts/blob/main/mezo/m.har),
+  repository marked Apache-2.0, 2,119,680 bytes, SHA-256
+  `ebead06b0a2e0359909f3a321730585e34467339b68d9b755410999bb883a6fa`.
+  Plain tar with eleven entries (E4), manifest `tiny.metadata.json`, SDK
+  5.3.0, target `hailo10h`. Manifest fields explicitly name `tiny.hn`
+  and `tiny.q.npz` (`params_translated`), plus native and optimized
+  variants, statistics, a model script and original-model metadata.
+  The primary HN version is 1.0 and includes four layers. Other HAR
+  states and compressed variants remain to be verified.
+
+## Implemented support
+
+`data/proto/hef.proto` comes from MIT-licensed libhailort; the local
+`hailort` package declaration namespaces the descriptor without changing
+the wire encoding. Regenerate it with
+`protoc -I src/thirdparty/pparse/data/proto --descriptor_set_out=src/thirdparty/pparse/data/proto/hef.pb hef.proto`.
+The [HailoRT README](https://github.com/hailo-ai/hailort#licenses) documents
+the libhailort license.
+
+A second [public HEF](https://huggingface.co/chibifire/hailo-ugen300-artifacts/blob/main/mezo/lad_base.hef)
+from SDK 5.3.0 is v3, 114688 bytes, SHA-256
+`0eb665aeeac4259b6cea9e52a11c2b13479a2854b9da1f6a4cdacece39705029`.
+A 56-byte header and 3471-byte protobuf end at 3527. The 569 zero bytes take
+CCWS to offset 4096. CCWS covers 107088 bytes, then a 3504-byte resource
+section ends at EOF (E4). The protobuf has no named resource descriptors
+in this sample. Header, protobuf and alignment cover 3.57% of the file.
+The view reads both samples' legacy context stream shapes, and resolves
+pad edges when newer protobufs supply explicit operations. The v0 and v1
+headers are covered by schema-backed synthetic vectors.
+
+For the measured HAR, the scanner and view use the existing tar parser.
+The manifest names the HN and the selected NPZ. The view resolves all
+three HN layer edges and independently verified all 73 NPZ array payloads.
+The HEF view reports stored checksums and keeps CCWS and additional resources
+as bounded ranges. HEF checksum verification remains open.
+
+Follow-up `yannt-o3b` tracks further version samples, named resources, integrity
+checks and additional HAR states.

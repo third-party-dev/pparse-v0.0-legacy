@@ -1,6 +1,6 @@
 # FORMAT: Java Object Serialization
 
-Status: identified | Updated: 2026-12-13  
+Status: parser implemented | Updated: 2026-12-13
 Blocked: none for standard stream framing. Arbitrary custom class slots and V1 external data have no proven generic boundaries.  
 Producers: Java `ObjectOutputStream`, including Weka 3.x. Extensions: `.ser`, Weka `.model` / `.bsi`, or application-specific names. Beads: `yannt-5bv.9`.
 
@@ -118,6 +118,22 @@ Expected decoded coverage counts typed primitive-array bytes as understood even 
 
 - Compare the observed collection layouts against another JDK release before extending profile coverage. Compare a different Weka classifier, then verify BigDL and DL4J sample-specific slots in their consumer tasks.
 - Add controlled proxy and exception fixtures before decoding these branches. Unknown custom layouts and V1 external bodies should remain opaque from the first unproven slot.
-- The gzip check covered the lab wrapper. Confirm the extraction and Java probe together through the pparse scanner during implementation.
 
 Phase A: status=identified schema=official netron=yes samples=local blockers=none family=Zip of pickles + data/<n> blobs effort=L
+
+## Parser behavior
+
+`pparse java-serialization view PATH` exposes ordered roots, descriptors,
+epoch-qualified handle references and bounded primitive-array bytes. Add
+`--collection-profile` to recognize the three signature-checked JDK
+collection classes listed above. Generic mode stops at the first unknown
+custom slot. The reader preserves V1 external bodies and unsupported proxy
+and exception streams as opaque at their first unproven boundary. It never
+executes serialized code or instantiates a Java class.
+
+The OpenJDK and Weka lab files match the root offsets and interpreted byte
+totals in the tables above. With the profile selected, the J48/Instances
+stream reaches its second root at 3162 and maps 3176 of 3208 stored bytes as
+interpreted. The BSI stream maps 1440 of 1468 bytes. Tagged block payloads
+account for the rest. GZIP and ZIP wrappers expose the same Java probe
+through their usual scanner extraction routes.

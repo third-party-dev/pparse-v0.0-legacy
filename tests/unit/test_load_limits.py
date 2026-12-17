@@ -80,7 +80,7 @@ def test_a_limit_skips_nothing_in_a_sequential_format(name: str, control: str) -
     assert snapshot(_load(case, CONTROLS[control]())) == snapshot(_load(case, None))
 
 
-@pytest.mark.parametrize("name", ["onnx", "om", "flatbuffers", "bzip2", "xz"])
+@pytest.mark.parametrize("name", ["onnx", "om", "flatbuffers", "tflite", "bzip2", "xz"])
 def test_children_the_parse_can_do_without_are_still_skipped(name: str) -> None:
     """Their position does not depend on parsing them, so ``max_depth=0`` leaves them for later."""
     case = CASES[name]

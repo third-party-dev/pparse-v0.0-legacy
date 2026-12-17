@@ -1,7 +1,6 @@
 # FORMAT: xmodel
 
-Status: identified   Updated: 2026-12-04
-(identified = schema from official source; head/tail 4 KiB of one public sample checked; no full Phase B)
+Status: graph   Updated: 2026-12-17
 Blocked: none (plain binary protobuf, no header; DPU machine code and register-bank parameters inside compiled files are opaque `bytes` attributes)
 Producer(s): Xilinx/AMD Vitis AI XIR library (`xir::Graph::serialize`, `Serialize::write`), used by the Vitis AI quantizers (`*_int.xmodel` / quantized xmodel) and by the compiler `vai_c_*` / XCompiler (DPU-compiled `.xmodel`)        Extensions: .xmodel        Backlog: TASK-72
 
@@ -87,14 +86,14 @@ graph and call `graph.serialize(path)` without any DPU (unconfirmed command name
 
 ## File map
 Whole file = one `serial_v2.Graph` message (serialize_v2.cpp l.721-726). On-disk top-level
-field order (protobuf field-number order; E3 for 1/5 and 101 from the sample, others unconfirmed):
+field order (protobuf field-number order; E5 across the full V70 sample):
 | Offset | Length | Name | Type/Encoding | Evidence | Parsed? |
 | --- | --- | --- | --- | --- | --- |
-| 0 | var | graph_name (1) | string | sample head | no |
-| var | var | op_node (5) x N | OPNode, topological order (serialize_v2.cpp l.249-250) | sample head | no |
-| var | var | subg_root (10) | SubGraph tree | schema only, unconfirmed | no |
-| var | var | graph_attr (11) | map<string, AttrValue> | schema only, unconfirmed | no |
-| var | to EOF | op_defs (101) x M | OpDef | sample tail | no |
+| 0 | var | graph_name (1) | string | sample + schema | yes |
+| var | var | op_node (5) x N | OPNode, topological order (serialize_v2.cpp l.249-250) | sample + schema | yes |
+| var | var | subg_root (10) | SubGraph tree | sample + schema | yes |
+| var | var | graph_attr (11) | map<string, AttrValue> | sample + schema | yes |
+| var | to EOF | op_defs (101) x M | OpDef | sample + schema | yes |
 
 ## Structures
 See graph_proto_v2.proto line refs in Sources; no hand-written layouts needed.
@@ -149,15 +148,36 @@ To ship: `data/proto/xir_graph_v2.proto` (from graph_proto_v2.proto, Apache-2.0)
 ## Open questions / next session
 - Which Vitis AI releases wrote `serial_v1`, and whether any v1 files exist in the wild
   (xmodel replaced DNNC `.elf` around Vitis AI 1.3: unconfirmed).
-- Enumerate standard graph/subgraph attribute keys (`device`, target/arch name,
-  `dpu_fingerprint`, `mc_code`, `reg_id_to_*`) on a compiled sample; confirm `subg_root`
-  and `graph_attr` placement in the byte stream.
-- Whether compiled xmodels keep `const` op `data` bytes or only DPU parameter blobs
-  (affects tensor coverage).
-- Files > 2 GiB impossible for protobuf; large models (25 MB resnet50) fine.
-- Sample license: confirm Vitis-AI repo LICENSE for the example xmodels.
+- Compare quantizer-only and other target samples with the V70 example.
+- Determine the packing of the DPU parameter bank and how register bytes map back to tensors.
 
 ## Test vectors
-not covered in breadth pass
+See full-sample verification below.
 
 Priority note: Phase A: status=identified schema=official netron=yes samples=public blockers=none family=Protobuf graph (+ weights inside or beside) effort=S
+
+## Full-sample verification (2026-12-17)
+
+The V70 example SHA-256 is `83a08497a6538638931f06962e2dd92f673ad6583fa79ea178eadfbe87dbc60d`.
+`protoc --decode=serial_v2.Graph` consumed all 210726 bytes (E5). It found 25 ops,
+one root subgraph, three graph attributes and 107 op definitions. Nine attribute
+entries are named `data`. Two DPU subgraphs each carry machine code and a register
+parameter map. The graph's producer references name ops, which in turn identify
+their output tensors. The v1 schema still lacks a real sample for comparison.
+
+## Implemented support
+
+The editable `data/proto/xmodel.proto` is the upstream serial_v2 schema. From
+the package root run
+`protoc -I src/thirdparty/pparse/data/proto --descriptor_set_out=src/thirdparty/pparse/data/proto/xmodel.pb xmodel.proto`
+to regenerate the descriptor. The dedicated structural probe checks the graph
+name and first common XIR operation, with its v2 attribute or output tensor.
+Other legal field orders and unfamiliar initial ops can use the extension
+fallback. Files carry no explicit format version.
+
+The V70 sample has 25 output tensors and 24 resolved edges. Lazy constant
+payloads total 1024 bytes and agree byte-for-byte with protoc's decoding.
+Four named DPU ranges total 119640 bytes, leaving 43.22% of the file structurally
+understood. The view computes graph outputs from unconsumed op outputs.
+
+Follow-up `yannt-4da` tracks a serial_v1 sample and DPU storage layout.

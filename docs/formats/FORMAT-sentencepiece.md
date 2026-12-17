@@ -1,9 +1,9 @@
 # FORMAT: sentencepiece
 
-Status: identified   Updated: 2026-12-04
-(identified = structure confirmed on the first 4 KiB of one public sample and the last 4 KiB (tail); the rest comes from sources only)
+Status: complete   Updated: 2026-12-15
+(Phase B on 8 real `.model` files: the whole file tiles with the published schema; no tensors or graph exist for this format. `.vocab` and `.spm.fb` are out of scope, see Open questions)
 Blocked: none (protobuf wire parser exists in `lazy/protobuf`; the `ModelProto` schema is small, official and Apache-2.0)
-Producer(s): SentencePiece (Google, `google/sentencepiece`): `spm_train` / `SentencePieceTrainer.train()` (writes `.model` + `.vocab`), `spm_export_vocab` (re-creates `.vocab` / `.syms` from a `.model`), `spm_to_fb` (`.model` -> `.spm.fb`); third-party converters also write `.model` (see Open questions)        Extensions: .model (protobuf), .vocab (text), .spm.fb (FlatBuffers, "Lite")        Backlog: TASK-60
+Producer(s): SentencePiece (Google, `google/sentencepiece`): `spm_train` / `SentencePieceTrainer.train()` (writes `.model` + `.vocab`), `spm_export_vocab` (re-creates `.vocab` / `.syms` from a `.model`), `spm_to_fb` (`.model` -> `.spm.fb`); third-party converters also write `.model` (see Open questions)        Extensions: .model (protobuf), .vocab (text), .spm.fb (FlatBuffers, "Lite")        Backlog: TASK-60   Beads: yannt-wzq
 
 Resolution: the task text ("SentencePiece files (.model)") and `ident/extensions.py:697-709`
 (`exts: ['.model']`, note "Serialization format: .model / .vocab binary files.") are
@@ -43,12 +43,20 @@ Netron reader: **yes** (`source/sentencepiece.js`, bundled generated decoder `so
 | No version field anywhere: no header, magic or version in the file (`sentencepiece_processor.cc:1505-1523`) | PyPI `sentencepiece` 0.2.3 is current (2026-12-04). Writer changes can only be inferred from fields present | proto2 field set only grows; `TrainerSpec` has deprecated fields 5, 6, 12, 13, 49-52 (`sentencepiece_model.proto:215-226`), `ModelProto` field 4 reserved (old `self_test_data`, l.302), `pretokenization_delimiter=53`, `seed_sentencepieces_file=54`, `auto_character_coverage=55` are the newest (l.140, 207, 210; "Next id: 55" l.23). The unknown-field range `200 to max` is reserved for extensions in all four messages | `kyoto_ja_unigram_8000.model` (older writer, see Inferences) |
 
 ## Samples
-| File | sha256 | Size | Version | Source | License | Produced by (tool + command) |
+None are committed (250-800 KB each; one is not redistributable). Unit tests generate tiny models (`tests/unit/fixtures_sentencepiece.py`); the real-sample test reads `PPARSE_SENTENCEPIECE_SAMPLES` (os.pathsep-separated paths) and skips when unset. Files were copied to a scratch directory and read with `python -I`.
+
+| File (local origin) | sha256 | Size | Pieces / vocab_size | Source | License | Produced by |
 | --- | --- | --- | --- | --- | --- | --- |
-| none local in the pparse tree (`find tests -iname "*.model" -o -iname "*.vocab" -o -iname "*.spm"` empty) | | | | | | |
-| `kyoto_ja_unigram_8000.model` (scratchpad copy only: /tmp/claude-1000/s/807194241304/scratchpad/spm/kyoto.model) | e39551e7ab937745b25edf55a7399d3c78948fda1dabca6b1781df2fcec67f65 | 352301 | older writer (control pieces have no `score` field) | https://raw.githubusercontent.com/google/sentencepiece/master/python/test/kyoto_ja_unigram_8000.model (a test fixture in `python/test/`) | repo Apache-2.0; licence of the training corpus unconfirmed | unknown; unigram, vocab 8000 by file name (unconfirmed) |
-| any small model | | | | | | `python -c "import sentencepiece as spm; spm.SentencePieceTrainer.train(input='x.txt', model_prefix='m', vocab_size=...)"` writes `m.model` + `m.vocab` (README l.42-46 shows `train(..., vocab_size=1000)` and `model_file=`); not run |
-| large public models (not downloaded) | | | | | | T5 `spiece.model` (32k unigram), Gemma 3 (256k BPE) are named in README l.111-118 as examples |
+| `transformers/tests/fixtures/test_sentencepiece.model` | 8dfd1eae4522281b1b839eab877a791befec7a1663a41c814c77d9c89c748f2d | 253154 | 1000 / 1000 | Hugging Face transformers fixtures | Apache-2.0 | spm_train on botchan.txt (input path in trainer_spec), unigram default; trainer_spec holds only 3 fields |
+| `.../test_sentencepiece_bpe.model` | c4de78f5d11ee09141165d31da7dad97e809dd6ee7b52a0cbc6d76a973028286 | 251527 | 1000 / 1000 | same | Apache-2.0 | BPE (model_type 2), full trainer_spec |
+| `.../test_sentencepiece_bpe_char.model` | 7fcc48f3e225f627b1641db410ceb0c8649bd2b0c982e150b03f8be3728ab560 | 238473 | 79 / 79 | same | Apache-2.0 | CHAR (4); unk_id=3, bos_id=0, eos_id=2, pad_id=1 |
+| `.../test_sentencepiece_no_bos.model` | 6f3af97c2e7bc51d781e7440aa33deee7f482eac819d23fd24af80e7b4ce2646 | 253134 | 1000 / 1000 | same | Apache-2.0 | bos_id = -1 (10-byte varint), unk_id=2 |
+| `.../test_sentencepiece_with_bytefallback.model` | c61ecce43369fc3bab9566464f0e71f3ad75dc2319a5aadc2a561e3e312502e3 | 270096 | 2000 / 2000 | same | Apache-2.0 | byte_fallback=1: 256 BYTE pieces `<0x00>`..`<0xFF>` |
+| `.../spiece.model` | fefb02b667a6c5c2fe27602d28e5fb3428f66ab89c7d6f388e7c8d44a02d0336 | 760289 | 30000 / 30000 | same | Apache-2.0 | 30k unigram, 8 USER_DEFINED pieces, repeated `control_symbols`/`user_defined_symbols` (trainer_spec fields 30, 31) |
+| `tflite-support/.../sentencepiece/testdata/sentencepiece.model` | dce5725cd8169b197519d6b183be38e899f0197fd25a3c72e12a3cb16b349bc3 | 330106 | 4000 / 4000 | AOSP external/tflite-support | Apache-2.0 | older writer: control pieces have no `score`; has `self_test_data` (field 4) |
+| Chrome optimization-guide `sentencepiece.model` (local browser profile) | 839ffa4b9afae8d77834a88b87781849aa021975d6063dec6085633fcaf7171c | 794346 | 32100 / 32000 | Chrome component | not redistributable; do not copy into the repo | Google internal build (trainer_spec `input` paths and `model_prefix` are internal paths); 100 USER_DEFINED pieces beyond vocab_size |
+| `kyoto_ja_unigram_8000.model` (Phase A, upstream `python/test/`) | e39551e7ab937745b25edf55a7399d3c78948fda1dabca6b1781df2fcec67f65 | 352301 | not walked in Phase B | google/sentencepiece | Apache-2.0 | older writer; not re-read in Phase B |
+| any small model | | | | | | `spm.SentencePieceTrainer.train(input='x.txt', model_prefix='m', vocab_size=...)`; not run (no `sentencepiece` package installed) |
 
 ## Schema and family
 - Schema: **official**, `.proto` (proto2), Apache-2.0, **shippable** as package data (`src/thirdparty/pparse/data/`) or hand-coded: only about 60 numbered fields in total; `pieces` alone covers the vocabulary.
@@ -61,13 +69,27 @@ Netron reader: **yes** (`source/sentencepiece.js`, bundled generated decoder `so
 - Cheap structural checks (<=4 KiB head): top-level stream is a sequence of `0x0A <varint len> <SentencePiece>` records (all of the first 320 pieces parse in the head with tags 1 (bytes), 2 (fixed32 float), 3 (varint), and the walk ends cleanly at a record boundary after 4093 bytes); first pieces are normally `<unk>`(2), `<s>`(3), `</s>`(3) (the `trainer_spec` defaults `unk_id=0,bos_id=1,eos_id=2`, `sentencepiece_model.proto:191-193`; unk may be absent when `unk_id=-1` with byte fallback, l.188-190). Netron's weaker test is in the Netron paragraph above.
 - Tail check: the sample ends with `... 00 18 01 20 01`: the end of a NUL-terminated normalized string pool (`normalizer.cc:332`) followed by `NormalizerSpec` fields 3 (`add_dummy_prefix=1`) and 4 (`remove_extra_whitespaces=1`) (`sentencepiece_model.proto:245,248`); `normalizer_spec` is therefore the last top-level field of this file, as the writer order implies (`trainer_interface.cc:733-738`). Field 5 (`escape_whitespaces`, default true) is absent in this older sample: a writer difference, not an error.
 - Distinguish from: other protobufs with no magic (ONNX `ModelProto` starts `08 <ir_version>`, so field 1 varint, not 0x0A length-delimited; TF/Caffe/other protobufs: need field-number sets), and everything else sharing `.model`. Discriminating test: top-level field 1 is length-delimited and each record is a sub-message whose first field is a UTF-8 string, followed by a float; field 2 `trainer_spec` with `vocab_size` (field 4) varint.
-- Probe design: Rank.STRUCTURE (not MAGIC). Weak signals: ext `.model`; first byte 0x0A; the tag set above; piece strings valid UTF-8; `len(pieces) == trainer_spec.vocab_size` when `hard_vocab_limit` (`trainer_interface.cc:742-751`, source-stated, unconfirmed on bytes). `.vocab`: no magic, text lines with a TAB and a float; claim only alongside a `.model` of the same stem. `.spm.fb`: FlatBuffers identifier unknown (not read).
+- Implemented probe (`lazy/protobuf/__init__.py::_sentencepiece_pieces`, **E5 on 8 samples**, no hit among 1850 other files swept under tests/data, transformers/tests and tflite-support): the head must start `0a`; each leading record is `0a <len>` around `piece` (field 1, non-empty valid UTF-8), optional `score` (`15` + 4 bytes), optional `type` (`18`, 1..6), ending exactly at the record end; the walk stops at a `12` tag (trainer_spec) or at the end of the head (a cut record is not counted). Match = STRUCTURE when >= 3 records (or >= 1 and the whole file is in the head); anything else is `None` (never EXTENSION: `.model` is shared). The file name is ignored (works for `spiece`, `tokenizer.model`, ...). Options: `SENTENCEPIECE_OPTIONS` (schema `proto/sentencepiece_model.pb`).
+- Probe design (Phase A): Rank.STRUCTURE (not MAGIC). Weak signals: ext `.model`; first byte 0x0A; the tag set above; piece strings valid UTF-8; `len(pieces) == trainer_spec.vocab_size` when `hard_vocab_limit` (`trainer_interface.cc:742-751`, source-stated, unconfirmed on bytes). `.vocab`: no magic, text lines with a TAB and a float; claim only alongside a `.model` of the same stem. `.spm.fb`: FlatBuffers identifier unknown (not read).
 
 ## File map
-Not covered in breadth pass beyond: the whole `.model` is one `ModelProto` message with no header or trailer; top-level order written by the trainer is `pieces*` (field 1), `trainer_spec` (2), `normalizer_spec` (3), optional `denormalizer_spec` (5) (`trainer_interface.cc:712-738`; source-stated, tail of the sample consistent). Sample offsets beyond the first and last 4 KiB were not read.
+Observed on all 8 samples (E4: the top-level fields tile the file exactly, no gap, no trailing byte; walked with a generic wire decoder and `assert pos == end`). Top-level order is `pieces*`, `trainer_spec`, `normalizer_spec` (all 8), plus `self_test_data` (field 4) after `normalizer_spec` in the old tflite-support sample. No `denormalizer_spec` was seen.
+
+| Offset | Length | Name | Type/Encoding | Evidence | Parsed? |
+| --- | --- | --- | --- | --- | --- |
+| 0 | to `trainer_spec` start | `pieces` x N | repeated `0a <len> SentencePiece`; id = position | E4/E5 | yes |
+| after pieces | 2-4 + 24..789 | `trainer_spec` | `12 <len> TrainerSpec` | E4/E5 | yes |
+| next | 2-4 | `normalizer_spec` header and `name` | `1a <len>`, `0a 08 "nmt_nfkc"` | E5 | yes |
+| | 4 | charsmap `trie_size` | u32 LE, 177152 in all 8 | E3 | yes (view) |
+| | 177152 | charsmap `trie` | double-array trie units; multiple of 1024 | E3 (size), E0 (content) | **opaque** |
+| | 60382..60405 | charsmap string pool | NUL-terminated strings, last byte `00` | E3 (arithmetic), E0 (content) | **opaque** |
+| | 4-8 | `add_dummy_prefix`, `remove_extra_whitespaces`, `escape_whitespaces`, `normalization_rule_tsv` | `18 01 20 01` ... | E5 | yes |
+| after | 31 KB (1 sample) | `self_test_data` | `22 <len> SelfTestData` | E5 | yes (local schema patch) |
+
+Charsmap arithmetic (E3): `blob_len = 4 + trie_size + pool_len`, `trie_size % 1024 == 0`, and the last byte is `00`. Held on 8/8 samples; blob lengths 237538, 237539 (x6), 237561. The 177152-byte trie is identical in size in all samples, and the pool is 60382-60405 bytes (the `byte_fallback` sample is 22 bytes longer). Coverage is therefore dominated by the opaque charsmap: see Test vectors.
 
 ## Structures
-Source-stated field tables (unconfirmed on bytes except where marked); from `sentencepiece_model.proto`:
+Field tables from `sentencepiece_model.proto`; every field below was seen with the stated type on the 8 samples (E5):
 
 | Message / field | Number | Type | Notes |
 | --- | --- | --- | --- |
@@ -75,7 +97,7 @@ Source-stated field tables (unconfirmed on bytes except where marked); from `sen
 | `ModelProto.trainer_spec` | 2 | `TrainerSpec` | the training options, incl. `model_type`=3 (enum UNIGRAM=1, BPE=2, WORD=3, CHAR=4, l.48-54), `vocab_size`=4, `unk_id`=40, `bos_id`=41, `eos_id`=42, `pad_id`=43, `byte_fallback`=35 |
 | `ModelProto.normalizer_spec` | 3 | `NormalizerSpec` | `name`=1, `precompiled_charsmap`=2 (bytes), `add_dummy_prefix`=3, `remove_extra_whitespaces`=4, `escape_whitespaces`=5, `normalization_rule_tsv`=6 |
 | `ModelProto.denormalizer_spec` | 5 | `NormalizerSpec` | only if a denormalization TSV was given |
-| field 4 | 4 | reserved | old `self_test_data` |
+| `ModelProto.self_test_data` (local) | 4 | `SelfTestData{samples{input=1, expected=2}}` | reserved upstream, but present in `tflite-support` sample (E5: 31831 bytes of `0a <len> {0a input, 12 expected}` records). Added by `self_test_data.patch` |
 | `SentencePiece.piece` | 1 | string | non-empty, < 8000 bytes |
 | `SentencePiece.score` | 2 | float (fixed32, little-endian per protobuf) | unigram log-prob, BPE merge priority-like; meta pieces are 0.0 |
 | `SentencePiece.type` | 3 | enum, default NORMAL | NORMAL=1, UNKNOWN=2, CONTROL=3, USER_DEFINED=4, UNUSED=5, BYTE=6 (l.271-280; numeric order is not alphabetical: BYTE=6, UNUSED=5) |
@@ -83,13 +105,13 @@ Source-stated field tables (unconfirmed on bytes except where marked); from `sen
 `precompiled_charsmap` inner layout (source-stated `normalizer.cc:294-334`): `u32 trie_size` (native/little-endian), `trie_size` bytes of double-array trie (units of 4 bytes, size multiple of 1024), then a NUL-terminated string pool; trie values are offsets into the pool. Opaque for a first parser (named region).
 
 ## Tensors
-Not covered in breadth pass. There are no tensors: the model has no weights beyond per-piece scores (floats) and the charsmap blob; Phase B should expose these as metadata/an opaque region rather than as tensors (decision-2 note below).
+None (confirmed). There are no tensors: the model has no weights beyond per-piece scores (floats) and the charsmap blob; Phase B should expose these as metadata/an opaque region rather than as tensors (decision-2 note below).
 
 ## Graph
-Not covered in breadth pass. No graph: the segmentation algorithm is chosen by `trainer_spec.model_type` (`model_factory.cc:33-40`).
+None (confirmed). No graph: the segmentation algorithm is chosen by `trainer_spec.model_type` (`model_factory.cc:33-40`).
 
 ## Provenance metadata
-`trainer_spec` records the training parameters (input paths in `input`=1, `model_prefix`=2, `vocab_size`, coverage etc.): this is the only provenance (no producer/version string, no timestamp in the proto). `input` may leak local file paths (privacy note: `doc/options.md#4-tokenization--vocabulary-constraints` is linked by the README for publishing considerations; unread).
+Exposed by `view.sentencepiece.SentencePiece.metadata()` (trainer_spec scalars, `model_type_name`, special ids with proto2 defaults applied and int32 negatives decoded, `input`, normalizer name/flags, piece type counts). `trainer_spec` records the training parameters (input paths in `input`=1, `model_prefix`=2, `vocab_size`, coverage etc.): this is the only provenance (no producer/version string, no timestamp in the proto). `input` may leak local file paths (privacy note: `doc/options.md#4-tokenization--vocabulary-constraints` is linked by the README for publishing considerations; unread).
 
 ## Companion files and dependencies
 - `<prefix>.vocab` (text, derived; same stem as the `.model`; found by name only; never required). Scanner `Claim` candidate: `.model` + `.vocab` pair, or a lone `.vocab` (weak).
@@ -97,25 +119,42 @@ Not covered in breadth pass. No graph: the segmentation algorithm is chosen by `
 - No container without a pparse parser is needed (plain protobuf binary; `lazy/protobuf` exists). No `pparse-cont:` task created.
 
 ## Schemas
-Shippable: `sentencepiece_model.proto` (Apache-2.0), upstream master as of 2026-12-04. Not yet copied into `data/`. (Phase B/E: either descriptor set or hand-coded decoder.)
+Shippable: `sentencepiece_model.proto` (Apache-2.0), upstream master as of 2026-12-04. Shipped as `data/proto/sentencepiece/sentencepiece_model.proto` (byte-identical to upstream) + `self_test_data.patch` (local: field 4) -> `data/proto/sentencepiece_model.pb` via `data/proto/sentencepiece/build-sentencepiece.sh` (needs protoc + patch, dev only). Listed in `pyproject.toml` package-data. Selected with `configure_pparser(init_msgtype=".sentencepiece.ModelProto", pkg_namespace="thirdparty.pparse.data", relative_path="proto/sentencepiece_model.pb")` = `SENTENCEPIECE_OPTIONS`.
 
 ## Inferences
 | Claim | Evidence | Counter-evidence checked |
 | --- | --- | --- |
-| `kyoto_ja_unigram_8000.model` is a `sentencepiece.ModelProto` | E5 on head: 320 consecutive `0x0A`-framed `SentencePiece` records parse with the published field numbers/wire types (tags 1/2/3 only); first three are `<unk>` UNKNOWN, `<s>` CONTROL, `</s>` CONTROL | only the head and tail 4 KiB read; `trainer_spec` (field 2) not located, so `model_type`/`vocab_size` unchecked |
-| Tail is end of `precompiled_charsmap` pool + `NormalizerSpec{add_dummy_prefix, remove_extra_whitespaces}` | E3: final byte before `18 01 20 01` is `00` (pool must be NUL-terminated, `normalizer.cc:332`); `18 01`/`20 01` match fields 3/4 of `NormalizerSpec` | the length prefix of the charsmap is outside the tail window |
-| This sample comes from an older writer than current master | E1: control pieces lack `score` (master writes `set_score(0.0)`, `trainer_interface.cc:715-720`), and `escape_whitespaces` is absent from the tail | could also be a third-party tool; the file name only |
+| Every `.model` is one `sentencepiece.ModelProto` and nothing else | E4/E5: 8/8 samples tile with no gap or tail; generic wire walk and the schema-driven parse agree | all 8 come from Google tooling or its fixtures; third-party writers not seen |
+| Top-level order `pieces`, `trainer_spec`, `normalizer_spec`, [`self_test_data`] | E4 on 8/8 | order is not enforced by protobuf; the parser does not rely on it |
+| `precompiled_charsmap` = u32 `trie_size`, trie, NUL-terminated pool | E3 (8/8: `trie_size % 1024 == 0`, `4 + trie + pool == len`, last byte 0) | content of trie and pool not decoded |
+| `len(pieces) == trainer_spec.vocab_size` | holds 7/8 | **does not hold** for the Chrome model (32100 pieces, vocab_size 32000, 100 extra USER_DEFINED): do not use it as a probe signal or an error |
+| Piece id = position in `pieces`; special pieces sit at their `*_id` positions | E3 on 8/8 (e.g. `unk_id=3` in bpe_char has `<unk>` 4th; no_bos has `<unk>` at 2) | |
+| Older writers omit `score` of control/unknown pieces, `escape_whitespaces`, and write `self_test_data` | E2 across `tflite-support` (old) vs the others (new) | |
+| `bos_id = -1` is stored as a 10-byte varint (u64 2^64-1) | E5 on `no_bos` / `byte_fallback` samples | the view decodes it as -1 |
+| An absent `model_type` / id means the proto2 default (UNIGRAM, unk 0, bos 1, eos 2, pad -1) | E5 from the schema; `test_sentencepiece.model` has none of them yet is unigram | |
 
 ## Open questions / next session
-- Locate `trainer_spec` / `normalizer_spec` offsets in the sample (needs a walk over the whole file: Phase B) and check `len(pieces) == vocab_size`.
-- Quote `lite/sentencepiece_lite.fbs` line numbers and obtain a sample `.spm.fb` for the `.spm.fb` identification (the fbs reports no file identifier: confirm on a real `.spm.fb`, none found public in this pass); decide whether it is a second FORMAT doc or part of this one.
-- Third-party writers: do converters (e.g. Hugging Face `tokenizers`/`transformers` slow-to-fast conversion, which patch `ModelProto` in Python) produce files that differ (extra pieces, `UNUSED`, NUL piece workaround noted at `sentencepiece_processor.cc:~115-125`, issue 1308)? Not researched.
-- Unknown-field handling: proto2 `extensions 200 to max` in all messages: a parser must keep unknown fields as opaque regions.
-- Names of public tiny samples with clear licenses; the corpus licence of `kyoto_ja_unigram_8000.model`.
-- Sibling formats without tasks: SentencePiece Lite `.spm.fb`; Hugging Face `tokenizer.json` (out of scope).
-- Decision notes. decision-1 (opaque regions/coverage): `precompiled_charsmap` (trie + pool) is a sizeable opaque blob; unknown extension fields possible. decision-2 (dtype registry): only F32 piece scores (fixed32); no tensor dtypes. decision-3 (Graph view): none (no graph; `model_type` selects an algorithm).
+- The charsmap trie and pool stay opaque (~237 KB, 70-99% of small models). Decoding the Darts double-array and the pool strings is optional future work (E0 content); it would raise coverage.
+- `.spm.fb` (SentencePiece Lite, FlatBuffers) is out of scope here; follow-up task filed (see Beads notes on yannt-wzq). No sample was found locally, and the `.fbs` was only read through a summary.
+- `.vocab` is a derived text companion; not parsed. A scanner `Claim` pairing `.model` + `.vocab` is not needed (the `.vocab` carries no information beyond the `.model`).
+- Third-party writers (converters that patch `ModelProto` in Python, e.g. HF slow-to-fast) not sampled; `UNUSED` pieces and an embedded-NUL piece are untested on bytes. Unknown fields (extension range 200+) are reported as opaque regions (tested with a synthetic field 77).
+- The Chrome model's `trainer_spec.input` / `model_prefix` are internal build paths: a privacy note for anyone publishing `.model` files.
+- Decision notes. decision-1 (opaque regions/coverage): interim region shape (`kind/name/offset/length/evidence`), only opaque ranges listed; known = size - opaque. decision-2 (dtype registry): no tensors; scores are f32 metadata. decision-3 (Graph view): none.
 
 Priority note: Phase A: status=identified schema=official netron=yes samples=public blockers=none family=none(protobuf tokenizer artifact, no tensors/graph) effort=S
 
 ## Test vectors
-Not covered in breadth pass. Sample `kyoto_ja_unigram_8000.model` (352301 bytes, sha256 above): head record 0 = `<unk>` type 2; records 0-2 = `<unk>`,`<s>`,`</s>`; 320 whole pieces in the first 4096 bytes (walk ends at offset 4093); last 4 bytes `18 01 20 01`.
+`known` = size - opaque (charsmap trie + pool); head probe = STRUCTURE on all.
+
+| Sample | Size | Pieces | trainer_spec at | normalizer_spec at | charsmap opaque | Coverage known |
+| --- | --- | --- | --- | --- | --- | --- |
+| test_sentencepiece.model | 253154 | 1000 | 15571 (24 B) | 15597 | 237535 | 6.2% |
+| test_sentencepiece_bpe.model | 251527 | 1000 | 13808 (153 B) | 13964 | 237535 | 5.6% |
+| test_sentencepiece_bpe_char.model | 238473 | 79 | 820 (94 B) | 916 | 237535 | 0.4% |
+| test_sentencepiece_no_bos.model | 253134 | 1000 | 15514 (61 B) | 15577 | 237535 | 6.2% |
+| test_sentencepiece_with_bytefallback.model | 270096 | 2000 (256 BYTE) | 32453 (62 B) | 32517 | 237557 | 12.0% |
+| spiece.model | 760289 | 30000 | 522444 (279 B) | 522726 | 237535 | 68.8% |
+| testdata_sentencepiece.model | 330106 | 4000 | 60560 (148 B) | 60711 | 237534 | 28.0% (self_test_data at 298271, 31831 B, parsed) |
+| Chrome sentencepiece.model | 794346 | 32100 | 555991 (789 B) | 556783 | 237535 | 70.1% |
+
+The unit tests assert the same relations on generated models (`tests/unit/test_sentencepiece_parser.py`). Full parse of the 32100-piece model takes about 1.2 s.

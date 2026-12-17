@@ -14,6 +14,7 @@ import pytest
 from fixtures_bson import doc as bson_doc
 from fixtures_msgpack import pack
 from fixtures_hdf5 import sample as hdf5_sample
+from fixtures_keras import sample as keras_sample
 from fixtures_ubjson import ubj
 
 import thirdparty.pparse.lib as pparse
@@ -114,6 +115,8 @@ def _resume_cases() -> List[Any]:
         ("thirdparty.pparse.lazy.hdf5", "hdf5", hdf5_sample("compact.h5")),
         ("thirdparty.pparse.lazy.hdf5", "hdf5", hdf5_sample("earliest.h5")),
         ("thirdparty.pparse.lazy.hdf5", "hdf5", hdf5_sample("new-latest.h5")),
+        ("thirdparty.pparse.lazy.keras", "keras", keras_sample("seq.keras")),
+        ("thirdparty.pparse.lazy.keras", "keras", keras_sample("seq-legacy.h5")),
         ("thirdparty.pparse.lazy.pickle", "pkl", doc_pkl),
         ("thirdparty.pparse.lazy.zip", "zip", doc_zip),
         ("thirdparty.pparse.lazy.pytorch", "pt", pytorch_zip_bytes()),
@@ -124,6 +127,15 @@ def _resume_cases() -> List[Any]:
             b'<?xml version="1.0"?>\n<!-- c --><a x="1" y="two"><b><![CDATA[<d>]]></b><?pi z?>tail</a>\n',
         ),
         ("thirdparty.pparse.lazy.protobuf", "onnx", CASES["onnx"].doc),
+        ("thirdparty.pparse.lazy.gguf", "gguf", CASES["gguf"].doc),
+        ("thirdparty.pparse.lazy.numpy", "numpy", CASES["numpy-npy"].doc),
+        ("thirdparty.pparse.lazy.mlnet", "mlnet", CASES["mlnet-archive"].doc),
+        ("thirdparty.pparse.lazy.mlnet", "mlnet", CASES["mlnet-model"].doc),
+        ("thirdparty.pparse.lazy.nnabla", "nnabla", CASES["nnabla-nnb"].doc),
+        ("thirdparty.pparse.lazy.nnabla", "nnabla", CASES["nnabla-nnp"].doc),
+        ("thirdparty.pparse.lazy.numpy", "numpy", CASES["numpy-npz"].doc),
+        ("thirdparty.pparse.lazy.paddle.tensors", "paddle_tensors", CASES["paddle-tensors"].doc),
+        ("thirdparty.pparse.lazy.mlir", "mlir", CASES["mlir"].doc),
     ]
 
 

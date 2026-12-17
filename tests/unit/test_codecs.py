@@ -28,7 +28,7 @@ def _raw_deflate(data: bytes) -> bytes:
 def test_aliases_resolve_to_canonical() -> None:
     assert codecs.codec("zip-inflate") is codecs.codec("deflate-raw")
     assert codecs.codec("zip-stored") is codecs.codec("stored")
-    assert set(codecs.CODEC_NAMES) == {"stored", "deflate-raw", "zlib", "gzip", "bzip2", "xz", "lzma-alone", "7z-folder", "rar-run", "lz4"}
+    assert set(codecs.CODEC_NAMES) == {"stored", "deflate-raw", "zlib", "gzip", "bzip2", "xz", "lzma-alone", "7z-folder", "rar-run", "lz4", "snappy-raw", "zstd", "nnr-deepcabac"}
 
 
 def test_unknown_codec_is_refused() -> None:
@@ -197,7 +197,7 @@ def test_codecs_come_from_entry_points(tmp_path: Any) -> None:
         assert codecs.codec("gzip").decompress(gzip.compress(b"real")) == b"real"
         for name in ("other-name", "missing", "broken"):
             assert name not in codecs.ALL_NAMES
-        assert len(codecs.CODEC_NAMES) == 11 and codecs.CODEC_NAMES[10:] == ("demo-reverse",)
+        assert len(codecs.CODEC_NAMES) == 14 and codecs.CODEC_NAMES[13:] == ("demo-reverse",)
         print("ok")
         """
     )

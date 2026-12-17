@@ -1,8 +1,7 @@
 # FORMAT: jax-export
 
-Status: researched   Updated: 2026-12-09
-(researched = from sources only, nothing confirmed on bytes; no sample was read)
-Blocked: none for the FlatBuffers wrapper; the embedded MLIR bytecode needs the MLIR bytecode parser (TASK-46)
+Status: graph   Updated: 2026-12-16
+Blocked: none for the wrapper and MLIR extraction
 Producer(s): `jax.export.export(...)` then `Exported.serialize()` (JAX, `jax/_src/export/serialization.py`; `serialization_version` and `calling_convention_version` are in the file)        Extensions: `.jax`, `.jax_export`, `.jax_exported` (these three are Netron's registration; JAX itself returns a `bytearray` and does not name a file, **not verified**)        Backlog: TASK-95
 
 Resolution: a JAX Export file is a **FlatBuffers** buffer with root table `jax_export.serialization.Exported`
@@ -23,18 +22,25 @@ Priority note: Phase A: status=researched schema=official netron=yes samples=non
 
 Netron reader: yes.
 
+The [JAX 0.12.1 schema](https://github.com/jax-ml/jax/blob/jax-v0.12.1/jax/_src/export/serialization.fbs) (Apache-2.0, accessed 2026-12-16) is the pinned layout. The [JAX export documentation](https://docs.jax.dev/en/latest/export/export.html) describes StableHLO portable artifacts and their compatibility.
+
 ## Versions
 | Format version | Producer versions | Differences from previous | Samples |
 | --- | --- | --- | --- |
-| `Exported.serialization_version` (u16, id 0) | JAX versions not mapped; `jax_version` string (id 26) records the producer | none known; fields appended at the end of the table over time (shardings by index, abstract meshes, `jax_version` come after `vjp`) | none |
-| `calling_convention_version` (u16, id 14) | same | meaning of the numbers is JAX-internal | none |
+| `Exported.serialization_version` (u16, id 0) | 13 from JAX 0.12.1; `jax_version` string (id 26) records the producer | fields appended at the end of the table over time (shardings by index, abstract meshes, `jax_version` come after `vjp`) | three CPU exports |
+| `calling_convention_version` (u16, id 14) | same | observed 10 | three CPU exports |
 
 ## Samples
 | File | sha256 | Size | Version | Source | License | Produced by (tool + command) |
 | --- | --- | --- | --- | --- | --- | --- |
-| none local; none located | | | | | | |
+| float32.jax | 93859d91d569accdd65a605d435b4f3ce80a6bba90dff945f150e6fc6598b450 | 964 | 13 | local synthetic | project fixture | CPU JAX 0.12.1, `JAX_PLATFORMS=cpu python -I tests/labs/jax_export/generate.py` |
+| int32.jax | de40ea21e4bf1025832b423412312728782b5d8be5db91100143cc7b7042230d | 964 | 13 | local synthetic | project fixture | same |
+| bool.jax | b555bfcf06f308a9d945443f2aed433c3849357d6b73c8d6c9976c4faadb64a4 | 964 | 13 | local synthetic | project fixture | same |
 
-Generate with a CPU-only `jax` install outside pparse: `jax.export.export(jax.jit(f))(jax.ShapeDtypeStruct((2,), jnp.float32)).serialize()` written to `tiny.jax_export` (API from memory, **check against the installed version**). A one-op function gives a few hundred bytes. JAX is an oracle only, never a pparse dependency. `Exported.deserialize` and `mlir_module()` give the expected function name, avals and MLIR text for comparison.
+`flatc --strict-json --raw-binary -t schema.fbs -- SAMPLE` agrees with
+`jax.export.deserialize` on the signature (E5). The stored dtype is 10 for
+f32 and 3 for i32. The bool field is omitted and inherits its schema
+default of 0. No one-based adjustment is needed.
 
 ## Schema and family
 - Schema: official `.fbs`, Apache-2.0, shippable under `data/fbs/jax_export/`. Includes enums `PyTreeDefKind`, `DType` (30 values), `MemorySpace`, `AxisType`, `ShardingKind`, `DisabledSafetyCheckKind`, and tables `PyTreeDef`, `AbstractDevice`, `AbstractMesh`, `PartitionSpec`, `NamedSharding`, `AbstractValue`, `Sharding`, `Effect`, `DisabledSafetyCheck`, `Exported`.
@@ -48,7 +54,16 @@ Generate with a CPU-only `jax` install outside pparse: `jax.export.export(jax.ji
 - Probe design: Rank.MAGIC (not STRUCTURE: no signature) for extension plus structure including the nested bytecode magic; weak signal: extension alone = Rank.EXTENSION.
 
 ## File map
-Source-stated only: one FlatBuffers buffer. The MLIR bytecode is a byte vector inside it (`mlir_module_serialized: [byte]`), so it is a nested region to expose as a child extraction (`embedded:mlir-bytecode`). No framing known.
+| Offset | Length | Region | Evidence |
+| --- | --- | --- | --- |
+| 0 | 260 | FlatBuffers prefix, tables, vectors and alignment | E5 |
+| 260 | 4 | MLIR signed-byte vector count | E5 |
+| 264 | 455 (f32/i32), 453 (bool) | StableHLO MLIR child extraction | E5: exact match to producer's module bytes |
+| 719 (f32/i32), 717 (bool) | 245 or 247 | Remaining FlatBuffers tables, vectors and alignment | E5 |
+
+The offsets apply to the three vectors above. They are located from table
+slot 13 and its uoffset in other files. FlatBuffers layout may reuse and
+interleave objects. These spans describe wrapper versus child ownership.
 
 ## Structures
 `Exported` (root; vtable ids, byte slot = 4 + 2*id; Netron `jax-schema.js:196-227` and the `.fbs` agree on order):
@@ -99,20 +114,24 @@ The JAX Export layer has no graph; the graph is the MLIR module (StableHLO ops) 
 - `in_shardings`/`out_shardings` may hold `hlo_sharding_proto` bytes (an XLA protobuf, opaque unless the XLA `.proto` is added).
 
 ## Schemas
-Not shipped in this pass. Proposed: `data/fbs/jax_export/serialization.fbs` (pinned to a JAX release tag, see the `serialization_version` question) and a rendered `schema.json`.
+Use the JAX 0.12.1 schema under `data/fbs/jax_export/` and reflection JSON rendered with `flatc`.
 
 ## Inferences
 | Claim | Evidence | Counter-evidence checked |
 | --- | --- | --- |
-| The file is a FlatBuffers `Exported` without a file identifier. | E5-from-source (the `.fbs` has no `file_identifier`; Netron decodes with `Exported.create`). Not seen on bytes. | none |
-| Netron's dtype table is shifted by one against the schema. | E3: two sources in the same Netron checkout (`jax.js` vs `jax-schema.js` enum) disagree; the JAX `.fbs` agrees with the schema file. | which is right on a real file is unchecked |
+| The file is a FlatBuffers `Exported` without a file identifier. | E5: the pinned schema and the producer samples agree. | none |
+| Netron's dtype table is shifted by one against the schema. | E3: two sources in the same Netron checkout (`jax.js` vs `jax-schema.js` enum) disagree; the JAX `.fbs` agrees with the schema file. | flatc and three CPU JAX exports agree with the pinned schema |
 
 ## Open questions / next session
-- Build a sample; confirm identifier-less layout, the slot list, the dtype numbering, and the nested MLIR magic.
-- Which JAX release introduced each table field (`*_idxs`, `jax_version`, abstract meshes) and the `serialization_version` values: pin a schema.
-- Is the file extension convention real (`.jax_export`)? Search JAX docs/examples.
-- Recursion limit for `vjp`; depth seen in practice.
-- Does a probe need the MLIR magic, or is `Exported` slot plausibility enough to avoid claiming arbitrary FlatBuffers?
+
+- Locate producer samples before format version 13 and map their version history.
+- Custom pytree aux data and XLA sharding protobuf fields remain opaque.
+- Independently measuring every FlatBuffers object and alignment span requires
+  the shared per-object extent work (yannt-t9l).
 
 ## Test vectors
-None (no sample).
+
+All three CPU exports have one shaped input and output of length 2 and
+calling convention 10. The wrapper and child spans account for 964/964
+bytes. This is ownership coverage. The MLIR parser independently reports
+decoded coverage within the child.

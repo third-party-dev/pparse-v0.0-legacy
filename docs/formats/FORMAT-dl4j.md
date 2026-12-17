@@ -1,6 +1,6 @@
 # FORMAT: dl4j
 
-Status: identified   Updated: 2026-12-04
+Status: tensors   Updated: 2026-12-14
 (identified = Phase A sources + a fingerprint check of four tiny public samples, first/last 4 KiB only; no full byte-level confirmation)
 Blocked: none
 Producer(s): Deeplearning4j `ModelSerializer.writeModel` (Java; MultiLayerNetwork and ComputationGraph)   Extensions: `.zip` in practice (no suffix enforced by the writer); members `configuration.json`, `coefficients.bin`, `updaterState.bin`   Backlog: TASK-31
@@ -19,7 +19,7 @@ sample is a `.zip` (Netron's test models are `*.zip`, `test/models.json:1845-187
 member names and the ND4J header, not the extension. The same ND4J array encoding also
 appears as stand-alone `.bin` files (`Nd4j.saveBinary`, Nd4j.java:2781-2788).
 
-Priority note: Phase A: status=identified schema=none netron=yes samples=public blockers=none family=Zip of pickles + `data/<n>` blobs effort=M
+Priority note: Phase A: status=identified schema=none netron=yes samples=public blockers=none family=Companion-file sets (zip members) effort=M
 
 ## Sources
 Access date for all: 2026-12-04. Upstream = `https://raw.githubusercontent.com/deeplearning4j/deeplearning4j/master/...` (GitHub; `eclipse/deeplearning4j` is the link in `ident/extensions.py`). Upstream license: Apache-2.0 (header at ModelSerializer.java:6-8). Line numbers below refer to the files as fetched on the access date from `master` (commit not recorded).
@@ -153,3 +153,11 @@ Per sample (all local-fetch, 4 KiB head/tail only):
 - unet_dl4j_segment_inference.v1.zip: 2 entries; usize 70, N=31466753 FLOAT; config usize 136251.
 - xception_dl4j_inference.v2.zip: 2 entries; usize 70, N=22910480 FLOAT; config usize 230517.
 Coverage: only zip structure and the ND4J headers are accounted for; JSON content and array data not mapped (breadth pass).
+
+## Phase B-E results (2026-12-14)
+Implemented: `lazy/dl4j` (probe on zip member names, STRUCTURE; zip -> config summary -> ND4J headers -> per-layer parameter slices), `view/dl4j.py`, CLI `pparse dl4j view`, tests `tests/unit/test_dl4j_parser.py` + generator `fixtures_dl4j.py`. Samples: the four public zips (sha256 above) re-fetched to the scratchpad; set `PPARSE_DL4J_SAMPLES` to run `test_real_samples`.
+- I5 (E3): sum of per-layer parameter counts equals the `coefficients.bin` element count N on all four samples (nasnet 5326716, tiny-yolo 15867885, unet 31466753, xception 22910480), using: Convolution = `hasBias? nOut : 0` + `nOut*nIn*kH*kW`; BatchNormalization = `4*nOut` (`2*nOut` when `lockGammaBeta`); Dense = `nIn*nOut + (hasBias? nOut)`; SeparableConvolution2D = `nIn*mult*kH*kW + nIn*mult*nOut + bias`; Activation/Subsampling/ZeroPadding/Cropping2D/GlobalPooling/Upsampling2D/Dropout/Yolo2Output = 0. Sizes are E3; the order of the slices *within* a layer (BN gamma,beta,mean,var; Conv bias before W) and the **layer order** for graphs (`topologicalOrderStr`, else `vertices` key order; nasnet has no `topologicalOrderStr`) is E1 (sources + plausibility): the samples have no weights, so order cannot be checked. Separable conv is emitted as one `params` slice.
+- Parser behaviour: slices are produced only when every layer has a rule and the sum equals N, otherwise a diagnostic and no tensors. Tensor `data` nodes exist only when the member holds the bytes (all four public samples are stripped: tensor metadata only, regions list `missing`).
+- Dense `W` is viewed Fortran-order (`order f`, E1, from DefaultParamInitializer reshape 'f').
+- Negative: no sample exercises `LONG_SHAPE`/`MIXED_DATA_TYPES`; those headers are covered only by generated fixtures (E1).
+- Not done: `updaterState.bin` content layout, `normalizer.bin`, `preprocessor.bin`/`objects/*` (Java serialization, left unparsed), LSTM/embedding/other initializers, provenance beyond `metadata` (kind, alloc, dtype, parameter count). Coverage: zip structure, config summary and ND4J headers known; array data unverifiable on the samples.

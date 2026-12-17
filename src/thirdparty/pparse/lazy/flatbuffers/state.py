@@ -17,6 +17,28 @@ class FlatbuffersParsingState(pparse.State):
     """Base class of flatbuffers parser states."""
 
 
+# Element type (lower case schema name) -> (struct code, ListType hint) of the vectors read as one tuple.
+SCALAR_VECTOR_FORMATS = {
+    'bool': ('?', ListType.MIXED),
+    'byte': ('b', ListType.BYTE),
+    'short': ('h', ListType.INT),
+    'ushort': ('H', ListType.INT),
+    'int': ('i', ListType.INT),
+    'uint': ('I', ListType.INT),
+    'long': ('q', ListType.INT),
+    'ulong': ('Q', ListType.INT),
+    'float': ('f', ListType.FLOAT),
+    'double': ('d', ListType.FLOAT),
+}
+
+
+def _follow_offset(ctx: pparse.NodeContext) -> None:
+    offset = ctx.peek_int("u32")
+    if offset < 4:
+        raise pparse.UnsupportedFormatException("FlatBuffers reference does not point forward")
+    ctx.skip(offset)
+
+
 class FlatBuffersParsingComplete(FlatbuffersParsingState, pparse.CompleteState):
     """Terminal state: the node is complete."""
 
@@ -33,13 +55,17 @@ class FlatbuffersParsingVectorOfTables(FlatbuffersParsingState):
 
         # Generate nodes for each table and append to descendants in Post
 
-        elem_count = parser.read_u32(ctx)
+        # Hostile input: the offsets (4 bytes each) must all be there. Checked before the count is consumed,
+        # so a short read leaves the state re-runnable.
+        elem_count = parser.peek_u32(ctx)
+        ctx.peek_exact(4 + elem_count * 4, "flatbuffers vector of tables")
+        parser.read_u32(ctx)
 
         node._value = []
         for elem_idx in range(elem_count):
             # Advance to vector elem (offset to table)
             ctx.seek(node.tell() + ((elem_idx + 1) * 4))
-            ctx.skip(parser.peek_u32(ctx))
+            _follow_offset(ctx)
             # We're now at the target table.
 
             node._value.append(parser.new_node_table(node, elem_desc['name']))
@@ -49,7 +75,7 @@ class FlatbuffersParsingVectorOfTables(FlatbuffersParsingState):
         # Note: With flatbuffers, we can easily not worry about descendants now.
         # TODO: Detect if Node.load(recursive=True)?
         for field in node._value:
-            ctx._descendants.append(field)
+            ctx.queue(field, required=parser.required_children)
 
         # We're done.
         ctx._next_state(FlatBuffersParsingComplete)
@@ -91,46 +117,35 @@ class FlatbuffersParsingVectorOfScalars(FlatbuffersParsingState):
         parser = ctx.parser()
 
         type_desc = ctx.type_desc()
-        elem_count = parser.read_u32(ctx)
+        elem_count = parser.peek_u32(ctx)
         elem_size = type_desc['type']['element_size']
+        element = type_desc['type']['element'].lower()
 
-        if type_desc['type']['element'].lower() in ('ubyte', 'byte') and elem_size * elem_count > parser.defer_bytes:
+        if element in ('ubyte', 'byte') and elem_size * elem_count > parser.defer_bytes:
             # Large blob: leave it unloaded. The node restarts in FlatbuffersParsingBlob (at the
             # data start, exactly nbytes long), so loading it later reads only its own range.
+            parser.read_u32(ctx)
             ctx._next_state(FlatbuffersParsingBlob)
             blob = ctx.state()
             blob.nbytes = elem_size * elem_count
-            blob.signed = type_desc['type']['element'].lower() == 'byte'
+            blob.signed = element == 'byte'
             node._value = pparse.UNLOADED_VALUE
             ctx._capture_init(node)
             return pparse.ASCEND
 
-        if type_desc['type']['element'].lower() == 'ubyte':
-            data_len = elem_size * elem_count
+        # Hostile input: the elements must fit; the count and the elements are read together or not at all.
+        data = ctx.read_exact(4 + elem_size * elem_count, f"flatbuffers vector of {element}")[4:]
+
+        if element == 'ubyte':
             # ! TODO: This should be a special case for dumping.
-            node._value = TypedBytes(ctx.read(data_len), ListType.UBYTE)
-            ctx._next_state(FlatBuffersParsingComplete)
-            return pparse.ASCEND
-
-        if type_desc['type']['element'].lower() == 'byte':
-            data_len = elem_size * elem_count
-            node._value = TypedTuple(struct.unpack(f'{data_len}b', ctx.read(data_len)), ListType.BYTE)
-            ctx._next_state(FlatBuffersParsingComplete)
-            return pparse.ASCEND
-
-        if type_desc['type']['element'].lower() == 'int':
-            # TODO: Consider more efficient handler (esp with array is large)
-            node._value = TypedTuple(struct.unpack(f'<{elem_count}i', ctx.read(elem_size * elem_count)), ListType.INT)
-            ctx._next_state(FlatBuffersParsingComplete)
-            return pparse.ASCEND
-
-        if type_desc['type']['element'].lower() == 'float':
-            # TODO: Consider more efficient handler (esp with array is large)
-            node._value = TypedTuple(struct.unpack(f'<{elem_count}f', ctx.read(elem_size * elem_count)), ListType.FLOAT)
-            ctx._next_state(FlatBuffersParsingComplete)
-            return pparse.ASCEND
-
-        pparse.unexpected(f"flatbuffers vector of {type_desc['type']['element']!r} is not supported yet", node)
+            node._value = TypedBytes(data, ListType.UBYTE)
+        elif element in SCALAR_VECTOR_FORMATS:
+            fmt, list_type = SCALAR_VECTOR_FORMATS[element]
+            node._value = TypedTuple(struct.unpack(f'<{elem_count}{fmt}', data), list_type)
+        else:
+            pparse.unexpected(f"flatbuffers vector of {type_desc['type']['element']!r} is not supported yet", node)
+        ctx._next_state(FlatBuffersParsingComplete)
+        return pparse.ASCEND
 
 
 class FlatbuffersParsingString(FlatbuffersParsingState):
@@ -155,13 +170,15 @@ class FlatbuffersParsingVectorOfStrings(FlatbuffersParsingState):
         # type_desc = ctx.type_desc()
 
         # Generate nodes for each string and append to descendants in Post
-        elem_count = parser.read_u32(ctx)
+        elem_count = parser.peek_u32(ctx)
+        ctx.peek_exact(4 + elem_count * 4, "flatbuffers vector of strings")
+        parser.read_u32(ctx)
 
         node._value = []
         for elem_idx in range(elem_count):
             # Advance to vector elem (offset to table)
             ctx.seek(node.tell() + ((elem_idx + 1) * 4))
-            ctx.skip(parser.peek_u32(ctx))
+            _follow_offset(ctx)
             # We're now at the target string.
             node._value.append(parser.new_node_string(node))
 
@@ -170,7 +187,7 @@ class FlatbuffersParsingVectorOfStrings(FlatbuffersParsingState):
         # Note: With flatbuffers, we can easily not worry about descendants now.
         # TODO: Detect if Node.load(recursive=True)?
         for node_str in node._value:
-            ctx._descendants.append(node_str)
+            ctx.queue(node_str, required=parser.required_children)
 
         # We're done.
         ctx._next_state(FlatBuffersParsingComplete)
@@ -186,20 +203,24 @@ class FlatbuffersParsingUnion(FlatbuffersParsingState):
         type_desc = ctx.type_desc()
 
         ctx._enum = parser.schema.enums[type_desc['type']['index']]
-        ctx._utype = struct.unpack('<B', ctx.read(1))[0]
-        ctx._enum_desc = ctx._enum['values'][ctx._utype]
+        utype = ctx.peek_unpack('<B', "flatbuffers union type")[0]
+        member = parser.schema.union_member(ctx._enum, utype)
+        ctx._utype = utype
+        ctx.skip(1)
 
-        if ctx._enum_desc['union_type']['base_type'].lower() == 'obj':
-            # Convert node to a table node. (Not exercised by the test models yet.)
-            ctx.skip(parser.peek_u32(ctx))
-            ctx._utype_desc = type_desc
-            ctx._type_desc = parser.schema.objects_by_index[ctx._enum_desc['union_type']['index']]
-            ctx._next_state(FlatbuffersParsingVTable)
-            return pparse.AGAIN
+        if member is None:
+            # NONE or a type the schema does not know: opaque, keep the raw type.
+            node._value = utype
+            ctx._next_state(FlatBuffersParsingComplete)
+            return pparse.ASCEND
 
-        pparse.unexpected(
-            f"flatbuffers union of {ctx._enum_desc['union_type']['base_type']!r} is not supported yet", node
-        )
+        # Convert node to a table node. (Not exercised by the test models yet.)
+        ctx._enum_desc = member
+        _follow_offset(ctx)
+        ctx._utype_desc = type_desc
+        ctx._type_desc = parser.schema.objects_by_index[member['union_type']['index']]
+        ctx._next_state(FlatbuffersParsingVTable)
+        return pparse.AGAIN
 
 
 class FlatbuffersParsingTableField(FlatbuffersParsingState):
@@ -217,7 +238,7 @@ class FlatbuffersParsingTableField(FlatbuffersParsingState):
         if type_desc['type']['base_type'].lower() == 'obj':
             node._value = parser.new_node_table_idx(node, type_desc['type']['index'])
             # TODO: Optionally ignore until dereferenced.
-            ctx._descendants.append(node._value)
+            ctx.queue(node._value, required=parser.required_children)
             return pparse.ASCEND
 
         if type_desc['type']['base_type'].lower() == 'vector':
@@ -225,18 +246,7 @@ class FlatbuffersParsingTableField(FlatbuffersParsingState):
             if type_desc['type']['element'].lower() == 'obj':
                 ctx._next_state(FlatbuffersParsingVectorOfTables)
                 return pparse.AGAIN
-            # TODO: Difference in ubyte and byte?
-            if type_desc['type']['element'].lower() == 'ubyte':
-                ctx._next_state(FlatbuffersParsingVectorOfScalars)
-                return pparse.AGAIN
-            # TODO: Difference in ubyte and byte?
-            if type_desc['type']['element'].lower() == 'byte':
-                ctx._next_state(FlatbuffersParsingVectorOfScalars)
-                return pparse.AGAIN
-            if type_desc['type']['element'].lower() == 'int':
-                ctx._next_state(FlatbuffersParsingVectorOfScalars)
-                return pparse.AGAIN
-            if type_desc['type']['element'].lower() == 'float':
+            if type_desc['type']['element'].lower() == 'ubyte' or type_desc['type']['element'].lower() in SCALAR_VECTOR_FORMATS:
                 ctx._next_state(FlatbuffersParsingVectorOfScalars)
                 return pparse.AGAIN
             if type_desc['type']['element'].lower() == 'string':
@@ -286,7 +296,10 @@ class FlatbuffersParsingTable(FlatbuffersParsingState):
             if ctx._field_offsets[field_idx] == 0:
                 continue
 
-            ctx.skip(ctx._field_offsets[field_idx])
+            field_offset = ctx._field_offsets[field_idx]
+            if not 4 <= field_offset < ctx._table_size:
+                raise pparse.UnsupportedFormatException("FlatBuffers field lies outside its table")
+            ctx.skip(field_offset)
 
             if len(field_descs) <= field_idx:
                 # Field not in schema. We'll generate node and forget for now.
@@ -308,33 +321,34 @@ class FlatbuffersParsingTable(FlatbuffersParsingState):
                 # Note: This is complex, but we don't want to "jump to reference".
 
                 # Get utype value from current offset, reset, jump to union offset.
-                utype = struct.unpack('<B', ctx.peek(1))[0]
-                ctx.seek(node.tell())
-                ctx.skip(ctx._field_offsets[field_idx + 1])
-
+                utype = ctx.peek_unpack('<B', "flatbuffers union type")[0]
                 utype_desc = field_descs[field_idx]
-                enum = parser.schema.enums[utype_desc['type']['index']]
-                enum_desc = enum['values'][utype]
-
-                if enum_desc['union_type']['base_type'].lower() == 'obj':
-                    ctx.skip(parser.peek_u32(ctx))
-                    ctx._fields[field_idx] = parser.new_node(
-                        node,
-                        state=FlatbuffersParsingVTable,
-                        _type_desc=parser.schema.objects_by_index[enum_desc['union_type']['index']],
-                    )
-                    fields_by_name[field_descs[field_idx]['name']] = ctx._fields[field_idx]
+                name = utype_desc['name']
+                member = parser.schema.union_member(parser.schema.enums[utype_desc['type']['index']], utype)
+                union_offset = ctx._field_offsets.get(field_idx + 1, 0)
+                if member is None or not union_offset:
+                    # NONE, a type the schema does not know, or no value: opaque, keep the raw type.
+                    if utype and member is None:
+                        log.warning(f"unknown flatbuffers union type {utype} in {name} at {ctx.tell():x}")
+                    fields_by_name[name] = utype
                     continue
-                else:
-                    pparse.unexpected(
-                        f"flatbuffers union of {enum_desc['union_type']['base_type']!r} is not supported yet", node
-                    )
+
+                ctx.seek(node.tell())
+                ctx.skip(union_offset)
+                _follow_offset(ctx)
+                ctx._fields[field_idx] = parser.new_node(
+                    node,
+                    state=FlatbuffersParsingVTable,
+                    _type_desc=parser.schema.objects_by_index[member['union_type']['index']],
+                )
+                fields_by_name[name] = ctx._fields[field_idx]
+                continue
 
             if field_descs[field_idx]['type']['base_type'].lower() == 'union':
                 # Skipping union in favor of handling from utype
                 continue
 
-            ctx.skip(parser.peek_u32(ctx))
+            _follow_offset(ctx)
             ctx._fields[field_idx] = parser.new_node(
                 node, state=FlatbuffersParsingTableField, _type_desc=field_descs[field_idx]
             )
@@ -348,7 +362,7 @@ class FlatbuffersParsingTable(FlatbuffersParsingState):
         # TODO: Detect if Node.load(recursive=True)?
         for field in node._value.values():
             if isinstance(field, pparse.Node):
-                ctx._descendants.append(field)
+                ctx.queue(field, required=parser.required_children)
 
         # We're done.
         ctx._next_state(FlatBuffersParsingComplete)
@@ -365,17 +379,21 @@ class FlatbuffersParsingVTable(FlatbuffersParsingState):
         # Assuming ctx.tell() is at beginning of table.
         # By design, for better or worse, we retry the whole state on retry after error.
 
-        ctx._vtable_offset = parser.read_i32(ctx)
+        ctx.seek(node.tell())
+        ctx._vtable_offset = parser.peek_i32(ctx)
+        if ctx._vtable_offset == 0:
+            raise pparse.UnsupportedFormatException("FlatBuffers table points to itself as its vtable")
         # Go to vtable
         ctx.seek(node.tell() - ctx._vtable_offset)
 
-        ctx._vtable_size = parser.read_u16(ctx)
-        if ctx._vtable_size % 2 != 0:
-            raise pparse.UnsupportedFormatException("Invalid vtable: Not evenly sized.")
-        if ctx.left() < ctx._vtable_size:
-            raise ctx.not_enough(ctx._vtable_size, ctx.left(), "flatbuffers vtable")
-
+        ctx._vtable_size = parser.peek_u16(ctx)
+        if ctx._vtable_size < 4 or ctx._vtable_size % 2:
+            raise pparse.UnsupportedFormatException("Invalid FlatBuffers vtable size")
+        ctx.peek_exact(ctx._vtable_size, "flatbuffers vtable")
+        parser.read_u16(ctx)
         ctx._table_size = parser.read_u16(ctx)
+        if ctx._table_size < 4:
+            raise pparse.UnsupportedFormatException("Invalid FlatBuffers table size")
         ctx._field_count = (ctx._vtable_size // 2) - 2
         ctx._field_offsets = OrderedDict()
         for i in range(ctx._field_count):
@@ -402,7 +420,7 @@ class FlatbuffersParsingRootTableOffset(FlatbuffersParsingState):
         # Seed root table node
         root = parser.new_node_table(node, parser.schema.root_table_name)
         node._value['root_table'] = root
-        ctx._descendants.append(root)
+        ctx.queue(root, required=parser.required_children)
 
         # We're done.
         ctx._next_state(FlatBuffersParsingComplete)

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
-from typing import Any, Iterator, Mapping, Optional
+from typing import Any, Callable, Iterator, Mapping, Optional
 
 from .data import LazyFileData
 from .extraction import BytesExtraction, Extraction
@@ -58,6 +58,11 @@ class Container:
         raise NotImplementedError
 
 
+    def companion_entries(self, extraction: Extraction) -> tuple[Iterator[EntryDesc], bool]:
+        """Enumerate entries for scoped lookup, including values without format evidence."""
+        return self.entries(extraction), True
+
+
     def sample(
         self, extraction: Extraction, entry: EntryDesc, head: int = PROBE_HEAD, tail: int = PROBE_TAIL
     ) -> ProbeInput:
@@ -76,6 +81,14 @@ class Container:
 
     def open_entry(self, extraction: Extraction, entry: EntryDesc) -> Extraction:
         """Create ``entry``'s extraction as a child of ``extraction`` (files: bytes are read lazily)."""
+        raise NotImplementedError
+
+
+class ScopedContainer(Container):
+    """A container that can use the scanner's filtered companion namespace."""
+
+    def with_scope(self, files: Mapping[str, Callable[[], BytesExtraction]], complete: bool) -> Container:
+        """Bind relative entry paths to lazy openers for this scan batch."""
         raise NotImplementedError
 
 
@@ -229,3 +242,23 @@ class DirectoryContainer(Container):
             raise ValueError(f"cannot open {entry.path} ({kind})")
         extraction.add_child(child)
         return child
+
+
+def directory_files(root: Any, max_entries: int = 100_000, max_depth: int = 64) -> Iterator[tuple[bytes, str]]:
+    """Enumerate bounded relative file paths without following directory or file symlinks."""
+    pending = [(b"", os.fspath(root), 0)]
+    visited = 0
+    while pending:
+        prefix, path, depth = pending.pop()
+        if depth > max_depth:
+            raise ValueError("companion directory depth limit exceeded")
+        with os.scandir(path) as entries:
+            for entry in entries:
+                visited += 1
+                if visited > max_entries:
+                    raise ValueError("companion listing limit exceeded")
+                name = prefix + os.fsencode(entry.name)
+                if entry.is_dir(follow_symlinks=False):
+                    pending.append((name + b"/", entry.path, depth + 1))
+                elif entry.is_file(follow_symlinks=False):
+                    yield name, entry.path

@@ -2,8 +2,8 @@
 
 Resolution: "mxnet" = Apache MXNet saved models. It is a **file set**, not one file: `<prefix>-symbol.json` (nnvm graph as JSON) + `<prefix>-<epoch:04d>.params` (a binary NDArray list: dmlc-stream serialisation, magic `0x112`). Related wrappers: `.mar` = MXNet Model Server / TorchServe model archive (a zip, any framework inside); in MXNet 2.0 numpy mode `.params` can instead be an NPZ (see Open questions). ident/extensions.py (l.483-496) lists `.json` and `.params` and has `.mar` commented out (l.485); this is right but incomplete: `.json` is far too generic to claim alone, `.params` is also used by other frameworks (not checked here), and `.mar` is a real, relevant container (the sample below is one). The project (apache/mxnet) is **archived** (GitHub API `archived: true`, last push 2023-10-25, fetched 2026-12-04), so the format is frozen.
 
-Status: identified   Updated: 2026-12-04
-Blocked: none (zip and json parsers exist in `lazy/zip`, `lazy/json`; the params stream needs a new hand-written sequential reader; no new container needed)
+Status: graph   Updated: 2026-12-16
+Blocked: none
 Producer(s): MXNet 0.x - 1.x (`mx.model.save_checkpoint`, `HybridBlock.export`, `mx.nd.save`, `Block.save_parameters`), MXNet 2.0 master (`export` / numpy mode)        Extensions: -symbol.json, -NNNN.params, .params, .mar        Backlog: TASK-49
 
 Priority note: Phase A: status=identified schema=none netron=yes samples=public blockers=none family=none(sequential binary NDArray list + JSON graph companion) effort=M
@@ -31,23 +31,24 @@ Access date for all web sources and the local Netron checkout: 2026-12-04. Upstr
 | Format version | Producer versions | Differences from previous | Samples |
 | --- | --- | --- | --- |
 | NDArray record "legacy" (no magic: first u32 is `ndim`, dims are u32) | MXNet before the V1 record (exact versions not stated in what we read) | shape = `u32 ndim`, `ndim x u32`; then context, dtype, data (ndarray.cc l.1947-1956 + 1959-1996) | squeezenet_v1.1 params (fingerprint below) |
-| NDArray V1, magic `0xF993FAC8` | 1.x (comment: "with int64_t mxnet::TShape", ndarray.cc l.1855) | shape via `TShape::Load` (i32 ndim + int64 dims) | none |
-| NDArray V2, magic `0xF993FAC9` | 1.x (current default writer unless numpy semantics are on, l.1869-1874) | adds `i32 stype` + sparse support | none |
-| NDArray V3, magic `0xF993FACA` | MXNet 1.6+/2.0, only under numpy shape semantics (l.1863, 1866-1870); dense only | shape may carry unknown dims | none |
+| NDArray V1, magic `0xF993FAC8` | 1.x (comment: "with int64_t mxnet::TShape", ndarray.cc l.1855) | shape via `TShape::Load` (i32 ndim + int64 dims) | dense-v1.params (synthetic, verified against MXNet) |
+| NDArray V2, magic `0xF993FAC9` | 1.x (current default writer unless numpy semantics are on, l.1869-1874) | adds `i32 stype` + sparse support | tiny-0000.params |
+| NDArray V3, magic `0xF993FACA` | MXNet 1.6+/2.0, only under numpy shape semantics (l.1863, 1866-1870); dense only | rank-zero scalar, signed unknown dims | scalar-v3.params |
 | Symbol JSON, legacy (`param` key, `backward_source_id`, no `node_row_ptr`, no `attrs`) | pre-0.9 style (upgraders at 0.9.0/0.9.4/0.9.5 exist, legacy_json_util.cc l.189-194) | node attrs under `param` | squeezenet_v1.1 symbol (fingerprint below) |
-| Symbol JSON, current | 1.x-2.0 | `attrs` per node; top-level `attrs.mxnet_version = ["int", 10901]`-style (Netron decodes major=v/10000, minor=v/100%100, patch=v%100, mxnet.js:45-55); `node_row_ptr`; `subgraphs` | none local |
+| Symbol JSON, current | 1.x-2.0 | `attrs` per node; top-level `attrs.mxnet_version = ["int", 10901]`-style (Netron decodes major=v/10000, minor=v/100%100, patch=v%100, mxnet.js:45-55); `node_row_ptr`; `subgraphs` | tiny-symbol.json |
 | MAR manifest 1.0 | MMS 1.0 | `specificationVersion`, `model.modelName`, `engine.engineName/engineVersion`, `handler` (see sample manifest) | squeezenet_v1.1.mar |
 
 ## Samples
-No local samples (searched PKG/tests for `*.params`, `*-symbol.json`, `*.mar`, `*mxnet*` by name: none). Public, tiny (all under 5 MB), from the Model Server examples referenced in the model-archiver README (l.131-132):
+Public lab samples from the Model Server examples referenced in the model-archiver README (l.131-132):
 
 | File | sha256 | Size | Version | Source | License | Produced by (tool + command) |
 | --- | --- | --- | --- | --- | --- | --- |
-| squeezenet_v1.1-symbol.json | not computed (only first/last 4 KiB read by HTTP Range) | 28707 B (Content-Length) | legacy symbol JSON | https://s3.amazonaws.com/model-server/model_archive_1.0/examples/squeezenet_v1.1/squeezenet_v1.1-symbol.json | not stated (MAR manifest says "Apache 2.0" for the archive) | MXNet Model Zoo export; tool/version not stated |
-| squeezenet_v1.1-0000.params | not computed | 4945062 B | legacy NDArray records, 52 arrays | same dir, `squeezenet_v1.1-0000.params` | as above | as above |
-| squeezenet_v1.1.mar | not computed | 4613149 B | MAR manifest 1.0 | https://s3.amazonaws.com/model-server/model_archive_1.0/squeezenet_v1.1.mar | as above | `model-archiver` (README l.163-173) |
+| squeezenet_v1.1-symbol.json | 665482eaf1d4f657e90e2dc122b2afc85f3cb85d65d238ab4d7495711f51a153 | 28707 B (Content-Length) | legacy symbol JSON | https://s3.amazonaws.com/model-server/model_archive_1.0/examples/squeezenet_v1.1/squeezenet_v1.1-symbol.json | not stated (MAR manifest says "Apache 2.0" for the archive) | MXNet Model Zoo export; tool/version not stated |
+| squeezenet_v1.1-0000.params | 9aa4cc99fafd99974092f706a63b7e9e4ef70617853e91c7e44f2f8e8cc0efbe | 4945062 B | legacy NDArray records, 52 arrays | same dir, `squeezenet_v1.1-0000.params` | as above | as above |
+| squeezenet_v1.1.mar | 0bcf83db386f26364977cf812177141ff3b50a2280e9853bb7fbb349ba3e75b3 | 4613149 B | MAR manifest 1.0 | https://s3.amazonaws.com/model-server/model_archive_1.0/squeezenet_v1.1.mar | as above | `model-archiver` (README l.163-173) |
 
-All three have Last-Modified 2020-10-16. Producing small ones: `mx.nd.save("t.params", {"arg:w": mx.nd.ones((2,3))})` (needs `pip install mxnet`, old wheels, Python <=3.8 era; unconfirmed it still installs), or `net.hybridize(); net(x); net.export("t")` for the pair.
+All three public samples have Last-Modified 2020-10-16. The test vectors
+below include tiny CPU-produced checkpoints and a V1 loader fixture.
 
 ## Schema and family
 - Schema: **none** for the binary params (layout only in C++ source, see Structures); **none** formal for the symbol JSON (nnvm's DMLC JSON helper; field list in Sources). No `.proto/.fbs`. Nothing to ship; the layout is hand-written.
@@ -63,14 +64,14 @@ All three have Last-Modified 2020-10-16. Producing small ones: `mx.nd.save("t.pa
 - Probe design: params `Rank.MAGIC` (16-byte check above); symbol `Rank.STRUCTURE` (JSON with nodes/arg_nodes/heads, no `tvm_op`) with `-symbol.json` name as `Rank.EXTENSION` weak signal; `.mar` identified as zip then by manifest member; pairing by prefix: `<prefix>-symbol.json` + `<prefix>-<4 digits>.params` (block.py l.1551, 1568; Netron's default guess `-0000.params`, mxnet.js:192; note Netron's token test `/[a-zA-Z0-9]*/` matches anything, l.37, so do not copy that).
 
 ## File map
-Not covered in breadth pass beyond the following source-stated skeleton (confirmed on the sample for the first two records, the 52 count and the name table tail only). Little-endian, no alignment padding stated.
+An independent walk confirms all 52 SqueezeNet tensors are legacy F32. The name table begins at 4943360, contains 52 names, and ends at byte 4945062 (E4). The symbol has 121 nodes, 54 argument slots, and one head, [120, 0]. All 52 names match variable nodes. Both graph and params are deflated in the MAR Zip (E4). Little-endian throughout, with no alignment padding.
 
 `.params`: `u64 0x112`, `u64 0`, `u64 N`, N x NDArray record, `u64 Nn`, Nn x { `u64 len`, `len` bytes } (ndarray.cc l.2128-2148; Netron l.663-693). dmlc `vector` write = u64 count then elements (as used at l.2136-2137; the dmlc-core serializer itself not fetched).
 
 Sample check: first record at 24: `u32 ndim=1`, `u32 dim=192`, `i32 dev_type=1`, `i32 dev_id=0`, `i32 dtype=0`, data at 44 for `192*4 = 768` bytes, next record at 812 starts `u32 ndim=1, u32 dim=16` (E3: length arithmetic predicts a sane next header).
 
 ## Structures
-- NDArray record, V2 (ndarray.cc l.1865-1940 Save, l.1998-2125 Load; unconfirmed on a sample): `u32 magic 0xF993FAC9`, `i32 stype` (0 dense, 1 row-sparse, 2 CSR; aux count 0/1/2), [if sparse: storage shape], shape, [if shape ndim==0: record ends, "none" array], context (`i32 dev_type`, `i32 dev_id`), `i32 type_flag`, [if sparse: per aux `i32 aux_type` + aux shape], data (`sizeof(dtype) * prod(shape or storage shape)` raw bytes, contiguous), [if sparse: aux data blobs]. Shape = `i32 ndim` then `ndim x i64` (tuple.h l.738-768; Netron reads u32 ndim + u64 dims, mxnet.js:799-806). V3 magic `0xF993FACA`: same, dense only (l.1866-1870, 2002-2017). V1 `0xF993FAC8`: no stype; shape via `TShape::Load`; then context, dtype, data (l.1944-1946, 1959-1996).
+- NDArray record, V2 (ndarray.cc l.1865-1940 Save, l.1998-2125 Load; confirmed with 1.9.1 CPU producer): `u32 magic 0xF993FAC9`, `i32 stype` (0 dense, 1 row-sparse, 2 CSR; aux count 0/1/2), [if sparse: storage shape], shape, [if shape ndim==0: record ends, "none" array], context (`i32 dev_type`, `i32 dev_id`), `i32 type_flag`, [if sparse: per aux `i32 aux_type` + aux shape], data (`sizeof(dtype) * prod(shape or storage shape)` raw bytes, contiguous), [if sparse: aux data blobs]. Shape = `i32 ndim` then `ndim x i64` (tuple.h l.738-768; Netron reads u32 ndim + u64 dims, mxnet.js:799-806). V3 magic `0xF993FACA` is dense with NumPy shape semantics: rank zero is a scalar and has context, dtype and one element. An unknown shape (signed rank -1 or a dimension of -1) ends the record according to the V3 reader. V1 `0xF993FAC8`: no storage tag; shape uses i64 dims; then context, dtype, data. The 1.9.1 C++ reader loaded the synthetic V1 fixture and reproduced its array exactly (E5).
 - Legacy record: the first u32 is `ndim` (no magic), then `ndim x u32` dims, then context, dtype, data (l.1947-1956; Netron mxnet.js:747-759; matches the sample). A legacy record is told apart from V1/V2/V3 only by its first u32 not being one of the three magics.
 - Symbol JSON node: `op` ("null" for variables/inputs/params), `name`, `inputs` = list of `[node_id, output_index, version]` (third element: Netron uses only the first two, mxnet.js:291; third not verified here), `attrs` (aliases `attr`, legacy `param`; values are strings, Netron parses them by operator metadata), optional `control_deps`, `subgraphs`, legacy `backward_source_id` (saveload_json.cc l.101-138). Top level: `nodes`, `arg_nodes` (indices of null nodes), `heads` (`[node_id, output_index, ...]` outputs), optional `node_row_ptr`, optional `attrs` with `mxnet_version` (l.167-184).
 
@@ -93,7 +94,7 @@ Sample check: first record at 24: `u32 ndim=1`, `u32 dim=192`, `i32 dev_type=1`,
 - `.params`: none (no header fields beyond the two magics).
 
 ## Companion files and dependencies
-- `.params` without `-symbol.json` is only a weight dictionary (Netron then groups names by `_`/`.` separators into pseudo-nodes, mxnet.js:404-431). `-symbol.json` without `.params` is a graph without weights. Pairing: shared prefix, `-symbol.json` / `-NNNN.params` (epoch zero-padded to 4 digits; block.py l.1551, 1568). `Block.save` pair is `<prefix>-model.json` + `<prefix>-model.params` (block.py l.603, a different JSON, a nested Block dict; not covered).
+- `.params` without `-symbol.json` is only a weight dictionary (Netron then groups names by `_`/`.` separators into pseudo-nodes, mxnet.js:404-431). `-symbol.json` without `.params` is a graph without weights. Pairing: shared prefix, `-symbol.json` / `-NNNN.params` (epoch zero-padded to at least 4 digits; block.py l.1551, 1568. The scanner selects the newest recognized numeric epoch). `Block.save` pair is `<prefix>-model.json` + `<prefix>-model.params` (block.py l.603, a different JSON, a nested Block dict; not covered).
 - Optional MMS `signature.json` (input/output `data_name`/`data_shape`), referenced from the manifest (Netron l.131-139, 304-313).
 - Containers: zip (`.mar`) and json both already have pparse parsers; no new `pparse-cont:` task needed. NPZ-in-`.params` would need an `.npy` reader (no such parser; see Open questions).
 
@@ -102,21 +103,37 @@ None to ship.
 
 ## Inferences
 - Fingerprint check (2026-12-04, HTTP Range reads of the first and last 4 KiB only, nothing else downloaded; files in `/tmp/claude-1000/s/807194241304/scratchpad/mxnet-samples/`): 
-  - `.params` magic and reserved u64 match the candidate (`0x112`, `0`); N=52 at offset 16; first record parses as the **legacy** form (ndim, u32 dims, dev_type, dev_id, dtype, 768 data bytes) and predicts the next record header at 812 (E3, one sample); the tail is the name table, last name `arg:fire7_squeeze1x1_bias` ends exactly at EOF (E3). The name count and the middle records were not read, so the "count == N" and full tiling are unchecked.
-  - Negative/surprising: the sample is **not** V2; it is the legacy record format, and its symbol JSON uses the old `param` / `backward_source_id` dialect. A V2/V1/V3 record has not been seen on a sample.
+  - `.params` magic and reserved u64 match the candidate (`0x112`, `0`); N=52 at offset 16; first record parses as the **legacy** form (ndim, u32 dims, dev_type, dev_id, dtype, 768 data bytes) and predicts the next record header at 812 (E3, one sample); the tail is the name table, last name `arg:fire7_squeeze1x1_bias` ends exactly at EOF (E3). The name count and the middle records were not read, the full walk on 2026-12-16 confirmed the count and tiling.
+  - Negative/surprising: the sample is **not** V2; it is the legacy record format, and its symbol JSON uses the old `param` / `backward_source_id` dialect. The later CPU and loader fixtures cover V1 through V3.
   - `-symbol.json` head/tail matches the nodes/arg_nodes/heads structure (E3).
   - `.mar` is a zip: EOCD arithmetic closes on the file size (E4); manifest decompresses as JSON.
 - Claim: `.params` can be NPZ in MXNet 2.0 numpy mode. Evidence: block.py l.376, 1572 (`npx.savez`) (E4-equivalent from source; no sample).
 
 ## Open questions / next session
-- Walk the whole squeezenet params once (Phase B): confirm N records tile the file, the name count == 52, the dtype set, and measure how many records are legacy vs V2.
-- Find or produce a V2 (and ideally V3 and sparse) `.params` sample; none seen. A 2-array `mx.nd.save` file would settle `dim_t` width (i64 vs Netron's u64 read, same bytes for non-negative dims) and the V2 header.
-- Does dmlc-core write `std::vector<NDArray>` as plain `u64 count` + elements? Netron says yes (mxnet.js:675-678); dmlc-core's serializer was not fetched.
-- NPZ-mode `.params` (MXNet 2.0 `npx.savez`): needs a zip-of-`.npy` reader; no NPZ/npy parser exists in `lazy/` (ident/extensions.py l.550 lists `.npz/.npy` under another format). Decide in Phase B whether to cover it; no `pparse-cont` task created; the numpy format has its own task, TASK-54 (pparse numpy).
-- Which symbol operators use `subgraphs`, what `node_row_ptr` is exactly, whether `inputs[i][2]` (version) is always 0.
-- Whether MXNet's own vendored nnvm JSON matches the TVM v0.8.0 copy used here.
-- Does `.mar` zip store `*.params` deflated or stored (only the first four members were seen; the manifest is deflated)? Affects whether tensor data is addressable inside the zip without inflating.
-- TorchServe `.mar` and other frameworks' `.params` (e.g. TVM) were not checked; confusability not quantified.
+
+- Find an original V1 producer sample and identify its release. The V1 reader
+  has confirmed the synthetic file.
+- Add a real MXNet 2.0 NPZ-mode sample. The published API specifies NPZ, and
+  synthetic NPZ coverage uses the existing static NumPy reader. Sparse
+  arrays carried by a ZIP convention beyond ordinary NPY members require
+  separate sample evidence.
+- The `Block.save` nested Block JSON and nonconventional MAR manifest
+  names are separate layouts. Conventional checkpoint pairs inside MAR
+  are grouped by the scanner's ZIP listing.
 
 ## Test vectors
-None yet. Candidate (from the fingerprint): squeezenet_v1.1-0000.params: size 4945062, array count 52, record 0 at 24 (shape [192], f32, data 768 B at 44), record 1 at 812 (shape [16]); symbol: last head `[120, 0]`; MAR: 13 zip entries, EOCD offset 0x465f84.
+
+Generated with CPU MXNet 1.9.1 and NumPy 1.23.5 using
+`tests/labs/mxnet/generate.py`. Authoritative 1.9.1 source:
+[ndarray.cc](https://github.com/apache/mxnet/blob/1.9.1/src/ndarray/ndarray.cc).
+The 2.0-era
+[NumPy guide](https://mxnet.apache.org/api/python/docs/tutorials/packages/np/np-vs-numpy.html)
+documents NPZ archives.
+
+| File | SHA-256 | Coverage and evidence |
+| --- | --- | --- |
+| tiny-0000.params | 4a4eee20e660eb4db26f4237e64723945c40ba03c1a6ec5243bba86150244e98 | 393/393 bytes, V2 dense, row-sparse and CSR with raw-value oracle hashes |
+| tiny-symbol.json | 1548fb270164eb243111ba9b88ece2baa14ce9575e232594350db2defbdd54c5 | 407/407 bytes, three nodes, two argument slots and one head |
+| scalar-v3.params | 631ac7cab15b88a7026e6edaa43dfe9481138db4217a7c90c2dba7d45c48f5b7 | 60/60 bytes, scalar I32 = 42; unnamed |
+| dense-v1.params | a2b1b7fbed9677fe13e3998936dd3891f88c0a80d72894bbef64edd015ac5a65 | 92/92 bytes, synthetic V1 with CPU loader oracle; unnamed |
+| SqueezeNet | see Samples | 4945062/4945062 params bytes, all 52 names and extents verified |

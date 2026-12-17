@@ -1,7 +1,6 @@
 # FORMAT: bigdl
 
-Status: identified   Updated: 2026-12-04
-(identified = Phase A sources + a fingerprint check of one public sample; no field-level confirmation)
+Status: graph   Updated: 2026-12-14
 Blocked: none
 Producer(s): BigDL / dllib (Scala/Java, PySpark wrapper) `saveModule` / `saveModel`; sample written by BigDL 0.5.0   Extensions: `.bigdl`, `.model` (user-chosen; no enforced suffix)   Backlog: TASK-22
 
@@ -20,7 +19,7 @@ Access date for all: 2026-12-04.
 
 | Source | Kind | Covers | Notes |
 | --- | --- | --- | --- |
-| Netron `source/bigdl.js` (local checkout dd82f5d) | RE / reader, marked "Experimental" (line 2) | Match rule: top-level protobuf tags 2,7,8,9,10,11,12 all present (bigdl.js:10-11). Walks `subModules` of `StaticGraph`/`Sequential` (bigdl.js:60-66), `Input` -> graph inputs (67-70), `preModules` -> edges (112), `weight`/`bias`/`parameters`/`attr` tensors (116-153). Tensor data reading is commented out (239-259); only FLOAT and DOUBLE accepted (266-269). | Netron: MIT. Reader is shallow: no tensor data, no shared-module handling, `NAME_ATTR_LIST` branch dereferences `value` (bigdl.js:186, looks like a bug). |
+| Netron `source/bigdl.js` (local checkout dd82f5d) | RE / reader, marked "Experimental" (line 2) | Match rule: top-level protobuf tags 2,7,8,9,10,11,12 all present (bigdl.js:10-11). Walks `subModules` of `StaticGraph`/`Sequential` (bigdl.js:60-66), `Input` -> graph inputs (67-70), `preModules` -> edges (112), `weight`/`bias`/`parameters`/`attr` tensors (116-153). Tensor data reading is commented out (239-259). only FLOAT and DOUBLE accepted (266-269). | Netron: MIT. Reader is shallow: no tensor data, no shared-module handling, `NAME_ATTR_LIST` branch dereferences `value` (bigdl.js:186, looks like a bug). |
 | Netron `source/bigdl-proto.js` | Generated from official proto | Full decoder for every message (field numbers, enums). Used here to cross-check the upstream proto. | MIT (Netron). Generated, do not copy. |
 | Netron `source/bigdl-metadata.json` | RE | Op metadata for a handful of `com.intel.analytics.bigdl.nn.*` types (Linear, ReLU, SpatialConvolution, ...), 32 `name` entries. | Partial, not an op registry. |
 | Upstream `bigdl.proto` https://raw.githubusercontent.com/intel-analytics/BigDL/branch-2.0/scala/dllib/src/main/resources/serialization/bigdl.proto (also `spark/dl/src/main/resources/serialization/bigdl.proto` per comment at bigdl.js:22) | Official | proto3 schema, package `com.intel.analytics.bigdl.serialization`, imports `google/protobuf/any.proto`. Field numbers match Netron's `bigdl-proto.js` (checked for BigDLModule, BigDLTensor, TensorStorage, AttrValue). | Repo license Apache-2.0 (LICENSE, branch-2.0). No license header in the fetched proto text. |
@@ -38,7 +37,7 @@ Netron reader: yes (`source/bigdl.js`, `source/bigdl-proto.js`, `source/bigdl-me
 | --- | --- | --- | --- |
 | Java serialization (`ObjectOutputStream`) | BigDL < 0.3.0 (unconfirmed); `AbstractModule.save` marked `@deprecated ... "0.3.0"` and `private[bigdl]` (AbstractModule.scala:572-575) | Legacy, loaded with `File.load` (Module.scala:44-45). Magic would be the Java stream header `AC ED 00 05` (Java spec, not seen in a BigDL sample). Out of scope for this format. | none |
 | Protobuf `BigDLModule`, tensors inline | each `BigDLModule` carries `version` (field 9) = writer's `BIGDL_VERSION`; sample says `0.5.0` | Weights live in `attr["global_storage"]` of the root module. Loader `checkVersion` rejects a model newer than the library (ModuleSerializable.scala:54-65). | bigdl_lenet.model (v0.5.0) |
-| Protobuf `BigDLModule` + separate weight file | same | Weights outside the protobuf, see "Companion files". Chosen by passing `weightPath` to save/load (ModuleLoader.scala:47-63, 230-246). | none local |
+| Protobuf `BigDLModule` + separate weight file | same | Weights outside the protobuf, see "Companion files". Chosen by passing `weightPath` to save/load (ModuleLoader.scala:47-63, 230-246). | nnframes_keras module/weight |
 | Later proto additions | fields 17-23 (`isMklInt8Enabled`, `*DimMasks`, `*Scales`) look like the newest additions (they follow `parameters`, 16) | Unconfirmed which release added them; `weight`/`bias` (3,4) documented as deprecated in favor of `parameters` (16). | none |
 
 Version history across 0.x to 2.x is not established (open question).
@@ -48,9 +47,16 @@ Version history across 0.x to 2.x is not established (open question).
 | --- | --- | --- | --- | --- | --- | --- |
 | bigdl_lenet.model | bf8bc61bc7138b1a920e2ee8c903430a5de4a3627b6ca62f31503811620bf81f | 91840 | BigDL 0.5.0 (version string at 0x8a) | https://raw.githubusercontent.com/intel-analytics/BigDL/branch-2.0/python/dllib/test/bigdl/resources/models/bigdl/bigdl_lenet.model (same file in `python/orca/test/.../resources/models/bigdl/`) | Apache-2.0 (repo) | BigDL test resource, LeNet; exact command unknown |
 
-Local copy (scratch, not in the repo): `/tmp/claude-1000/s/807194241304/scratchpad/bigdl-sample/bigdl_lenet.model`.
+The upstream fixtures were downloaded into a local lab. The documented
+[BigDL model API](https://bigdl-project.github.io/master/APIGuide/Module/) accepts
+a separately supplied weight path, and writes inline weights when omitted.
 No local samples in `PKG/tests/data` or `PKG/tests/labs` (searched by name `*.bigdl`, `*.model`; none found).
-Other public sample found in the same repo: `scala/dllib/src/test/resources/models/nnframes_keras/{module,weight}` (1853 B and 108 B; a `module` + `weight` pair, so probably the separate-weight-file variant; not downloaded). Note `xgbregressor0.model` in the same repo is XGBoost, not BigDL.
+| File | SHA-256 | Size | Writer | Source |
+| --- | --- | ---: | --- | --- |
+| `nnframes_keras/module` | `cbbb3d2e501628478569ef1760681a713bbbaa99f0666bbd9fe8b2d86c131373` | 1,853 B | 0.14.0-SNAPSHOT | [Public BigDL test data](https://github.com/intel/ipex-llm/tree/branch-2.0/scala/dllib/src/test/resources/models/nnframes_keras), Apache-2.0 |
+| `nnframes_keras/weight` | `c0024ee703a1d5828115733991027603748a1149ecec6b94848097c10633fd24` | 108 B | Same fixture | Same source |
+
+ Note `xgbregressor0.model` in the same repo is XGBoost, not BigDL.
 Small samples can be generated with BigDL itself: `model.saveModel(path)` (PySpark) or `Module.saveModule(path, weightPath, overwrite)` (Scala).
 
 ## Schema and family
@@ -59,28 +65,33 @@ Small samples can be generated with BigDL itself: `model.saveModel(path)` (PySpa
 - Family (§4 catalog): "Protobuf graph (+ weights inside or beside)"; parser to copy: `lazy/protobuf` (ONNX path) and om's ModelDef use of a schema. Companion weight file is the "Multi-file" case (SKILL §3).
 
 ## Identification
-- Magic / signature: none. The file is the raw protobuf bytes of `BigDLModule` (ModuleLoader.loadFromFile reads all bytes and merges into the message; "no magic header or version check on the model file", from reading `ModuleLoader.scala`). Weight companion has a magic: big-endian int 3721 (`SerConst.MAGIC_NO`, Types.scala:55) = bytes `00 00 0E 89` at offset 0 (ModuleLoader.scala:69-82). Evidence: source-stated, unconfirmed on a weight file.
+- Magic / signature: none. The file is the raw protobuf bytes of `BigDLModule` (ModuleLoader.loadFromFile reads all bytes and merges into the message; "no magic header or version check on the model file", from reading `ModuleLoader.scala`). Weight companion has a magic: big-endian int 3721 (`SerConst.MAGIC_NO`, Types.scala:55) = bytes `00 00 0E 89` at offset 0 (ModuleLoader.scala:69-82). The companion fixture confirms this signature.
 - Cheap structural checks (head/tail 4 KiB), confirmed on bigdl_lenet.model (E3, one sample):
   - Head: first byte `12` (field 2 `subModules`, LEN) followed by a varint length, then child module bytes starting `0a 0a "logSoftMax"` (field 1 name); module type strings `com.intel.analytics.bigdl.nn.*` and attr keys `module_tags`, `module_numerics`, each with value `Float` visible in the first 4 KiB (string offsets 5..637 in the head, from a printable-run scan).
   - Tail: ends with the root's fields 9,10,11,12 in order: `4a 05 "0.5.0"`, `50 01`, `5a 08 "8dabac87"`, `60 <varint id>` (offsets 91815..91839; the file ends exactly after the varint).
   - Netron rule (bigdl.js:10-11): top-level tags 2,7,8,9,10,11,12 all present. In the sample the top-level tag sequence is 2 x12, 7, 8 x17, 9, 10, 11, 12 (see Inferences), so the rule holds.
   - Protobuf encoders write fields in field-number order, so a file is expected to start with tag byte `0x0A` (name) or `0x12` (subModules) and, for a root with no later fields, end with the `id` varint (tag `0x60`). Unconfirmed as a general rule (one sample).
 - Distinguish from: other protobuf-only files that also use `.model` (sentencepiece `ModelProto`: first field tag `0x0A`, nested pieces; XGBoost, CNTK). Discriminators: strings `com.intel.analytics.bigdl.` right after the first tags (module types) and the top-level field set {2,7,8,9,10,11,12}; tag `0x0A` first alone is not enough. Also `.bigdl` is presumably unique to this format.
-- Probe design: Rank.STRUCTURE if a schema-guided walk of the head decodes `BigDLModule` with `moduleType` starting `com.intel.analytics.bigdl.` (or sub-module nesting depth 1-2 within 64 KiB head); Rank.MAGIC if extension `.bigdl`/`.model` plus plain wire-format validity and at least one `com.intel.analytics.bigdl.` string in the head; weak signals: `module_tags` / `module_numerics` strings, `0.x.y` version string, tail ending in tag `0x60` + varint. Weight companion: Rank.MAGIC on `00 00 0E 89` (weak alone, 4 bytes).
+- The model probe walks up to 64 KiB and inspects the root and up to two
+  levels of submodules. A qualified BigDL module type in field 7 and a
+  writer version in field 9 give structural rank. The `.bigdl` suffix
+  alone gives extension rank. The shared `.model` suffix needs wire evidence.
+- The companion probe gives magic rank for `00 00 0E 89`. A plausible count
+  and an available MD5 trailer of the expected size give structural rank.
 
 ## File map
 Observed top-level layout of bigdl_lenet.model (from the wire walk; E4 for tiling; type names are from the proto, E3):
 
 | Offset | Length | Name | Type/Encoding | Evidence | Parsed? |
 | --- | --- | --- | --- | --- | --- |
-| 0 | 12 sub-records, 0..3431 | `subModules` (field 2, repeated, 12 entries: 156, 384, 145, 395, 192, 270, 551, 149, 262, 157, 556, 179 bytes) | LEN, `BigDLModule` | E4 (tile exactly to 0xD68) | no (survey only) |
-| 3432 | 42 | `moduleType` (field 7) = `com.intel.analytics.bigdl.nn.StaticGraph` | string | E4 | no |
-| 3474 .. 4230 | 757 | 16 small `attr` map entries (field 8; the 17th is global_storage below) | LEN map entries | E4 | no |
-| 4231 | 87584 (4-byte tag+length header + 87580 content) | `attr["global_storage"]` map entry (key `global_storage`, value AttrValue field 14 `nameAttrListValue`) | LEN | E4 | no |
-| 91815 | 7 | `version` (field 9) = `0.5.0` | string | E4 | no |
-| 91822 | 2 | `train` (field 10) = 1 | varint | E4 | no |
-| 91824 | 10 | `namePostfix` (field 11) = `8dabac87` | string | E4 | no |
-| 91834 | 6 | `id` (field 12) = 1847431070 | varint | E4 | no |
+| 0 | 12 sub-records, 0..3431 | `subModules` (field 2, repeated, 12 entries: 156, 384, 145, 395, 192, 270, 551, 149, 262, 157, 556, 179 bytes) | LEN, `BigDLModule` | E4 (tile exactly to 0xD68) | yes |
+| 3432 | 42 | `moduleType` (field 7) = `com.intel.analytics.bigdl.nn.StaticGraph` | string | E4 | yes |
+| 3474 .. 4230 | 757 | 16 small `attr` map entries (field 8; the 17th is global_storage below) | LEN map entries | E4 | yes |
+| 4231 | 87584 (4-byte tag+length header + 87580 content) | `attr["global_storage"]` map entry (key `global_storage`, value AttrValue field 14 `nameAttrListValue`) | LEN | E4 | yes |
+| 91815 | 7 | `version` (field 9) = `0.5.0` | string | E4 | yes |
+| 91822 | 2 | `train` (field 10) = 1 | varint | E4 | yes |
+| 91824 | 10 | `namePostfix` (field 11) = `8dabac87` | string | E4 | yes |
+| 91834 | 6 | `id` (field 12) = 1847431070 | varint | E4 | yes |
 
 The `global_storage` entry is 95% of the file (weights as `float_data` packed floats inside, per Netron/TensorStorage). All file bytes belong to proto fields: no padding, no opaque region at top level. Offsets for sub-structure inside `subModules` were not walked.
 
@@ -100,7 +111,7 @@ Quirk: the `ArrayValue` field 9 is named `Regularizer` (capitalised) in the upst
 ## Tensors
 - Metadata: `BigDLTensor` (size, stride, offset, dimension, nElements, datatype, tensorType). Shapes are `size` (rep int32); `stride` and storage `offset` describe a view into a shared storage.
 - Where tensors appear: `weight`/`bias` (deprecated), `parameters` (16), or tensor-typed `attr` values and `ArrayValue.tensor`; Netron reads all of these (bigdl.js:116-153).
-- Data: with inline weights (no `weightPath`), module tensors carry only `id` and an empty-ish storage; the real data is in the root module's `attr["global_storage"]` NameAttrList whose keys are tensor ids as decimal strings and values are `AttrValue.tensorValue` carrying `TensorStorage` (ModuleLoader `setTensorStorage`, lines 302-326; `initTensorStorage`, lines 117-136). Storage is shared by `storage.id`; id `-1` means "not shared, inline" (TensorConverter.scala:129,143 and ModuleLoader.scala:310). Elements: `float_data` (packed floats, little-endian in the proto wire format) / `double_data`. Netron's Tensor never reads data (bigdl.js:241-259 commented out), so data decoding was never validated there.
+- Data: with inline weights (no `weightPath`), module tensors carry only `id` and an empty-ish storage; the real data is in the root module's `attr["global_storage"]` NameAttrList whose keys are tensor ids as decimal strings and values are `AttrValue.tensorValue` carrying `TensorStorage` (ModuleLoader `setTensorStorage`, lines 302-326; `initTensorStorage`, lines 117-136). Storage is shared by `storage.id`; id `-1` indicates an absent dense storage (TensorConverter.scala and ModuleLoader.scala). Elements: `float_data` (packed floats, little-endian in the proto wire format) / `double_data`. Netron's Tensor never reads data (bigdl.js:241-259 commented out), so data decoding was never validated there.
 - Quantized tensors (`tensorType == QUANT`): storage is `bytes_data[0]` plus `int_data` parameters (TensorConverter.scala:75-80, source-stated, unconfirmed); used by `com.intel.analytics.bigdl.nn.quantized.*` modules (bigdl-metadata.json).
 - dtype mapping (proto `DataType` to decision-2 registry): FLOAT -> F32, DOUBLE -> F64, INT32 -> I32, INT64 -> I64, SHORT -> I16, BOOL -> BOOL, CHAR (stored in `int_data`), STRING, BYTES, plus quantized int8 in `bytes_data`. Netron accepts only FLOAT, DOUBLE (bigdl.js:266-269).
 - Companion weight-file element encodings: Java `DataOutputStream`, big-endian (see below).
@@ -119,35 +130,120 @@ Quirk: the `ArrayValue` field 9 is named `Regularizer` (capitalised) in the upst
 - No timestamps, producer URL or author fields.
 
 ## Companion files and dependencies
-- Optional separate weight file (chosen by the caller, name arbitrary; no pointer to it inside the model file). Layout (ModuleLoader.scala:67-115 read, 257-295 write; Java `DataOutputStream`, so big-endian; unconfirmed on a sample):
+- Optional separate weight file (chosen by the caller, name arbitrary; no pointer to it inside the model file). Layout (ModuleLoader.scala:67-115 read, 257-295 write; Java `DataOutputStream`, so big-endian):
   1. int32 magic 3721 (`00 00 0E 89`).
   2. int32 storage count N.
   3. N x { int32 storage id, int32 dtype, int32 element count, elements }. Dtype ids are the Scala `BigDLDataType` enumeration order: FLOAT=0, DOUBLE=1, CHAR=2, BOOL=3, STRING=4, INT=5, SHORT=6, LONG=7, BYTESTRING=8, BYTE=9 (Types.scala:49-52, assuming default Enumeration ids). NOTE these differ from the proto `DataType` ids (FLOAT=2). Elements: float/double/int/short/long/char/bool via DataOutputStream; strings and bytestrings as int32 length + bytes (UTF-8 for strings); bytes raw (DataReaderWriter.scala).
   4. int32 digest length, then the digest bytes; `SerConst.DIGEST_TYPE` = "MD5" (16 bytes), computed over everything before the length field (Types.scala:56; ModuleLoader.scala:77-108).
-  In this mode the `BigDLTensor.storage` messages in the protobuf carry only ids; the weight file supplies the arrays by storage id. The nnframes_keras sample (`module` 1853 B, `weight` 108 B) is probably such a pair.
-- Containers: raw protobuf plus (optionally) a flat binary file; no pparse-cont needed. Legacy Java serialization form (BigDL < 0.3.0, unconfirmed) would need a Java-serialization parser; not created as a pparse-cont task because it is deprecated and no sample exists.
+  In this mode the `BigDLTensor.storage` messages in the protobuf carry only ids; the weight file supplies the arrays by storage id. The nnframes_keras pair confirms that the two storage IDs in the companion resolve every parameter reference. The companion view verifies
+the digest on demand, so parsing metadata does not need to read every payload.
+- The native file uses raw protobuf and an optional flat weight file. pparse
+  also has an independent Java serialization parser for the legacy container.
+  No BigDL-specific Java serialization sample was available.
 - Embedded: custom attrs may hold `google.protobuf.Any` (`customValue`), type unknown.
 
 ## Schemas
-None shipped yet. Plan: ship `bigdl.proto` (upstream branch-2.0 path above, Apache-2.0) as `data/proto/bigdl.proto` plus a generated `.pb` descriptor. `google/protobuf/any.proto` import needed (pparse's protobuf parser already needs well-known types for other schemas: unverified).
+The upstream branch-2.0 source is shipped as `data/proto/bigdl.proto`
+with its Apache-2.0 license. From the pparse package root, regenerate the
+descriptor with protoc and the standard protobuf includes.
+
+```sh
+cd src/thirdparty/pparse/data/proto
+protoc -I . -I /usr/include --include_imports --descriptor_set_out=bigdl.pb bigdl.proto
+```
+
+The descriptor includes `google/protobuf/any.proto`. pparse's protobuf
+states walk the schema and keep the byte ranges for storage fields unloaded.
+The generated Python module used as the lab oracle stays outside the package.
 
 ## Inferences
 | Claim | Evidence | Counter-evidence checked |
 | --- | --- | --- |
 | bigdl_lenet.model is a raw protobuf `BigDLModule` | E4: a schema-free top-level wire-type walk of the whole file (tag, length varints; not just head/tail) consumes exactly 91840 bytes with no remainder; top-level field numbers {2,7,8,9,10,11,12} match the Netron rule and the proto. E3 for the string content (`com.intel.analytics.bigdl.nn.*`, version `0.5.0` in field 9) | No contradicting bytes. Only one sample, one version. Note: this walk read beyond the 4 KiB head/tail limit of the brief (public 90 KB sample, nothing uploaded). |
-| Root is a `StaticGraph` with 12 sub-modules and weights in `attr["global_storage"]` | E4 (offsets in File map) | Sub-module content not decoded. |
+| Root is a `StaticGraph` with 12 sub-modules and weights in `attr["global_storage"]` | E5 by the upstream schema and pparse test runs | All eight payload lengths match tensor metadata and oracle bytes. |
 | Format has no magic or header | Source: ModuleLoader reads plain bytes; E3: byte 0 of sample is protobuf tag 0x12 | A different writer version could add a header: unchecked. |
 
-Evidence for the weight-file layout is source-only (E1/E5 by upstream code, not checked on bytes).
+### Phase B byte checks
+
+The development oracle used the unmodified branch-2.0 schema with
+`protoc -I . -I /usr/include --python_out=. bigdl.proto` and the generated
+Python message class with protobuf 7.35.0. No BigDL model code was loaded.
+Both module files decoded to EOF with the official schema (E5).
+
+- LeNet contains eight unique inline F32 storages totalling 21,773 values
+  (87,092 bytes). All eight shape products agree with `nElements` and the
+  little-endian packed floats. All serialized offsets are 1 and all eight
+  views are contiguous. The `fc1` weight has shape `[100, 192]`, storage
+  ID 783117220 and payload SHA-256
+  `019c0daa299780d2c0da9953341b0adb11e69f08cbe4af09925f21f8688dfa5b`.
+- LeNet records 12 children and 11 predecessor edges. The root
+  `inputNames` and `outputNames` arrays explicitly name `reshape1` and
+  `logSoftMax`. `nextModules` repeats predecessor names in this fixture,
+  so derive edges from `preModules`. The root's `<name>_edges` maps agree
+  with those predecessor names and add signed port values, including -1.
+- The Keras pair contains six module records including the root. Model,
+  StaticGraph, Dense and Linear all reference the same two tensor/storage ID
+  pairs. The StaticGraph scope declares its own input and output names.
+
+| Offset | Length | Keras weight-file region | Cross-check |
+| ---: | ---: | --- | --- |
+| 0 | 8 | Magic and count | 3721 and 2, big-endian |
+| 8 | 12 | Record 1 header | Storage 142449153, dtype 0, 12 elements |
+| 20 | 48 | Record 1 data | F32, SHA-256 `ed28ae46e3e25c98e8b97dd4362a701d5bb3191320db280f3de4c19549f35eda` |
+| 68 | 12 | Record 2 header | Storage 269973396, dtype 0, 2 elements |
+| 80 | 8 | Record 2 data | F32, SHA-256 `af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc` |
+| 88 | 20 | Digest length and digest | 16 and MD5 `d5ee2f6568b2559ba05cd834ad766d74` over bytes [0, 88) |
+
+The record extents tile the companion (E4). Both payloads match the module's
+one-based contiguous views and their declared byte counts (E3). The checksum
+matches an independent Python MD5 calculation (E3).
+
+## pparse views
+
+Use `pparse bigdl view MODEL` for the raw model tree,
+`pparse bigdl graph MODEL` for JSON graph scopes, and
+`pparse bigdl tensors --weights WEIGHT MODEL` for tensor descriptors. The
+last command also handles inline models with no `--weights` argument.
+Missing companions preserve tensor metadata and storage identity.
+
+The tensor view retains wire dtype, shape, stride, one-based storage
+offset, tensor ID and storage ID. It can read fixed-width and protobuf
+varint numeric tensors on demand. Offsets in the storage region list are
+relative to the extraction containing the storage. Repeated references
+remain visible with their shared IDs. Quantized and variable-width storage
+can be inspected with `storage_bytes()`. For numeric tensors
+`get_data_bytes()` returns logical tensor elements in row order. Fixed-width
+elements retain wire byte order, and protobuf varints are returned as
+little-endian numeric values.
+
+Graph scopes preserve child order and resolve predecessor and explicit I/O
+names within their owning module. Unresolved or ambiguous names are
+retained as diagnostics. The Keras sample verifies fallback names assembled
+from the class name and `namePostfix`.
+
+Use `pparse bigdl weights WEIGHT` to inspect a companion and
+`pparse bigdl verify-weights WEIGHT` to verify its MD5 payload digest.
 
 ## Open questions / next session
-- Decode the sample with the shipped schema (E5) and check the per-module/tensor sizes tile; read the first `global_storage` tensor and check `size` product x element size equals `float_data` length, endianness.
-- Get a weight-file pair (`module` + `weight` in nnframes_keras, or generate with `saveModel(path, weightPath)`) and check magic `00 00 0E 89`, dtype ids and MD5 length.
-- Confirm Scala `Enumeration` ids for `BigDLDataType` on a real weight file (they differ from proto `DataType`).
-- Samples across versions (v0.3..v2.x) to see whether the proto changed, when fields 17-23 appeared, and which `moduleType`s exist (Keras-style and quantized modules).
-- Read https://bigdl.readthedocs.io/ for the documented save/load formats (not fetched in this pass); the `ident/extensions.py` note about ONNX/Keras/TensorFlow exports describes converters, not this file.
-- How shared modules (`id`) and shared tensors (`BigDLTensor.id`, `storage.id`) appear when a module is referenced twice.
-- Probe false-positive test against sentencepiece `.model` files and other `.model` protobufs.
+
+- Quantized payloads, custom protobuf Any types, old Java serialization and
+  unknown operations retain their wire metadata. Numeric dequantization and
+  loading custom operation code are outside the native protobuf inspection.
+- The public companion fixture only exercises F32. Other companion element
+  encodings follow the published reader and need more producer fixtures.
+- Graph edges across unknown container types and implicit Sequential edge
+  semantics need independent fixtures before deriving additional connections.
 
 ## Test vectors
-bigdl_lenet.model (91840 B, sha256 above): 12 top-level sub-modules, root moduleType `com.intel.analytics.bigdl.nn.StaticGraph`, version `0.5.0`, global_storage entry at 0x1087 (4231) of 87580 bytes, root `id` 1847431070. Tensor count, op count and coverage: not yet measured.
+
+LeNet has 91,840 bytes, 12 child modules, eight unique weight storages and
+11 explicit predecessor edges. The Keras module and weight files have 1,853
+and 108 bytes. The known wire fields tile both module files and the weight
+records tile their file. The generated protobuf oracle decoded both writer
+versions and verified the inline and companion hashes listed above.
+
+
+pparse measured complete known coverage for the 91,840-byte LeNet protobuf,
+the 1,853-byte Keras protobuf and the 108-byte companion. It matched all
+16 exposed tensor references against 10 unique oracle payloads and
+resolved 11 LeNet edges and one Keras edge without unresolved references.
