@@ -1,0 +1,20 @@
+{
+ "torch": "2.7.1+cpu",
+ "tensors": {
+  "a.weight": {
+   "dtype": "float32",
+   "shape": [
+    4,
+    4
+   ],
+   "sha256": "e3a6140d1a7d37be0fae1c9b8107933851df639a174b1b1477c4ece2a2e5ca14"
+  },
+  "a.bias": {
+   "dtype": "float32",
+   "shape": [
+    4
+   ],
+   "sha256": "367c37de1a615bfeba5c367d38bb30e82c8a5ac36f8c618b24982c2c29105b38"
+  }
+ }
+}

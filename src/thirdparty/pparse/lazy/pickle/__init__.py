@@ -22,6 +22,8 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
         keep_history: Record every opcode (as an ``OpNode``) in each stream
             context's ``history`` (default ``True``). Disable for large pickles.
         single_stream: Stop at the first STOP (used for embedded NPY payloads).
+        max_streams: Stop after this many pickles (0: read to the end; legacy PyTorch files put
+            raw storages after their fifth pickle).
         defer_bytes: Longer ``bytes`` payloads are left unloaded (default 65536; 0 reads everything).
         joblib: Read the numpy arrays joblib writes inline after a
             ``joblib.numpy_pickle.NumpyArrayWrapper`` (default ``True``; TASK-101). The
@@ -32,6 +34,7 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
     keep_history = bool(kwargs.get('keep_history', True))
     joblib = bool(kwargs.get('joblib', True))
     single_stream = bool(kwargs.get('single_stream', False))
+    max_streams = int(kwargs.get('max_streams', 0))
     # bytes payloads longer than this are not read during the parse: the VM stack holds an unloaded node over
     # the payload range (0 disables; plan D4 of Beads yannt-l10).
     defer_bytes_option = int(kwargs.get('defer_bytes', 64 * 1024))
@@ -70,6 +73,7 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
             self.keep_history = keep_history
             self.joblib = joblib
             self.single_stream = single_stream
+            self.max_streams = max_streams
             self.defer_bytes = defer_bytes_option
 
 

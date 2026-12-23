@@ -273,7 +273,7 @@ class FlatbuffersParsingUnion(FlatbuffersParsingState):
         _follow_offset(ctx)
         ctx._utype_desc = type_desc
         ctx._type_desc = parser.schema.objects_by_index[member['union_type']['index']]
-        ctx._next_state(FlatbuffersParsingVTable)
+        ctx._next_state(FlatbuffersParsingStruct if ctx._type_desc.get('is_struct') else FlatbuffersParsingVTable)
         return pparse.AGAIN
 
 
@@ -393,10 +393,11 @@ class FlatbuffersParsingTable(FlatbuffersParsingState):
                 ctx.seek(node.tell())
                 ctx.skip(union_offset)
                 _follow_offset(ctx)
+                union_desc = parser.schema.objects_by_index[member['union_type']['index']]
                 ctx._fields[field_idx] = parser.new_node(
                     node,
-                    state=FlatbuffersParsingVTable,
-                    _type_desc=parser.schema.objects_by_index[member['union_type']['index']],
+                    state=FlatbuffersParsingStruct if union_desc.get('is_struct') else FlatbuffersParsingVTable,
+                    _type_desc=union_desc,
                 )
                 fields_by_name[name] = ctx._fields[field_idx]
                 continue

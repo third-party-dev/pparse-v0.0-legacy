@@ -13,7 +13,7 @@ from fixtures_qnn import CONTEXT as qnn_context, net as qnn_net
 from fixtures_circle import classic as circle_classic, modern as circle_modern
 from fixtures_espresso import net as espresso_net, weights as espresso_weights
 
-from thirdparty.pparse.lazy.flatbuffers import CIRCLE_OPTIONS
+from thirdparty.pparse.lazy.flatbuffers import CIRCLE_OPTIONS, PYTORCH_MOBILE_OPTIONS
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 
@@ -88,3 +88,6 @@ _add("vnnmodel", "vnnmodel", "vnnmodel", "m.vnnmodel", fixtures_vnnmodel.model()
 for _kind in ("text", "binary"):
     _add(f"cambricon-{_kind}", "cambricon", "cambricon", "m.cambricon", getattr(fixtures_cambricon, _kind)())
 _add("tf-memmapped", "tf", "tf", "m.pbmm", fixtures_tf.memmapped())
+for _name in ("views_legacy.pt", "script.pt", "export.pt2"):
+    _add(f"pytorch-{_name.split('.')[0]}", "pytorch", "pt", _name, (DATA / "pytorch" / _name).read_bytes())
+_add("flatbuffers-pytorch-mobile", "flatbuffers", "flatbuffers", "lite.ptl", (DATA / "pytorch" / "lite_fb.ptl").read_bytes(), **PYTORCH_MOBILE_OPTIONS)

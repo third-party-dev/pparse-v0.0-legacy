@@ -270,6 +270,8 @@ TODO: Consider TorchScript python code processing:
 
 **Incomplete**
 
+The layouts it can read (legacy streams, TorchScript, mobile, `torch.package`, `torch.export`) are in `docs/formats/FORMAT-pytorch.md`.
+
 There are at least 2 parsers involved with parsing pytorch files:
 
 - thirdparty.pparse.lazy.zip.Parser - Parses the outer zip file of the PyTorch file.

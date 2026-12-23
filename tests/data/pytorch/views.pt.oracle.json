@@ -1,0 +1,72 @@
+{
+ "torch": "2.16.0+cpu",
+ "tensors": {
+  "plain": {
+   "dtype": "float32",
+   "shape": [
+    4,
+    6
+   ],
+   "sha256": "45a99655901702d55ab6284a18aed6a5e16677181d16c7a7517b68c2ae2c0c7a"
+  },
+  "offset": {
+   "dtype": "float32",
+   "shape": [
+    2,
+    3
+   ],
+   "sha256": "a73a7e84d52450cde4510c653619e159a10b903d7e491273a2e256311b20ec2e"
+  },
+  "transposed": {
+   "dtype": "float32",
+   "shape": [
+    6,
+    4
+   ],
+   "sha256": "1d0a60a3bee48d97823ea8094b14e01792d1c33fbcc99805f0453d87d81ba5e2"
+  },
+  "strided": {
+   "dtype": "float32",
+   "shape": [
+    8
+   ],
+   "sha256": "49e3157ee9ee02c1d4006094a9518b13c82fbf84936ab88ce1984bddda983e3a"
+  },
+  "expanded": {
+   "dtype": "float32",
+   "shape": [
+    2,
+    4
+   ],
+   "sha256": "63816e5f3044dc15759b854d5d413302b7b9b9b2a886a48db0da1e005f611941"
+  },
+  "tied": {
+   "dtype": "float32",
+   "shape": [
+    2,
+    3
+   ],
+   "sha256": "a73a7e84d52450cde4510c653619e159a10b903d7e491273a2e256311b20ec2e"
+  },
+  "empty": {
+   "dtype": "float32",
+   "shape": [
+    0,
+    3
+   ],
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "scalar": {
+   "dtype": "float32",
+   "shape": [],
+   "sha256": "fca31f1667a6aa1bba12fca4e4ea1becd503379d80da3213af07f6cc5702828d"
+  },
+  "conj": {
+   "dtype": "complex64",
+   "shape": [
+    2
+   ],
+   "sha256": "480c4a600899b1d9b587827585b851c43c4d7c618b5f2370b71e31a483c2b913"
+  }
+ }
+}

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import codecs
 import logging
 
 log = logging.getLogger(__name__)
@@ -45,6 +46,26 @@ def _pop_to_mark(ctx: pparse.NodeContext, op: Any, node: pparse.Node) -> list[An
     return []
 
 
+def _text_param(op: Any) -> Any:
+    """The value of a protocol 0 opcode whose parameter is a line of text."""
+    line = op.param.rstrip(b"\r\n")
+    if op.opcode == PklOp.INT:
+        return {b"01": True, b"00": False}[line] if line in (b"00", b"01") else int(line)
+    if op.opcode == PklOp.LONG:
+        return int(line.rstrip(b"L"))
+    if op.opcode == PklOp.FLOAT:
+        return float(line)
+    if op.opcode == PklOp.UNICODE:
+        return line.decode("raw-unicode-escape")
+    if len(line) < 2 or line[:1] not in b"'\"" or line[-1:] != line[:1]:
+        raise ValueError("STRING parameter is not quoted")
+    return codecs.escape_decode(line[1:-1])[0]
+
+
+# What a malformed opcode sequence does to the VM (empty stack, unknown memo id, unhashable key, bad number).
+_VM_ERRORS = (LookupError, TypeError, ValueError, AttributeError, struct.error)
+
+
 class PickleParsingState(pparse.State):
     """Base class of pickle parser states."""
 
@@ -58,15 +79,15 @@ class PickleParsingReadlineParam(PickleParsingState):
 
         op = ctx.current_op
         # The parameter is a newline-terminated line (newline included).
-        line = ctx.read_until(b"\n", max_len=0x4000)
+        line = ctx.read_until(b"\n", max_len=0x4000 if op.opcode in (PklOp.GLOBAL, PklOp.INST) else 1 << 24)
 
-        if op.opcode == PklOp.GLOBAL and op.param is not None:
+        if op.opcode in (PklOp.GLOBAL, PklOp.INST) and op.param is not None:
             op.param2 = line
             ctx._next_state(PickleInterpreter)
             return pparse.AGAIN
 
         op.param = line
-        if op.opcode == PklOp.GLOBAL:
+        if op.opcode in (PklOp.GLOBAL, PklOp.INST):
             # Keep going.
             return pparse.AGAIN
         ctx._next_state(PickleInterpreter)
@@ -131,13 +152,13 @@ class PickleParsingLengthParam(PickleParsingState):
         # Cast to correct primitive type.
         if op.opcode in [PklOp.LONG1, PklOp.LONG4]:
             op.param = int.from_bytes(data[0 : op.byte_len], "little", signed=True)
-        elif op.opcode in [
-            PklOp.BINSTRING,
-            PklOp.BINUNICODE,
-            PklOp.SHORT_BINUNICODE,
-            PklOp.BINUNICODE8,
-        ]:
-            op.param = data[0 : op.byte_len].decode("utf-8")
+        elif op.opcode == PklOp.BINSTRING:  # a Python 2 str: text when it decodes, else the bytes
+            try:
+                op.param = data[0 : op.byte_len].decode("utf-8")
+            except UnicodeDecodeError:
+                op.param = bytes(data[0 : op.byte_len])
+        elif op.opcode in [PklOp.BINUNICODE, PklOp.SHORT_BINUNICODE, PklOp.BINUNICODE8]:
+            op.param = data[0 : op.byte_len].decode("utf-8", "surrogatepass")  # as pickle writes it
         else:
             op.param = data[0 : op.byte_len]
 
@@ -158,6 +179,8 @@ class PickleParsingLengthPrefix(PickleParsingState):
         data = ctx.peek_exact(op.lbytes, "simple pickle opcode")
 
         op.byte_len = struct.unpack(op.fmt, data[0 : op.lbytes])[0]
+        if op.byte_len < 0:
+            pparse.unexpected(f"{op.alias} with a negative length", node)
         ctx.skip(op.lbytes)
         ctx._next_state(PickleParsingLengthParam)
 
@@ -186,6 +209,16 @@ class PickleInterpreter(PickleParsingState):
 
 
     def parse_data(self, node: pparse.Node) -> int:
+        try:
+            return self._execute(node)
+        except _VM_ERRORS as exc:
+            op = node.ctx().current_op
+            raise pparse.UnsupportedFormatException(
+                f"pickle opcode {op.alias} at {op.tell()} does not fit the VM state: {type(exc).__name__}: {exc}"
+            ) from exc
+
+
+    def _execute(self, node: pparse.Node) -> int:
         ctx = node.ctx()
         # parser = ctx.parser()
         op = ctx.current_op
@@ -276,7 +309,7 @@ class PickleInterpreter(PickleParsingState):
 
         if op.opcode == PklOp.TUPLE2:
             if len(ctx.stack) < 2:
-                raise Exception("Missing TUPLE2 arguments.")
+                pparse.unexpected("Missing TUPLE2 arguments.", node)
             value = tuple(ctx.stack[-2:])
             del ctx.stack[-2:]
             ctx.stack.append(value)
@@ -285,7 +318,7 @@ class PickleInterpreter(PickleParsingState):
 
         if op.opcode == PklOp.TUPLE1:
             if len(ctx.stack) < 1:
-                raise Exception("Missing TUPLE1 arguments.")
+                pparse.unexpected("Missing TUPLE1 arguments.", node)
             value = tuple([ctx.stack.pop()])
             ctx.stack.append(value)
             _record(ctx, op)
@@ -354,6 +387,8 @@ class PickleInterpreter(PickleParsingState):
 
             # Consume state
             state = ctx.stack.pop()
+            if not ctx.stack:
+                pparse.unexpected("BUILD without an object", node)
 
             # Note: Top of stack should be an object (or dict).
             # Assuming always ReduceNode/NewNode for now.
@@ -379,7 +414,7 @@ class PickleInterpreter(PickleParsingState):
                     mark_index = i
                     break
             if mark_index is None:
-                raise Exception("Mark not found for SETITEMS")
+                pparse.unexpected("Mark not found for SETITEMS", node)
 
             dict_obj = ctx.stack[mark_index - 1]
 
@@ -415,6 +450,10 @@ class PickleInterpreter(PickleParsingState):
         if op.opcode == PklOp.ADDITEMS:
             items = _pop_to_mark(ctx, op, node)
             target = ctx.stack[-1] if ctx.stack else None
+            if isinstance(target, CallNode):
+                target.extend(items)
+                _record(ctx, op)
+                return pparse.AGAIN
             if not isinstance(target, set):
                 pparse.unexpected(f"ADDITEMS on a {type(target).__name__} is not supported yet", node)
             try:
@@ -432,7 +471,7 @@ class PickleInterpreter(PickleParsingState):
                     mark_index = i
                     break
             if mark_index is None:
-                raise Exception("Mark not found for APPENDS")
+                pparse.unexpected("Mark not found for APPENDS", node)
 
             arr_obj = ctx.stack[mark_index - 1]
 
@@ -443,7 +482,7 @@ class PickleInterpreter(PickleParsingState):
                 type REDUCE_CALL represents relative to the SET* subtype.
                 ... for now I'm only doing `dict`.
             """
-            if not isinstance(arr_obj, list):
+            if not isinstance(arr_obj, (list, CallNode)):
                 pparse.unexpected(f"APPENDS on a {type(arr_obj).__name__} is not supported yet", node)
 
             # Move after MARK to end of array slice into array
@@ -515,6 +554,50 @@ class PickleInterpreter(PickleParsingState):
                 if len(items) % 2:
                     pparse.unexpected("DICT with an odd number of items", node)
                 ctx.stack.append({items[i]: items[i + 1] for i in range(0, len(items), 2)})
+            _record(ctx, op)
+            return pparse.AGAIN
+
+        # Protocol 0 and 1: parameters as text, instances built from the items above a MARK.
+        if op.opcode in (PklOp.INT, PklOp.LONG, PklOp.FLOAT, PklOp.STRING, PklOp.UNICODE):
+            ctx.stack.append(_text_param(op))
+            _record(ctx, op)
+            return pparse.AGAIN
+
+        if op.opcode == PklOp.PUT:
+            ctx.memo[int(op.param)] = ctx.stack[-1]
+            _record(ctx, op)
+            return pparse.AGAIN
+
+        if op.opcode == PklOp.GET:
+            ctx.stack.append(ctx.memo[int(op.param)])
+            _record(ctx, op)
+            return pparse.AGAIN
+
+        if op.opcode == PklOp.PERSID:
+            name = op.param.rstrip(b"\r\n").decode("utf-8", "replace")
+            ctx.stack.append(PersistentNode.derive(op, {'id': None, 'arg': name}))
+            _record(ctx, op)
+            return pparse.AGAIN
+
+        if op.opcode in (PklOp.INST, PklOp.OBJ):
+            items = _pop_to_mark(ctx, op, node)
+            module_call = (op.param, op.param2) if op.opcode == PklOp.INST else items.pop(0)
+            newop = ReduceNode.derive_call(op, module_call, tuple(items))
+            ctx.stack.append(newop)
+            _record(ctx, newop)
+            return pparse.AGAIN
+
+        if op.opcode == PklOp.NEWOBJ_EX:
+            kwargs, args, module_call = ctx.stack.pop(), ctx.stack.pop(), ctx.stack.pop()
+            newop = NewNode.derive_call(op, module_call, args)
+            newop._value['kwargs'] = kwargs
+            ctx.stack.append(newop)
+            _record(ctx, newop)
+            return pparse.AGAIN
+
+        if op.opcode in (PklOp.EXT1, PklOp.EXT2, PklOp.EXT4):
+            # A code of the copyreg extension registry: the class it stands for is not in the file.
+            ctx.stack.append(("copyreg", f"extension {op.param}"))
             _record(ctx, op)
             return pparse.AGAIN
 
@@ -660,7 +743,8 @@ class PickleParsingPickleStream(PickleParsingState):
         parser = ctx.parser()
 
         # End of the pickle data (offsets are absolute: the data may not start at 0).
-        if (getattr(parser, "single_stream", False) and node._value) or node.ends_at(ctx.tell()):
+        limit = 1 if getattr(parser, "single_stream", False) else getattr(parser, "max_streams", 0)
+        if (limit and len(node._value) >= limit) or node.ends_at(ctx.tell()):
             # We're done.
             ctx._next_state(PickleParsingComplete)
             return pparse.ASCEND

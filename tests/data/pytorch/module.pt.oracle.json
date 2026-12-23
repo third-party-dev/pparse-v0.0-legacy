@@ -1,0 +1,52 @@
+{
+ "torch": "2.16.0+cpu",
+ "tensors": {
+  "first.scale": {
+   "dtype": "float32",
+   "shape": [
+    2
+   ],
+   "sha256": "2fd848aa90e817e10e20985de4e8ac6a09b0fe70623d6b952e46800be6b025b9"
+  },
+  "first.conv.weight": {
+   "dtype": "float32",
+   "shape": [
+    2,
+    1,
+    3,
+    3
+   ],
+   "sha256": "377bd20573c36a7490fd85252170953210293c790fc6934d6413b2e7925b9c76"
+  },
+  "first.conv.bias": {
+   "dtype": "float32",
+   "shape": [
+    2
+   ],
+   "sha256": "da8915fa420b87b9cb3b9f124261847e141477b445507912f1794b92cf3de381"
+  },
+  "head.weight": {
+   "dtype": "float32",
+   "shape": [
+    3,
+    2
+   ],
+   "sha256": "daddfff03a132b5235a13c3007913722c7a0f8dc4e301a809a117aaf84ef6b1a"
+  },
+  "head.bias": {
+   "dtype": "float32",
+   "shape": [
+    3
+   ],
+   "sha256": "02d10ab2123104ba895233bc3a190c1cca69b2605f17828fabc97010a1c46c6f"
+  }
+ },
+ "modules": {
+  "": "Net",
+  "first": "Block",
+  "first.conv": "Conv2d",
+  "first.act": "ReLU",
+  "pool": "AdaptiveAvgPool2d",
+  "head": "Linear"
+ }
+}

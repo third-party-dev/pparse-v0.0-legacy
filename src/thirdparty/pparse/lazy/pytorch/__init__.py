@@ -1,14 +1,17 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Iterator, Optional, Type
+from typing import Any, Dict, Iterator, Optional, Type
 
 log = logging.getLogger(__name__)
 
 import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.lib.identify import LoadPolicy, Match, ParserInfo, ProbeInput, Rank
-from thirdparty.pparse.lazy.pytorch.state import PyTorchParsingZip, PyTorchParsingState
-from thirdparty.pparse.lazy.pytorch.meta import PT
+from thirdparty.pparse.lib.derive import source_window
+from thirdparty.pparse.lazy.pytorch.meta import DTYPES, LEGACY_SIGNATURE
+from thirdparty.pparse.lazy.pytorch.state import PyTorchParsingStart, PyTorchParsingState, layout, member_size, tensor_value
+
+EXTENSIONS = (".pt", ".pth", ".ptl", ".pt2", ".ckpt")
 
 
 def iter_new_calls(value: Any) -> Iterator[Any]:
@@ -44,23 +47,16 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
         @staticmethod
         def match_extension(fname: str) -> bool:
-            if not fname:
-                return False
-            for ext in [".pt"]:
-                if fname.endswith(ext):
-                    return True
-            return False
+            return bool(fname) and fname.endswith(EXTENSIONS)
 
 
         @staticmethod
         def match_magic(cursor: pparse.Cursor) -> bool:
-            # TODO: Is it a zip file?
-            # TODO: Consider looking for data.pkl
-            return False
+            return cursor.peek(len(LEGACY_SIGNATURE)) == LEGACY_SIGNATURE
 
 
         def make_root_node(
-            self, parent: Optional[pparse.Node] = None, init_state: Type[PyTorchParsingState] = PyTorchParsingZip
+            self, parent: Optional[pparse.Node] = None, init_state: Type[PyTorchParsingState] = PyTorchParsingStart
         ) -> pparse.Node:
             init_state = self._init_state_as_cls(init_state)
 
@@ -74,130 +70,86 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
             super().__init__(source, id, PyTorchParsingState)
 
 
-        def _traverse_pt(
-            self, node: pparse.Node, state: Any, path_arr: list[str] = [], metrics: dict[str, int] = {'param_cnt': 0}
-        ) -> None:
-            from thirdparty.pparse.lazy.pickle.node import CallNode
-
-            if not isinstance(state, (dict, CallNode)) or not ('_modules' in state or '_parameters' in state):
-                # print(f"  - Dead end.")
-                return
-
-            if '_parameters' in state and len(state['_parameters'].keys()) > 0:
-                metrics['param_cnt'] += len(state['_parameters'].keys())
-                for k in state['_parameters'].keys():
-                    param_name = f"{'.'.join(path_arr)}.{k}"
-                    # ! Being presumptuous on our part.
-
-                    reduce_call = state['_parameters'][k].arg[2]
-
-                    tensor = self.get_tensor_node(node, param_name, reduce_call)
-                    # ! TODO: Check if the parameter name has already been set!
-                    node._value['tensors'][param_name] = tensor
-
-            if '_modules':
-                for mod in state['_modules']:
-                    self._traverse_pt(node, state['_modules'][mod].state, [*path_arr, mod], metrics)
-
-
-        def get_pytorch_type(self, tensor_node: pparse.Node) -> str:
-            persid = tensor_node._value['reduce_call'].arg[PT.PERSID_CALL]
-            parts = [p.decode("utf-8").strip() for p in persid.arg[PT.TYPE_NAME]]
-            return ".".join(parts)
-
-            # type_tag = persid.arg[Tensor.TYPE_TAG]
-            # type_name = persid.arg[Tensor.TYPE_NAME]
-            # # torch.FloatStorage => dtype=float32
-            # data_key = persid.arg[Tensor.DATA_KEY]
-            # data_dest = persid.arg[Tensor.DATA_DEST]
-            # elem_cnt = persid.arg[Tensor.ELEM_CNT]
+        def add_storage(self, node: pparse.Node, ref: Any, member: str) -> Dict[str, Any]:
+            """The record of a storage (made on first use): where its bytes are and which tensors use it."""
+            root = node._value
+            record = root["storages"].get(member)
+            if record is None:
+                itemsize = DTYPES[ref.dtype][1] if ref.dtype else 1
+                record = root["storages"][member] = dict(
+                    key=ref.key, storage_class=ref.storage_class, torch_dtype=ref.dtype, itemsize=itemsize, numel=ref.numel,
+                    nbytes=ref.nbytes(), location=ref.location, offset=None, stored_nbytes=None, data=None, users=[],
+                )
+                entry = root["by_fname"].get(member) if "by_fname" in root else None
+                if entry is not None:
+                    value = entry.value
+                    size = member_size(value)
+                    record.update(stored_nbytes=size, data=value["decomp_data"])
+                    if value["compression"] == 0:
+                        record["offset"] = value["data_offset"] - source_window(self.source())[1]
+                    if size != record["nbytes"]:
+                        root["problems"].append(f"{member}: {size} bytes stored, {record['nbytes']} expected")
+                elif "by_fname" in root:
+                    root["problems"].append(f"{member}: storage is missing")
+            elif (ref.numel, ref.dtype) != (record["numel"], record["torch_dtype"]):
+                root["problems"].append(f"{member}: storage is described in two ways")
+            return record
 
 
-        def get_type(self, tensor_node: pparse.Node) -> str:
-            return PT.PKL_STTYPE_MAP[self.get_pytorch_type(tensor_node)]
-
-
-        def get_shape(self, tensor_node: pparse.Node) -> list[int]:
-            shape = [i for i in tensor_node._value['reduce_call'].arg[2]]
-            shape.reverse()
-            return shape
-
-
-        # Return raw data as extracted from source
-        def get_data_key(self, tensor_node: pparse.Node) -> str:
-            persid = tensor_node._value['reduce_call'].arg[PT.PERSID_CALL]
-            type_tag = persid.arg[PT.TYPE_TAG]
-            if type_tag != "storage":
-                raise Exception("Unexpected TYPE_TAG format when fetching tensor bytes.")
-            return persid.arg[PT.DATA_KEY]
-
-
-        def get_elem_count(self, tensor_node: pparse.Node) -> int:
-            persid = tensor_node._value['reduce_call'].arg[PT.PERSID_CALL]
-            type_tag = persid.arg[PT.TYPE_TAG]
-            if type_tag != "storage":
-                raise Exception("Unexpected TYPE_TAG format when fetching tensor bytes.")
-            return persid.arg[PT.ELEM_CNT]
-
-
-        def get_tensor_node(self, node: pparse.Node, name: str, reduce_call: Any) -> pparse.Node:
-            tensor = self.new_node(node, value={})
-            tensor._value['reduce_call'] = reduce_call
-            tensor._value['name'] = name
-            tensor._value['type'] = self.get_type(tensor)
-            tensor._value['shape'] = self.get_shape(tensor)
-            tensor._value['elem_count'] = self.get_elem_count(tensor)
-            tensor._value['data_key'] = self.get_data_key(tensor)
-
-            # Create UNLOADED node with PyTorchParsingTensorNode state.
-            decomp_data_obj = None
-            for fname in node._value['by_fname']:
-                if fname.endswith(f"data/{tensor._value['data_key']}"):
-                    decomp_data_obj = node._value['by_fname'][fname]
-                    break
-            if not decomp_data_obj:
-                raise pparse.UnsupportedFormatException(f"No data found for data_key {tensor._value['data_key']}")
-
-            # Since we can use the Zip decomp_data's BytesIO object, its sufficient to point
-            # our 'data' field at that Node.
-            tensor._value['data'] = decomp_data_obj._value['decomp_data']
+        def add_tensor(self, node: pparse.Node, name: str, ref: Any, member: Optional[str]) -> pparse.Node:
+            """Add a tensor node; its ``data`` is the (unloaded) node of the whole storage it is a view of."""
+            tensor = self.new_node(node, value=tensor_value(name, ref))
+            if member is not None:
+                storage = self.add_storage(node, ref.storage, member)
+                storage["users"].append(name)
+                tensor._value.update(storage=member, data=storage["data"])
+            node._value["tensors"][name] = tensor
             return tensor
-
-            # Note: Numpy Array and Python Array conversion isn't really "parsing", its more shaping
-            #       and handling, therefore should be handled by the view class.
-
-            # bytesio_obj = decomp_data_obj._value['decomp_data']._value
-            # data_source = pparse.BytesIoData(bytes_io=bytesio_obj)
-            # decomp_data_reader = pparse.Range(data_source.open(), data_source.length)
-            # #tensor['data'] = pparse.Node(decomp_data_reader, parser, parent=tensor)
-            # #tensor['data'].ctx()._next_state(PyTorchParsingTensorNode)
 
     return Parser
 
 
 def probe(sample: ProbeInput) -> Optional[Match]:
-    """PyTorch checkpoint: a zip listing ``.../data.pkl`` (STRUCTURE).
+    """PyTorch: the legacy signature, or a zip whose member names are PyTorch's (STRUCTURE).
 
     The names come from the central directory when the sample reaches it, else
     from the local headers at the start (a truncated checkpoint).
     """
     from thirdparty.pparse.lazy.zip.container import central_directory_names, local_header_names
 
+    if sample.head.startswith(LEGACY_SIGNATURE):
+        return Match(Rank.STRUCTURE, "torch.save magic, protocol 1001", "PyTorch checkpoint (legacy)")
     names = central_directory_names(sample)
     if names is None and sample.head[:4] == b"PK\x03\x04":
         names = local_header_names(sample.head) or None
-    if names is not None and any(n == "data.pkl" or n.endswith("/data.pkl") for n in names):
-        return Match(Rank.STRUCTURE, "zip with data.pkl", "PyTorch checkpoint")
+    if names is not None:
+        kind = layout(names)["kind"]
+        if kind is not None:
+            return Match(Rank.STRUCTURE, REASONS[kind], LABELS[kind])
     if names is None and sample.head[:4] == b"PK\x03\x04" and sample.suffix in (".pt", ".pth"):
         return Match(Rank.MAGIC, f"zip with extension {sample.suffix}", "PyTorch checkpoint")
     return None
 
 
+REASONS = {
+    "checkpoint": "zip with data.pkl",
+    "torchscript": "zip with data.pkl and constants.pkl",
+    "mobile": "zip with data.pkl, constants.pkl and bytecode.pkl",
+    "package": "zip with .data/extern_modules",
+    "export": "zip with a torch.export program",
+}
+LABELS = {
+    "checkpoint": "PyTorch checkpoint",
+    "torchscript": "TorchScript module",
+    "mobile": "PyTorch Mobile module",
+    "package": "torch.package archive",
+    "export": "torch.export program",
+}
 INFO = ParserInfo(
     "thirdparty.pparse.lazy.pytorch",
     probe=probe,
     label="PyTorch checkpoint",
-    supersedes=("thirdparty.pparse.lazy.zip",),
+    supersedes=("thirdparty.pparse.lazy.zip", "thirdparty.pparse.lazy.pickle"),
     default_load=LoadPolicy("full"),
 )
 

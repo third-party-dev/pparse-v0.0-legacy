@@ -236,6 +236,11 @@ class CallNode(PickleNode):
     - ``arg``: the call arguments.
     - ``state``: the object state set by ``BUILD`` (or ``None``).
     - ``entries``: items set by ``SETITEM``/``SETITEMS`` (the mapping protocol).
+    - ``items`` (only when used): items added by ``APPEND``/``APPENDS``/``ADDITEMS`` to a list or set subclass.
+    - ``kwargs`` (only for ``NEWOBJ_EX``): keyword arguments.
+
+    ``module_call`` is another call node when the callable itself was computed (``functools.partial``, ``getattr``);
+    ``module`` and ``function`` then name the inner callable, with ``()`` appended for each level.
     """
 
     _repr_name = "CALL"
@@ -243,10 +248,17 @@ class CallNode(PickleNode):
 
     @classmethod
     def derive_call(cls, op: OpNode, module_call: Any, arg: Any) -> CallNode:
+        if isinstance(module_call, CallNode):
+            module, function = module_call.module, f"{module_call.function}()"
+        else:
+            names = module_call
+            if isinstance(names, PersistentNode):  # legacy torch.save: ("module", class, source file, source text)
+                names = names.arg[1]
+            module, function = (try_decode_and_strip(part) for part in names)
         value = {
             'module_call': module_call,
-            'module': try_decode_and_strip(module_call[0]),
-            'function': try_decode_and_strip(module_call[1]),
+            'module': module,
+            'function': function,
             'arg': arg,
             'state': None,
             'entries': {},
@@ -290,6 +302,20 @@ class CallNode(PickleNode):
         return self._value['entries']
 
 
+    @property
+    def appended(self) -> list:
+        """The items added by ``APPEND``/``APPENDS``/``ADDITEMS``."""
+        return self._value.get('items', [])
+
+
+    def extend(self, items: Any) -> None:
+        self._value.setdefault('items', []).extend(items)
+
+
+    def append(self, item: Any) -> None:
+        self.extend([item])
+
+
     # ----- mapping protocol over entries (compatible with the old dict subclasses) -----
     def __getitem__(self, key: Any) -> Any:
         return self.entries[key]
@@ -330,8 +356,8 @@ class CallNode(PickleNode):
     def __repr__(self) -> str:
         return (
             f"{self._repr_name}(\n"
-            f"  mod={self.module_call[0]},\n"
-            f"  func={self.module_call[1]},\n"
+            f"  mod={self.module},\n"
+            f"  func={self.function},\n"
             f"  arg={self.arg}\n"
             f"  state={self.state}\n"
             ")"

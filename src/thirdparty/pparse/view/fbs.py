@@ -159,7 +159,11 @@ def extents(window: Any, schema: Any, start: int = 0, max_objects: int = 5_000_0
                     member = schema.union_member(schema.enums[fields[index - 1]["type"]["index"]], tag)
                     if member is not None:
                         target = at + slot + u32(at + slot)
-                        stack.append((target, schema.objects_by_index[member["union_type"]["index"]], path))
+                        child = schema.objects_by_index[member["union_type"]["index"]]
+                        if child.get("is_struct"):
+                            add(target, child["bytesize"], "table", path)
+                        else:
+                            stack.append((target, child, path))
                     else:
                         problems.append(f"{path}: union tag {tag} has no table in the schema")
                 elif kind == "obj":
@@ -196,18 +200,18 @@ def _vector(schema: Any, kind: Dict[str, Any], at: int, path: str, u32: Any, rea
     return []
 
 
-def file_map(window: Any, found: Iterable[Extent], extra: Iterable[Dict[str, Any]] = (), start: int = 0) -> List[Dict[str, Any]]:
+def file_map(window: Any, found: Iterable[Extent], extra: Iterable[Dict[str, Any]] = (), start: int = 0, head: int = 8) -> List[Dict[str, Any]]:
     """Regions in file order that name every byte (interim ``pparse-regions`` shape).
 
     Neighbouring vtables, tables, vectors and strings become one ``structure`` region, byte vectors are ``data``;
     ``extra`` regions (external buffers, embedded files) replace what they cover. A hole is ``padding`` when it is one
-    fill byte, else ``opaque``.
+    fill byte, else ``opaque``. ``head`` is the length of the FlatBuffers header (0 for a map of something else).
     """
     end = window.end()
     if end is None:
         raise pparse.EndOfDataException("file size is not known yet")
     size = end - window.start
-    pieces = [dict(kind="structure", name="root offset + file identifier", offset=start, length=min(8, size), evidence="E5")]
+    pieces = [dict(kind="structure", name="root offset + file identifier", offset=start, length=min(head, size), evidence="E5")] if head else []
     named = {(region["offset"], region["length"]) for region in extra}
     for item in found:
         if (item.offset, item.length) not in named:

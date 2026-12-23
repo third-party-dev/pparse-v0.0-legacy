@@ -49,6 +49,10 @@ class Tensor:
         "C128": 16,
         "F8_E4M3": 1,
         "F8_E5M2": 1,
+        "F8_E4M3FNUZ": 1,
+        "F8_E5M2FNUZ": 1,
+        "F8_E8M0": 1,
+        "C32": 4,
     }
 
     STTYPE_NP_MAP = {
@@ -62,6 +66,9 @@ class Tensor:
         "I32": numpy.int32,
         "I64": numpy.int64,
         "U8": numpy.uint8,
+        "U16": numpy.uint16,
+        "U32": numpy.uint32,
+        "U64": numpy.uint64,
         "BOOL": numpy.bool_,
         "C64": numpy.complex64,
         "C128": numpy.complex128,

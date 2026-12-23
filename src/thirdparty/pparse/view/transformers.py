@@ -145,8 +145,8 @@ class Transformers(View):
                 for tensor_name in view.tensor_names():
                     tensor = view.tensor(tensor_name)
                     records[tensor_name] = dict(
-                        type=tensor.get_type(), shape=list(tensor.get_shape()), nbytes=None,
-                        read=lambda item=tensor: bytes(item.get_data_bytes().getbuffer()),
+                        type=tensor.get_type(), shape=list(tensor.get_shape()), nbytes=tensor.nbytes,
+                        read=tensor.get_data_bytes,
                     )
             elif name.endswith(".msgpack"):
                 from thirdparty.pparse.view.flax import Flax

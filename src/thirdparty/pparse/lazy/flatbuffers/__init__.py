@@ -263,6 +263,12 @@ KANN_OPTIONS = {
 }
 
 
+PYTORCH_MOBILE_OPTIONS = {
+    "ext_list": [".ptl", ".ff"],
+    "pkg_namespace": "thirdparty.pparse.data",
+    "relative_path": "fbs/pytorch_mobile/schema.json",
+}
+
 CIRCLE_OPTIONS = {
     "ext_list": [".circle"],
     "pkg_namespace": "thirdparty.pparse.data",
@@ -391,6 +397,9 @@ def probe(sample: ProbeInput) -> Optional[Match]:
             reason = "file identifier CIR0" + (f", Model.version {version}" if version is not None else "")
             return Match(Rank.STRUCTURE, reason, "Circle model", CIRCLE_OPTIONS)
         return Match(Rank.MAGIC, "file identifier CIR0", "Circle model", CIRCLE_OPTIONS)
+    if sample.head[4:8] == b"PTMF":
+        rank = Rank.STRUCTURE if root_framing(sample.head, sample.size) else Rank.MAGIC
+        return Match(rank, "file identifier PTMF", "PyTorch Mobile module (FlatBuffers)", PYTORCH_MOBILE_OPTIONS)
     if sample.head[4:8] == b"KaNN":
         root = int.from_bytes(sample.head[:4], "little")
         if root >= 8 and (sample.size is None or root < sample.size):

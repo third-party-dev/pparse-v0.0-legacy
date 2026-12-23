@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import struct
 
 import pytest
 from fixtures_batch import BATCH
@@ -69,3 +70,17 @@ def test_empty_directory(tmp_path):
 def test_public_repository():
     view = Transformers(tolerant=False).open_fpath(os.environ["TRANSFORMERS_SAMPLE_DIR"])
     assert view.tensors() and not any(t["errors"] for t in view.tensors())
+
+
+def test_bin_shards_are_read(tmp_path):
+    """A sharded ``.bin`` checkpoint: every tensor's dtype, shape and bytes come from its PyTorch shard."""
+    from pparse_fixtures import pytorch_zip_bytes
+
+    (tmp_path / "config.json").write_text('{"model_type": "bert", "architectures": ["BertModel"]}')
+    (tmp_path / "pytorch_model-00001-of-00001.bin").write_bytes(pytorch_zip_bytes())
+    shard = {name: "pytorch_model-00001-of-00001.bin" for name in ("layer.weight", "layer.bias")}
+    (tmp_path / "pytorch_model.bin.index.json").write_text(json.dumps({"metadata": {"total_size": 24}, "weight_map": shard}))
+    view = Transformers(tolerant=False).open_fpath(str(tmp_path / "config.json"))
+    found = {item["name"]: item for item in view.tensors()}
+    assert (found["layer.weight"]["type"], found["layer.weight"]["shape"], found["layer.weight"]["nbytes"]) == ("F32", [2, 2], 16)
+    assert view.problems == [] and view.tensor_data(found["layer.weight"]) == struct.pack("<4f", 1, 2, 3, 4)

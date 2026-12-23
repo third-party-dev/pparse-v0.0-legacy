@@ -1,0 +1,64 @@
+{
+ "torch": "2.16.0+cpu",
+ "tensors": {
+  "per_tensor": {
+   "dtype": "quint8",
+   "shape": [
+    2,
+    3
+   ],
+   "sha256": "74f0b960f4708976e68752e0a6912145ac40ffafa3c8f78dc7f1fcb0ef8688e2"
+  },
+  "per_channel": {
+   "dtype": "qint8",
+   "shape": [
+    2,
+    3
+   ],
+   "sha256": "c7f925f33881281a9e3b24b88c13f3d6153a1c3be9c7996c607dd3a24abb217d"
+  },
+  "param": {
+   "dtype": "float32",
+   "shape": [
+    2
+   ],
+   "sha256": "80b8fd6d60fa85fd14a38b5295cb92abd80dfec5ca406c9f969609a79d36809d"
+  },
+  "sparse.indices": {
+   "dtype": "int64",
+   "shape": [
+    2,
+    2
+   ],
+   "sha256": "db7f8e2aa97f8d230fc0a6c6d68184ecfee02f4bd2e94dcb331c0d3d54ca5fe8"
+  },
+  "sparse.values": {
+   "dtype": "float32",
+   "shape": [
+    2
+   ],
+   "sha256": "b9c80b5adeca450753a16950c3cc655d271f7bef7a485bc83f112b72fef21d37"
+  },
+  "csr.crow_indices": {
+   "dtype": "int64",
+   "shape": [
+    3
+   ],
+   "sha256": "ab25350e3e65efebe24584461683ecda68725576e825e550038b90e7b1479946"
+  },
+  "csr.col_indices": {
+   "dtype": "int64",
+   "shape": [
+    2
+   ],
+   "sha256": "4cbbd8ca5215b8d161aec181a74b694f4e24b001d5b081dc0030ed797a8973e0"
+  },
+  "csr.values": {
+   "dtype": "float32",
+   "shape": [
+    2
+   ],
+   "sha256": "b9c80b5adeca450753a16950c3cc655d271f7bef7a485bc83f112b72fef21d37"
+  }
+ }
+}

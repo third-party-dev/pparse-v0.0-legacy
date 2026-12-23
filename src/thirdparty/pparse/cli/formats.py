@@ -802,7 +802,7 @@ VIEWS: Dict[str, FormatCommands] = {
                 "pytorch",
                 args=((("--force_traverse",), {"action": "store_true", "default": False}),),
                 view_kwargs=("force_traverse",),
-                locals=lambda obj: {"pt": obj.root_node()._value, "zip": obj.root_node()._value["zip"]._value},
+                locals=lambda obj: {"pt": obj.root_node()._value, **{n: getattr(obj, n) for n in ("tensors", "modules", "graph", "metadata")}},
             ),
         ),
     ),

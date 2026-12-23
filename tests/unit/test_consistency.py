@@ -346,7 +346,7 @@ def test_no_breakpoint_calls_in_parsers() -> None:
 @pytest.mark.parametrize(
     "module,data,match",
     [
-        ("thirdparty.pparse.lazy.pickle", b"\x80\x04)))\x92.", r"pickle opcode NEWOBJ_EX is not supported yet"),
+        ("thirdparty.pparse.lazy.pickle", b"\x80\x05\x97.", r"pickle opcode NEXT_BUFFER is not supported yet"),
         ("thirdparty.pparse.lazy.zip", b"XXXXXXXX", r"invalid zip record signature \(offset 4\) \[data: 58 58 58 58\]"),
         ("thirdparty.pparse.lazy.xml", b"\xff\xfe<\x00a\x00/\x00>\x00", "UTF-16LE XML is not supported yet"),
     ],

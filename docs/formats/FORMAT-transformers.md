@@ -156,7 +156,7 @@ Status identified because of the E3 line for the config files and the index/shar
 ## Open questions / next session
 - Decide with the user whether `transformers` should be a **directory-level claim** only (my suggestion), with the JSON kinds as sub-recognisers, and whether a "model repo" is a pparse container/view (names for its members: config, generation_config, tokenizer, weights).
 - Read the other four shards of `hf-internal-testing/tiny-random-bert-sharded` and check that `weight_map` is exactly the union of shard headers (minus `__metadata__`), and that `total_size` equals the data bytes.
-- Fetch `pytorch_model.bin.index.json` (7.5 KB) and one `.bin` shard (4.8 KB) to confirm the `.bin` index has the same shape and that shard names are `pytorch_model-0000N-of-0000M.bin`.
+- Done 2026-12-23: the `.bin` index and all five shards of `tiny-random-bert-sharded` were read; its 88 tensors have the same dtypes, shapes and bytes as in the safetensors shards.
 - `tokenizer.json` format (HF `tokenizers` crate, Apache-2.0): fields `version`, `truncation`, `padding`, `added_tokens`, `normalizer`, `pre_tokenizer`, `model` (`type` BPE/WordPiece/Unigram...), `post_processor`, `decoder` appear in Netron (`transformers.js:15,134-146`); a real sample should be read. Per the SKILL's rule about vocabularies, only field names, no interpretation.
 - Is there a stable key set for `generation_config.json` and `preprocessor_config.json` for non-image models (audio feature extractors, processors)? Only the image rule is in Netron.
 - What produced the `"dtype": "int64"` top-level key in the index (hf-internal-testing repo maintainers' script?). Not found.

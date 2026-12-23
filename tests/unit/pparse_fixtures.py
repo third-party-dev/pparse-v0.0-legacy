@@ -10,6 +10,7 @@ import collections
 import contextlib
 import io
 import json
+import math
 import pickle
 import struct
 import sys
@@ -168,7 +169,7 @@ def torch_state_dict_pickle(tensors: Dict[str, Tuple[str, Tuple[int, ...]]]) -> 
                 self.storage, self.shape = storage, shape
 
             def __reduce__(self) -> Any:
-                stride = tuple(1 for _ in self.shape)
+                stride = tuple(math.prod(self.shape[i + 1 :]) for i in range(len(self.shape)))  # row-major
                 return (rebuild, (self.storage, 0, self.shape, stride, False, collections.OrderedDict()))
 
         class Pickler(pickle.Pickler):

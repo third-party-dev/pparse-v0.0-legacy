@@ -1,0 +1,1342 @@
+{
+  "objects": [
+    {
+      "name": "torch.jit.mobile.serialization.Arg",
+      "fields": [
+        {
+          "name": "default_value",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "type",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.Bool",
+      "fields": [
+        {
+          "name": "bool_val",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "is_struct": true,
+      "minalign": 1,
+      "bytesize": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.BoolList",
+      "fields": [
+        {
+          "name": "items",
+          "type": {
+            "base_type": "Vector",
+            "element": "Bool",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.ComplexDouble",
+      "fields": [
+        {
+          "name": "imag",
+          "type": {
+            "base_type": "Double",
+            "base_size": 8,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 8
+        },
+        {
+          "name": "real",
+          "type": {
+            "base_type": "Double",
+            "base_size": 8,
+            "element_size": 1
+          }
+        }
+      ],
+      "is_struct": true,
+      "minalign": 8,
+      "bytesize": 16,
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.DebugInfo",
+      "fields": [
+        {
+          "name": "debug_handle",
+          "type": {
+            "base_type": "Vector",
+            "element": "Long",
+            "element_size": 8
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.Device",
+      "fields": [
+        {
+          "name": "str",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.Dict",
+      "fields": [
+        {
+          "name": "annotation_str",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "keys",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "values",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.Double",
+      "fields": [
+        {
+          "name": "double_val",
+          "type": {
+            "base_type": "Double",
+            "base_size": 8,
+            "element_size": 1
+          }
+        }
+      ],
+      "is_struct": true,
+      "minalign": 8,
+      "bytesize": 8,
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.DoubleList",
+      "fields": [
+        {
+          "name": "items",
+          "type": {
+            "base_type": "Vector",
+            "element": "Double",
+            "element_size": 8
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.EnumValue",
+      "fields": [
+        {
+          "name": "type_name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "value",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.ExtraFile",
+      "fields": [
+        {
+          "name": "content",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.Function",
+      "fields": [
+        {
+          "name": "class_type",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20
+        },
+        {
+          "name": "constants",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "debug_info",
+          "type": {
+            "base_type": "Obj",
+            "index": 4,
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18,
+          "optional": true
+        },
+        {
+          "name": "instructions",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 13,
+            "element_size": 8
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "operators",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 20,
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "qn",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "register_size",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "schema",
+          "type": {
+            "base_type": "Obj",
+            "index": 23,
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16,
+          "optional": true
+        },
+        {
+          "name": "type_annotations",
+          "type": {
+            "base_type": "Vector",
+            "element": "String",
+            "element_size": 4
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.IValue",
+      "fields": [
+        {
+          "name": "val",
+          "type": {
+            "base_type": "Union",
+            "index": 0,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "val_type",
+          "type": {
+            "base_type": "UType",
+            "index": 0,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.Instruction",
+      "fields": [
+        {
+          "name": "n",
+          "type": {
+            "base_type": "UShort",
+            "base_size": 2,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 2
+        },
+        {
+          "name": "op",
+          "type": {
+            "base_type": "Byte",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "padding": 1
+        },
+        {
+          "name": "x",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 4
+        }
+      ],
+      "is_struct": true,
+      "minalign": 4,
+      "bytesize": 8,
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.Int",
+      "fields": [
+        {
+          "name": "int_val",
+          "type": {
+            "base_type": "Long",
+            "base_size": 8,
+            "element_size": 1
+          }
+        }
+      ],
+      "is_struct": true,
+      "minalign": 8,
+      "bytesize": 8,
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.IntList",
+      "fields": [
+        {
+          "name": "items",
+          "type": {
+            "base_type": "Vector",
+            "element": "Long",
+            "element_size": 8
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.List",
+      "fields": [
+        {
+          "name": "annotation_str",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "items",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.Module",
+      "fields": [
+        {
+          "name": "bytecode_version",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "extra_files",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 10,
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "ivalues",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 12,
+            "element_size": 4
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        },
+        {
+          "name": "jit_constants",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "id": 9,
+          "offset": 22,
+          "optional": true
+        },
+        {
+          "name": "jit_sources",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 10,
+            "element_size": 4
+          },
+          "id": 8,
+          "offset": 20,
+          "optional": true
+        },
+        {
+          "name": "methods",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "mobile_ivalue_size",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 11,
+          "offset": 26
+        },
+        {
+          "name": "object_types",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 19,
+            "element_size": 4
+          },
+          "id": 7,
+          "offset": 18,
+          "optional": true
+        },
+        {
+          "name": "operator_version",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 10,
+          "offset": 24
+        },
+        {
+          "name": "state_obj",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "storage_data",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 24,
+            "element_size": 4
+          },
+          "id": 6,
+          "offset": 16,
+          "optional": true
+        },
+        {
+          "name": "storage_data_size",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.Object",
+      "fields": [
+        {
+          "name": "attrs",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "setstate_func",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "state",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "type_index",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.ObjectType",
+      "fields": [
+        {
+          "name": "attr_names",
+          "type": {
+            "base_type": "Vector",
+            "element": "String",
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "type",
+          "type": {
+            "base_type": "UByte",
+            "index": 1,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "type_name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.Operator",
+      "fields": [
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "num_args_serialized",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "default_integer": -1
+        },
+        {
+          "name": "overload_name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.PerTensorAffineSchema",
+      "fields": [
+        {
+          "name": "q_scale",
+          "type": {
+            "base_type": "Double",
+            "base_size": 8,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "q_zero_point",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 8,
+          "padding": 4
+        }
+      ],
+      "is_struct": true,
+      "minalign": 8,
+      "bytesize": 16,
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.QuantizedSchema",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "qscheme",
+          "type": {
+            "base_type": "Byte",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "scale",
+          "type": {
+            "base_type": "Double",
+            "base_size": 8,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "scales",
+          "type": {
+            "base_type": "Obj",
+            "index": 26,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "zero_point",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "zero_points",
+          "type": {
+            "base_type": "Obj",
+            "index": 26,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.Schema",
+      "fields": [
+        {
+          "name": "arguments",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 0,
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "returns",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 0,
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.StorageData",
+      "fields": [
+        {
+          "name": "data",
+          "type": {
+            "base_type": "Vector",
+            "element": "UByte",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.String",
+      "fields": [
+        {
+          "name": "data",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.TensorMetadata",
+      "fields": [
+        {
+          "name": "quantized_schema",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16,
+          "optional": true
+        },
+        {
+          "name": "requires_grad",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "scalar_type",
+          "type": {
+            "base_type": "Byte",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "sizes",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "storage_location_index",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "storage_offset",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "strides",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.Tuple",
+      "fields": [
+        {
+          "name": "items",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    }
+  ],
+  "enums": [
+    {
+      "name": "torch.jit.mobile.serialization.IValueUnion",
+      "values": [
+        {
+          "name": "NONE",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Int",
+          "value": 1,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 14,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Bool",
+          "value": 2,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Double",
+          "value": 3,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 7,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ComplexDouble",
+          "value": 4,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 3,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TensorMetadata",
+          "value": 5,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 26,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "String",
+          "value": 6,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 25,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "List",
+          "value": 7,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 16,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Tuple",
+          "value": 8,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 27,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Dict",
+          "value": 9,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 6,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Object",
+          "value": 10,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 18,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "IntList",
+          "value": 11,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 15,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "DoubleList",
+          "value": 12,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 8,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BoolList",
+          "value": 13,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 2,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Device",
+          "value": 14,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 5,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "EnumValue",
+          "value": 15,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 9,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Function",
+          "value": 16,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 11,
+            "element_size": 1
+          }
+        }
+      ],
+      "is_union": true,
+      "underlying_type": {
+        "base_type": "UType",
+        "index": 0,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    },
+    {
+      "name": "torch.jit.mobile.serialization.TypeType",
+      "values": [
+        {
+          "name": "UNSET",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CLASS_WITH_FIELD",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CUSTOM_CLASS",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CLASS_WITH_SETSTATE",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "NON_OBJ",
+          "value": 4,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "UByte",
+        "index": 1,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    }
+  ],
+  "file_ident": "PTMF",
+  "file_ext": "",
+  "root_table": {
+    "name": "torch.jit.mobile.serialization.Module",
+    "fields": [
+      {
+        "name": "bytecode_version",
+        "type": {
+          "base_type": "UInt",
+          "element_size": 1
+        },
+        "offset": 4
+      },
+      {
+        "name": "extra_files",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 10,
+          "element_size": 4
+        },
+        "id": 1,
+        "offset": 6,
+        "optional": true
+      },
+      {
+        "name": "ivalues",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 12,
+          "element_size": 4
+        },
+        "id": 4,
+        "offset": 12,
+        "optional": true
+      },
+      {
+        "name": "jit_constants",
+        "type": {
+          "base_type": "Vector",
+          "element": "UInt",
+          "element_size": 4
+        },
+        "id": 9,
+        "offset": 22,
+        "optional": true
+      },
+      {
+        "name": "jit_sources",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 10,
+          "element_size": 4
+        },
+        "id": 8,
+        "offset": 20,
+        "optional": true
+      },
+      {
+        "name": "methods",
+        "type": {
+          "base_type": "Vector",
+          "element": "UInt",
+          "element_size": 4
+        },
+        "id": 2,
+        "offset": 8,
+        "optional": true
+      },
+      {
+        "name": "mobile_ivalue_size",
+        "type": {
+          "base_type": "UInt",
+          "element_size": 1
+        },
+        "id": 11,
+        "offset": 26
+      },
+      {
+        "name": "object_types",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 19,
+          "element_size": 4
+        },
+        "id": 7,
+        "offset": 18,
+        "optional": true
+      },
+      {
+        "name": "operator_version",
+        "type": {
+          "base_type": "UInt",
+          "element_size": 1
+        },
+        "id": 10,
+        "offset": 24
+      },
+      {
+        "name": "state_obj",
+        "type": {
+          "base_type": "UInt",
+          "element_size": 1
+        },
+        "id": 3,
+        "offset": 10
+      },
+      {
+        "name": "storage_data",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 24,
+          "element_size": 4
+        },
+        "id": 6,
+        "offset": 16,
+        "optional": true
+      },
+      {
+        "name": "storage_data_size",
+        "type": {
+          "base_type": "Int",
+          "element_size": 1
+        },
+        "id": 5,
+        "offset": 14
+      }
+    ],
+    "minalign": 1,
+    "declaration_file": ""
+  },
+  "services": [
+
+  ]
+}
