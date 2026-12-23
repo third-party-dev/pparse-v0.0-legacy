@@ -1,3 +1,6 @@
+> Needs an NVIDIA GPU host. Tracked by the optional task `yannt-pgot`, separate from `yannt-1b9`, which
+> assumes no GPU (2026-12-23).
+
 # TensorRT plan envelope lab
 
 [FORMAT-tensorrt.md](../../../docs/formats/FORMAT-tensorrt.md) describes the

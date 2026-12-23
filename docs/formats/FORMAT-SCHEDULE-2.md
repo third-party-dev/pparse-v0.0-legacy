@@ -97,7 +97,7 @@ All 36 are `in_progress` in Beads. The review estimate is the original Verify fi
 
 | Format | Beads | Status | Estimate · k | State and next step |
 | --- | --- | --- | ---: | --- |
-| [tensorrt](FORMAT-tensorrt.md) | `yannt-1b9` | open | 35 / 16 / 16 · **67** | Envelope parser closed and payload parser partly done, so part of this estimate is spent. The rest is in the child tickets below. |
+| [tensorrt](FORMAT-tensorrt.md) | `yannt-1b9` | open | 35 / 16 / 16 · **67** | Envelope parser closed and payload parser partly done, so part of this estimate is spent. No GPU is assumed: what remains is static graph recovery (`yannt-1b9.3`). |
 
 ### 4. Child tickets
 
@@ -109,16 +109,17 @@ None of these had an estimate in the original schedule, so none is given here.
 | `yannt-l10.1` | paddle | in progress | Done; your review. |
 | `yannt-71z.1` | tosa | in progress | Done; your review. |
 | `yannt-1pb.1` | imgdnn | open | Load the sample pair with the vendor library on an aarch64 host. |
-| `yannt-1b9.1` | tensorrt | blocked | Check headers against plans built with a pinned SDK. Needs an NVIDIA GPU host with TensorRT. |
-| `yannt-1b9.3` | tensorrt | in progress | 658 tensor records and 56 CUDA binaries are extracted from five public plans. Graph edges are open, with one lead recorded; the weight-stripped comparison needs the SDK host. |
-| `yannt-1b9.4` | tensorrt | open | Identify builder timing caches. No public sample exists; needs the SDK host. |
+| `yannt-pgot` | none (optional) | open | Everything that needs an NVIDIA GPU: SDK-built plans, inspector oracle, weight-stripped builds, timing caches. tensorrt does not wait for it. |
+| `yannt-1b9.1` | GPU task | blocked | Check headers against plans built with a pinned SDK. Needs an NVIDIA GPU host with TensorRT. |
+| `yannt-1b9.3` | tensorrt | in progress | 658 tensor records and 56 CUDA binaries are extracted from five public plans. Graph edges are open, with one lead recorded. Static work only; the SDK comparisons moved to `yannt-pgot`. |
+| `yannt-1b9.4` | GPU task | open | Identify builder timing caches. No public sample exists; needs the SDK host. |
 
 ## Suggested order
 
 1. Review the formats with the fewest gaps: circle, onednn, dot, kann, tengine and uff. Then work through the rest of the review table.
 2. Decide `yannt-fl8` (cambricon).
 3. Decide and resolve `yannt-5bv.1.4` when the tree shape can change without disturbing the reviews.
-4. Take up the tensorrt children, `yannt-1pb.1` and further cambricon work when hardware, samples or toolchains arrive.
+4. Finish `yannt-1b9.3` statically. Take up the optional GPU task `yannt-pgot` (with `yannt-1b9.1` and `yannt-1b9.4`), `yannt-1pb.1` and further cambricon work when hardware, samples or toolchains arrive.
 
 ## Dependencies
 

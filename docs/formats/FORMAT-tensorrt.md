@@ -2,7 +2,12 @@
 
 Status: tensors
 Updated: 2026-12-17
-Beads: yannt-1b9, envelope yannt-1b9.2, payloads yannt-1b9.3, controlled SDK fixtures yannt-1b9.1
+Beads: yannt-1b9, envelope yannt-1b9.2, payloads yannt-1b9.3; GPU work (optional, separate) yannt-pgot with
+controlled SDK fixtures yannt-1b9.1 and timing caches yannt-1b9.4
+
+No GPU is assumed (decision 2026-12-23). yannt-1b9 is finished from static evidence only: public plans,
+exporter metadata, source models, and offline tools such as objdump, cuobjdump and nvdisasm. Everything that
+needs a GPU host is in yannt-pgot, which yannt-1b9 does not wait for.
 Producer: NVIDIA TensorRT builder, including `trtexec --saveEngine`
 Extensions: `.engine`, `.plan`, `.trt`
 
@@ -360,7 +365,7 @@ and regions whose layout is unresolved.
    Use bounded static reads for SDK binaries or compiled payloads as
    further layout questions arise.
 2. Independently, build controlled fixtures on a GPU with pinned 10.8 and
-   11.x SDKs under yannt-1b9.1. Compare the directory, padding and trailers
+   11.x SDKs under yannt-1b9.1 (optional GPU task yannt-pgot). Compare the directory, padding and trailers
    to the public vectors and capture `trtexec --getPlanVersionOnly` output.
    The 11.0 reader documents the revision-zero producer header. A byte-level
    test on a plan produced by 11.x is still pending.
