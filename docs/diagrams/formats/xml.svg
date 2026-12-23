@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" viewBox="0 0 960 483" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" fill="#1c1c1c">
+  <title>XML text (.xml): file layout</title>
+  <desc>XML text (.xml). Readable text: an optional declaration, then nested elements with attributes. OpenVINO and some exporters describe graphs this way. From start to end: &lt;?xml ...?&gt;, &lt;net&gt;, &lt;layers&gt;, &lt;edges&gt;, &lt;/net&gt;.</desc>
+  <sodipodi:namedview pagecolor="#ffffff" bordercolor="#666666" borderopacity="1" inkscape:pageopacity="0" inkscape:pageshadow="2" inkscape:document-units="px"/>
+  <defs>
+    <pattern id="hatch-part" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="9" height="9" fill="#c9ebd2"/>
+      <line x1="0" y1="0" x2="0" y2="9" stroke="#2e7d45" stroke-width="3" stroke-opacity="0.55"/>
+    </pattern>
+    <pattern id="hatch-derived" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="9" height="9" fill="#fde6c8"/>
+      <line x1="0" y1="0" x2="0" y2="9" stroke="#b85c00" stroke-width="3" stroke-opacity="0.5"/>
+    </pattern>
+    <pattern id="hatch-opaque" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="8" height="8" fill="#e6e6e6"/>
+      <line x1="0" y1="0" x2="0" y2="8" stroke="#8a8a8a" stroke-width="2.2" stroke-opacity="0.6"/>
+    </pattern>
+    <pattern id="dots-index" width="10" height="10" patternUnits="userSpaceOnUse">
+      <rect width="10" height="10" fill="#e6ddf6"/>
+      <circle cx="5" cy="5" r="1.4" fill="#5b3e9e" fill-opacity="0.45"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5a5a5a"/>
+    </marker>
+    <marker id="arrow-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1c1c1c"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#c0392b"/>
+    </marker>
+  </defs>
+  <g id="layer-background" inkscape:groupmode="layer" inkscape:label="background">
+    <rect x="0.0" y="0.0" width="960.0" height="483.0" rx="0" fill="#ffffff" stroke="none" stroke-width="0"/>
+    <rect x="40.0" y="118.0" width="178.3" height="28.0" rx="14" fill="#f4f6f8" stroke="#c9ced6" stroke-width="1.2"/>
+    <rect x="228.3" y="118.0" width="324.4" height="28.0" rx="14" fill="#f4f6f8" stroke="#c9ced6" stroke-width="1.2"/>
+    <rect x="562.7" y="118.0" width="153.9" height="28.0" rx="14" fill="#f4f6f8" stroke="#c9ced6" stroke-width="1.2"/>
+    <polygon points="337.8,244.0 608.6,244.0 920.0,320.0 40.0,320.0" fill="#f6f6f6" stroke="#c4c4c4" stroke-width="1.5" stroke-linejoin="round"/>
+  </g>
+  <g id="layer-bytes" inkscape:groupmode="layer" inkscape:label="bytes">
+    <rect id="s0-p0-header" x="40.0" y="188.0" width="162.5" height="56.0" rx="0" fill="#cfe0f5" stroke="#2b5c9e" stroke-width="2"/>
+    <rect id="s0-p1-meta" x="202.5" y="188.0" width="135.4" height="56.0" rx="0" fill="#d5eef0" stroke="#1f6f78" stroke-width="2"/>
+    <rect id="s0-p2-meta" x="337.8" y="188.0" width="270.8" height="56.0" rx="0" fill="#d5eef0" stroke="#1f6f78" stroke-width="2"/>
+    <rect id="s0-p3-meta" x="608.6" y="188.0" width="203.1" height="56.0" rx="0" fill="#d5eef0" stroke="#1f6f78" stroke-width="2"/>
+    <rect id="s0-p4-header" x="811.7" y="188.0" width="108.3" height="56.0" rx="0" fill="#cfe0f5" stroke="#2b5c9e" stroke-width="2"/>
+    <rect id="s1-p0-meta" x="40.0" y="324.0" width="185.3" height="48.0" rx="0" fill="#d5eef0" stroke="#1f6f78" stroke-width="2"/>
+    <rect id="s1-p1-meta" x="225.3" y="324.0" width="308.8" height="48.0" rx="0" fill="#d5eef0" stroke="#1f6f78" stroke-width="2"/>
+    <rect id="s1-p2-meta" x="534.0" y="324.0" width="231.6" height="48.0" rx="0" fill="#d5eef0" stroke="#1f6f78" stroke-width="2"/>
+    <rect id="s1-p3-meta" x="765.6" y="324.0" width="154.4" height="48.0" rx="0" fill="#d5eef0" stroke="#1f6f78" stroke-width="2"/>
+    <rect x="98.0" y="398.0" width="30.0" height="20.0" rx="0" fill="#cfe0f5" stroke="#2b5c9e" stroke-width="1.8"/>
+    <rect x="318.4" y="398.0" width="30.0" height="20.0" rx="0" fill="#d5eef0" stroke="#1f6f78" stroke-width="1.8"/>
+  </g>
+  <g id="layer-arrows" inkscape:groupmode="layer" inkscape:label="arrows">
+  </g>
+  <g id="layer-labels" inkscape:groupmode="layer" inkscape:label="labels">
+    <text x="40.0" y="44.0" font-size="24" font-weight="bold" fill="#1c1c1c" text-anchor="start">XML text (.xml)</text>
+    <text x="40.0" y="72.0" font-size="16" font-weight="normal" fill="#5a5a5a" text-anchor="start">Readable text: an optional declaration, then nested elements with attributes. OpenVINO and some</text>
+    <text x="40.0" y="93.0" font-size="16" font-weight="normal" fill="#5a5a5a" text-anchor="start">exporters describe graphs this way.</text>
+    <text x="129.1" y="137.0" font-size="14" font-weight="normal" fill="#1c1c1c" text-anchor="middle">Text, usually UTF-8</text>
+    <text x="390.5" y="137.0" font-size="14" font-weight="normal" fill="#1c1c1c" text-anchor="middle">Elements: &lt;name attr=&quot;v&quot;&gt; ... &lt;/name&gt;</text>
+    <text x="639.7" y="137.0" font-size="14" font-weight="normal" fill="#1c1c1c" text-anchor="middle">One root element</text>
+    <path d="M41,162.0 h9 l6,6 v14 h-15 z" fill="#fff" stroke="#2b5c9e" stroke-width="2" stroke-linejoin="round"/><path d="M50,162.0 v6 h6" fill="none" stroke="#2b5c9e" stroke-width="1.8"/>
+    <rect x="62.0" y="158.0" width="94.1" height="22.0" rx="4" fill="#ffffff" stroke="none" stroke-width="0"/>
+    <text x="66.0" y="176.0" font-size="16" font-weight="bold" fill="#1c1c1c" text-anchor="start">model.xml</text>
+    <text x="162.1" y="176.0" font-size="14" font-weight="normal" fill="#5a5a5a" text-anchor="start" font-style="italic">(not to scale)</text>
+    <text x="121.2" y="213.0" font-size="16" font-weight="600" fill="#1c1c1c" text-anchor="middle">&lt;?xml ...?&gt;</text>
+    <text x="121.2" y="231.0" font-size="14" font-weight="normal" fill="#5a5a5a" text-anchor="middle">declaration</text>
+    <text x="270.2" y="213.0" font-size="16" font-weight="600" fill="#1c1c1c" text-anchor="middle">&lt;net&gt;</text>
+    <text x="270.2" y="231.0" font-size="14" font-weight="normal" fill="#5a5a5a" text-anchor="middle">root element</text>
+    <text x="473.2" y="213.0" font-size="16" font-weight="600" fill="#1c1c1c" text-anchor="middle">&lt;layers&gt;</text>
+    <text x="473.2" y="231.0" font-size="14" font-weight="normal" fill="#5a5a5a" text-anchor="middle">child elements</text>
+    <text x="710.2" y="221.5" font-size="16" font-weight="600" fill="#1c1c1c" text-anchor="middle">&lt;edges&gt;</text>
+    <text x="865.8" y="221.5" font-size="16" font-weight="600" fill="#1c1c1c" text-anchor="middle">&lt;/net&gt;</text>
+    <rect x="419.8" y="294.0" width="120.3" height="24.0" rx="12" fill="#ffffff" stroke="#c4c4c4" stroke-width="1"/>
+    <text x="480.0" y="311.0" font-size="16" font-weight="bold" fill="#1c1c1c" text-anchor="middle">One element</text>
+    <text x="132.6" y="345.0" font-size="16" font-weight="600" fill="#1c1c1c" text-anchor="middle">&lt;layer</text>
+    <text x="132.6" y="363.0" font-size="14" font-weight="normal" fill="#5a5a5a" text-anchor="middle">start tag</text>
+    <text x="379.6" y="345.0" font-size="16" font-weight="600" fill="#1c1c1c" text-anchor="middle">id=&quot;3&quot; type=&quot;Const&quot;</text>
+    <text x="379.6" y="363.0" font-size="14" font-weight="normal" fill="#5a5a5a" text-anchor="middle">attributes</text>
+    <text x="649.8" y="345.0" font-size="16" font-weight="600" fill="#1c1c1c" text-anchor="middle">children</text>
+    <text x="649.8" y="363.0" font-size="14" font-weight="normal" fill="#5a5a5a" text-anchor="middle">&lt;data .../&gt;</text>
+    <text x="842.8" y="353.5" font-size="16" font-weight="600" fill="#1c1c1c" text-anchor="middle">&lt;/layer&gt;</text>
+    <text x="40.0" y="412.0" font-size="14" font-weight="bold" fill="#5a5a5a" text-anchor="start">Colors</text>
+    <text x="136.0" y="413.0" font-size="14" font-weight="normal" fill="#1c1c1c" text-anchor="start">header: fixed fields</text>
+    <text x="356.4" y="413.0" font-size="14" font-weight="normal" fill="#1c1c1c" text-anchor="start">description: graph, names, settings</text>
+    <text x="40.0" y="450.0" font-size="16" font-weight="normal" fill="#5a5a5a" text-anchor="start" font-style="italic">pparse keeps the byte range of each element, so a large document can be explored a branch at a time.</text>
+  </g>
+  <g id="layer-callouts" inkscape:groupmode="layer" inkscape:label="callouts">
+  </g>
+</svg>

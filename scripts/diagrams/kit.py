@@ -54,6 +54,14 @@ class Doc:
       <rect width="9" height="9" fill="#fde6c8"/>
       <line x1="0" y1="0" x2="0" y2="9" stroke="#b85c00" stroke-width="3" stroke-opacity="0.5"/>
     </pattern>
+    <pattern id="hatch-opaque" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="8" height="8" fill="#e6e6e6"/>
+      <line x1="0" y1="0" x2="0" y2="8" stroke="#8a8a8a" stroke-width="2.2" stroke-opacity="0.6"/>
+    </pattern>
+    <pattern id="dots-index" width="10" height="10" patternUnits="userSpaceOnUse">
+      <rect width="10" height="10" fill="#e6ddf6"/>
+      <circle cx="5" cy="5" r="1.4" fill="#5b3e9e" fill-opacity="0.45"/>
+    </pattern>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
       <path d="M0,0 L10,5 L0,10 z" fill="#5a5a5a"/>
     </marker>
@@ -320,3 +328,26 @@ def strip_row(out_bytes, out_labels, x0, x1, y, h, pieces, ident, amp=6.0, label
             out_labels.append(text(cx, cy - 3, label[0], size=label_size, weight="600" if not it else "normal", fill=col, italic=it))
             out_labels.append(text(cx, cy + 15, label[1], size=14, fill=INK_SOFT, italic=it))
     return tear
+
+
+# ---- format layout roles (docs/diagrams/formats): what a region of a file holds ------------------
+# Each role has a fill, a stroke and a second cue (pattern, dash, icon or its name in the legend).
+INDEX_FILL, INDEX_STROKE = "#e6ddf6", "#5b3e9e"  # purple dotted: table of contents, offsets, directory
+META_FILL, META_STROKE = "#d5eef0", "#1f6f78"  # teal: description (graph, names, settings, text)
+MAGIC_FILL = "#a9c8ee"  # darker blue: the signature bytes that identify the format
+CODE_FILL, CODE_STROKE = "#eee3cf", "#7a5c2e"  # brown: compiled machine code for a processor
+
+LAYOUT_STYLE = {
+    # kind: (fill, stroke, dash, legend name)
+    "magic": (MAGIC_FILL, RAW_STROKE, None, "signature (magic bytes)"),
+    "header": (RAW_FILL, RAW_STROKE, None, "header: fixed fields"),
+    "index": ("url(#dots-index)", INDEX_STROKE, None, "table of contents, offsets"),
+    "meta": (META_FILL, META_STROKE, None, "description: graph, names, settings"),
+    "data": (OK_FILL, OK_STROKE, None, "weights and other bulk values"),
+    "compressed": (DERIVED_FILL, DERIVED_STROKE, None, "compressed (decoded on demand)"),
+    "code": (CODE_FILL, CODE_STROKE, None, "compiled machine code"),
+    "nested": ("#ffffff", INK_SOFT, None, "a complete file inside"),
+    "pad": (LOST_FILL, LOST_STROKE, "6 4", "padding or unused space"),
+    "opaque": ("url(#hatch-opaque)", LOST_STROKE, None, "not decoded (kept as raw bytes)"),
+    "more": ("#ffffff", INK_SOFT, "2 4", "more of the same"),
+}
