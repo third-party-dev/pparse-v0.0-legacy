@@ -18,9 +18,10 @@ appear inside length-prefixed side streams.
 | Source | Authority and license | Layout evidence | Accessed |
 | --- | --- | --- | --- |
 | [Microsoft ML.NET e33e0ef](https://github.com/dotnet/machinelearning/tree/e33e0efa061695b15a7380a964040ed74efebb4d) | Official, MIT | `ModelHeader.cs`, repository entry names, BinaryWriter fields, `TransformerChain.cs`, concatenation and prediction ports, linear and FastTree record readers and writers | 2026-12-15 |
+| ML.NET e33e0ef component sources | Official, MIT | `FastTree.cs`, `InternalRegressionTree.cs`, `InternalQuantileRegressionTree.cs`, per-family version constants (`FastTreeClassification.cs`, `FastTreeRanking.cs`, `FastTreeTweedie.cs`, `RandomForestClassification.cs`, `RandomForestRegression.cs`); `NormalizeColumnDbl.cs` `AffineNormSerializationUtils`, `Normalizer.cs` `SaveModel`/`LoadType`; `ValueToKeyMappingTransformer.cs` and `...Impl.cs` term maps; `ImageLoader.cs`, `ImageResizer.cs`, `ImagePixelExtractor.cs`, `OnnxTransform.cs` | 2026-12-23 |
 | [IDV specification](https://github.com/dotnet/machinelearning/blob/e33e0efa061695b15a7380a964040ed74efebb4d/docs/code/IdvFileFormat.md) | Official, MIT | DataView header, column TOC, codec descriptors, metadata and data-block indexes | 2026-12-15 |
 | [Netron ML.NET reader](https://github.com/lutzroeder/netron/blob/main/source/mlnet.js) | Independent reader, MIT | Component catalog, repository paths, IDV codecs and recorded layouts | 2026-12-15 |
-| [Microsoft ML.NET samples](https://github.com/dotnet/machinelearning-samples) | Public repository | Iris, SDCA, FastTree model files used by the local oracle | 2026-12-15 |
+| [Microsoft ML.NET samples](https://github.com/dotnet/machinelearning-samples) | Public repository | Iris, SDCA, FastTree, FastTreeTweedie, TaxiFare and TinyYolo model files used by the local oracle | 2026-12-15, 2026-12-23 |
 
 The repository has no separate whole-file version. `TrainingInfo/Version.txt`
 provides the producer's product version. Each `Model.key` has separate header
@@ -109,6 +110,17 @@ remain available as provenance. The parser never loads the named assembly.
   3 biases, no CSR indices, and 12 weights in an 84-byte block (E5).
   A synthetic CSR fixture verifies reconstruction and validates index
   ranges and row boundaries when materialized.
+- **Tree ensembles.** FastTree regression, binary, ranking and Tweedie, and
+  FastForest binary and regression, share one layout from the version that
+  added default values (`VerDefaultValueSerialized`) up to the version that
+  added categorical splits. Those constants differ per family: regression, binary
+  and ranking 1.4–1.5, Tweedie 1.2–1.3, FastForest 1.5–1.6. The categorical
+  arrays are present only at the newest version. Tree kind 2
+  (`InternalQuantileRegressionTree`, FastForest) appends counted F64
+  `label_distribution` and `instance_weights`. FastForest regression
+  appends a bool byte and an i32 quantile sample count after the ensemble.
+  Older versions remain opaque. Public Tweedie (1.3), ranking (1.5,
+  termlookup) and FastForest binary (1.6, keep-model) records tile exactly.
 - **FastTree regression v1.5.** After F32 width and tree count, each
   regression tree carries a type byte, leaf count, maximum output,
   weight, and counted arrays. Arrays include I32 child and split indices,
@@ -116,6 +128,33 @@ remain available as provenance. The parser never loads the named assembly.
   thresholds, and F64 leaf values and training statistics. The ensemble
   ends with an F64 bias, two string IDs and a feature count. The 100-tree
   public record tiles exactly to its declared end (E5).
+- **Normalizers.** `Normalizer` v1.1/v1.2 bodies hold column pairs and then one
+  input type per column. In v1.1 that is a bool vector flag, an i32 size and a u8
+  kind; in v1.2 it is a bool, a u8 kind and, for vectors, counted dimensions. The
+  kind is R4 (9) or R8 (10). Each
+  column function is a submodel. `AffineNormExec` v1.2/v1.3 holds an i32 width, the
+  feature count, a morph count (-1 dense) with that many indices, counted scales
+  and counted offsets (0 when all zero). Sparse normalizers keep `indices` as their own
+  tensor, because unlisted features pass through unchanged and are not
+  zero-filled. In v1.3 scales multiply; in v1.2 they divide. All 7 public affine
+  normalizers (66,702 rows) match their `AffineNormalizer.txt` side streams.
+- **Term maps.** `TermManager` holds an i32 map count. In v1.2 each map
+  starts with a type byte; in v1.1 every map is text. A text map holds a count
+  and string IDs, and its terms are exposed as `attributes.term_maps[i].terms`.
+  A codec map holds an IDV codec descriptor, a count and the value block. Only
+  fixed-width codecs are self-delimiting here, so they become `terms_<i>`
+  tensors and any other codec ends the decode with an opaque tail. All 7
+  public vocabularies match their `Terms.txt` side streams.
+- **Image and ONNX transforms.** `ImageLoaderTransform` holds column pairs,
+  a nullable image-folder string, and (v1.3) an image-type flag.
+  `ImageScalerTransform` v1.3 holds, per column, the width, height, resizing kind
+  and anchor. `ImagePixelExtractor` v1.2/v1.3 holds, per column, a color-bit byte,
+  an order byte (v1.3 only), a float-output flag, F32 offset and scale, and an
+  interleave flag. `OnnxTransform` v1.2/v1.3 holds counted input and output
+  names, custom shapes and (v1.3) a recursion limit. The model itself is the
+  `OnnxModel` side stream. The 2019 TinyYolo sample (v1.2) has no
+  custom-shape count. The source always writes one, so the body is read only
+  while bytes remain (`custom_shapes_written: false`).
 - **Other component bodies.** The header supplies an exact range. Unhandled
   loader versions and unhandled body tails remain named opaque spans.
 
@@ -208,17 +247,28 @@ archive, with recognized component members counted as mapped.
 | FastTreeModel.zip | 78,254 B, `8286f7f531f6fb0658120467d4aafe00baedffaa6df003f2e9d5cc1d75ca9060` | 100 regression trees and a 106,128-byte component model block | 77,368 / 78,254 (98.87%) |
 
 | datatypes.idv (optional) | 809 B, `a2563d3fbf35ef732bb935b2841762b828ca808806d2354f8361547b7b2e4106` | 9 columns x 5 rows, DvBool/SByte/.../TextSpan, decoded with `idv_values` | 809 / 809 |
-| termlookup.zip (optional) | 38,180 B (ML.NET backcompat) | `DefaultMap.idv`: Term `Bad..Perfect`, Value `0..4` | not measured |
+| termlookup.zip (optional) | 38,180 B (ML.NET backcompat) | `DefaultMap.idv`: Term `Bad..Perfect`, Value `0..4`; FastTree ranker v1.5, 100 trees; I32 term map of 27 | not measured |
+| keep-model.zip (optional) | 33,515 B, `4645cdc78db136ccdf79a83105092ff72239758f9fd22d0ba53166a889333794` | FastForest binary v1.6, 100 quantile trees | not measured |
+| ap_with_norm.zip (optional) | 2,790 B, `6ecdd9ab842a4b655a10f5bde8a9cd6087cf89873637fed1d6b02fcaf14727ed` | AffineNormExec v1.3, 9 features, zero offsets | not measured |
+| ngram.zip (optional) | 279,061 B, `ce3a02137e89f9c6f23e48b9b021a1d5342f95e70dc6f3ce8120b17fcdc83dfb` | 3,941-term text map, 247-term F32 map | not measured |
+| FastTreeTweedieModel.zip (optional) | 77,724 B, `82a51590d292fedb1c787439a419852d7a8b51933d80c51f0c5bb6363e0a326b` | FastTree Tweedie v1.3, 100 trees | not measured |
+| TaxiFareModel.zip (optional) | 11,836 B, `298fde2c1a7ba0b558ea2dd372b52317ac799ad4140926eaf6e32cb8d3475b0b` | Normalizer v1.2, 3 affine column functions, 3 text term maps | not measured |
+| TinyYoloModel.zip (optional) | 58,920,104 B, `549603ba98c90a297d2d6eb63633c38fa08a3fc17bc8cb3a0ea4fc3913c7f19f` | Image load, resize 416x416 Fill/Center, RGB planar float extraction, ONNX `image` -> `grid` | not measured |
 
 The independent oracle compares the Iris biases and weights, SDCA weights,
-and all 100 FastTree leaf arrays by SHA-256. The first FastTree leaf array
+every tree's leaf array (and nonempty quantile label distribution) in all
+four tree ensembles, affine scales and offsets, and fixed-width term maps by SHA-256. The first FastTree leaf array
 has 20 F64 values and hash
 `03d944887cd1cf43f64f77985e3a9f403d57674303d972b6b68c2766a364793b`.
 
 ## Open questions
 
-- `yannt-fwm` tracks additional component decoders for normalizers, additional tree families,
-  and image or ONNX transformer-specific column metadata.
+- Still opaque in the public samples (yannt-fwm follow-up): `NgramTransform` (69,542 B of n-gram pools),
+  `TextLoader`, `PipeDataLoader`, `PlattCaliExec`, `NormalizeTransform` v1.3 (legacy wrapper),
+  `KeyToVectorTransform`, `LinearModelStats`, `TokenizeTextTransform`, `NgramHashTransform`,
+  `ConvertTransform`, `DropColumnsTransform`, `TermLookupTransform` and `ConcatTransform` v1.2: each
+  small (12–516 B) except the n-gram pools. Affine (kind 1) trees, older tree-family versions,
+  non-fixed codec term maps, and `BinNormExec`/`CdfNormalizeFunction` have no public sample.
 - IDV (yannt-b2m): v1.1.1.3 slot-name TOC fields and the old `Key` codec
   parameters are not read. No producer sample with compression 0 or 2, or
   with a `DataViewRowId`/`DateTimeOffset`/sparse `VBuffer` column, was found.

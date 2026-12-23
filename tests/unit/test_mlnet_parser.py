@@ -317,3 +317,153 @@ def test_idv_bounded_resume():
         buf.write(raw[cut:])
         root.load()
         assert Mlnet(extraction=extraction).schemas() == {"cut.idv": next(iter(expected.values()))}
+
+
+# ----- additional component bodies (yannt-fwm) -----
+
+
+def _array(fmt, *values):
+    return struct.pack("<i" + fmt * len(values), len(values), *values)
+
+
+def _tree(kind=0, categorical=True, quantile=()):
+    out = struct.pack("<Bidd", kind, 2, 2.5, 1.0) + _array("i", -1) + _array("i", -2) + _array("i", 0)
+    if categorical:
+        out += _array("i")
+    out += _array("I", 1) + _array("f", 0.25) + _array("f", 0.0) + _array("d", -1.0, 1.0) + _array("d") * 3
+    if kind == 2:
+        out += _array("d", *quantile) + _array("d", *([1.0] * len(quantile)))
+    return out
+
+
+@pytest.mark.parametrize(
+    "loader,version,kind,categorical,trailer",
+    [
+        ("FastTreeTweedieExec", 0x10003, 0, True, b""),
+        ("FastTreeTweedieExec", 0x10002, 0, False, b""),  # before categorical splits
+        ("FastTreeRankerExec", 0x10005, 0, True, b""),
+        ("FastTreeBinaryExec", 0x10004, 0, False, b""),
+        ("FastForestBinaryExec", 0x10006, 2, True, b""),
+        ("FastForestRegressionExec", 0x10006, 2, True, struct.pack("<Bi", 1, 100)),
+    ],
+)
+def test_mlnet_tree_ensemble_families(loader, version, kind, categorical, trailer):
+    body = struct.pack("<ii", 4, 1) + _tree(kind, categorical, (0.5, 1.5)) + struct.pack("<diii", 0.75, -1, -1, 3) + trailer
+    parsed = view(model_key(loader, body, version=version), "Model.key")
+    (stream,) = parsed.streams().values()
+    value = stream.value["body"].value
+    assert [r for r in stream.value["regions"] if r["kind"] == "opaque"] == []
+    assert value["trees"][0]["kind"] == ("quantile" if kind == 2 else "regression")
+    assert value["attributes"]["feature_count"] == 3 and value["attributes"]["ensemble_bias"] == 0.75
+    assert parsed.tensor("Model.key:tree_0/leaf_values").as_array() == [-1.0, 1.0]
+    if kind == 2:
+        assert parsed.tensor("Model.key:tree_0/label_distribution").as_array() == [0.5, 1.5]
+    if trailer:
+        assert value["attributes"]["quantile_sample_count"] == 100
+
+
+def test_mlnet_tree_ensemble_outside_its_versions_stays_opaque():
+    body = struct.pack("<ii", 4, 1) + _tree() + struct.pack("<diii", 0.0, -1, -1, 3)
+    parsed = view(model_key("FastTreeTweedieExec", body, version=0x10001), "Model.key")
+    (stream,) = parsed.streams().values()
+    assert [r["length"] for r in stream.value["regions"] if r["kind"] == "opaque"] == [len(body)]
+
+
+@pytest.mark.parametrize("sparse", [False, True])
+def test_mlnet_affine_normalizer(sparse):
+    if sparse:
+        body = struct.pack("<iii", 4, 5, 2) + struct.pack("<2i", 1, 3) + _array("f", 0.5, 2.0) + _array("f")
+    else:
+        body = struct.pack("<iii", 4, 3, -1) + _array("f", 0.5, 2.0, 4.0) + _array("f", 1.0, 0.0, -1.0)
+    parsed = view(model_key("AffineNormExec", body, version=0x10003), "Model.key")
+    (stream,) = parsed.streams().values()
+    attributes = stream.value["body"].value["attributes"]
+    assert attributes["scales_multiply"] is True and attributes["feature_count"] == (5 if sparse else 3)
+    scale = parsed.tensor("Model.key:scale")
+    if sparse:
+        assert scale.as_array() == [0.5, 2.0] and parsed.tensor("Model.key:indices").as_array() == [1, 3]
+        assert attributes["sparse"] is True and attributes["offsets_zero"] is True
+        assert "Model.key:offset" not in parsed.tensors()
+    else:
+        assert scale.as_array() == [0.5, 2.0, 4.0]
+        assert parsed.tensor("Model.key:offset").as_array() == [1.0, 0.0, -1.0]
+
+
+def test_mlnet_affine_normalizer_rejects_mismatched_counts():
+    body = struct.pack("<iii", 4, 3, -1) + _array("f", 0.5, 2.0)
+    with pytest.raises(pparse.UnsupportedFormatException, match="scale count"):
+        view(model_key("AffineNormExec", body, version=0x10003), "Model.key")
+
+
+@pytest.mark.parametrize("version", [0x10001, 0x10002])
+def test_mlnet_normalizer_columns_and_types(version):
+    pairs = struct.pack("<iiiii", 2, 0, 1, 2, 3)
+    if version == 0x10001:
+        types = struct.pack("<BiB", 1, 4, 9) + struct.pack("<BiB", 0, 0, 10)
+    else:
+        types = struct.pack("<BB", 1, 9) + _array("i", 2, 2) + struct.pack("<BB", 0, 10)
+    parsed = view(model_key("Normalizer", pairs + types, ("Features", "RawFeatures", "Fare", "RawFare"), version=version), "Model.key")
+    (stream,) = parsed.streams().values()
+    body = stream.value["body"].value
+    assert body["outputs"] == ["Features", "Fare"] and body["inputs"] == ["RawFeatures", "RawFare"]
+    expected = [{"type": "F32", "shape": [4] if version == 0x10001 else [2, 2]}, {"type": "F64", "shape": []}]
+    assert body["attributes"]["input_types"] == expected
+
+
+def test_mlnet_image_transforms():
+    strings = ("image", "ImagePath", "C:\\images", "pixels")
+    loader = view(model_key("ImageLoaderTransform", struct.pack("<iiiiB", 1, 0, 1, 2, 1), strings, version=0x10003), "Model.key")
+    attributes = next(iter(loader.streams().values())).value["body"].value["attributes"]
+    assert attributes == {"image_folder": "C:\\images", "image_type_output": True}
+    resize = view(model_key("ImageScalerTransform", struct.pack("<iiiiiBB", 1, 0, 0, 224, 160, 2, 4), strings, version=0x10003), "Model.key")
+    (column,) = next(iter(resize.streams().values())).value["body"].value["attributes"]["columns"]
+    assert column == {"width": 224, "height": 160, "resizing": "Fill", "anchor": "Center"}
+    pixels = struct.pack("<iii", 1, 3, 0) + struct.pack("<BBBffB", 0x0E, 4, 1, -1.0, 2.0, 1)
+    extract = view(model_key("ImagePixelExtractor", pixels, strings, version=0x10003), "Model.key")
+    body = next(iter(extract.streams().values())).value["body"].value
+    assert body["outputs"] == ["pixels"] and body["inputs"] == ["image"]
+    assert body["attributes"]["columns"] == [
+        {"colors": ["R", "G", "B"], "order": "ABGR", "output_float": True, "offset": -1.0, "scale": 2.0, "interleave": True}
+    ]
+
+
+@pytest.mark.parametrize("version,custom", [(0x10002, False), (0x10003, True)])
+def test_mlnet_onnx_transform(version, custom):
+    body = struct.pack("<iiii", 1, 0, 1, 1)
+    if custom:
+        body += struct.pack("<ii", 1, 0) + _array("i", 1, 3, 416, 416) + struct.pack("<i", 200)
+    parsed = view(model_key("OnnxTransform", body, ("image", "grid"), version=version), "Model.key")
+    value = next(iter(parsed.streams().values())).value["body"].value
+    assert value["inputs"] == ["image"] and value["outputs"] == ["grid"]
+    if custom:
+        assert value["attributes"] == {"custom_shapes": {"image": [1, 3, 416, 416]}, "recursion_limit": 200}
+    else:
+        assert value["attributes"] == {"custom_shapes_written": False}  # the 2019 v1.2 writer (TinyYolo sample)
+
+
+def test_mlnet_term_manager_text_and_codec_maps():
+    from fixtures_mlnet import codec
+
+    body = struct.pack("<iBi2i", 2, 0, 2, 0, 1) + struct.pack("<B", 1) + codec("Single") + struct.pack("<i3f", 3, 1.0, 2.0, 4.0)
+    parsed = view(model_key("TermManager", body, ("cash", "card"), version=0x10002), "Model.key")
+    (stream,) = parsed.streams().values()
+    maps = stream.value["body"].value["attributes"]["term_maps"]
+    assert maps[0] == {"type": "STRING", "terms": ["cash", "card"]}
+    assert maps[1] == {"type": "F32", "count": 3, "tensor": "terms_1"}
+    assert parsed.tensor("Model.key:terms_1").as_array() == [1.0, 2.0, 4.0]
+    assert [r for r in stream.value["regions"] if r["kind"] == "opaque"] == []
+
+
+def test_mlnet_term_manager_v1_is_text_only():
+    parsed = view(model_key("TermManager", struct.pack("<ii1i", 1, 1, 0), ("x",), version=0x10001), "Model.key")
+    (stream,) = parsed.streams().values()
+    assert stream.value["body"].value["attributes"]["term_maps"] == [{"type": "STRING", "terms": ["x"]}]
+
+
+def test_mlnet_term_manager_unknown_codec_stays_opaque():
+    from fixtures_mlnet import codec
+
+    body = struct.pack("<iB", 1, 1) + codec("TextSpan") + struct.pack("<i", 1) + b"\x05\x00\x00\x00hello"
+    parsed = view(model_key("TermManager", body, version=0x10002), "Model.key")
+    (stream,) = parsed.streams().values()
+    assert [r["kind"] for r in stream.value["regions"] if r["kind"] == "opaque"] == ["opaque"]
