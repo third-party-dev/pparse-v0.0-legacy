@@ -6,8 +6,12 @@ Value of the root (result key ``cambricon``; offsets count from the file's start
         version, blobs: [{name, dims, address, device_bytes}], table: offset, end,
         segments: [{index, kind: "data" | "code", address, offset, nbytes, data: Node (UNLOADED)}]
     variant "binary" (``\\x7fMEF``):
-        version_field, u32_8, name, header_length, body: [offset, size], function_count, end,
-        functions: [{name, inputs, outputs: [{dims, fields}], offset, nbytes, data: Node (UNLOADED), described, extent}]
+        version ("2020-03-30"), version_known, version_field, function_count, name, level, builds: [{number, commit, flags}] | None,
+        table, rows: [[offset, size]], end,
+        functions: [{index, offset, nbytes, kind: "graph" | "kernel", name, cache_mode, field_4, described,
+                     inputs, outputs: [{dims, name, id, data_type, dim_order, quantize_position, quantize_scale}] | None,
+                     kernels: [{name, offset, nbytes, sections, header_length, core_version, parallelism, core_limit,
+                                inst_data_split, data: Node (UNLOADED)}]}]
 
 See docs/formats/FORMAT-cambricon.md.
 """
@@ -17,7 +21,9 @@ from __future__ import annotations
 from typing import Any, Optional, Type
 
 import thirdparty.pparse.lib as pparse
-from thirdparty.pparse.lazy.cambricon.state import BINARY_MAGIC, BODY_POINTER, BODY_TAGS, TEXT_MAGIC, CambriconState, Start
+from thirdparty.pparse.lazy.cambricon.state import (
+    BINARY_MAGIC, GRAPH_TAGS, KERNEL_TAGS, TEXT_MAGIC, VERSIONS, CambriconState, Start, table_offset,
+)  # fmt: skip
 from thirdparty.pparse.lib.identify import LoadPolicy, Match, ParserInfo, ProbeInput, Rank
 
 MODULE = "thirdparty.pparse.lazy.cambricon"
@@ -30,9 +36,15 @@ def probe(sample: ProbeInput) -> Optional[Match]:
         version = head[:64].split(b"\0")[0].decode("ascii", "replace")
         return Match(Rank.MAGIC, f"magic {version}", LABEL)
     if head.startswith(BINARY_MAGIC):
-        body = int.from_bytes(head[BODY_POINTER : BODY_POINTER + 8], "little")
-        marked = BODY_POINTER + 16 <= body < len(head) and head[body : body + 4] == BODY_TAGS[0]
-        return Match(Rank.STRUCTURE if marked else Rank.MAGIC, "magic \\x7fMEF" + (" and a marked body" if marked else ""), LABEL)
+        table = table_offset(head[4:8])
+        first = int.from_bytes(head[table : table + 8], "little")
+        marked = table + 16 <= first < len(head) and head[first : first + 4] in (GRAPH_TAGS[0], KERNEL_TAGS[0])
+        reason = (
+            "magic \\x7fMEF"
+            + (", known version" if tuple(head[4:8]) in VERSIONS else "")
+            + (", marked first function" if marked else "")
+        )
+        return Match(Rank.STRUCTURE if marked else Rank.MAGIC, reason, LABEL)
     if sample.suffix == ".cambricon":
         return Match(Rank.EXTENSION, "extension .cambricon", LABEL)
     return None
