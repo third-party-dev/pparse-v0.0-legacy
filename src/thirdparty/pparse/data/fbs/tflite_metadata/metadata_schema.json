@@ -1,0 +1,1238 @@
+{
+  "objects": [
+    {
+      "name": "tflite.AssociatedFile",
+      "fields": [
+        {
+          "name": "description",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "locale",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "type",
+          "type": {
+            "base_type": "Byte",
+            "index": 0,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "version",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.AudioProperties",
+      "fields": [
+        {
+          "name": "channels",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "sample_rate",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.BertTokenizerOptions",
+      "fields": [
+        {
+          "name": "vocab_file",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 0,
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.BoundingBoxProperties",
+      "fields": [
+        {
+          "name": "coordinate_type",
+          "type": {
+            "base_type": "Byte",
+            "index": 4,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "index",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "type",
+          "type": {
+            "base_type": "Byte",
+            "index": 1,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.Content",
+      "fields": [
+        {
+          "name": "content_properties",
+          "type": {
+            "base_type": "Union",
+            "index": 3,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "content_properties_type",
+          "type": {
+            "base_type": "UType",
+            "index": 3,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "range",
+          "type": {
+            "base_type": "Obj",
+            "index": 20,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.CustomMetadata",
+      "fields": [
+        {
+          "name": "data",
+          "type": {
+            "base_type": "Vector",
+            "element": "UByte",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.FeatureProperties",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.ImageProperties",
+      "fields": [
+        {
+          "name": "color_space",
+          "type": {
+            "base_type": "Byte",
+            "index": 2,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "default_size",
+          "type": {
+            "base_type": "Obj",
+            "index": 8,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.ImageSize",
+      "fields": [
+        {
+          "name": "height",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "width",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.ModelMetadata",
+      "fields": [
+        {
+          "name": "associated_files",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 0,
+            "element_size": 4
+          },
+          "id": 6,
+          "offset": 16,
+          "optional": true
+        },
+        {
+          "name": "author",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        },
+        {
+          "name": "description",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "license",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14,
+          "optional": true
+        },
+        {
+          "name": "min_parser_version",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18,
+          "optional": true
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "subgraph_metadata",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 17,
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "version",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.NormalizationOptions",
+      "fields": [
+        {
+          "name": "mean",
+          "type": {
+            "base_type": "Vector",
+            "element": "Float",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "std",
+          "type": {
+            "base_type": "Vector",
+            "element": "Float",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.ProcessUnit",
+      "fields": [
+        {
+          "name": "options",
+          "type": {
+            "base_type": "Union",
+            "index": 5,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "options_type",
+          "type": {
+            "base_type": "UType",
+            "index": 5,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.RegexTokenizerOptions",
+      "fields": [
+        {
+          "name": "delim_regex_pattern",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "vocab_file",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 0,
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.ScoreCalibrationOptions",
+      "fields": [
+        {
+          "name": "default_score",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "score_transformation",
+          "type": {
+            "base_type": "Byte",
+            "index": 6,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.ScoreThresholdingOptions",
+      "fields": [
+        {
+          "name": "global_score_threshold",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.SentencePieceTokenizerOptions",
+      "fields": [
+        {
+          "name": "sentencePiece_model",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 0,
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "vocab_file",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 0,
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.Stats",
+      "fields": [
+        {
+          "name": "max",
+          "type": {
+            "base_type": "Vector",
+            "element": "Float",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "min",
+          "type": {
+            "base_type": "Vector",
+            "element": "Float",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.SubGraphMetadata",
+      "fields": [
+        {
+          "name": "associated_files",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 0,
+            "element_size": 4
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        },
+        {
+          "name": "custom_metadata",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 5,
+            "element_size": 4
+          },
+          "id": 9,
+          "offset": 22,
+          "optional": true
+        },
+        {
+          "name": "description",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "input_process_units",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 11,
+            "element_size": 4
+          },
+          "id": 5,
+          "offset": 14,
+          "optional": true
+        },
+        {
+          "name": "input_tensor_groups",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 18,
+            "element_size": 4
+          },
+          "id": 7,
+          "offset": 18,
+          "optional": true
+        },
+        {
+          "name": "input_tensor_metadata",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 19,
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "output_process_units",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 11,
+            "element_size": 4
+          },
+          "id": 6,
+          "offset": 16,
+          "optional": true
+        },
+        {
+          "name": "output_tensor_groups",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 18,
+            "element_size": 4
+          },
+          "id": 8,
+          "offset": 20,
+          "optional": true
+        },
+        {
+          "name": "output_tensor_metadata",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 19,
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.TensorGroup",
+      "fields": [
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "tensor_names",
+          "type": {
+            "base_type": "Vector",
+            "element": "String",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.TensorMetadata",
+      "fields": [
+        {
+          "name": "associated_files",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 0,
+            "element_size": 4
+          },
+          "id": 6,
+          "offset": 16,
+          "optional": true
+        },
+        {
+          "name": "content",
+          "type": {
+            "base_type": "Obj",
+            "index": 4,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "description",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "dimension_names",
+          "type": {
+            "base_type": "Vector",
+            "element": "String",
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "process_units",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 11,
+            "element_size": 4
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        },
+        {
+          "name": "stats",
+          "type": {
+            "base_type": "Obj",
+            "index": 16,
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.ValueRange",
+      "fields": [
+        {
+          "name": "max",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "min",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    }
+  ],
+  "enums": [
+    {
+      "name": "tflite.AssociatedFileType",
+      "values": [
+        {
+          "name": "UNKNOWN",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "DESCRIPTIONS",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TENSOR_AXIS_LABELS",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TENSOR_VALUE_LABELS",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TENSOR_AXIS_SCORE_CALIBRATION",
+          "value": 4,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "VOCABULARY",
+          "value": 5,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SCANN_INDEX_FILE",
+          "value": 6,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 0,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.BoundingBoxType",
+      "values": [
+        {
+          "name": "UNKNOWN",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BOUNDARIES",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "UPPER_LEFT",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CENTER",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 1,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.ColorSpaceType",
+      "values": [
+        {
+          "name": "UNKNOWN",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "RGB",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "GRAYSCALE",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 2,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.ContentProperties",
+      "values": [
+        {
+          "name": "NONE",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FeatureProperties",
+          "value": 1,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 6,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ImageProperties",
+          "value": 2,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 7,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BoundingBoxProperties",
+          "value": 3,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 3,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "AudioProperties",
+          "value": 4,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "is_union": true,
+      "underlying_type": {
+        "base_type": "UType",
+        "index": 3,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.CoordinateType",
+      "values": [
+        {
+          "name": "RATIO",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "PIXEL",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 4,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.ProcessUnitOptions",
+      "values": [
+        {
+          "name": "NONE",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "NormalizationOptions",
+          "value": 1,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 10,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ScoreCalibrationOptions",
+          "value": 2,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 13,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ScoreThresholdingOptions",
+          "value": 3,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 14,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BertTokenizerOptions",
+          "value": 4,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 2,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SentencePieceTokenizerOptions",
+          "value": 5,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 15,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "RegexTokenizerOptions",
+          "value": 6,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 12,
+            "element_size": 1
+          }
+        }
+      ],
+      "is_union": true,
+      "underlying_type": {
+        "base_type": "UType",
+        "index": 5,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.ScoreTransformationType",
+      "values": [
+        {
+          "name": "IDENTITY",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LOG",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "INVERSE_LOGISTIC",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 6,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    }
+  ],
+  "file_ident": "M001",
+  "file_ext": "tflitemeta",
+  "root_table": {
+    "name": "tflite.ModelMetadata",
+    "fields": [
+      {
+        "name": "associated_files",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 0,
+          "element_size": 4
+        },
+        "id": 6,
+        "offset": 16,
+        "optional": true
+      },
+      {
+        "name": "author",
+        "type": {
+          "base_type": "String",
+          "element_size": 1
+        },
+        "id": 4,
+        "offset": 12,
+        "optional": true
+      },
+      {
+        "name": "description",
+        "type": {
+          "base_type": "String",
+          "element_size": 1
+        },
+        "id": 1,
+        "offset": 6,
+        "optional": true
+      },
+      {
+        "name": "license",
+        "type": {
+          "base_type": "String",
+          "element_size": 1
+        },
+        "id": 5,
+        "offset": 14,
+        "optional": true
+      },
+      {
+        "name": "min_parser_version",
+        "type": {
+          "base_type": "String",
+          "element_size": 1
+        },
+        "id": 7,
+        "offset": 18,
+        "optional": true
+      },
+      {
+        "name": "name",
+        "type": {
+          "base_type": "String",
+          "element_size": 1
+        },
+        "offset": 4,
+        "optional": true
+      },
+      {
+        "name": "subgraph_metadata",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 17,
+          "element_size": 4
+        },
+        "id": 3,
+        "offset": 10,
+        "optional": true
+      },
+      {
+        "name": "version",
+        "type": {
+          "base_type": "String",
+          "element_size": 1
+        },
+        "id": 2,
+        "offset": 8,
+        "optional": true
+      }
+    ],
+    "minalign": 1,
+    "declaration_file": ""
+  },
+  "services": [
+
+  ]
+}

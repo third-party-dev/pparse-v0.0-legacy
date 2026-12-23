@@ -1,0 +1,4 @@
+{
+  "environment": {"tensorflow_version": "2.99.0", "api_version": 2, "model_type": "KERAS_MODEL", "model_hash": 12345},
+  "options": {"model_optimization_modes": ["PTQ_FLOAT16", "PTQ_DYNAMIC_RANGE"], "allow_custom_ops": true}
+}

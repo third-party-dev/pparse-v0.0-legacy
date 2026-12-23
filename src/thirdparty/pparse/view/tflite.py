@@ -20,6 +20,8 @@ from importlib import resources
 import numpy
 
 import thirdparty.pparse.lib as pparse
+from thirdparty.pparse.lazy.flatbuffers import CONVERSION_METADATA_OPTIONS, TFLITE_METADATA_OPTIONS
+from thirdparty.pparse.view import fbs
 from thirdparty.pparse.view.base import View
 
 SCHEMA_NAMESPACE = "thirdparty.pparse.data"
@@ -689,8 +691,17 @@ class TFLite(View):
             entry: dict[str, Any] = {"buffer": b, "size": len(raw), "raw": raw}
             if name == "min_runtime_version":
                 entry["text"] = raw.rstrip(b"\x00").decode("utf-8", "replace")
+            options = None
             if len(raw) >= 8 and raw[4:8] == b"M001":
-                entry["identifier"] = "M001"  # TFLite Metadata flatbuffer (second schema, not decoded here)
+                entry["identifier"] = "M001"
+                options = TFLITE_METADATA_OPTIONS  # TFLite Support ModelMetadata (metadata_schema.fbs)
+            elif name == "CONVERSION_METADATA" and len(raw) >= 8:
+                options = CONVERSION_METADATA_OPTIONS  # converter environment and options (conversion_metadata.fbs)
+            if options is not None:
+                decoded, errors = fbs.decode(raw, options, name=f"{name}.bin")
+                entry["decoded"] = decoded
+                if errors:
+                    entry["problems"] = [str(error) for error in errors]
             entries[name] = entry
         return {
             "version": self.version,

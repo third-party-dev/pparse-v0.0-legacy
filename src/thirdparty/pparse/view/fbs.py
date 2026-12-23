@@ -254,3 +254,93 @@ def coverage(regions: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
     total = sum(by_kind.values())
     known = total - by_kind.get("opaque", 0) - by_kind.get("encrypted", 0)
     return dict(total=total, by_kind=by_kind, known=known, fraction=known / total if total else 1.0)
+
+
+INT_TYPES = ("byte", "ubyte", "short", "ushort", "int", "uint", "long", "ulong")
+
+
+def to_plain(value: Any, schema: Any, limit: int = 100_000, max_depth: int = 32, errors: Any = None) -> Any:
+    """A parsed FlatBuffers value as plain Python: enum fields by name, union members as ``{"type": name, ...}``.
+
+    The parser keeps a union's table under its ``X_type`` field; here it is ``X``. ``limit`` caps the number of values
+    visited and ``max_depth`` the nesting, so a hostile nested buffer cannot make this run long; past either the value
+    is ``"..."``. Values that fail to load read as ``None`` and their errors go to ``errors`` (a list) when given.
+    """
+    budget = [limit]
+
+    def enum_name(index: int, number: Any) -> Any:
+        if not isinstance(number, int) or not 0 <= index < len(schema.enums):
+            return number
+        for entry in schema.enums[index].get("values", []):
+            if int(entry.get("value", 0)) == number:
+                return entry["name"]
+        return number
+
+    def convert(item: Any, field: Any, depth: int) -> Any:
+        budget[0] -= 1
+        if budget[0] < 0 or depth > max_depth:
+            return "..."
+        desc = None
+        while isinstance(item, pparse.Node):
+            try:
+                found = item.ctx().type_desc()
+            except Exception:
+                found = None
+            if isinstance(found, dict) and "fields" in found:
+                desc = found
+            try:
+                item = item.value
+            except (pparse.EndOfDataException, pparse.UnsupportedFormatException) as error:
+                if errors is not None:
+                    errors.append(error)
+                return None
+        kind = (field or {}).get("type", {}) if isinstance(field, dict) else {}
+        if isinstance(item, dict):
+            fields = {f["name"]: f for f in (desc or {}).get("fields", [])}
+            out = {}
+            for key, child in item.items():
+                field_type = fields.get(key, {}).get("type", {})
+                union = field_type.get("base_type", "").lower() == "utype" and key.endswith("_type")
+                converted = convert(child, fields.get(key), depth + 1)
+                if union and isinstance(converted, dict):
+                    out[key[:-5]] = converted
+                elif union:  # the type tag without its table: keep the tag, by name
+                    out[key] = enum_name(field_type.get("index", -1), converted)
+                else:
+                    out[key] = converted
+            if desc and field is not None and kind.get("base_type", "").lower() == "utype":
+                out = {"type": desc.get("name", "").split(".")[-1], **out}
+            return out
+        if isinstance(item, (list, tuple)):
+            element = kind.get("element", "").lower()
+            if element in INT_TYPES and "index" in kind and kind.get("index", -1) >= 0:
+                return [enum_name(kind["index"], convert(child, None, depth + 1)) for child in item]
+            return [convert(child, {"type": {"base_type": kind.get("element", "")}} if element else None, depth + 1) for child in item]
+        if isinstance(item, (bytes, bytearray, memoryview)):
+            return bytes(item)
+        if kind.get("base_type", "").lower() in INT_TYPES and kind.get("index", -1) >= 0:
+            return enum_name(kind["index"], item)
+        return item
+
+    return convert(value, None, 0)
+
+
+def decode(raw: bytes, options: Dict[str, Any], name: str = "nested.bin") -> Tuple[Any, List[BaseException]]:
+    """Parse ``raw`` as a FlatBuffer with the schema in ``options``; ``(plain root table, errors)``."""
+    import io
+
+    extraction = pparse.BytesExtraction(name=name, reader=pparse.Range.open_ended(pparse.BytesIoData(bytes_io=io.BytesIO(raw)).open()))
+    factory = pparse.default_registry().parser("thirdparty.pparse.lazy.flatbuffers")
+    errors: List[BaseException] = []
+    try:
+        parser = factory(**options)(extraction, "flatbuffers")
+        root = parser.new_result_root()
+        root.load()
+    except (pparse.EndOfDataException, pparse.UnsupportedFormatException) as error:
+        errors.append(error)
+        root = extraction._result.get("flatbuffers") if hasattr(extraction, "_result") else None
+        if root is None:
+            return None, errors
+        parser = root.ctx().parser()
+    table = unwrap(root).get("root_table") if isinstance(unwrap(root), dict) else None
+    return to_plain(table, parser.schema, errors=errors), errors

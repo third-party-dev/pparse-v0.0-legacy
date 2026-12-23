@@ -1,6 +1,6 @@
 # FORMAT: tflite
 
-Status: complete   Updated: 2026-12-14
+Status: complete   Updated: 2026-12-23
 (complete = tensors, graph, provenance and file map implemented and checked against `flatc` oracles on 5 local samples and a generated fixture; open questions below are outside the parser's reach)
 Blocked: none
 Producer(s): TensorFlow Lite converter (`tf.lite.TFLiteConverter`, `tflite_convert`), LiteRT (Google's rename of TFLite) tooling incl. `ai-edge-torch` (PyTorch to tflite), Keras export, `tf2onnx`-inverse tools, Ultralytics `export(format="tflite")` (probable producer of the local sample, unconfirmed), MediaPipe/TFLite Support metadata writers, `flatc` + `schema.fbs`        Extensions: .tflite (also .lite, .tfl per Netron)        Beads: yannt-43z (Backlog: TASK-77)
@@ -139,16 +139,19 @@ Confirmed on bytes (E5 against `flatc --json` on 5 samples + fixture: every fiel
 - Graph inputs/outputs: `SubGraph.inputs/outputs`. Names from `Tensor.name`.
 
 ## Provenance metadata
-- `Model.description:string` (e.g. converter text); `Model.metadata:[Metadata{name, buffer}]` with entries seen in the sample: `CONVERSION_METADATA` (a buffer holding a small flatbuffer from `conversion_metadata.fbs`, defined next to the schema in `tensorflow/lite/schema/`; not read) and `min_runtime_version` (a string buffer; Netron `tflite.js:123-126`). `TFLITE_METADATA` (identifier `M001`) holds the TFLite Support metadata flatbuffer: author, license, per-input/output descriptions, associated files (Netron `tflite.js:128-150`; schema in [FORMAT-mediapipe.md](FORMAT-mediapipe.md)). `SubGraph.name`, `Tensor.name`.
+- `Model.description:string` (e.g. converter text); `Model.metadata:[Metadata{name, buffer}]` with entries seen in the sample: `CONVERSION_METADATA` (a buffer holding a small flatbuffer from `conversion_metadata.fbs`, defined next to the schema in `tensorflow/compiler/mlir/lite/schema/`, no file identifier; decoded: `Environment{tensorflow_version, api_version, model_type, model_hash}`, `ConversionOptions{model_optimization_modes, allow_custom_ops, enable_select_tf_ops, force_select_tf_ops, sparsity_block_sizes}`) and `min_runtime_version` (a string buffer; Netron `tflite.js:123-126`). `TFLITE_METADATA` (identifier `M001`) holds the TFLite Support metadata flatbuffer: author, license, per-input/output descriptions, associated files (Netron `tflite.js:128-150`; schema in [FORMAT-mediapipe.md](FORMAT-mediapipe.md)); decoded. `SubGraph.name`, `Tensor.name`.
+- Decoding (`TFLite.metadata()["entries"][name]`): an entry whose buffer has `M001` at 4 is read with `metadata_schema.fbs`, an entry named `CONVERSION_METADATA` with `conversion_metadata.fbs`, both through the generic FlatBuffers parser over the buffer bytes (`view/fbs.decode`). `decoded` is plain data: enums by name, a union as `{"type": member, ...fields}` under the union's name, a union tag written without its table kept as `X_type: member` (MediaPipe's efficientnet_lite0 does this for `FeatureProperties`). A buffer that does not decode gives `problems` and whatever decoded. `raw` keeps the bytes. Checked (E5): the decoded tree equals `flatc --json --raw-binary` on blaze_face_short_range, efficientnet_lite0 and the lab vector; CONVERSION_METADATA of both local yolov5su files reads TF 2.19.0, TF_CONCRETE_FUNCTIONS, PTQ_FLOAT16 on the FP16 one.
 - Appended zip members (e.g. Ultralytics `metadata.json`, label files) are provenance too (see File map).
 
 ## Companion files and dependencies
 - Weights are normally inline. External weights: `Buffer.offset/size` in the same file (> 2 GB models) and, in schema revision 3d, `ExternalBuffer` entries referring to separate files by `ExternalBufferGroup.name` (name/URI semantics unspecified).
-- Embedded: appended zip (`lazy/zip` incl. zip64 exists, no new container type; EOCD must be located from the end of file and member offsets are file-absolute), nested `TFLITE_METADATA` flatbuffer (`M001`, needs a second schema), FlexBuffers `custom_options` (a separate self-describing encoding; parsed by `lazy/flexbuffers`, see FORMAT-flexbuffers.md. The flatbuffers parser does not hand `custom_options` to it yet, TASK-77).
+- Embedded: appended zip (`lazy/zip` incl. zip64 exists, no new container type; EOCD must be located from the end of file and member offsets are file-absolute), nested `TFLITE_METADATA` flatbuffer (`M001`, decoded with its own schema; stays inside the tflite node, not a child extraction), FlexBuffers `custom_options` (a separate self-describing encoding; parsed by `lazy/flexbuffers`, see FORMAT-flexbuffers.md. The flatbuffers parser does not hand `custom_options` to it yet, TASK-77).
 - Wrapped by: MediaPipe `.task` zip bundles (see FORMAT-mediapipe.md), Samsung `nnpackage` (Circle variants).
 - No missing container types for core TFLite: FlatBuffers and zip parsers exist. No pparse-cont task is needed.
 
 ## Schemas
+Shipped 2026-12-23: `data/fbs/tflite_metadata/{metadata_schema.fbs, conversion_metadata.fbs, *.json, build.sh, LICENSE.txt}`: `metadata_schema.fbs` from github.com/tensorflow/tflite-support master 4e319052 (`tensorflow_lite_support/metadata/`; the MediaPipe copy differs only in comments), `conversion_metadata.fbs` from tensorflow master f3fae04b (`tensorflow/compiler/mlir/lite/schema/`), Apache-2.0, unchanged. Options `TFLITE_METADATA_OPTIONS`, `CONVERSION_METADATA_OPTIONS` in `lazy/flatbuffers`.
+
 Shipped: `data/fbs/tflite/schema.fbs` (upstream `tensorflow/compiler/mlir/lite/schema/schema.fbs` master, sha256 daaef02b...0129, Apache-2.0 header kept; refreshed 2026-12-14) and `schema.json` rendered by `data/fbs/tflite/build.sh` (`flatc --binary --schema`, then `flatc --json` with `reflection.fbs`; flatc 23.5.26). The walker handles `ulong`/`long` scalars, both options unions (`builtin_options`, `builtin_options_2`) and `[long]`/`[bool]` vectors, checked on the samples and the fixture; the `QuantizationDetails` union (`details`), `[uint]` and `[ushort]` vectors are reachable by the same code but no sample or fixture uses them.
 
 ## What this doc adds beyond the existing parser
@@ -187,7 +190,7 @@ Still open (none blocks the parser; all need a producer or a runtime source this
 - BOOL width (1 byte assumed), FP8 buffer encodings, STRING tensor layout (`nbytes` is `None`; the dynamic-buffer layout in the runtime is not read).
 - Operand layout of IF/WHILE/CALL_ONCE to subgraph inputs/outputs; `STABLEHLO_COMPOSITE` decomposition semantics. The view reports which subgraphs an operator references and by which role, not the operand mapping.
 - Which writers emit `Buffer.offset/size` (3c) or `ExternalBuffer` (3d) and where the data sits; `Buffer.offset` threshold (schema "> 1", Netron `!== 0`): the view uses the schema's. `ExternalBuffer` data is in a companion file named by the group: `data_ref()` reports it (`external-group`) but there is no loader and no sample.
-- `CONVERSION_METADATA` (`conversion_metadata.fbs`) and `TFLITE_METADATA` (`M001`) are exposed as raw bytes (identifier detected); decoding needs their schemas (second schema each; candidates for a follow-up task).
+- Done 2026-12-23 (yannt-43z.1): `CONVERSION_METADATA` and `TFLITE_METADATA` (`M001`) decoded with their shipped schemas. Their bytes are still one `data` region of the buffer in the file map (the nested FlatBuffer's own tables are not mapped).
 - Zip64 appended archives are not detected (`appended_zip()` needs a plain EOCD); `ZIP_MAX_BYTES` caps the zip handed to the zip parser at 64 MiB.
 - Per-object extents inside `structure` are not tracked, so alignment padding inside the flatbuffer and trailing bytes after it are not separated (see File map). Tracking them would need the walker to record each table/vector/string extent.
 - Release mapping of INT4/BFLOAT16/INT2/UINT4/FP8 and 3c/3d to TF/LiteRT versions; LiteRT-LM is not researched (no task exists).
@@ -195,6 +198,8 @@ Still open (none blocks the parser; all need a producer or a runtime source this
 - `ident/extensions.py` `tflite` entry still lists Netron's extension set (`.bin`, `.pb`, ...): content check `TFL3` is the real discriminator; not touched here (identification table, not the parser).
 
 ## Test vectors
+Nested metadata: `tests/labs/tflite/metadata/` (`generate.sh` builds `model_metadata.tflitemeta` (sha256 e46b79a6...) and `conversion_metadata.bin` (8ff09cbd...) from JSON written for the tests; `tests/unit/test_tflite_metadata.py` embeds them with `tiny_tflite(extra_metadata=...)`). Public M001 files (not committed; `TFLITE_METADATA_SAMPLE=FILE` runs `test_real_model_metadata`): storage.googleapis.com/mediapipe-models `face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite` (sha256 b4578f35940b..., 229,746 bytes, metadata 652 bytes) and `image_classifier/efficientnet_lite0/float32/1/efficientnet_lite0.tflite` (6c7ab0a6e5dc..., 18,582,189 bytes).
+
 Counts from `TFLite` on each sample (first subgraph unless noted; all samples have exactly one subgraph except the fixture). File-map kinds in bytes; the oracle JSON next to this doc's tests holds the per-tensor sha256.
 
 | Sample | subgraphs | tensors | operators | buffers | structure | data | embedded | external |

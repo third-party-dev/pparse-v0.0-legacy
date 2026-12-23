@@ -242,6 +242,10 @@ TOSA_OPTIONS = {
     "pkg_namespace": "thirdparty.pparse.data",
     "relative_path": "fbs/tosa/schema.json",
 }
+# Second schemas reached through TFLite ``Model.metadata`` buffers (FORMAT-tflite.md, "Provenance metadata").
+TFLITE_METADATA_OPTIONS = {"ext_list": [".bin"], "pkg_namespace": "thirdparty.pparse.data", "relative_path": "fbs/tflite_metadata/metadata_schema.json"}
+CONVERSION_METADATA_OPTIONS = dict(TFLITE_METADATA_OPTIONS, relative_path="fbs/tflite_metadata/conversion_metadata.json")
+
 # TOSA 0.80 files need the 0.80 schema: its Op, DType and Attribute numbering differs from 1.x (FORMAT-tosa.md).
 TOSA_V0_OPTIONS = dict(TOSA_OPTIONS, relative_path="fbs/tosa/schema_v0.json")
 

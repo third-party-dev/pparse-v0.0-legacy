@@ -1,0 +1,339 @@
+{
+  "objects": [
+    {
+      "name": "tflite.ConversionMetadata",
+      "fields": [
+        {
+          "name": "environment",
+          "type": {
+            "base_type": "Obj",
+            "index": 2,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "options",
+          "type": {
+            "base_type": "Obj",
+            "index": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.ConversionOptions",
+      "fields": [
+        {
+          "name": "allow_custom_ops",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "enable_select_tf_ops",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "force_select_tf_ops",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "model_optimization_modes",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "index": 0,
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "sparsity_block_sizes",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 3,
+            "element_size": 4
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.Environment",
+      "fields": [
+        {
+          "name": "api_version",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "model_hash",
+          "type": {
+            "base_type": "ULong",
+            "base_size": 8,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "model_type",
+          "type": {
+            "base_type": "Int",
+            "index": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "tensorflow_version",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.SparsityBlockSize",
+      "fields": [
+        {
+          "name": "values",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    }
+  ],
+  "enums": [
+    {
+      "name": "tflite.ModelOptimizationMode",
+      "values": [
+        {
+          "name": "PTQ_FLOAT16",
+          "value": 1001,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "PTQ_DYNAMIC_RANGE",
+          "value": 1002,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "PTQ_FULL_INTEGER",
+          "value": 1003,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "PTQ_INT16",
+          "value": 1004,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "QUANTIZATION_AWARE_TRAINING",
+          "value": 2000,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "RANDOM_SPARSITY",
+          "value": 3001,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BLOCK_SPARSITY",
+          "value": 3002,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "STRUCTURED_SPARSITY",
+          "value": 3003,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Int",
+        "index": 0,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    },
+    {
+      "name": "tflite.ModelType",
+      "values": [
+        {
+          "name": "NONE",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TF_SAVED_MODEL",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "KERAS_MODEL",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TF_CONCRETE_FUNCTIONS",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TF_GRAPH_DEF",
+          "value": 4,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TF_SESSION",
+          "value": 5,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "JAX",
+          "value": 6,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "PYTORCH",
+          "value": 7,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Int",
+        "index": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    }
+  ],
+  "file_ident": "",
+  "file_ext": "",
+  "root_table": {
+    "name": "tflite.ConversionMetadata",
+    "fields": [
+      {
+        "name": "environment",
+        "type": {
+          "base_type": "Obj",
+          "index": 2,
+          "element_size": 1
+        },
+        "offset": 4,
+        "optional": true
+      },
+      {
+        "name": "options",
+        "type": {
+          "base_type": "Obj",
+          "index": 1,
+          "element_size": 1
+        },
+        "id": 1,
+        "offset": 6,
+        "optional": true
+      }
+    ],
+    "minalign": 1,
+    "declaration_file": ""
+  },
+  "services": [
+
+  ]
+}

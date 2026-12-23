@@ -68,6 +68,7 @@ namespaces = true
     "data/fbs/armnn/*.json",
     "data/fbs/armnn/LICENSE.txt",
     "data/fbs/tosa/*",
+    "data/fbs/tflite_metadata/*",
     "data/fbs/catboost/*",
     "data/fbs/kann/*",
     "data/fbs/circle/*",

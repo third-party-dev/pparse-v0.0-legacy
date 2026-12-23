@@ -1,0 +1,31 @@
+{
+  "name": "pparse test classifier",
+  "description": "A metadata block written for the pparse tests.",
+  "version": "v1",
+  "author": "pparse",
+  "license": "Apache License. Version 2.0",
+  "min_parser_version": "1.0.0",
+  "subgraph_metadata": [{
+    "name": "main",
+    "input_tensor_metadata": [{
+      "name": "image",
+      "description": "Input image to be classified.",
+      "content": {
+        "content_properties_type": "ImageProperties",
+        "content_properties": {"color_space": "RGB"}
+      },
+      "process_units": [{
+        "options_type": "NormalizationOptions",
+        "options": {"mean": [127.5], "std": [127.5]}
+      }],
+      "stats": {"max": [1.0], "min": [-1.0]}
+    }],
+    "output_tensor_metadata": [{
+      "name": "probability",
+      "associated_files": [{"name": "labels.txt", "description": "Labels.", "type": "TENSOR_AXIS_LABELS"}]
+    }, {
+      "name": "logits",
+      "content": {"content_properties_type": "FeatureProperties"}
+    }]
+  }]
+}

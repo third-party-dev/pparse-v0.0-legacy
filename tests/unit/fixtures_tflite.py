@@ -251,7 +251,7 @@ EXTERNAL_BYTES = bytes(range(16))
 ZIP_MEMBERS = {"labels.txt": b"cat\ndog\n"}
 
 
-def tiny_tflite(external: bool = True, appended_zip: bool = True, bad_subgraph_ref: bool = False) -> bytes:
+def tiny_tflite(external: bool = True, appended_zip: bool = True, bad_subgraph_ref: bool = False, extra_metadata: Optional[dict[str, bytes]] = None) -> bytes:
     """Three subgraphs; ADD + IF + CUSTOM; per-channel int8 quantization; INT4; metadata; signature.
 
     Layout: flatbuffer, then (optionally) 16 external bytes referenced by ``Buffer.offset/size``, then
@@ -304,6 +304,9 @@ def tiny_tflite(external: bool = True, appended_zip: bool = True, bad_subgraph_r
             buffers.append(buffer_table(b"\x12\x34"))
         buffers.append(buffer_table(b"1.5.0\0\0\0"))
         meta = [table({0: string("min_runtime_version"), 1: u32(len(buffers) - 1)})]
+        for name, data in (extra_metadata or {}).items():  # e.g. TFLITE_METADATA (M001), CONVERSION_METADATA
+            buffers.append(buffer_table(data))
+            meta.append(table({0: string(name), 1: u32(len(buffers) - 1)}))
         signature = table(
             {
                 0: tables([table({0: string("x"), 1: u32(1)})]),
