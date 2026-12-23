@@ -92,3 +92,96 @@ def payload_plan(revision=0xF0, count=2, prefix=b"", suffix=b""):
             + bytes.fromhex("09 80 01 00") + bytes(8)
             + prefix + tagged_fatbin(44) + tagged_fatbin() + suffix + PTRT_TRAILER)
     return ftrt([(b"NGNE", ptrt(revision, body)), (b"THGW", b"unmapped bytes")])
+
+
+# ----- the tagged object stream of a raw revision-0 plan body -----
+def tag(kind):
+    return struct.pack("<H", kind) + b"\x01\x00"
+
+
+def close(kind):
+    return struct.pack("<H", ~kind & 0xFFFF)
+
+
+def scalar(kind, fmt, value):
+    return tag(kind) + struct.pack(fmt, value)
+
+
+def array(element, count):
+    return b"\x01\x80" + struct.pack("<H", element) + b"\x01\x00" + struct.pack("<Q", count)
+
+
+def string(text, count=None):
+    data = text.encode()
+    return tag(0x8018) + struct.pack("<Q", len(data)) + array(0x800C, len(data) if count is None else count) + data
+
+
+def obj(kind, *parts):
+    return tag(kind) + b"".join(parts) + close(kind)
+
+
+def ints(values, wide=False):
+    """Revision 0 keeps i32 sizes in 0x8011; 0xF0 keeps i64 sizes in 0x80ea."""
+    kind, element, code = (0x80EA, 0x8009, "q") if wide else (0x8011, 0x8007, "i")
+    count = len(values)
+    return obj(kind, scalar(0x8007, "<i", count), array(element, count), struct.pack(f"<{count}{code}", *values))
+
+
+def stream_tensor(name, shape, modern=False):
+    """One element of an array of tensors: no opening tag, the complement closes it."""
+    return string(name) + ints([0] * len(shape), modern) + ints(shape, modern) + close(0x8069 if modern else 0x806C)
+
+
+def stream_layer(kind, name, inputs, outputs, inputs_declared=None, origin=None):
+    """With ``origin`` the record has the newer form: 0x8069 tensors, i64 sizes and an origin string after the name."""
+    modern = origin is not None
+    element = 0x8069 if modern else 0x806C
+    return obj(
+        kind,
+        scalar(0x8008, "<Q", len(inputs) if inputs_declared is None else inputs_declared),
+        array(element, len(inputs)),
+        *[stream_tensor(*tensor, modern=modern) for tensor in inputs],
+        scalar(0x8008, "<Q", len(outputs)),
+        array(element, len(outputs)),
+        *[stream_tensor(*tensor, modern=modern) for tensor in outputs],
+        string(name),
+        string(origin) if modern else b"",
+        tag(0x800F),  # a marker: no body and no close of its own
+        scalar(0x8007, "<i", 1),
+    )
+
+
+STREAM_LAYERS = (
+    (0x8094, "conv", [("images", [1, 3, -28, -29])], [("a", [1, 16, -1, -2])]),
+    (0x8089, "left", [("a", [1, 16, -1, -2])], [("c", [1, 32, -1, -2])]),
+    (0x8089, "right", [("a", [1, 16, -1, -2])], [("c", [1, 32, -1, -2])]),
+    (0x808A, "head", [("c", [1, 32, -1, -2])], [("output0", [1, 84, -3])]),
+)
+STREAM_BLOB = b"weights and kernels " * 3
+
+
+def tagged_body(inner=None, blob=STREAM_BLOB):
+    """A blob, an array of an unknown 4-byte type, the layers, then a bool and the u32 that holds the trailer."""
+    if inner is None:
+        inner = b"".join(stream_layer(*layer) for layer in STREAM_LAYERS)
+    return (
+        obj(0x80BB, tag(0x8009) + struct.pack("<q", len(blob)) + blob)
+        + obj(0x8034, array(0x80C1, 2) + b"\0" * 8 + inner)
+        + scalar(0x800A, "<?", True)
+        + tag(0x8006)
+        + PTRT_TRAILER
+    )
+
+
+def tagged_plan(inner=None, blob=STREAM_BLOB):
+    return ptrt(0, tagged_body(inner, blob))
+
+
+MODERN_ORIGINS = ("[ONNX Layer: /m/conv/Conv]\x1e[ONNX Layer: /m/act/Sigmoid]", "")
+
+
+def modern_tagged_plan():
+    """An ftrt plan whose NGNE section holds a revision-0xF0 ptrt with two newer-form layers."""
+    inner = stream_layer(0x8082, "conv", [("images", [1, 3, 8, 8])], [("a", [1, 4, 8, 8])], origin=MODERN_ORIGINS[0])
+    inner += stream_layer(0x807C, "copy", [("a", [1, 4, 8, 8])], [("output0", [1, 4, 8, 8])], origin=MODERN_ORIGINS[1])
+    return ftrt([(b"NGNE", ptrt(0xF0, tagged_body(inner, blob=b"")))])

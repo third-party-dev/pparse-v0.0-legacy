@@ -613,7 +613,7 @@ VIEWS: Dict[str, FormatCommands] = {
             ),
             ViewCommand(
                 "payload",
-                "inspect compiled NGNE metadata and embedded CUDA bundles",
+                "inspect compiled NGNE metadata, plan layers and embedded CUDA bundles",
                 "thirdparty.pparse.view.tensorrt:TensorRTPayload",
                 "tensorrt payload",
             ),

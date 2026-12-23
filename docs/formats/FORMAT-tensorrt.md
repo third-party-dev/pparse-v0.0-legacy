@@ -1,8 +1,8 @@
 # FORMAT: TensorRT
 
-Status: tensors
-Updated: 2026-12-17
-Beads: yannt-1b9, envelope yannt-1b9.2, payloads yannt-1b9.3; GPU work (optional, separate) yannt-pgot with
+Status: graph
+Updated: 2026-12-23
+Beads: yannt-1b9, envelope yannt-1b9.2, payloads and graph yannt-1b9.3, follow-ups yannt-1b9.5; GPU work (optional, separate) yannt-pgot with
 controlled SDK fixtures yannt-1b9.1 and timing caches yannt-1b9.4
 
 No GPU is assumed (decision 2026-12-23). yannt-1b9 is finished from static evidence only: public plans,
@@ -74,6 +74,7 @@ Hugging Face engine was downloaded.
 | [retinaface_1.trt](https://github.com/lutzroeder/netron/files/12022977/retinaface_1.trt.zip) | 2,327,635 | `ptrt` @0, rev `0x60`, body 2,327,611 B |
 | [yolov8n.engine](https://github.com/user-attachments/files/16322456/yolov8n.engine.zip) | 4,706,808 | 1661 B of JSON, `ptrt` @1665, rev 0, body 4,705,119 B |
 | [yolov8s-fp32-imgsz320.engine](https://huggingface.co/loreleva/yolov8/blob/main/yolov8s/tensorrt/yolov8s-fp32-imgsz320.engine) | 46,101,161 | `ptrt` @1665, rev 0, body 46,099,472 B |
+| [PCB baseline model.engine, full file](https://huggingface.co/thangkt/PCB-Prune-YOLO-TensorRT-FP16/blob/97721f543731a8022bfa2f425972d11b56e02c1b/baseline/model.engine) | 7,839,964 | read in full for the tagged stream; SHA-256 `a77c5f33c77577fd385b4123aab2c92bcf972afdfc7354b5fcbccf3e4bf7f827` |
 | [yolov8s-fp32-imgsz640.engine](https://huggingface.co/loreleva/yolov8/blob/main/yolov8s/tensorrt/yolov8s-fp32-imgsz640.engine) | 46,246,655 | `ptrt` @1665, rev 0, body 46,244,966 B |
 | [engines/A100/model_onnx.plan](https://huggingface.co/Tencent-Hunyuan/TensorRT-engine/blob/main/engines/A100/model_onnx.plan) | 3,082,134,724 | `ftrt`; `NGNE` @56, length 3,082,134,664 B |
 | [engines/RTX3090/model_onnx.plan](https://huggingface.co/Tencent-Hunyuan/TensorRT-engine/blob/main/engines/RTX3090/model_onnx.plan) | 3,081,638,524 | `ftrt`; `NGNE` @56, length 3,081,638,461 B |
@@ -96,7 +97,11 @@ respectively. Publisher-reported full hashes are available in each Hugging
 Face file listing. The ranged suffix SHA-256 values are
 `5ea3b7d0d0aefdd9d8454b0237f57f9ab35cbff123a9335dd82bd971ba21ab57` for
 RTX 3090 and `5e3af55b9546efd97e06a3b6deb9cae7cdf159fbf958180b6877dbb3c87ba865`
-for ViT-S.
+for ViT-S. For the tagged-stream work (2026-12-23) the 320-pixel YOLOv8s plan was downloaded in full:
+SHA-256 `6e57ae09b6c5ae69850afa8aab6bb38e89c4f2eb86dd904eb852529e9561e400`. The source-graph check used Netron's
+[yolov8n.onnx](https://github.com/lutzroeder/netron/files/15214443/yolov8n.onnx.zip) (SHA-256 of the member
+`dd9f30ae17e46d00d4e3702a416cfe5079e3015772e51aeee91c39ee2f99deb8`). It is a separate Ultralytics export,
+not the plan's own source, so it can confirm names and structure but not exact identity.
 
 ## Schema and family
 
@@ -310,6 +315,137 @@ bundles and preserves their compressed entries. Payload inspection also
 checks the `.nv_fatb` section of each verified `NAEL` PE image for
 bundles, which are attached to the PE extraction.
 
+## Tagged stream and layer graph (2026-12-23)
+
+Found statically, without a GPU or the SDK, in three complete public plans:
+
+- yolov8n: raw `ptrt` revision 0
+- YOLOv8s 320: raw `ptrt` revision 0
+- PCB baseline: `ftrt` with an `NGNE` section holding `ptrt` revision 0xF0
+
+The payload parser (`pparse tensorrt payload`, `TensorRTPayload.graph()`) reads it as follows:
+
+- For raw revision 0, it walks the body after the 24-byte header.
+- For `ftrt`, it walks the body of the first `NGNE` section after the nested header.
+- In both cases the walk runs up to and including the `ptrt` trailer.
+
+### Grammar (E4: the tokens tile each whole body to its trailer)
+
+| Bytes | Meaning |
+|---|---|
+| `T 01 00`, T in 0x8002–0x8019 except 0x8018 | Typed scalar. Size by tag: 0x8002 u8, 0x8003 i8, 0x8006 u32, 0x8007 i32, 0x8008 u64, 0x8009 i64, 0x800a bool, 0x800b f32, 0x800c char, 0x8019 f64. |
+| `18 80 01 00 n:u64` then `01 80 0c 80 01 00 n:u64` and n bytes | String. The two counts are equal in every case seen (E3). |
+| `01 80 E 01 00 n:u64` | Array of n elements of tag E. Scalar elements are raw. Object elements have no opening tag, and each ends with `~E`. Arrays of arrays nest the same way. For an unknown E whose first element is not a token, the element size is the first of 4, 8, 1 or 2 bytes that lands on a token (0x80c1 is 4). |
+| `T 01 00`, any other T | Object, closed by the 16-bit complement `~T` (e.g. `60 7f` closes 0x809f). |
+| Same, never closed | Marker with no body, e.g. 0x800e, 0x800f, 0x8029. It ends when the complement of an enclosing object arrives. |
+| `09 80 01 00 n:i64`, then bytes that are not a token, then a token at +n | Raw blob of n bytes. |
+
+The NGNE tensor records documented above are objects of this grammar. Their fixed offsets are one instance of it.
+
+The stream ends with a bool, then `06 80 01 00` and a u32 whose bytes are the `ptrt` trailer.
+
+Walk results:
+
+| Plan | Objects closed | Markers left open at the end | Tree nodes |
+|---|---:|---:|---:|
+| yolov8n | 10,197 | 189 | 39,717 |
+| YOLOv8s 320 | 8,132 | 265 | 30,854 |
+| PCB | 5,876 | 161 | 23,016 |
+
+Each plan leaves two or three unclosed objects at the end, which suggests the top-level structure closes implicitly.
+
+### Layer records (E3)
+
+A layer is an object whose first items are:
+
+```
+u64 n, array<T>[n] inputs, u64 m, array<T>[m] outputs, string name, [string origin], marker 0x800f, i32, u64, ...
+```
+
+- The u64 counts equal the array counts in every record (E3).
+- Each tensor element is: string name, then two int-list objects, then a close.
+  - Each int-list object is i32 n followed by an array of n integers.
+  - Revision 0 uses 0x806c elements with 0x8011 lists of i32. This agrees with the 0xEF layout.
+  - 0xF0 uses 0x8069 elements with 0x80ea lists of i64.
+- The second int list is the shape.
+  - In PCB the input `images` is `[1, 3, 640, 640]`.
+  - In yolov8n negative values stand for symbolic sizes. For example `images` is `[1, 3, -28, -29]`, and `output0` is split into `[1, 4, -78]` and `[1, 80, -169]`, which is 84 channels.
+  - The first int list is not understood: it is often all zeros.
+- The 0xF0 form adds an origin string after the name: `[ONNX Layer: a]` entries joined by 0x1E.
+  - The parser keeps it raw and lists the node names.
+  - Text of any other form is kept raw only.
+- Layer kinds are object tags specific to the producer. A convolution is 0x8094 in revision 0 but 0x8082 in 0xF0.
+
+| Plan | Layers (kinds) | Tensors | Edges | Graph inputs / outputs | In-place concat tensors | Edges against stream order |
+|---|---:|---:|---:|---|---:|---:|
+| yolov8n | 187 (13) | 149 | 228 | `images` / `output0` | 24 | 0 |
+| YOLOv8s 320 | 263 (11) | 232 | 303 | `images` / `output0` | 19 | 0 |
+| PCB | 158 | 128 | 195 | `images` / `output0` | 17 | 0 |
+
+Notes on the table:
+
+- In PCB, 128 tensors equals the 128 tensor records counted in the `NGNE` table above (E3).
+  - 128 layers carry ONNX origins, naming 222 distinct nodes.
+  - The other 30 layers are reformat copies with an empty origin.
+- A tensor written by several layers is a concatenation done in place: each producer writes its own slice.
+  - Stream order is execution order. Every single-producer edge agrees with it.
+  - So a consumer is joined only to producers that come before it.
+  - Which slice a consumer reads is not decoded.
+  - One yolov8n edge (a later copy into `/model.14/Concat_output_0`) would otherwise point backwards.
+
+Check of yolov8n against the source ONNX (local functions inlined, 212 nodes; E3):
+
+- 78 layers cite ONNX node names, covering 188 distinct nodes.
+- 71 of the 149 tensor names are ONNX tensor names.
+- All 82 edges that map onto ONNX tensors run the same way as in ONNX.
+- In 38 cases the plan's producer of an ONNX-named tensor differs from the ONNX producer. All 38 are concat outputs, and the plan's producer is a slice writer or a `copy` of a concat input.
+
+### Weights and kernel code (E1–E3)
+
+In revision 0 the weights and kernel code sit in one raw blob near the start:
+
+- yolov8n: 3,442,692 bytes at body +0x6E.
+- YOLOv8s 320: 44,657,360 bytes.
+
+No per-tensor table into the blob has been located yet. In PCB the weights live in `THGW`, outside the stream.
+
+Later in the yolov8n stream, kernels are byte arrays (0x8002):
+
+- 13 are ELF cubins (`generatedNativePointwise`). Header e_flags 0x570557 means sm_87, i.e. Jetson Orin. `cuobjdump -elf` and `nvdisasm` decode all 13 (215–680 instructions each).
+- 21 are a 1024-byte kernel name, e.g. `sm80_xmma_fprop_implicit_gemm_interleaved_i8i8_i8i32_f32_nch...` or `ampere_first_layer_filter3x3_imma_fwd_swish`, followed by a CUDA fatbinary at +1024.
+- 1 is a name alone (1,032 bytes), apparently a reference to a library kernel.
+
+Together these arrays hold 744,432 bytes. The parser reports them inside the walked tree but does not extract them yet.
+
+### Coverage reported
+
+`graph()["coverage"]` reports the following separately:
+
+- Layers, distinct tensors and connections.
+- Layers with origins.
+- Blob bytes, which stay opaque.
+- Whether the walk reached the trailer.
+
+What is still missing:
+
+- Tensor data types.
+- The meaning of the first int list.
+- The slice offsets inside concatenations.
+- Any weight-to-tensor mapping.
+
+### Bounds and failure behavior
+
+- The walk is opt-in (payload view only). It runs once the whole plan is present, so resume is unaffected.
+- It stops with a recorded error, never an exception, in these cases:
+  - Bytes that are not a token.
+  - A close with no matching open.
+  - String counts that differ.
+  - An array or string that runs past the body.
+  - More than 4,096 levels of nesting.
+  - More than 1,000,000 items, which is about 300 MB of tree. The largest sample has 40k.
+- Envelope regions are the same with and without it.
+- A plan whose body is not a stream (e.g. RetinaFace, revision 0x60, not walked) keeps its envelope result.
+
 ## Tensors, graph and provenance
 
 The recovery goal is to extract original tensor and graph records wherever
@@ -378,16 +514,14 @@ and regions whose layout is unresolved.
    test the correlation between `NAEL` and the tag at +28 across SDK
    releases and platforms. Compare differential builds and stripped weights
    separately to infer `THGW` and the compiled graph record layouts.
-6. Graph lead (2026-12-23, not implemented): in the public `yolov8n.engine` (raw `ptrt`, Ultralytics
-   wrapper; sha256 of the ZIP member not pinned here) every one of 2,387 matches of
-   `u16 1, u16 L, 00 x6, 01 80 0c 80 01 00, u64 L, L bytes of text` has the two lengths equal and printable
-   text (E3 for the string record). The texts are fused layer names (`/model.0/conv/Conv + PWN(...)`),
-   reformat layers, generated kernel names and tensor names (`/model.22/Constant_14_output_0`), mostly in the
-   last ~500 KB (4.2-4.7 MB). The bytes after a string continue with words of the form `xx 80 01 00`, which
-   look like tags of a tagged serialization. `retinaface_1.trt` (older producer) has no such record. Next:
-   walk the `xx 80 01 00` tags around these strings to find layer records and their input/output tensor
-   references; check on one modern NGNE body. Both Netron samples are raw `ptrt`, so the NGNE payload
-   parser does not apply to them.
+6. Graph (done statically 2026-12-23; see "Tagged stream and layer graph"). Still open, tracked in yannt-1b9.5:
+   - The first int list of a tensor.
+   - Tensor data types inside the stream.
+   - The concat slice offsets (probably the 0x804f/0x8068/0x804e objects after the shape in revision 0).
+   - A weight-to-tensor table into the revision-0 blob.
+   - Layer-kind names.
+   - Whether the walker reads the remaining modern plans, which are only held as windows here.
+   - RetinaFace (revision 0x60) has a different body, still opaque.
 5. Give the cache an independent identification experiment. Confirm any
    relationship to Netron's unnamed FlatBuffers heuristic using positive
    and negative samples.
@@ -403,7 +537,10 @@ The other `ftrt` samples have no outer trailing gap.
 
 Known envelope bytes count the wrapper and bounded headers (including raw
 words in them), directory, observed padding and confirmed markers. The
-remainder of each plan is opaque at this level.
+remainder of each plan is opaque at this level. With the payload view, the three complete plans
+(yolov8n, YOLOv8s 320 and PCB) also give the layer graph in "Tagged stream and layer graph". Their counts are
+pinned in `tests/unit/test_tensorrt_stream.py::test_public_samples`, which runs when `PPARSE_TENSORRT_SAMPLES`
+names a folder holding the files.
 
 | Sample | Envelope bytes | File coverage |
 |---|---:|---:|

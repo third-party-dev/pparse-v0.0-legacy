@@ -8,7 +8,7 @@ from thirdparty.pparse.lazy.cuda_fatbin.container import discover_section
 from thirdparty.pparse.lib.derive import SourceWindow
 from thirdparty.pparse.lib.identify import PROBE_HEAD
 
-from . import meta, payload
+from . import meta, payload, stream
 
 
 class TensorRTContext(pparse.NodeContext):
@@ -176,6 +176,8 @@ class TensorRTParsingRaw(TensorRTParsingState):
             _exact(ctx, window, size - 1, 1, "ptrt plan end")
         records = _ptrt_regions(ctx, window, start, size, header_size, revision == 0)
         value["regions"].extend(records)
+        if ctx.parser().inspect_ngne and revision == 0 and records[-1]["name"] == "ptrt trailer":
+            value["graph"] = _graph(window, start + header_size, size)
         return _finish(node, size)
 
 
@@ -233,6 +235,18 @@ class TensorRTParsingDirectoryReady(TensorRTParsingState):
         ctx.section_order = order
         ctx._next_state(TensorRTParsingSections)
         return pparse.AGAIN
+
+
+def _graph(window, start, end):
+    """Layers and their tensors from the tagged stream of a ``ptrt`` body. The stream's last scalar holds the trailer."""
+    walked = stream.walk(lambda offset, length: window.read(window.start + offset, length), start, end)
+    layers = [dict(layer, index=index) for index, layer in enumerate(stream.layers(walked["items"]))]
+    return {
+        "offset": start, "length": end - start, "complete": walked["error"] is None and walked["end"] == end,
+        "error": walked["error"], "objects": walked["objects"],
+        "markers": [[tag, count] for tag, count in walked["markers"].items()],
+        "open_tags": sorted(set(walked["open"])), "layers": layers, "blobs": stream.blobs(walked["items"]),
+    }
 
 
 def _ptrt_regions(ctx, window, start, end, header_size, check_trailer):
@@ -314,6 +328,9 @@ class TensorRTParsingSections(TensorRTParsingState):
             gap = _gap(ctx, window, ctx.region_end, offset, base)
             records = _section_regions(ctx, window, section)
             revision = section.get("header", {}).get("serialization_revision")
+            if (ctx.parser().inspect_ngne and section["tag"] == b"NGNE" and "graph" not in value
+                    and len(records) == 3 and records[-1]["name"] == "ptrt trailer"):
+                value["graph"] = _graph(window, records[1]["offset"], records[2]["offset"] + 4)
             if (ctx.parser().inspect_ngne and revision in payload.SHAPE_LAYOUTS
                     and records[-1]["name"] == "ptrt trailer"
                     and len(records) == 3):

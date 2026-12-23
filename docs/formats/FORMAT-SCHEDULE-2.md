@@ -2,7 +2,7 @@
 
 **Status snapshot · 2026-12-23 · updates [FORMAT-SCHEDULE.md](FORMAT-SCHEDULE.md) of 2026-12-14**
 
-Of the 70 scheduled formats, **33 are closed**, **36 are implemented and waiting for your review**, and **1 is unfinished** (tensorrt, which needs an NVIDIA GPU host). What remains is mostly review and two decisions.
+Of the 70 scheduled formats, **33 are closed** and **37 are implemented and waiting for your review**. None is unfinished: tensorrt's graph was recovered statically, without a GPU. What remains is review and two decisions.
 
 ## Scope and sources
 
@@ -17,8 +17,8 @@ Status comes from the live Beads database. "Implemented" means the ticket says s
 | State | Formats | Original estimate | Share |
 | --- | ---: | ---: | ---: |
 | Closed | 33 | 2,678 | 47% |
-| Implemented, waiting for review | 36 | 2,951 | 52% |
-| Unfinished | 1 | 67 | 1% |
+| Implemented, waiting for review | 37 | 3,018 | 53% |
+| Unfinished | 0 | 0 | 0% |
 | **Total** | **70** | **5,696** | **100%** |
 
 | Original day | Closed | Waiting for review | Unfinished |
@@ -26,21 +26,21 @@ Status comes from the live Beads database. "Implemented" means the ticket says s
 | 1 | 3 | 4 | – |
 | 2 | 6 | 1 | – |
 | 3 | 7 | 0 | – |
-| 4 | 4 | 2 | tensorrt |
+| 4 | 4 | 3 | – |
 | 5 | 6 | 1 | – |
 | 6 | 4 | 3 | – |
 | 7 | 0 | 7 | – |
 | 8 | 1 | 6 | – |
 | 9 | 1 | 6 | – |
 | 10 | 1 | 6 | – |
-| **Total** | **33** | **36** | **1** |
+| **Total** | **33** | **37** | **0** |
 
 ## Decisions needed from you
 
 | Ticket | Decision | What it unblocks |
 | --- | --- | --- |
 | `yannt-5bv.1.4` HDF5 hard links | (a) keep the load-order behaviour and document it, (b) choose the holding link by a fixed rule, or (c) keep all objects in one table under the root. The ticket recommends (c), which changes the tree of every HDF5 file. | The ticket itself; no format is formally blocked by it |
-| `yannt-fl8` cambricon | Close at the current evidence, or keep open for the vendor toolchain. | Closing cambricon |
+| `yannt-fl8` cambricon | Close at the current evidence (layout read from the CNRT 4.10 library; tensor descriptions and kernel headers parsed; compiled kernels opaque), or keep open for the vendor toolchain. | Closing cambricon |
 
 Decided on 2026-12-23: `yannt-cvh` (gaps are `padding`; legacy ZF files are not identified), `yannt-tpl` (the scanner claims a complete model directory) and `yannt-1pb` (the format is parsed, not only identified).
 
@@ -52,7 +52,7 @@ All done on 2026-12-23: the failing shared tests are fixed, the full suite passe
 
 ### 2. Review and close the implemented formats
 
-All 36 are `in_progress` in Beads. The review estimate is the original Verify figure, 657k in total. It is an upper guide, since much of that checking has been done.
+All 37 are `in_progress` in Beads. The review estimate is the original Verify figure, 673k in total. It is an upper guide, since much of that checking has been done.
 
 | Format | Beads | Day | Review · k | Known gaps and what closing needs |
 | --- | --- | ---: | ---: | --- |
@@ -63,9 +63,10 @@ All 36 are `in_progress` in Beads. The review estimate is the original Verify fi
 | [sentencepiece](FORMAT-sentencepiece.md) | `yannt-wzq` | 2 | 11 | The planned 99% coverage is unreachable because the charsmap stays opaque. Accept that; boxes are not ticked. |
 | [circle](FORMAT-circle.md) | `yannt-w9g` | 4 | 16 | All acceptance boxes are ticked. HUFFMAN, sparse and MX payloads stay opaque. |
 | [tosa](FORMAT-tosa.md) | `yannt-71z` | 4 | 16 | v0.80, released 1.x, the JSON form and the file map are done (`yannt-71z.1`). External tensor data has no sample; 30 bytes of one public file are unexplained. |
+| [tensorrt](FORMAT-tensorrt.md) | `yannt-1b9` | 4 | 16 | Layers, tensors and edges are read from the plan's tagged stream on three public plans: two raw revision-0 plans and one modern `ftrt` plan. On the modern plan the layers' ONNX origins are read too. Checked against a yolov8n ONNX. Data types, concat slices and the weight-to-tensor mapping are open. SDK checks are in the optional `yannt-pgot`. |
 | [onednn](FORMAT-onednn.md) | `yannt-brz` | 5 | 10 | All acceptance boxes are ticked. The format holds no tensor data. |
 | [caffe](FORMAT-caffe.md) | `yannt-jpb` | 6 | 13 | Phase filtering and older producer files are not covered. |
-| [cambricon](FORMAT-cambricon.md) | `yannt-fl8` | 6 | 17 | Both layouts parse as far as the evidence goes. Tensors and graph are blocked on Neuware/CNRT or more files. |
+| [cambricon](FORMAT-cambricon.md) | `yannt-fl8` | 6 | 17 | Binary `\x7fMEF` read the way CNRT 4.10 reads it (disassembly), checked on 7 public models and 4 twins files: functions, kernels, input/output tensor descriptions. Compiled kernel code stays opaque; quantization fields are unchecked. |
 | [catboost](FORMAT-catboost.md) | `yannt-l9y` | 7 | 16 | Text and embedding parts stay opaque. The pickle variant is not covered. |
 | [lightgbm](FORMAT-lightgbm.md) | `yannt-e69` | 7 | 12 | The pickled Booster variant is not covered. |
 | [espresso](FORMAT-espresso.md) | `yannt-1bv` | 7 | 19 | Binary `pbze` needs LZFSE. Loops, branches and quantization parameters are open. |
@@ -95,9 +96,7 @@ All 36 are `in_progress` in Beads. The review estimate is the original Verify fi
 
 ### 3. Finish the unfinished format
 
-| Format | Beads | Status | Estimate · k | State and next step |
-| --- | --- | --- | ---: | --- |
-| [tensorrt](FORMAT-tensorrt.md) | `yannt-1b9` | open | 35 / 16 / 16 · **67** | Envelope parser closed and payload parser partly done, so part of this estimate is spent. No GPU is assumed: what remains is static graph recovery (`yannt-1b9.3`). |
+None is left. tensorrt moved to the review table on 2026-12-23.
 
 ### 4. Child tickets
 
@@ -111,7 +110,8 @@ None of these had an estimate in the original schedule, so none is given here.
 | `yannt-1pb.1` | imgdnn | open | Load the sample pair with the vendor library on an aarch64 host. |
 | `yannt-pgot` | none (optional) | open | Everything that needs an NVIDIA GPU: SDK-built plans, inspector oracle, weight-stripped builds, timing caches. tensorrt does not wait for it. |
 | `yannt-1b9.1` | GPU task | blocked | Check headers against plans built with a pinned SDK. Needs an NVIDIA GPU host with TensorRT. |
-| `yannt-1b9.3` | tensorrt | in progress | 658 tensor records and 56 CUDA binaries are extracted from five public plans. Graph edges are open, with one lead recorded. Static work only; the SDK comparisons moved to `yannt-pgot`. |
+| `yannt-1b9.3` | tensorrt | in progress | Done statically; your review. A tagged-stream walker gives layers, tensors and edges on three complete public plans. Before this, 658 tensor records and 56 CUDA binaries were extracted from five plans. |
+| `yannt-1b9.5` | tensorrt | open | Optional static follow-ups: data types, concat slices, weight-to-tensor table, kernel arrays as children. |
 | `yannt-1b9.4` | GPU task | open | Identify builder timing caches. No public sample exists; needs the SDK host. |
 
 ## Suggested order
@@ -119,7 +119,7 @@ None of these had an estimate in the original schedule, so none is given here.
 1. Review the formats with the fewest gaps: circle, onednn, dot, kann, tengine and uff. Then work through the rest of the review table.
 2. Decide `yannt-fl8` (cambricon).
 3. Decide and resolve `yannt-5bv.1.4` when the tree shape can change without disturbing the reviews.
-4. Finish `yannt-1b9.3` statically. Take up the optional GPU task `yannt-pgot` (with `yannt-1b9.1` and `yannt-1b9.4`), `yannt-1pb.1` and further cambricon work when hardware, samples or toolchains arrive.
+4. Take up the optional GPU task `yannt-pgot` (with `yannt-1b9.1` and `yannt-1b9.4`), `yannt-1pb.1` and further cambricon work when hardware, samples or toolchains arrive.
 
 ## Dependencies
 
@@ -175,4 +175,4 @@ The planning ticket `yannt-ayu` closed on 2026-12-14 with the original schedule.
 
 ## Test evidence for this snapshot
 
-On 2026-12-22, the 75 test files for the scheduled formats, joblib, Zarr and the shared registry gave **1,711 passed, 4 failed and 94 skipped**. The failures are the four shared tests listed above. Many of the skips need sample files that are not in the repository. The shared load-order, load-limit, XML and audit suites were not run, and neither was the full suite.
+On 2026-12-23, after the cambricon and tensorrt changes, the full unit suite gave **8,064 passed, 0 failed and 142 skipped**. Most skips need sample files that are not in the repository. The cambricon and tensorrt sample tests were also run with their sample folders set (`PPARSE_CAMBRICON_SAMPLES`, `PPARSE_TENSORRT_SAMPLES`), and all passed.
