@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import struct
+from functools import lru_cache
+from importlib.resources import files
 from math import prod
 
 import thirdparty.pparse.lib as pparse
@@ -92,6 +95,104 @@ def array_at(node, count, index, name):
     raw = read_at(node, offset, count * 4, name)
     order = root["metadata"]["byte_order"]
     return [value for (value,) in struct.iter_unpack(order + "I", raw)], [offset, offset + len(raw)]
+
+
+@lru_cache(maxsize=1)
+def argument_table():
+    """Function id -> ``{name, code, level, arguments}`` (``data/nnabla-nnb-args.json``, tests/labs/nnabla/argcodes.py)."""
+    return json.loads((files("thirdparty.pparse.data") / "nnabla-nnb-args.json").read_text())
+
+
+def argument_layout(code):
+    """Fields of an argument code as ``(kind, offset)``, with the exporter's native ``struct.pack`` alignment, and the
+    packed size. ``kind`` is ``i`` (i32), ``f`` (f32), ``B`` (u8) or ``list`` (``iI``: i32 count + u32 allocation index).
+    ``None`` for codes the pinned exporter cannot write (``F``, ``C``)."""
+    if set(code) - set("iIBf"):
+        return None
+    fields, at, k = [], 0, 0
+    while k < len(code):
+        kind = "list" if code[k : k + 2] == "iI" else code[k]
+        if kind == "I":  # an index without its count
+            return None
+        size = 1 if kind == "B" else 4
+        at += -at % size
+        fields.append((kind, at))
+        at += 8 if kind == "list" else size
+        k += 2 if kind == "list" else 1
+    return fields, at
+
+
+def decode_arguments(node, op, start, available):
+    """Decode a function's argument bytes; return (record fields, spans, regions). Reads everything before returning,
+    so the caller can commit the result in one step (resume safety)."""
+    root = node._value
+    entry = argument_table().get(str(op))
+    code = entry["code"] if entry else None
+    layout = argument_layout(code) if code is not None else None
+    if layout is None or layout[1] > available:
+        if entry is None:
+            why = f"function id {op} is not in the argument table"
+        elif layout is None:
+            why = f"argument code {code!r} is not written by the pinned exporter"
+        else:
+            why = f"argument code {code!r} needs {layout[1]} bytes, the allocation holds {available}"
+        fields = {} if code is None else {"argument_code": code}
+        if available:
+            fields["argument_bytes"] = region("opaque", "function arguments", start, available, why)
+        elif code:  # arguments are due and there are none
+            fields["argument_issues"] = [why]
+        return fields, [], []
+    if not code and not available:
+        return {}, [], []
+    order = root["metadata"]["byte_order"]
+    fields_layout, size = layout
+    raw = read_at(node, start, available, "NNB function arguments") if available else b""
+    arguments = entry["arguments"]
+    names = [item["name"] for item in arguments] if arguments is not None else [f"arg{i}" for i in range(len(fields_layout))]
+    values, issues, spans = {}, [], [[start, start + size]] if size else []
+    for (kind, at), name, info in zip(fields_layout, names, arguments or [None] * len(fields_layout)):
+        if kind == "list":
+            count, index = struct.unpack_from(order + "iI", raw, at)
+            try:
+                offset, _ = allocation(root, index, 4 * count, f"argument {name}") if count >= 0 else (None, 0)
+            except pparse.UnsupportedFormatException as error:
+                offset = None
+                issues.append(f"{name}: {error}")
+            if count < 0:
+                issues.append(f"{name}: negative list length {count}")
+            if offset is None:
+                values[name] = None
+                continue
+            data = read_at(node, offset, 4 * count, f"argument {name}") if count else b""
+            values[name] = [value for (value,) in struct.iter_unpack(order + "i", data)]
+            spans.append([offset, offset + 4 * count])
+            continue
+        (value,) = struct.unpack_from(order + kind, raw, at)
+        if kind == "B":
+            value = bool(value) if value in (0, 1) else value
+        elif info is not None and info["type"] == "string":
+            choices = info.get("values") or []
+            if 0 <= value < len(choices):
+                value = choices[value]
+            else:
+                issues.append(f"{name}: choice {value} outside {len(choices)} values")
+        values[name] = value
+    regions = []
+    rest = available - size
+    if rest:
+        if rest < 4 and not raw[size:].strip(b"\0"):
+            regions.append(region("padding", "function alignment", start + size, rest, "zero fill to 4 bytes after the arguments"))
+            spans.append([start + size, start + available])
+        else:
+            issues.append(f"{rest} bytes after the arguments")
+    if entry["level"] > root["metadata"]["api_level"]:
+        issues.append(f"function id {op} first appears at API level {entry['level']}, the file declares {root['metadata']['api_level']}")
+    fields = {"argument_code": code, "arguments": values}
+    if arguments is None:
+        issues.append(f"argument names for {entry['name']}_{code} are not in the pinned functions.yaml: positional")
+    if issues:
+        fields["argument_issues"] = issues
+    return fields, spans, regions
 
 
 def check_refs(refs, count, name):
@@ -198,16 +299,11 @@ class NnbFunction(NnablaParsingState):
             "outputs": outputs,
             "offset": offset,
         }
-        if available > 20:
-            record["arguments"] = region(
-                "opaque",
-                "function arguments",
-                offset + 20,
-                available - 20,
-                "remaining allocation after the common function header",
-            )
+        fields, spans, regions = decode_arguments(node, op, offset + 20, available - 20)
+        record.update(fields)
         root["functions"].append(record)
-        root["spans"].extend([[offset, offset + 20], in_span, out_span])
+        root["spans"].extend([[offset, offset + 20], in_span, out_span, *spans])
+        root["regions"].extend(regions)
         return pparse.AGAIN
 
 

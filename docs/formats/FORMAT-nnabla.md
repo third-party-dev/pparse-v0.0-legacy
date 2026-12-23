@@ -1,8 +1,8 @@
 # FORMAT: NNabla
 
 Status: tensors, graph, and metadata for NNP and NNB
-Updated: 2026-12-15
-Beads: `yannt-8xu`
+Updated: 2026-12-23
+Beads: `yannt-8xu`, `yannt-ar5`
 Extensions: `.nnp`, `.nntxt`, `.prototxt`, `.protobuf`, `.h5`, `.nnb`
 
 NNP is NNabla's ZIP distribution of protobuf text or binary and optional
@@ -16,6 +16,8 @@ by the converter for deployment.
 | [NNabla data format](https://nnabla.readthedocs.io/en/latest/format.html) | Sony documentation, Apache-2.0 project | Supported physical representations and root message structure | 2026-12-15 |
 | [NNabla 3bad668](https://github.com/sony/nnabla/tree/3bad668664c693a9df5528b676164ee5ff7975e2) | Official source, Apache-2.0 | `src/nbla/proto/nnabla.proto.tmpl`, `build-tools/code_generator/{functions,solvers}.yaml`, ZIP and HDF5 I/O in `get_file_handle.py`, NNB exporter in `nnablart/nnb.py`, and LeNet sample | 2026-12-15 |
 | [C Runtime 3841b62](https://github.com/sony/nnabla-c-runtime/tree/3841b62cf2970d9a9ee69673b0bbfd8dfaf45c5a) | Official source, Apache-2.0 | `include/nnablart/network.h` defines NNB v2/v3, lists, variable records and numeric operator IDs | 2026-12-15 |
+| NNabla 3bad668 `build-tools/code_generator/api_levels.yaml`, `python/src/nnabla/utils/converter/utils.py` | Official source, Apache-2.0 | API level -> `Name_argcode: function id` (levels 1-45, 262 ids); `type_to_pack_format` (l.207-221) and `get_api_level_info` (l.248-289) | 2026-12-23 |
+| C Runtime 3841b62 `include/nnablart/functions.h` | Official source, Apache-2.0 | `*_local_context_t` structs: the runtime's field order for each function's arguments | 2026-12-23 |
 | [Netron NNabla reader](https://github.com/lutzroeder/netron/blob/main/source/nnabla.js) | Independent reader, MIT | Text graph, name-based wiring and parameter companion lookup. Local checkout `dd82f5d` also contains the generated `nnabla-proto.js`. | 2026-12-04 |
 
 The NNP family uses the existing ZIP, protobuf-text, binary protobuf and HDF5
@@ -126,11 +128,46 @@ stored values and file version.
 The common function record has a u16 op ID and u16 implementation ID,
 then ordered input and output count/index pairs. Variable references
 are u32 indices. Op names come from the pinned runtime enum. The graph
-uses the explicit network input/output lists. Function-specific bytes
-after the 20-byte common header remain opaque with their offsets and
-lengths, as do other unclassified allocations. The v2/v3 controlled
-Identity files have no operator-specific argument bytes. The NNB metadata
+uses the explicit network input/output lists. The NNB metadata
 reports version, API level and byte order.
+
+### Function arguments
+
+The exporter (`nnablart/nnb.py` l.278-322) appends a function's arguments to
+the 20-byte header in one `struct.pack(argcode, ...)` call, in **native**
+mode, so a `B` before an `i` is followed by alignment bytes. The tail starts at
+offset 20, which is 4-aligned. Argument codes come from `api_levels.yaml`
+(`Name_argcode: id`). Each function id names exactly one code, so the op ID
+alone fixes the layout; the file's API level is only a consistency check.
+Pack letters (`type_to_pack_format`): `i` int64 or string choice (i32), `f`
+float or double (f32), `B` bool (u8), `iI` repeated int64 or Shape (i32
+count + u32 allocation index of an i32 array). The exporter only drops
+arguments from the end for a lower API level (l.288-301). An id's argument
+names are therefore the prefix of the current `functions.yaml` list whose
+letters spell its code: true for 252 of 262 ids (E2). The C runtime's
+`*_local_context_t` field order agrees for all 143 functions that have one,
+except that `SyncBatchNormalization` drops `comm` (E2).
+
+`data/nnabla-nnb-args.json` (built by `tests/labs/nnabla/argcodes.py`) holds
+name, code, first API level and argument names, types and string choices per
+id. The parser decodes each tail into `arguments` (string choices become their
+names, lists are read from their allocations) and maps the tail, its list
+arrays and the allocation's 0-3 bytes of zero fill. A function with no
+arguments (Identity) gets no argument fields. Reported as `argument_issues`,
+without stopping the parse: an id first defined above the file's API level, a
+choice out of range, an allocation shorter or longer than the code, and the 10
+ids without names (`Dropout_fiB`, `HardTanh_ii`/`_ff`, `HardSigmoid_ff`,
+`SoftPlus_ii`, `RandomShift_iIiii`: argument lists that changed in later
+releases; these are decoded with positional names `arg0`...). Codes with `F`
+(repeated float: `RandomErase`, `ONNXResize`, two `FusedConvolution`) or `C`
+(Communicator) are not packable by the pinned exporter (`type_to_pack_format`
+returns `None`); their bytes, and any tail of an id missing from the table,
+stay one opaque `argument_bytes` region.
+
+Evidence: E2 from the sources above, plus E4 on fixtures written the way the
+exporter writes (allocation order and, on little-endian, the exporter's own
+`struct.pack(code)` call), in both byte orders. No converter-made NNB with
+arguments was available (see Open questions).
 
 ## Test vectors and regeneration
 
@@ -146,12 +183,16 @@ starting the NNabla training runtime.
 | Lab HDF5 | `conv1/conv/W` and `conv1/conv/b`, the same raw F32 bytes as binary LeNet, with indices 0 and 1. |
 | Lab NNB v2/v3 F32 | 280 bytes each, 15 indices, 164-byte data area, constant at 160 with eight F32 elements, one Identity. 100% mapped including the variable padding. |
 | Lab NNB v2/v3 fixed I8 | 256 bytes each, 15 indices, 140-byte data area, constant at 160 with eight signed bytes and two fractional bits, one Identity. 100% mapped including the variable padding. |
+| `fixtures_nnabla.nnb_with_functions` (unit tests) | Convolution, AveragePooling, Interpolate and ClipGradByValue in both byte orders: arguments decoded, nothing opaque, two 3-byte function alignment fills. Resumes from every 7th byte. |
 
 ## Open questions
 
-- NNB operator argument layouts vary by API level. The parser maps those
-  tails as opaque. Beads `yannt-ar5` tracks comparing the converter's
-  argument codes and actual exports across API levels.
+- NNB function arguments are decoded from the pinned argument codes
+  (yannt-ar5), but only against fixtures that copy the exporter's packing.
+  A real `nnabla_cli convert` export at several `--api` levels (e.g. LeNet
+  at 1 and 45) would confirm them end to end. Names for the 10 ids that
+  changed after their release would need the `functions.yaml` of that
+  release.
 - The tested NNB files were produced by the source serializer with a
   controlled preprocessed graph. End-to-end `nnabla_cli` conversion was
   not exercised with the current Python environment.

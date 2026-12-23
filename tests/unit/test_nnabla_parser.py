@@ -194,3 +194,83 @@ def test_nnabla_graph_reports_unresolved_input():
     text = TEXT.replace(b'input: "w"', b'input: "bogus"')
     (graph,) = view(text, "graph.nntxt").graphs()
     assert graph["issues"] == ["sum: unresolved input 'bogus'"]
+
+
+# ----- function arguments (yannt-ar5) -----
+
+ARGUMENT_FUNCTIONS = [
+    (1, "iiIiIiIi", [1, [1, 1], [2, 2], [1, 1], 1]),  # Convolution
+    (6, "iIiIBiIB", [[2, 2], [2, 2], True, [0, 0], False]),  # AveragePooling: u8 then alignment before i32
+    (127, "iIiB", [[4, 4], 1, True]),  # Interpolate (API level 2): string choice
+    (121, "", []),  # ClipGradByValue: no arguments
+]
+
+
+@pytest.mark.parametrize("order", ["<", ">"])
+def test_nnb_function_arguments_follow_the_argument_code(order):
+    from fixtures_nnabla import nnb_with_functions
+
+    model = view(nnb_with_functions(ARGUMENT_FUNCTIONS, order), "args.nnb")
+    nodes = model.graphs()[0]["nodes"]
+    conv, pool, interp, clip = (node["attributes"] for node in nodes)
+    assert [node["op_type"] for node in nodes] == ["Convolution", "AveragePooling", "Interpolate", "ClipGradByValue"]
+    assert conv["argument_code"] == "iiIiIiIi"
+    assert conv["arguments"] == {"base_axis": 1, "pad": [1, 1], "stride": [2, 2], "dilation": [1, 1], "group": 1}
+    assert pool["arguments"] == {"kernel": [2, 2], "stride": [2, 2], "ignore_border": True, "pad": [0, 0], "channel_last": False}
+    assert interp["arguments"] == {"output_size": [4, 4], "mode": "linear", "align_corners": True}
+    assert clip == {"implementation": 0}
+    assert not any("argument_issues" in node["attributes"] or "argument_bytes" in node["attributes"] for node in nodes)
+    root = model.root_node().value
+    assert not [r for r in root["regions"] if r["kind"] == "opaque"]  # tails, their lists and alignment are all mapped
+    # AveragePooling packs 29 bytes (u8 at 16, three alignment bytes, i32 at 20, ..., u8 at 28): 3 bytes of allocation fill
+    assert [r["length"] for r in root["regions"] if r["name"] == "function alignment"] == [3, 3]  # and Interpolate's 13
+    assert audit(model._extraction).ok
+
+
+def test_nnb_arguments_without_names_or_layout_are_reported():
+    from fixtures_nnabla import nnb_with_functions
+
+    raw = nnb_with_functions([(336, "fiB", [0.5, 7, True]), (285, "", [])], api_level=45)  # no bytes for RandomErase
+    model = view(raw, "args.nnb")
+    dropout, erase = (node["attributes"] for node in model.graphs()[0]["nodes"])
+    # Dropout_fiB: the pinned functions.yaml lists fewer arguments, so names are positional
+    assert dropout["arguments"] == {"arg0": 0.5, "arg1": 7, "arg2": True}
+    assert any("positional" in issue for issue in dropout["argument_issues"])
+    # RandomErase_ffF...: the pinned exporter cannot pack repeated floats; no bytes were written for it here
+    assert erase["argument_code"] == "ffFfFfFiBBiiBB" and "not written by the pinned exporter" in erase["argument_issues"][0]
+
+
+def test_nnb_argument_problems_do_not_stop_the_parse():
+    from fixtures_nnabla import nnb_with_functions
+
+    raw = nnb_with_functions([(127, "iIiB", [[4, 4], 9, True])], api_level=1)  # choice 9 of 2; level 2 op in a level 1 file
+    (node,) = view(raw, "args.nnb").graphs()[0]["nodes"]
+    issues = node["attributes"]["argument_issues"]
+    assert node["attributes"]["arguments"]["mode"] == 9
+    assert any("choice 9" in issue for issue in issues) and any("API level 2" in issue for issue in issues)
+
+
+def test_nnb_unknown_function_keeps_its_tail_opaque():
+    from fixtures_nnabla import nnb_with_functions
+
+    raw = nnb_with_functions([(9999, "ii", [1, 2])])
+    (node,) = view(raw, "args.nnb").graphs()[0]["nodes"]
+    assert node["op_type"] == "op_9999" and node["attributes"]["argument_bytes"]["length"] == 8
+
+
+def test_bounded_resume_nnb_with_arguments():
+    from fixtures_nnabla import nnb_with_functions
+    from load_harness import growing_extraction
+
+    raw = nnb_with_functions(ARGUMENT_FUNCTIONS)
+    expected = [node["attributes"] for node in view(raw, "args.nnb").graphs()[0]["nodes"]]
+    for cut in range(1, len(raw), 7):
+        buf, extraction = growing_extraction(raw, cut, "cut.nnb")
+        factory = pparse.default_registry().parser(Nnabla.PARSER_MODULE)
+        root = factory()(extraction).new_result_root()
+        with pytest.raises(pparse.EndOfDataException):
+            root.load()
+        buf.seek(0, io.SEEK_END)
+        buf.write(raw[cut:])
+        root.load()
+        assert [node["attributes"] for node in Nnabla(extraction=extraction).graphs()[0]["nodes"]] == expected

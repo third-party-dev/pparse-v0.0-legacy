@@ -339,7 +339,7 @@ class Nnabla(View):
                     "outputs": list(map(str, item["outputs"])),
                     "attributes": {
                         "implementation": item["implementation"],
-                        **({"arguments": item["arguments"]} if "arguments" in item else {}),
+                        **{key: item[key] for key in ("argument_code", "arguments", "argument_bytes", "argument_issues") if key in item},
                     },
                 }
                 for item in root["functions"]

@@ -92,3 +92,62 @@ def nnb_bytes(version=2, order="<", dtype=0):
         len(data),
     )
     return prefix + struct.pack(order + f"{len(offsets)}I", *offsets) + data
+
+
+def _native_layout(code):
+    """Offsets of each pack letter under native alignment (what ``struct.pack(code)`` does on the exporter's host)."""
+    at, offsets = 0, []
+    for letter in code:
+        size = struct.calcsize(letter)
+        at += -at % size
+        offsets.append(at)
+        at += size
+    return offsets, at
+
+
+def nnb_with_functions(functions, order="<", api_level=45):
+    """An NNB v3 file written the way ``nnablart/nnb.py`` writes one (allocation order and argument packing).
+
+    ``functions``: ``(op_id, code, values)``; each list value in ``values`` gets its own allocation before the function
+    record and becomes ``count, index`` in the packed arguments. Every function reads variable 0 and writes variable 1.
+    """
+    offsets = []
+    data = bytearray()
+
+    def alloc(raw):
+        offsets.append(len(data))
+        data.extend(raw)
+        data.extend(b"\0" * (-len(data) % 4))
+        return len(offsets) - 1
+
+    buffers = alloc(struct.pack(order + "I", 32))
+    dims = alloc(struct.pack(order + "I", 8))
+    x = alloc(struct.pack(order + "IiIB3xi", 0, 1, dims, 0, -1))
+    y = alloc(struct.pack(order + "IiIB3xi", 1, 1, dims, 0, -1))
+    variables = alloc(struct.pack(order + "II", x, y))
+    graph_in = alloc(struct.pack(order + "I", 0))
+    graph_out = alloc(struct.pack(order + "I", 1))
+    records = []
+    for op, code, values in functions:
+        head = struct.pack(order + "H", op) + struct.pack(order + "H", 0)
+        head += struct.pack(order + "iI", 1, alloc(struct.pack(order + "I", 0)))
+        head += struct.pack(order + "iI", 1, alloc(struct.pack(order + "I", 1)))
+        packed = []
+        for value in values:
+            if isinstance(value, list):
+                packed += [len(value), alloc(struct.pack(order + f"{len(value)}i", *value))]
+            else:
+                packed.append(value)
+        if order == "<" and struct.pack("@i", 1) == struct.pack("<i", 1):
+            tail = struct.pack(code, *packed)  # exactly the exporter's call on a little-endian host
+        else:
+            layout, size = _native_layout(code)
+            tail = bytearray(size)
+            for letter, at, value in zip(code, layout, packed):
+                struct.pack_into(order + letter, tail, at, value)
+            tail = bytes(tail)
+        records.append(alloc(head + tail))
+    function_list = alloc(struct.pack(order + f"{len(records)}I", *records))
+    prefix = struct.pack(order + "14I", 3, api_level, 1, buffers, 2, variables, len(records), function_list,
+                         1, graph_in, 1, graph_out, len(offsets), len(data))  # fmt: skip
+    return prefix + struct.pack(order + f"{len(offsets)}I", *offsets) + data

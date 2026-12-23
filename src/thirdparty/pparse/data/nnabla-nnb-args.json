@@ -1,0 +1,3788 @@
+{
+ "0": {
+  "name": "Affine",
+  "code": "i",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "base_axis",
+    "type": "int64"
+   }
+  ]
+ },
+ "1": {
+  "name": "Convolution",
+  "code": "iiIiIiIi",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "base_axis",
+    "type": "int64"
+   },
+   {
+    "name": "pad",
+    "type": "Shape"
+   },
+   {
+    "name": "stride",
+    "type": "Shape"
+   },
+   {
+    "name": "dilation",
+    "type": "Shape"
+   },
+   {
+    "name": "group",
+    "type": "int64"
+   }
+  ]
+ },
+ "2": {
+  "name": "DepthwiseConvolution",
+  "code": "iiIiIiIi",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "base_axis",
+    "type": "int64"
+   },
+   {
+    "name": "pad",
+    "type": "Shape"
+   },
+   {
+    "name": "stride",
+    "type": "Shape"
+   },
+   {
+    "name": "dilation",
+    "type": "Shape"
+   },
+   {
+    "name": "multiplier",
+    "type": "int64"
+   }
+  ]
+ },
+ "3": {
+  "name": "Deconvolution",
+  "code": "iiIiIiIi",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "base_axis",
+    "type": "int64"
+   },
+   {
+    "name": "pad",
+    "type": "Shape"
+   },
+   {
+    "name": "stride",
+    "type": "Shape"
+   },
+   {
+    "name": "dilation",
+    "type": "Shape"
+   },
+   {
+    "name": "group",
+    "type": "int64"
+   }
+  ]
+ },
+ "4": {
+  "name": "DepthwiseDeconvolution",
+  "code": "iiIiIiIi",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "base_axis",
+    "type": "int64"
+   },
+   {
+    "name": "pad",
+    "type": "Shape"
+   },
+   {
+    "name": "stride",
+    "type": "Shape"
+   },
+   {
+    "name": "dilation",
+    "type": "Shape"
+   },
+   {
+    "name": "divisor",
+    "type": "int64"
+   }
+  ]
+ },
+ "5": {
+  "name": "MaxPooling",
+  "code": "iIiIBiI",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "kernel",
+    "type": "Shape"
+   },
+   {
+    "name": "stride",
+    "type": "Shape"
+   },
+   {
+    "name": "ignore_border",
+    "type": "bool"
+   },
+   {
+    "name": "pad",
+    "type": "Shape"
+   }
+  ]
+ },
+ "6": {
+  "name": "AveragePooling",
+  "code": "iIiIBiIB",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "kernel",
+    "type": "Shape"
+   },
+   {
+    "name": "stride",
+    "type": "Shape"
+   },
+   {
+    "name": "ignore_border",
+    "type": "bool"
+   },
+   {
+    "name": "pad",
+    "type": "Shape"
+   },
+   {
+    "name": "channel_last",
+    "type": "bool"
+   }
+  ]
+ },
+ "7": {
+  "name": "GlobalAveragePooling",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "8": {
+  "name": "SumPooling",
+  "code": "iIiIBiI",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "kernel",
+    "type": "Shape"
+   },
+   {
+    "name": "stride",
+    "type": "Shape"
+   },
+   {
+    "name": "ignore_border",
+    "type": "bool"
+   },
+   {
+    "name": "pad",
+    "type": "Shape"
+   }
+  ]
+ },
+ "9": {
+  "name": "Unpooling",
+  "code": "iI",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "kernel",
+    "type": "Shape"
+   }
+  ]
+ },
+ "10": {
+  "name": "Embed",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "11": {
+  "name": "Sigmoid",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "12": {
+  "name": "Swish",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "13": {
+  "name": "Tanh",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "14": {
+  "name": "ReLU",
+  "code": "B",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "inplace",
+    "type": "bool"
+   }
+  ]
+ },
+ "15": {
+  "name": "LeakyReLU",
+  "code": "f",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "alpha",
+    "type": "float"
+   }
+  ]
+ },
+ "16": {
+  "name": "Softmax",
+  "code": "i",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "axis",
+    "type": "int64"
+   }
+  ]
+ },
+ "17": {
+  "name": "ELU",
+  "code": "f",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "alpha",
+    "type": "double"
+   }
+  ]
+ },
+ "18": {
+  "name": "SELU",
+  "code": "ff",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "scale",
+    "type": "double"
+   },
+   {
+    "name": "alpha",
+    "type": "double"
+   }
+  ]
+ },
+ "19": {
+  "name": "CReLU",
+  "code": "i",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "axis",
+    "type": "int64"
+   }
+  ]
+ },
+ "20": {
+  "name": "CELU",
+  "code": "fi",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "alpha",
+    "type": "double"
+   },
+   {
+    "name": "axis",
+    "type": "int64"
+   }
+  ]
+ },
+ "21": {
+  "name": "PReLU",
+  "code": "i",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "base_axis",
+    "type": "int64"
+   }
+  ]
+ },
+ "22": {
+  "name": "BatchNormalization",
+  "code": "iIffB",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "axes",
+    "type": "repeated int64"
+   },
+   {
+    "name": "decay_rate",
+    "type": "float"
+   },
+   {
+    "name": "eps",
+    "type": "float"
+   },
+   {
+    "name": "batch_stat",
+    "type": "bool"
+   }
+  ]
+ },
+ "23": {
+  "name": "MeanSubtraction",
+  "code": "iB",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "base_axis",
+    "type": "int64"
+   },
+   {
+    "name": "update_running_mean",
+    "type": "bool"
+   }
+  ]
+ },
+ "24": {
+  "name": "Sum",
+  "code": "iIB",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "axes",
+    "type": "repeated int64"
+   },
+   {
+    "name": "keep_dims",
+    "type": "bool"
+   }
+  ]
+ },
+ "25": {
+  "name": "Mean",
+  "code": "iIB",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "axes",
+    "type": "repeated int64"
+   },
+   {
+    "name": "keep_dims",
+    "type": "bool"
+   }
+  ]
+ },
+ "26": {
+  "name": "Max",
+  "code": "iIB",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "axes",
+    "type": "repeated int64"
+   },
+   {
+    "name": "keep_dims",
+    "type": "bool"
+   }
+  ]
+ },
+ "27": {
+  "name": "Min",
+  "code": "iIB",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "axes",
+    "type": "repeated int64"
+   },
+   {
+    "name": "keep_dims",
+    "type": "bool"
+   }
+  ]
+ },
+ "28": {
+  "name": "Prod",
+  "code": "iIB",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "axes",
+    "type": "repeated int64"
+   },
+   {
+    "name": "keep_dims",
+    "type": "bool"
+   }
+  ]
+ },
+ "29": {
+  "name": "ReduceSum",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "30": {
+  "name": "ReduceMean",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "31": {
+  "name": "Add2",
+  "code": "B",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "inplace",
+    "type": "bool"
+   }
+  ]
+ },
+ "32": {
+  "name": "BcAdd2",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "33": {
+  "name": "Sub2",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "34": {
+  "name": "Mul2",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "35": {
+  "name": "Div2",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "36": {
+  "name": "Pow2",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "37": {
+  "name": "AddScalar",
+  "code": "f",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "val",
+    "type": "double"
+   }
+  ]
+ },
+ "38": {
+  "name": "MulScalar",
+  "code": "f",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "val",
+    "type": "double"
+   }
+  ]
+ },
+ "39": {
+  "name": "PowScalar",
+  "code": "f",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "val",
+    "type": "double"
+   }
+  ]
+ },
+ "40": {
+  "name": "RSubScalar",
+  "code": "f",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "val",
+    "type": "double"
+   }
+  ]
+ },
+ "41": {
+  "name": "RDivScalar",
+  "code": "f",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "val",
+    "type": "double"
+   }
+  ]
+ },
+ "42": {
+  "name": "RPowScalar",
+  "code": "f",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "val",
+    "type": "double"
+   }
+  ]
+ },
+ "43": {
+  "name": "Sign",
+  "code": "f",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "alpha",
+    "type": "float"
+   }
+  ]
+ },
+ "44": {
+  "name": "Minimum2",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "45": {
+  "name": "Maximum2",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "46": {
+  "name": "MinimumScalar",
+  "code": "f",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "val",
+    "type": "double"
+   }
+  ]
+ },
+ "47": {
+  "name": "MaximumScalar",
+  "code": "f",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "val",
+    "type": "double"
+   }
+  ]
+ },
+ "48": {
+  "name": "LogicalAnd",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "49": {
+  "name": "LogicalOr",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "50": {
+  "name": "LogicalXor",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "51": {
+  "name": "Equal",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "52": {
+  "name": "NotEqual",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "53": {
+  "name": "GreaterEqual",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "54": {
+  "name": "Greater",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "55": {
+  "name": "LessEqual",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "56": {
+  "name": "Less",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "57": {
+  "name": "LogicalAndScalar",
+  "code": "B",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "val",
+    "type": "bool"
+   }
+  ]
+ },
+ "58": {
+  "name": "LogicalOrScalar",
+  "code": "B",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "val",
+    "type": "bool"
+   }
+  ]
+ },
+ "59": {
+  "name": "LogicalXorScalar",
+  "code": "B",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "val",
+    "type": "bool"
+   }
+  ]
+ },
+ "60": {
+  "name": "EqualScalar",
+  "code": "f",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "val",
+    "type": "double"
+   }
+  ]
+ },
+ "61": {
+  "name": "NotEqualScalar",
+  "code": "f",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "val",
+    "type": "double"
+   }
+  ]
+ },
+ "62": {
+  "name": "GreaterEqualScalar",
+  "code": "f",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "val",
+    "type": "double"
+   }
+  ]
+ },
+ "63": {
+  "name": "GreaterScalar",
+  "code": "f",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "val",
+    "type": "double"
+   }
+  ]
+ },
+ "64": {
+  "name": "LessEqualScalar",
+  "code": "f",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "val",
+    "type": "double"
+   }
+  ]
+ },
+ "65": {
+  "name": "LessScalar",
+  "code": "f",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "val",
+    "type": "double"
+   }
+  ]
+ },
+ "66": {
+  "name": "LogicalNot",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "67": {
+  "name": "Constant",
+  "code": "fiI",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "val",
+    "type": "float"
+   },
+   {
+    "name": "shape",
+    "type": "Shape"
+   }
+  ]
+ },
+ "68": {
+  "name": "Abs",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "69": {
+  "name": "Exp",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "70": {
+  "name": "Log",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "71": {
+  "name": "Identity",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "72": {
+  "name": "BatchMatmul",
+  "code": "BB",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "transpose_a",
+    "type": "bool"
+   },
+   {
+    "name": "transpose_b",
+    "type": "bool"
+   }
+  ]
+ },
+ "73": {
+  "name": "Round",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "74": {
+  "name": "Concatenate",
+  "code": "i",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "axis",
+    "type": "int64"
+   }
+  ]
+ },
+ "75": {
+  "name": "Split",
+  "code": "i",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "axis",
+    "type": "int64"
+   }
+  ]
+ },
+ "76": {
+  "name": "Stack",
+  "code": "i",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "axis",
+    "type": "int64"
+   }
+  ]
+ },
+ "77": {
+  "name": "Slice",
+  "code": "iIiIiI",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "start",
+    "type": "repeated int64"
+   },
+   {
+    "name": "stop",
+    "type": "repeated int64"
+   },
+   {
+    "name": "step",
+    "type": "repeated int64"
+   }
+  ]
+ },
+ "78": {
+  "name": "Transpose",
+  "code": "iI",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "axes",
+    "type": "repeated int64"
+   }
+  ]
+ },
+ "79": {
+  "name": "Broadcast",
+  "code": "iI",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "shape",
+    "type": "Shape"
+   }
+  ]
+ },
+ "80": {
+  "name": "OneHot",
+  "code": "iI",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "shape",
+    "type": "Shape"
+   }
+  ]
+ },
+ "81": {
+  "name": "Flip",
+  "code": "iI",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "axes",
+    "type": "repeated int64"
+   }
+  ]
+ },
+ "82": {
+  "name": "Shift",
+  "code": "iIi",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "shifts",
+    "type": "repeated int64"
+   },
+   {
+    "name": "border_mode",
+    "type": "string",
+    "values": [
+     "nearest",
+     "reflect"
+    ]
+   }
+  ]
+ },
+ "83": {
+  "name": "Reshape",
+  "code": "iI",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "shape",
+    "type": "Shape"
+   }
+  ]
+ },
+ "84": {
+  "name": "MatrixDiag",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "85": {
+  "name": "MatrixDiagPart",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "86": {
+  "name": "Dropout",
+  "code": "fi",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "p",
+    "type": "double"
+   },
+   {
+    "name": "seed",
+    "type": "int64"
+   }
+  ]
+ },
+ "87": {
+  "name": "TopKData",
+  "code": "iBBi",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "k",
+    "type": "int64"
+   },
+   {
+    "name": "abs",
+    "type": "bool"
+   },
+   {
+    "name": "reduce",
+    "type": "bool"
+   },
+   {
+    "name": "base_axis",
+    "type": "int64"
+   }
+  ]
+ },
+ "88": {
+  "name": "TopKGrad",
+  "code": "iBi",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "k",
+    "type": "int64"
+   },
+   {
+    "name": "abs",
+    "type": "bool"
+   },
+   {
+    "name": "base_axis",
+    "type": "int64"
+   }
+  ]
+ },
+ "89": {
+  "name": "Rand",
+  "code": "ffiIi",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "low",
+    "type": "float"
+   },
+   {
+    "name": "high",
+    "type": "float"
+   },
+   {
+    "name": "shape",
+    "type": "Shape"
+   },
+   {
+    "name": "seed",
+    "type": "int64"
+   }
+  ]
+ },
+ "90": {
+  "name": "Randint",
+  "code": "iiiIi",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "low",
+    "type": "int64"
+   },
+   {
+    "name": "high",
+    "type": "int64"
+   },
+   {
+    "name": "shape",
+    "type": "Shape"
+   },
+   {
+    "name": "seed",
+    "type": "int64"
+   }
+  ]
+ },
+ "91": {
+  "name": "Randn",
+  "code": "ffiIi",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "mu",
+    "type": "float"
+   },
+   {
+    "name": "sigma",
+    "type": "float"
+   },
+   {
+    "name": "shape",
+    "type": "Shape"
+   },
+   {
+    "name": "seed",
+    "type": "int64"
+   }
+  ]
+ },
+ "92": {
+  "name": "RandomCrop",
+  "code": "iIii",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "shape",
+    "type": "Shape"
+   },
+   {
+    "name": "base_axis",
+    "type": "int64"
+   },
+   {
+    "name": "seed",
+    "type": "int64"
+   }
+  ]
+ },
+ "93": {
+  "name": "RandomFlip",
+  "code": "iIii",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "axes",
+    "type": "repeated int64"
+   },
+   {
+    "name": "base_axis",
+    "type": "int64"
+   },
+   {
+    "name": "seed",
+    "type": "int64"
+   }
+  ]
+ },
+ "94": {
+  "name": "RandomShift",
+  "code": "iIiii",
+  "level": 1,
+  "arguments": null
+ },
+ "95": {
+  "name": "ImageAugmentation",
+  "code": "iIiIfffffBBfBffBfi",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "shape",
+    "type": "Shape"
+   },
+   {
+    "name": "pad",
+    "type": "Shape"
+   },
+   {
+    "name": "min_scale",
+    "type": "float"
+   },
+   {
+    "name": "max_scale",
+    "type": "float"
+   },
+   {
+    "name": "angle",
+    "type": "float"
+   },
+   {
+    "name": "aspect_ratio",
+    "type": "float"
+   },
+   {
+    "name": "distortion",
+    "type": "float"
+   },
+   {
+    "name": "flip_lr",
+    "type": "bool"
+   },
+   {
+    "name": "flip_ud",
+    "type": "bool"
+   },
+   {
+    "name": "brightness",
+    "type": "float"
+   },
+   {
+    "name": "brightness_each",
+    "type": "bool"
+   },
+   {
+    "name": "contrast",
+    "type": "float"
+   },
+   {
+    "name": "contrast_center",
+    "type": "float"
+   },
+   {
+    "name": "contrast_each",
+    "type": "bool"
+   },
+   {
+    "name": "noise",
+    "type": "float"
+   },
+   {
+    "name": "seed",
+    "type": "int64"
+   }
+  ]
+ },
+ "96": {
+  "name": "SigmoidCrossEntropy",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "97": {
+  "name": "BinaryCrossEntropy",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "98": {
+  "name": "SoftmaxCrossEntropy",
+  "code": "i",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "axis",
+    "type": "int64"
+   }
+  ]
+ },
+ "99": {
+  "name": "CategoricalCrossEntropy",
+  "code": "i",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "axis",
+    "type": "int64"
+   }
+  ]
+ },
+ "100": {
+  "name": "SquaredError",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "101": {
+  "name": "AbsoluteError",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "102": {
+  "name": "HuberLoss",
+  "code": "f",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "delta",
+    "type": "float"
+   }
+  ]
+ },
+ "103": {
+  "name": "EpsilonInsensitiveLoss",
+  "code": "f",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "epsilon",
+    "type": "float"
+   }
+  ]
+ },
+ "104": {
+  "name": "KLMultinomial",
+  "code": "i",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "base_axis",
+    "type": "int64"
+   }
+  ]
+ },
+ "105": {
+  "name": "BinarySigmoid",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "106": {
+  "name": "BinaryTanh",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "107": {
+  "name": "BinaryConnectAffine",
+  "code": "i",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "base_axis",
+    "type": "int64"
+   }
+  ]
+ },
+ "108": {
+  "name": "BinaryConnectConvolution",
+  "code": "iiIiIiIi",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "base_axis",
+    "type": "int64"
+   },
+   {
+    "name": "pad",
+    "type": "Shape"
+   },
+   {
+    "name": "stride",
+    "type": "Shape"
+   },
+   {
+    "name": "dilation",
+    "type": "Shape"
+   },
+   {
+    "name": "group",
+    "type": "int64"
+   }
+  ]
+ },
+ "109": {
+  "name": "BinaryWeightAffine",
+  "code": "i",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "base_axis",
+    "type": "int64"
+   }
+  ]
+ },
+ "110": {
+  "name": "BinaryWeightConvolution",
+  "code": "iiIiIiIi",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "base_axis",
+    "type": "int64"
+   },
+   {
+    "name": "pad",
+    "type": "Shape"
+   },
+   {
+    "name": "stride",
+    "type": "Shape"
+   },
+   {
+    "name": "dilation",
+    "type": "Shape"
+   },
+   {
+    "name": "group",
+    "type": "int64"
+   }
+  ]
+ },
+ "111": {
+  "name": "INQAffine",
+  "code": "iiiIii",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "base_axis",
+    "type": "int64"
+   },
+   {
+    "name": "num_bits",
+    "type": "int64"
+   },
+   {
+    "name": "inq_iterations",
+    "type": "repeated int64"
+   },
+   {
+    "name": "selection_algorithm",
+    "type": "string",
+    "values": [
+     "largest_abs",
+     "random"
+    ]
+   },
+   {
+    "name": "seed",
+    "type": "int64"
+   }
+  ]
+ },
+ "112": {
+  "name": "INQConvolution",
+  "code": "iiIiIiIiiiIii",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "base_axis",
+    "type": "int64"
+   },
+   {
+    "name": "pad",
+    "type": "Shape"
+   },
+   {
+    "name": "stride",
+    "type": "Shape"
+   },
+   {
+    "name": "dilation",
+    "type": "Shape"
+   },
+   {
+    "name": "group",
+    "type": "int64"
+   },
+   {
+    "name": "num_bits",
+    "type": "int64"
+   },
+   {
+    "name": "inq_iterations",
+    "type": "repeated int64"
+   },
+   {
+    "name": "selection_algorithm",
+    "type": "string",
+    "values": [
+     "largest_abs",
+     "random"
+    ]
+   },
+   {
+    "name": "seed",
+    "type": "int64"
+   }
+  ]
+ },
+ "113": {
+  "name": "FixedPointQuantize",
+  "code": "BifB",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "sign",
+    "type": "bool"
+   },
+   {
+    "name": "n",
+    "type": "int64"
+   },
+   {
+    "name": "delta",
+    "type": "float"
+   },
+   {
+    "name": "ste_fine_grained",
+    "type": "bool"
+   }
+  ]
+ },
+ "114": {
+  "name": "Pow2Quantize",
+  "code": "BBiiB",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "sign",
+    "type": "bool"
+   },
+   {
+    "name": "with_zero",
+    "type": "bool"
+   },
+   {
+    "name": "n",
+    "type": "int64"
+   },
+   {
+    "name": "m",
+    "type": "int64"
+   },
+   {
+    "name": "ste_fine_grained",
+    "type": "bool"
+   }
+  ]
+ },
+ "115": {
+  "name": "TopNError",
+  "code": "ii",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "axis",
+    "type": "int64"
+   },
+   {
+    "name": "n",
+    "type": "int64"
+   }
+  ]
+ },
+ "116": {
+  "name": "BinaryError",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "117": {
+  "name": "ConfusionMatrix",
+  "code": "i",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "axis",
+    "type": "int64"
+   }
+  ]
+ },
+ "118": {
+  "name": "VATNoise",
+  "code": "if",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "base_axis",
+    "type": "int64"
+   },
+   {
+    "name": "eps",
+    "type": "float"
+   }
+  ]
+ },
+ "119": {
+  "name": "Unlink",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "120": {
+  "name": "Sink",
+  "code": "B",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "one_input_grad",
+    "type": "bool"
+   }
+  ]
+ },
+ "121": {
+  "name": "ClipGradByValue",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "122": {
+  "name": "ClipGradByNorm",
+  "code": "fiI",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "clip_norm",
+    "type": "float"
+   },
+   {
+    "name": "axes",
+    "type": "repeated int64"
+   }
+  ]
+ },
+ "123": {
+  "name": "Pad",
+  "code": "iIif",
+  "level": 1,
+  "arguments": [
+   {
+    "name": "pad_width",
+    "type": "repeated int64"
+   },
+   {
+    "name": "mode",
+    "type": "string",
+    "values": [
+     "constant",
+     "reflect",
+     "repeat"
+    ]
+   },
+   {
+    "name": "constant_value",
+    "type": "float"
+   }
+  ]
+ },
+ "124": {
+  "name": "Ceil",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "125": {
+  "name": "Floor",
+  "code": "",
+  "level": 1,
+  "arguments": []
+ },
+ "126": {
+  "name": "Reshape",
+  "code": "iIB",
+  "level": 2,
+  "arguments": [
+   {
+    "name": "shape",
+    "type": "Shape"
+   },
+   {
+    "name": "inplace",
+    "type": "bool"
+   }
+  ]
+ },
+ "127": {
+  "name": "Interpolate",
+  "code": "iIiB",
+  "level": 2,
+  "arguments": [
+   {
+    "name": "output_size",
+    "type": "repeated int64"
+   },
+   {
+    "name": "mode",
+    "type": "string",
+    "values": [
+     "nearest",
+     "linear"
+    ]
+   },
+   {
+    "name": "align_corners",
+    "type": "bool"
+   }
+  ]
+ },
+ "128": {
+  "name": "LeakyReLU",
+  "code": "fB",
+  "level": 2,
+  "arguments": [
+   {
+    "name": "alpha",
+    "type": "float"
+   },
+   {
+    "name": "inplace",
+    "type": "bool"
+   }
+  ]
+ },
+ "129": {
+  "name": "Sort",
+  "code": "iBBB",
+  "level": 2,
+  "arguments": [
+   {
+    "name": "axis",
+    "type": "int64"
+   },
+   {
+    "name": "reverse",
+    "type": "bool"
+   },
+   {
+    "name": "with_index",
+    "type": "bool"
+   },
+   {
+    "name": "only_index",
+    "type": "bool"
+   }
+  ]
+ },
+ "130": {
+  "name": "Min",
+  "code": "iIBBB",
+  "level": 2,
+  "arguments": [
+   {
+    "name": "axes",
+    "type": "repeated int64"
+   },
+   {
+    "name": "keep_dims",
+    "type": "bool"
+   },
+   {
+    "name": "with_index",
+    "type": "bool"
+   },
+   {
+    "name": "only_index",
+    "type": "bool"
+   }
+  ]
+ },
+ "131": {
+  "name": "Arange",
+  "code": "fff",
+  "level": 2,
+  "arguments": [
+   {
+    "name": "start",
+    "type": "float"
+   },
+   {
+    "name": "stop",
+    "type": "float"
+   },
+   {
+    "name": "step",
+    "type": "float"
+   }
+  ]
+ },
+ "132": {
+  "name": "Max",
+  "code": "iIBBB",
+  "level": 2,
+  "arguments": [
+   {
+    "name": "axes",
+    "type": "repeated int64"
+   },
+   {
+    "name": "keep_dims",
+    "type": "bool"
+   },
+   {
+    "name": "with_index",
+    "type": "bool"
+   },
+   {
+    "name": "only_index",
+    "type": "bool"
+   }
+  ]
+ },
+ "135": {
+  "name": "Prune",
+  "code": "f",
+  "level": 2,
+  "arguments": [
+   {
+    "name": "rate",
+    "type": "float"
+   }
+  ]
+ },
+ "158": {
+  "name": "FFT",
+  "code": "iB",
+  "level": 2,
+  "arguments": [
+   {
+    "name": "signal_ndim",
+    "type": "int64"
+   },
+   {
+    "name": "normalized",
+    "type": "bool"
+   }
+  ]
+ },
+ "159": {
+  "name": "IFFT",
+  "code": "iB",
+  "level": 2,
+  "arguments": [
+   {
+    "name": "signal_ndim",
+    "type": "int64"
+   },
+   {
+    "name": "normalized",
+    "type": "bool"
+   }
+  ]
+ },
+ "173": {
+  "name": "Sin",
+  "code": "",
+  "level": 2,
+  "arguments": []
+ },
+ "174": {
+  "name": "Cos",
+  "code": "",
+  "level": 2,
+  "arguments": []
+ },
+ "175": {
+  "name": "Tan",
+  "code": "",
+  "level": 2,
+  "arguments": []
+ },
+ "176": {
+  "name": "Sinh",
+  "code": "",
+  "level": 2,
+  "arguments": []
+ },
+ "177": {
+  "name": "Cosh",
+  "code": "",
+  "level": 2,
+  "arguments": []
+ },
+ "178": {
+  "name": "ASin",
+  "code": "",
+  "level": 2,
+  "arguments": []
+ },
+ "179": {
+  "name": "ACos",
+  "code": "",
+  "level": 2,
+  "arguments": []
+ },
+ "180": {
+  "name": "ATan",
+  "code": "",
+  "level": 2,
+  "arguments": []
+ },
+ "181": {
+  "name": "ASinh",
+  "code": "",
+  "level": 2,
+  "arguments": []
+ },
+ "182": {
+  "name": "ACosh",
+  "code": "",
+  "level": 2,
+  "arguments": []
+ },
+ "183": {
+  "name": "ATanh",
+  "code": "",
+  "level": 2,
+  "arguments": []
+ },
+ "184": {
+  "name": "BroadcastTo",
+  "code": "i",
+  "level": 2,
+  "arguments": [
+   {
+    "name": "axis",
+    "type": "int64"
+   }
+  ]
+ },
+ "231": {
+  "name": "NmsDetection2d",
+  "code": "ffB",
+  "level": 2,
+  "arguments": [
+   {
+    "name": "thresh",
+    "type": "float"
+   },
+   {
+    "name": "nms",
+    "type": "float"
+   },
+   {
+    "name": "nms_per_class",
+    "type": "bool"
+   }
+  ]
+ },
+ "232": {
+  "name": "BinaryWeightConvolution",
+  "code": "iiIiIiIif",
+  "level": 2,
+  "arguments": [
+   {
+    "name": "base_axis",
+    "type": "int64"
+   },
+   {
+    "name": "pad",
+    "type": "Shape"
+   },
+   {
+    "name": "stride",
+    "type": "Shape"
+   },
+   {
+    "name": "dilation",
+    "type": "Shape"
+   },
+   {
+    "name": "group",
+    "type": "int64"
+   },
+   {
+    "name": "quantize_zero_to",
+    "type": "float"
+   }
+  ]
+ },
+ "233": {
+  "name": "BinaryConnectConvolution",
+  "code": "iiIiIiIif",
+  "level": 2,
+  "arguments": [
+   {
+    "name": "base_axis",
+    "type": "int64"
+   },
+   {
+    "name": "pad",
+    "type": "Shape"
+   },
+   {
+    "name": "stride",
+    "type": "Shape"
+   },
+   {
+    "name": "dilation",
+    "type": "Shape"
+   },
+   {
+    "name": "group",
+    "type": "int64"
+   },
+   {
+    "name": "quantize_zero_to",
+    "type": "float"
+   }
+  ]
+ },
+ "234": {
+  "name": "BinaryWeightAffine",
+  "code": "if",
+  "level": 2,
+  "arguments": [
+   {
+    "name": "base_axis",
+    "type": "int64"
+   },
+   {
+    "name": "quantize_zero_to",
+    "type": "float"
+   }
+  ]
+ },
+ "235": {
+  "name": "BinaryConnectAffine",
+  "code": "if",
+  "level": 2,
+  "arguments": [
+   {
+    "name": "base_axis",
+    "type": "int64"
+   },
+   {
+    "name": "quantize_zero_to",
+    "type": "float"
+   }
+  ]
+ },
+ "236": {
+  "name": "IsNaN",
+  "code": "",
+  "level": 2,
+  "arguments": []
+ },
+ "237": {
+  "name": "IsInf",
+  "code": "",
+  "level": 2,
+  "arguments": []
+ },
+ "238": {
+  "name": "ResetNaN",
+  "code": "f",
+  "level": 2,
+  "arguments": [
+   {
+    "name": "val",
+    "type": "double"
+   }
+  ]
+ },
+ "239": {
+  "name": "ResetInf",
+  "code": "f",
+  "level": 2,
+  "arguments": [
+   {
+    "name": "val",
+    "type": "double"
+   }
+  ]
+ },
+ "240": {
+  "name": "Where",
+  "code": "",
+  "level": 2,
+  "arguments": []
+ },
+ "241": {
+  "name": "ATan2",
+  "code": "",
+  "level": 2,
+  "arguments": []
+ },
+ "242": {
+  "name": "LSTM",
+  "code": "ifBB",
+  "level": 2,
+  "arguments": [
+   {
+    "name": "num_layers",
+    "type": "int64"
+   },
+   {
+    "name": "dropout",
+    "type": "float"
+   },
+   {
+    "name": "bidirectional",
+    "type": "bool"
+   },
+   {
+    "name": "training",
+    "type": "bool"
+   }
+  ]
+ },
+ "243": {
+  "name": "GRU",
+  "code": "ifBB",
+  "level": 2,
+  "arguments": [
+   {
+    "name": "num_layers",
+    "type": "int64"
+   },
+   {
+    "name": "dropout",
+    "type": "float"
+   },
+   {
+    "name": "bidirectional",
+    "type": "bool"
+   },
+   {
+    "name": "training",
+    "type": "bool"
+   }
+  ]
+ },
+ "244": {
+  "name": "RNN",
+  "code": "iifBB",
+  "level": 2,
+  "arguments": [
+   {
+    "name": "num_layers",
+    "type": "int64"
+   },
+   {
+    "name": "nonlinearity",
+    "type": "string",
+    "values": [
+     "tanh",
+     "relu"
+    ]
+   },
+   {
+    "name": "dropout",
+    "type": "float"
+   },
+   {
+    "name": "bidirectional",
+    "type": "bool"
+   },
+   {
+    "name": "training",
+    "type": "bool"
+   }
+  ]
+ },
+ "245": {
+  "name": "GELU",
+  "code": "",
+  "level": 2,
+  "arguments": []
+ },
+ "246": {
+  "name": "RandomChoice",
+  "code": "iIBi",
+  "level": 2,
+  "arguments": [
+   {
+    "name": "shape",
+    "type": "Shape"
+   },
+   {
+    "name": "replace",
+    "type": "bool"
+   },
+   {
+    "name": "seed",
+    "type": "int64"
+   }
+  ]
+ },
+ "247": {
+  "name": "Tile",
+  "code": "iI",
+  "level": 2,
+  "arguments": [
+   {
+    "name": "reps",
+    "type": "repeated int64"
+   }
+  ]
+ },
+ "248": {
+  "name": "Assign",
+  "code": "",
+  "level": 2,
+  "arguments": []
+ },
+ "249": {
+  "name": "HardSigmoid",
+  "code": "",
+  "level": 2,
+  "arguments": []
+ },
+ "250": {
+  "name": "HardTanh",
+  "code": "ii",
+  "level": 2,
+  "arguments": null
+ },
+ "251": {
+  "name": "LogSigmoid",
+  "code": "",
+  "level": 2,
+  "arguments": []
+ },
+ "252": {
+  "name": "SoftPlus",
+  "code": "ii",
+  "level": 2,
+  "arguments": null
+ },
+ "253": {
+  "name": "SoftSign",
+  "code": "",
+  "level": 2,
+  "arguments": []
+ },
+ "254": {
+  "name": "TanhShrink",
+  "code": "",
+  "level": 2,
+  "arguments": []
+ },
+ "255": {
+  "name": "Sinc",
+  "code": "",
+  "level": 2,
+  "arguments": []
+ },
+ "256": {
+  "name": "ReLU6",
+  "code": "",
+  "level": 2,
+  "arguments": []
+ },
+ "259": {
+  "name": "HardSigmoid",
+  "code": "ff",
+  "level": 3,
+  "arguments": null
+ },
+ "260": {
+  "name": "HardTanh",
+  "code": "ff",
+  "level": 3,
+  "arguments": null
+ },
+ "261": {
+  "name": "HardTanh",
+  "code": "",
+  "level": 4,
+  "arguments": []
+ },
+ "262": {
+  "name": "SoftPlus",
+  "code": "",
+  "level": 4,
+  "arguments": []
+ },
+ "263": {
+  "name": "SyncBatchNormalization",
+  "code": "CiiIffB",
+  "level": 4,
+  "arguments": [
+   {
+    "name": "comm",
+    "type": "Communicator"
+   },
+   {
+    "name": "group",
+    "type": "string",
+    "values": [
+     "world"
+    ]
+   },
+   {
+    "name": "axes",
+    "type": "repeated int64"
+   },
+   {
+    "name": "decay_rate",
+    "type": "float"
+   },
+   {
+    "name": "eps",
+    "type": "float"
+   },
+   {
+    "name": "batch_stat",
+    "type": "bool"
+   }
+  ]
+ },
+ "264": {
+  "name": "GatherNd",
+  "code": "",
+  "level": 4,
+  "arguments": []
+ },
+ "265": {
+  "name": "Convolution",
+  "code": "iiIiIiIiB",
+  "level": 4,
+  "arguments": [
+   {
+    "name": "base_axis",
+    "type": "int64"
+   },
+   {
+    "name": "pad",
+    "type": "Shape"
+   },
+   {
+    "name": "stride",
+    "type": "Shape"
+   },
+   {
+    "name": "dilation",
+    "type": "Shape"
+   },
+   {
+    "name": "group",
+    "type": "int64"
+   },
+   {
+    "name": "channel_last",
+    "type": "bool"
+   }
+  ]
+ },
+ "266": {
+  "name": "MaxPooling",
+  "code": "iIiIBiIB",
+  "level": 4,
+  "arguments": [
+   {
+    "name": "kernel",
+    "type": "Shape"
+   },
+   {
+    "name": "stride",
+    "type": "Shape"
+   },
+   {
+    "name": "ignore_border",
+    "type": "bool"
+   },
+   {
+    "name": "pad",
+    "type": "Shape"
+   },
+   {
+    "name": "channel_last",
+    "type": "bool"
+   }
+  ]
+ },
+ "267": {
+  "name": "AveragePooling",
+  "code": "iIiIBiIBB",
+  "level": 4,
+  "arguments": [
+   {
+    "name": "kernel",
+    "type": "Shape"
+   },
+   {
+    "name": "stride",
+    "type": "Shape"
+   },
+   {
+    "name": "ignore_border",
+    "type": "bool"
+   },
+   {
+    "name": "pad",
+    "type": "Shape"
+   },
+   {
+    "name": "channel_last",
+    "type": "bool"
+   },
+   {
+    "name": "including_pad",
+    "type": "bool"
+   }
+  ]
+ },
+ "268": {
+  "name": "SumPooling",
+  "code": "iIiIBiIB",
+  "level": 4,
+  "arguments": [
+   {
+    "name": "kernel",
+    "type": "Shape"
+   },
+   {
+    "name": "stride",
+    "type": "Shape"
+   },
+   {
+    "name": "ignore_border",
+    "type": "bool"
+   },
+   {
+    "name": "pad",
+    "type": "Shape"
+   },
+   {
+    "name": "channel_last",
+    "type": "bool"
+   }
+  ]
+ },
+ "269": {
+  "name": "LogSoftmax",
+  "code": "i",
+  "level": 4,
+  "arguments": [
+   {
+    "name": "axis",
+    "type": "int64"
+   }
+  ]
+ },
+ "270": {
+  "name": "FusedBatchNormalization",
+  "code": "iIffBi",
+  "level": 4,
+  "arguments": [
+   {
+    "name": "axes",
+    "type": "repeated int64"
+   },
+   {
+    "name": "decay_rate",
+    "type": "float"
+   },
+   {
+    "name": "eps",
+    "type": "float"
+   },
+   {
+    "name": "batch_stat",
+    "type": "bool"
+   },
+   {
+    "name": "nonlinearity",
+    "type": "string",
+    "values": [
+     "relu"
+    ]
+   }
+  ]
+ },
+ "271": {
+  "name": "ScatterNd",
+  "code": "iI",
+  "level": 4,
+  "arguments": [
+   {
+    "name": "shape",
+    "type": "repeated int64"
+   }
+  ]
+ },
+ "272": {
+  "name": "MaxPoolingBackward",
+  "code": "iIiIBiIB",
+  "level": 4,
+  "arguments": [
+   {
+    "name": "kernel",
+    "type": "Shape"
+   },
+   {
+    "name": "stride",
+    "type": "Shape"
+   },
+   {
+    "name": "ignore_border",
+    "type": "bool"
+   },
+   {
+    "name": "pad",
+    "type": "Shape"
+   },
+   {
+    "name": "channel_last",
+    "type": "bool"
+   }
+  ]
+ },
+ "273": {
+  "name": "MinMaxQuantize",
+  "code": "fBBB",
+  "level": 5,
+  "arguments": [
+   {
+    "name": "decay",
+    "type": "float"
+   },
+   {
+    "name": "x_min_max",
+    "type": "bool"
+   },
+   {
+    "name": "ema",
+    "type": "bool"
+   },
+   {
+    "name": "ste_fine_grained",
+    "type": "bool"
+   }
+  ]
+ },
+ "274": {
+  "name": "MinMaxQuantize",
+  "code": "fBBBf",
+  "level": 6,
+  "arguments": [
+   {
+    "name": "decay",
+    "type": "float"
+   },
+   {
+    "name": "x_min_max",
+    "type": "bool"
+   },
+   {
+    "name": "ema",
+    "type": "bool"
+   },
+   {
+    "name": "ste_fine_grained",
+    "type": "bool"
+   },
+   {
+    "name": "eps",
+    "type": "float"
+   }
+  ]
+ },
+ "275": {
+  "name": "BatchInv",
+  "code": "",
+  "level": 5,
+  "arguments": []
+ },
+ "276": {
+  "name": "BatchDet",
+  "code": "",
+  "level": 5,
+  "arguments": []
+ },
+ "277": {
+  "name": "WarpByFlow",
+  "code": "",
+  "level": 5,
+  "arguments": []
+ },
+ "278": {
+  "name": "AdaptiveSeparableConvolution",
+  "code": "",
+  "level": 7,
+  "arguments": []
+ },
+ "279": {
+  "name": "Deconvolution",
+  "code": "iiIiIiIiB",
+  "level": 8,
+  "arguments": [
+   {
+    "name": "base_axis",
+    "type": "int64"
+   },
+   {
+    "name": "pad",
+    "type": "Shape"
+   },
+   {
+    "name": "stride",
+    "type": "Shape"
+   },
+   {
+    "name": "dilation",
+    "type": "Shape"
+   },
+   {
+    "name": "group",
+    "type": "int64"
+   },
+   {
+    "name": "channel_last",
+    "type": "bool"
+   }
+  ]
+ },
+ "280": {
+  "name": "PatchCorrelation",
+  "code": "iIiIiIiIiI",
+  "level": 9,
+  "arguments": [
+   {
+    "name": "patch",
+    "type": "Shape"
+   },
+   {
+    "name": "shift",
+    "type": "Shape"
+   },
+   {
+    "name": "patch_step",
+    "type": "Shape"
+   },
+   {
+    "name": "shift_step",
+    "type": "Shape"
+   },
+   {
+    "name": "padding",
+    "type": "Shape"
+   }
+  ]
+ },
+ "281": {
+  "name": "AddN",
+  "code": "",
+  "level": 10,
+  "arguments": []
+ },
+ "282": {
+  "name": "MulN",
+  "code": "",
+  "level": 10,
+  "arguments": []
+ },
+ "285": {
+  "name": "RandomErase",
+  "code": "ffFfFfFiBBiiBB",
+  "level": 11,
+  "arguments": null
+ },
+ "286": {
+  "name": "Interpolate",
+  "code": "iIiBB",
+  "level": 12,
+  "arguments": [
+   {
+    "name": "output_size",
+    "type": "repeated int64"
+   },
+   {
+    "name": "mode",
+    "type": "string",
+    "values": [
+     "nearest",
+     "linear"
+    ]
+   },
+   {
+    "name": "align_corners",
+    "type": "bool"
+   },
+   {
+    "name": "half_pixel",
+    "type": "bool"
+   }
+  ]
+ },
+ "287": {
+  "name": "Unpooling",
+  "code": "iIB",
+  "level": 13,
+  "arguments": [
+   {
+    "name": "kernel",
+    "type": "Shape"
+   },
+   {
+    "name": "channel_last",
+    "type": "bool"
+   }
+  ]
+ },
+ "288": {
+  "name": "RandBeta",
+  "code": "ffiIi",
+  "level": 13,
+  "arguments": [
+   {
+    "name": "alpha",
+    "type": "float"
+   },
+   {
+    "name": "beta",
+    "type": "float"
+   },
+   {
+    "name": "shape",
+    "type": "Shape"
+   },
+   {
+    "name": "seed",
+    "type": "int64"
+   }
+  ]
+ },
+ "289": {
+  "name": "RandBinomial",
+  "code": "ifiIi",
+  "level": 13,
+  "arguments": [
+   {
+    "name": "n",
+    "type": "int64"
+   },
+   {
+    "name": "p",
+    "type": "float"
+   },
+   {
+    "name": "shape",
+    "type": "Shape"
+   },
+   {
+    "name": "seed",
+    "type": "int64"
+   }
+  ]
+ },
+ "290": {
+  "name": "RandGamma",
+  "code": "ffiIi",
+  "level": 13,
+  "arguments": [
+   {
+    "name": "k",
+    "type": "float"
+   },
+   {
+    "name": "theta",
+    "type": "float"
+   },
+   {
+    "name": "shape",
+    "type": "Shape"
+   },
+   {
+    "name": "seed",
+    "type": "int64"
+   }
+  ]
+ },
+ "291": {
+  "name": "Interpolate",
+  "code": "iIiBBBB",
+  "level": 14,
+  "arguments": [
+   {
+    "name": "output_size",
+    "type": "repeated int64"
+   },
+   {
+    "name": "mode",
+    "type": "string",
+    "values": [
+     "nearest",
+     "linear"
+    ]
+   },
+   {
+    "name": "align_corners",
+    "type": "bool"
+   },
+   {
+    "name": "half_pixel",
+    "type": "bool"
+   },
+   {
+    "name": "half_pixel_for_nn",
+    "type": "bool"
+   },
+   {
+    "name": "channel_last",
+    "type": "bool"
+   }
+  ]
+ },
+ "292": {
+  "name": "Deconvolution",
+  "code": "iiIiIiIiBiI",
+  "level": 15,
+  "arguments": [
+   {
+    "name": "base_axis",
+    "type": "int64"
+   },
+   {
+    "name": "pad",
+    "type": "Shape"
+   },
+   {
+    "name": "stride",
+    "type": "Shape"
+   },
+   {
+    "name": "dilation",
+    "type": "Shape"
+   },
+   {
+    "name": "group",
+    "type": "int64"
+   },
+   {
+    "name": "channel_last",
+    "type": "bool"
+   },
+   {
+    "name": "output_padding",
+    "type": "Shape"
+   }
+  ]
+ },
+ "293": {
+  "name": "QuantizeLinear",
+  "code": "iBi",
+  "level": 16,
+  "arguments": [
+   {
+    "name": "round_mode",
+    "type": "string",
+    "values": [
+     "HALF_AWAY_FROM_ZERO",
+     "HALF_TO_EVEN"
+    ]
+   },
+   {
+    "name": "narrow_range",
+    "type": "bool"
+   },
+   {
+    "name": "dtype",
+    "type": "int64"
+   }
+  ]
+ },
+ "294": {
+  "name": "DequantizeLinear",
+  "code": "",
+  "level": 16,
+  "arguments": []
+ },
+ "295": {
+  "name": "FusedConvolution",
+  "code": "iiIiIiIiBffBifF",
+  "level": 17,
+  "arguments": null
+ },
+ "296": {
+  "name": "AffineGrid",
+  "code": "iIB",
+  "level": 18,
+  "arguments": [
+   {
+    "name": "size",
+    "type": "repeated int64"
+   },
+   {
+    "name": "align_corners",
+    "type": "bool"
+   }
+  ]
+ },
+ "297": {
+  "name": "WarpByGrid",
+  "code": "iiBB",
+  "level": 18,
+  "arguments": [
+   {
+    "name": "mode",
+    "type": "string",
+    "values": [
+     "linear",
+     "nearest"
+    ]
+   },
+   {
+    "name": "padding_mode",
+    "type": "string",
+    "values": [
+     "zero",
+     "repeat",
+     "reflect"
+    ]
+   },
+   {
+    "name": "align_corners",
+    "type": "bool"
+   },
+   {
+    "name": "channel_last",
+    "type": "bool"
+   }
+  ]
+ },
+ "304": {
+  "name": "WeightNormalization",
+  "code": "if",
+  "level": 19,
+  "arguments": [
+   {
+    "name": "dim",
+    "type": "int64"
+   },
+   {
+    "name": "eps",
+    "type": "float"
+   }
+  ]
+ },
+ "305": {
+  "name": "PackPaddedSequence",
+  "code": "B",
+  "level": 20,
+  "arguments": [
+   {
+    "name": "batch_first",
+    "type": "bool"
+   }
+  ]
+ },
+ "306": {
+  "name": "PadPackedSequence",
+  "code": "Bfi",
+  "level": 20,
+  "arguments": [
+   {
+    "name": "batch_first",
+    "type": "bool"
+   },
+   {
+    "name": "padding_value",
+    "type": "float"
+   },
+   {
+    "name": "total_length",
+    "type": "int64"
+   }
+  ]
+ },
+ "307": {
+  "name": "BcAdd2",
+  "code": "B",
+  "level": 21,
+  "arguments": [
+   {
+    "name": "inplace",
+    "type": "bool"
+   }
+  ]
+ },
+ "308": {
+  "name": "Sub2",
+  "code": "B",
+  "level": 21,
+  "arguments": [
+   {
+    "name": "inplace",
+    "type": "bool"
+   }
+  ]
+ },
+ "309": {
+  "name": "Mul2",
+  "code": "B",
+  "level": 21,
+  "arguments": [
+   {
+    "name": "inplace",
+    "type": "bool"
+   }
+  ]
+ },
+ "310": {
+  "name": "Div2",
+  "code": "B",
+  "level": 21,
+  "arguments": [
+   {
+    "name": "inplace",
+    "type": "bool"
+   }
+  ]
+ },
+ "311": {
+  "name": "Pow2",
+  "code": "B",
+  "level": 21,
+  "arguments": [
+   {
+    "name": "inplace",
+    "type": "bool"
+   }
+  ]
+ },
+ "312": {
+  "name": "AddScalar",
+  "code": "fB",
+  "level": 21,
+  "arguments": [
+   {
+    "name": "val",
+    "type": "double"
+   },
+   {
+    "name": "inplace",
+    "type": "bool"
+   }
+  ]
+ },
+ "313": {
+  "name": "MulScalar",
+  "code": "fB",
+  "level": 21,
+  "arguments": [
+   {
+    "name": "val",
+    "type": "double"
+   },
+   {
+    "name": "inplace",
+    "type": "bool"
+   }
+  ]
+ },
+ "314": {
+  "name": "PowScalar",
+  "code": "fB",
+  "level": 21,
+  "arguments": [
+   {
+    "name": "val",
+    "type": "double"
+   },
+   {
+    "name": "inplace",
+    "type": "bool"
+   }
+  ]
+ },
+ "315": {
+  "name": "ScatterAdd",
+  "code": "i",
+  "level": 22,
+  "arguments": [
+   {
+    "name": "axis",
+    "type": "int64"
+   }
+  ]
+ },
+ "317": {
+  "name": "NormNormalization",
+  "code": "fiIf",
+  "level": 23,
+  "arguments": [
+   {
+    "name": "p",
+    "type": "float"
+   },
+   {
+    "name": "axes",
+    "type": "repeated int64"
+   },
+   {
+    "name": "eps",
+    "type": "float"
+   }
+  ]
+ },
+ "318": {
+  "name": "Norm",
+  "code": "fiIB",
+  "level": 24,
+  "arguments": [
+   {
+    "name": "p",
+    "type": "float"
+   },
+   {
+    "name": "axes",
+    "type": "repeated int64"
+   },
+   {
+    "name": "keep_dims",
+    "type": "bool"
+   }
+  ]
+ },
+ "319": {
+  "name": "BatchLogdet",
+  "code": "",
+  "level": 25,
+  "arguments": []
+ },
+ "320": {
+  "name": "RandomShift",
+  "code": "iIifii",
+  "level": 26,
+  "arguments": [
+   {
+    "name": "shifts",
+    "type": "repeated int64"
+   },
+   {
+    "name": "border_mode",
+    "type": "string",
+    "values": [
+     "nearest",
+     "reflect",
+     "constant"
+    ]
+   },
+   {
+    "name": "constant_value",
+    "type": "float"
+   },
+   {
+    "name": "base_axis",
+    "type": "int64"
+   },
+   {
+    "name": "seed",
+    "type": "int64"
+   }
+  ]
+ },
+ "321": {
+  "name": "GroupNormalization",
+  "code": "iiiIfBB",
+  "level": 27,
+  "arguments": [
+   {
+    "name": "num_groups",
+    "type": "int64"
+   },
+   {
+    "name": "channel_axis",
+    "type": "int64"
+   },
+   {
+    "name": "batch_axis",
+    "type": "repeated int64"
+   },
+   {
+    "name": "eps",
+    "type": "float"
+   },
+   {
+    "name": "no_scale",
+    "type": "bool"
+   },
+   {
+    "name": "no_bias",
+    "type": "bool"
+   }
+  ]
+ },
+ "322": {
+  "name": "InstanceNormalization",
+  "code": "iiIfBB",
+  "level": 27,
+  "arguments": [
+   {
+    "name": "channel_axis",
+    "type": "int64"
+   },
+   {
+    "name": "batch_axis",
+    "type": "repeated int64"
+   },
+   {
+    "name": "eps",
+    "type": "float"
+   },
+   {
+    "name": "no_scale",
+    "type": "bool"
+   },
+   {
+    "name": "no_bias",
+    "type": "bool"
+   }
+  ]
+ },
+ "323": {
+  "name": "LayerNormalization",
+  "code": "iIfBB",
+  "level": 27,
+  "arguments": [
+   {
+    "name": "batch_axis",
+    "type": "repeated int64"
+   },
+   {
+    "name": "eps",
+    "type": "float"
+   },
+   {
+    "name": "no_scale",
+    "type": "bool"
+   },
+   {
+    "name": "no_bias",
+    "type": "bool"
+   }
+  ]
+ },
+ "324": {
+  "name": "TensorNormalization",
+  "code": "iIfBB",
+  "level": 27,
+  "arguments": [
+   {
+    "name": "axes",
+    "type": "repeated int64"
+   },
+   {
+    "name": "eps",
+    "type": "float"
+   },
+   {
+    "name": "no_scale",
+    "type": "bool"
+   },
+   {
+    "name": "no_bias",
+    "type": "bool"
+   }
+  ]
+ },
+ "325": {
+  "name": "WeightStandardization",
+  "code": "if",
+  "level": 27,
+  "arguments": [
+   {
+    "name": "channel_axis",
+    "type": "int64"
+   },
+   {
+    "name": "eps",
+    "type": "float"
+   }
+  ]
+ },
+ "326": {
+  "name": "BatchNormalization",
+  "code": "iIffBBB",
+  "level": 28,
+  "arguments": [
+   {
+    "name": "axes",
+    "type": "repeated int64"
+   },
+   {
+    "name": "decay_rate",
+    "type": "float"
+   },
+   {
+    "name": "eps",
+    "type": "float"
+   },
+   {
+    "name": "batch_stat",
+    "type": "bool"
+   },
+   {
+    "name": "no_scale",
+    "type": "bool"
+   },
+   {
+    "name": "no_bias",
+    "type": "bool"
+   }
+  ]
+ },
+ "327": {
+  "name": "STFT",
+  "code": "iiiiBi",
+  "level": 29,
+  "arguments": [
+   {
+    "name": "window_size",
+    "type": "int64"
+   },
+   {
+    "name": "stride",
+    "type": "int64"
+   },
+   {
+    "name": "fft_size",
+    "type": "int64"
+   },
+   {
+    "name": "window_type",
+    "type": "string",
+    "values": [
+     "hanning",
+     "hamming",
+     "rectangular"
+    ]
+   },
+   {
+    "name": "center",
+    "type": "bool"
+   },
+   {
+    "name": "pad_mode",
+    "type": "string",
+    "values": [
+     "constant",
+     "reflect"
+    ]
+   }
+  ]
+ },
+ "328": {
+  "name": "ISTFT",
+  "code": "iiiiB",
+  "level": 29,
+  "arguments": [
+   {
+    "name": "window_size",
+    "type": "int64"
+   },
+   {
+    "name": "stride",
+    "type": "int64"
+   },
+   {
+    "name": "fft_size",
+    "type": "int64"
+   },
+   {
+    "name": "window_type",
+    "type": "string",
+    "values": [
+     "hanning",
+     "hamming",
+     "rectangular"
+    ]
+   },
+   {
+    "name": "center",
+    "type": "bool"
+   }
+  ]
+ },
+ "329": {
+  "name": "DeformableConvolution",
+  "code": "iiIiIiIiiB",
+  "level": 30,
+  "arguments": [
+   {
+    "name": "base_axis",
+    "type": "int64"
+   },
+   {
+    "name": "pad",
+    "type": "Shape"
+   },
+   {
+    "name": "stride",
+    "type": "Shape"
+   },
+   {
+    "name": "dilation",
+    "type": "Shape"
+   },
+   {
+    "name": "group",
+    "type": "int64"
+   },
+   {
+    "name": "deformable_group",
+    "type": "int64"
+   },
+   {
+    "name": "channel_last",
+    "type": "bool"
+   }
+  ]
+ },
+ "330": {
+  "name": "SpectralNorm",
+  "code": "iifB",
+  "level": 31,
+  "arguments": [
+   {
+    "name": "dim",
+    "type": "int64"
+   },
+   {
+    "name": "itr",
+    "type": "int64"
+   },
+   {
+    "name": "eps",
+    "type": "float"
+   },
+   {
+    "name": "test",
+    "type": "bool"
+   }
+  ]
+ },
+ "334": {
+  "name": "Meshgrid",
+  "code": "B",
+  "level": 32,
+  "arguments": [
+   {
+    "name": "ij_indexing",
+    "type": "bool"
+   }
+  ]
+ },
+ "335": {
+  "name": "SoftPlus",
+  "code": "f",
+  "level": 33,
+  "arguments": [
+   {
+    "name": "beta",
+    "type": "double"
+   }
+  ]
+ },
+ "336": {
+  "name": "Dropout",
+  "code": "fiB",
+  "level": 34,
+  "arguments": null
+ },
+ "337": {
+  "name": "SpectralNorm",
+  "code": "iifBB",
+  "level": 35,
+  "arguments": [
+   {
+    "name": "dim",
+    "type": "int64"
+   },
+   {
+    "name": "itr",
+    "type": "int64"
+   },
+   {
+    "name": "eps",
+    "type": "float"
+   },
+   {
+    "name": "test",
+    "type": "bool"
+   },
+   {
+    "name": "output_u",
+    "type": "bool"
+   }
+  ]
+ },
+ "339": {
+  "name": "BoolGather",
+  "code": "",
+  "level": 36,
+  "arguments": []
+ },
+ "340": {
+  "name": "BoolScatter",
+  "code": "",
+  "level": 36,
+  "arguments": []
+ },
+ "341": {
+  "name": "BoolFill",
+  "code": "f",
+  "level": 36,
+  "arguments": [
+   {
+    "name": "value",
+    "type": "float"
+   }
+  ]
+ },
+ "342": {
+  "name": "ScatterNd",
+  "code": "iIB",
+  "level": 37,
+  "arguments": [
+   {
+    "name": "shape",
+    "type": "repeated int64"
+   },
+   {
+    "name": "add",
+    "type": "bool"
+   }
+  ]
+ },
+ "343": {
+  "name": "Linspace",
+  "code": "ffi",
+  "level": 38,
+  "arguments": [
+   {
+    "name": "start",
+    "type": "float"
+   },
+   {
+    "name": "stop",
+    "type": "float"
+   },
+   {
+    "name": "num",
+    "type": "int64"
+   }
+  ]
+ },
+ "344": {
+  "name": "STFT",
+  "code": "iiiiBiB",
+  "level": 39,
+  "arguments": [
+   {
+    "name": "window_size",
+    "type": "int64"
+   },
+   {
+    "name": "stride",
+    "type": "int64"
+   },
+   {
+    "name": "fft_size",
+    "type": "int64"
+   },
+   {
+    "name": "window_type",
+    "type": "string",
+    "values": [
+     "hanning",
+     "hamming",
+     "rectangular"
+    ]
+   },
+   {
+    "name": "center",
+    "type": "bool"
+   },
+   {
+    "name": "pad_mode",
+    "type": "string",
+    "values": [
+     "constant",
+     "reflect"
+    ]
+   },
+   {
+    "name": "as_istft_backward",
+    "type": "bool"
+   }
+  ]
+ },
+ "345": {
+  "name": "ISTFT",
+  "code": "iiiiBiB",
+  "level": 39,
+  "arguments": [
+   {
+    "name": "window_size",
+    "type": "int64"
+   },
+   {
+    "name": "stride",
+    "type": "int64"
+   },
+   {
+    "name": "fft_size",
+    "type": "int64"
+   },
+   {
+    "name": "window_type",
+    "type": "string",
+    "values": [
+     "hanning",
+     "hamming",
+     "rectangular"
+    ]
+   },
+   {
+    "name": "center",
+    "type": "bool"
+   },
+   {
+    "name": "pad_mode",
+    "type": "string",
+    "values": [
+     "constant",
+     "reflect"
+    ]
+   },
+   {
+    "name": "as_stft_backward",
+    "type": "bool"
+   }
+  ]
+ },
+ "346": {
+  "name": "FusedConvolution",
+  "code": "iiIiIiIiBffBifFif",
+  "level": 40,
+  "arguments": null
+ },
+ "347": {
+  "name": "BatchCholesky",
+  "code": "B",
+  "level": 41,
+  "arguments": [
+   {
+    "name": "upper",
+    "type": "bool"
+   }
+  ]
+ },
+ "348": {
+  "name": "Shape",
+  "code": "ii",
+  "level": 41,
+  "arguments": [
+   {
+    "name": "start",
+    "type": "int64"
+   },
+   {
+    "name": "end",
+    "type": "int64"
+   }
+  ]
+ },
+ "349": {
+  "name": "Erf",
+  "code": "",
+  "level": 42,
+  "arguments": []
+ },
+ "350": {
+  "name": "TopKData",
+  "code": "iBBiBB",
+  "level": 43,
+  "arguments": [
+   {
+    "name": "k",
+    "type": "int64"
+   },
+   {
+    "name": "abs",
+    "type": "bool"
+   },
+   {
+    "name": "reduce",
+    "type": "bool"
+   },
+   {
+    "name": "base_axis",
+    "type": "int64"
+   },
+   {
+    "name": "largest",
+    "type": "bool"
+   },
+   {
+    "name": "with_index",
+    "type": "bool"
+   }
+  ]
+ },
+ "351": {
+  "name": "NonZero",
+  "code": "",
+  "level": 44,
+  "arguments": []
+ },
+ "352": {
+  "name": "ONNXResize",
+  "code": "fFfFiIiififi",
+  "level": 44,
+  "arguments": null
+ },
+ "353": {
+  "name": "ONNXNonMaxSuppression",
+  "code": "iiff",
+  "level": 44,
+  "arguments": [
+   {
+    "name": "center_point_box",
+    "type": "int64"
+   },
+   {
+    "name": "max_output_boxes_per_class",
+    "type": "int64"
+   },
+   {
+    "name": "iou_threshold",
+    "type": "float"
+   },
+   {
+    "name": "score_threshold",
+    "type": "float"
+   }
+  ]
+ },
+ "354": {
+  "name": "EyeLike",
+  "code": "i",
+  "level": 44,
+  "arguments": [
+   {
+    "name": "k",
+    "type": "int64"
+   }
+  ]
+ },
+ "355": {
+  "name": "Mod2",
+  "code": "B",
+  "level": 44,
+  "arguments": [
+   {
+    "name": "fmod",
+    "type": "bool"
+   }
+  ]
+ },
+ "356": {
+  "name": "BitShift",
+  "code": "i",
+  "level": 44,
+  "arguments": [
+   {
+    "name": "direction",
+    "type": "string",
+    "values": [
+     "LEFT",
+     "RIGHT"
+    ]
+   }
+  ]
+ },
+ "358": {
+  "name": "Unique",
+  "code": "BiBBBB",
+  "level": 44,
+  "arguments": [
+   {
+    "name": "flatten",
+    "type": "bool"
+   },
+   {
+    "name": "axis",
+    "type": "int64"
+   },
+   {
+    "name": "sorted",
+    "type": "bool"
+   },
+   {
+    "name": "with_index",
+    "type": "bool"
+   },
+   {
+    "name": "with_inverse",
+    "type": "bool"
+   },
+   {
+    "name": "with_counts",
+    "type": "bool"
+   }
+  ]
+ },
+ "359": {
+  "name": "Einsum",
+  "code": "i",
+  "level": 44,
+  "arguments": [
+   {
+    "name": "equation",
+    "type": "string",
+    "values": []
+   }
+  ]
+ },
+ "360": {
+  "name": "Trilu",
+  "code": "iB",
+  "level": 45,
+  "arguments": [
+   {
+    "name": "k",
+    "type": "int64"
+   },
+   {
+    "name": "upper",
+    "type": "bool"
+   }
+  ]
+ }
+}
