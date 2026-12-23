@@ -70,6 +70,42 @@ None.
 | --- | --- | --- |
 | A file starting with ASCII `IMGDNN` is an Imagination NNA compiled network. | E1: Netron's matcher and error text only. | no sample; no vendor statement read |
 
+## Findings from the vendor library (2026-12-23, static disassembly, no sample)
+Source: Imagination NNA SDK as published for Paddle-Lite's demo,
+`https://paddlelite-demo.bj.bcebos.com/devices/imagination/imagination_nna_sdk.tar.gz` (8,564,963 bytes,
+sha256 `d5708cedefaa120f57a91ec75b2d13d6270b4622891f6289793e4ed87b99f939`, dated Oct 2020; `imgdnn.h` MIT,
+IMGDNN API 1.7; libraries aarch64 only, not redistributable as far as known: kept in the scratchpad, not committed).
+Disassembled `imgdnnCreateNetworkFromIR` in `libimgdnn.so` (aarch64 binutils 2.40 in a Debian 12 container).
+
+- `IMGDNN` is **not a compiled NNA binary**. It is a 13-byte header in front of an **IR pair**: an NNVM graph
+  JSON ("arch") blob and a params blob, passed together to
+  `imgdnnCreateNetworkFromIR(arch_data, arch_size, params_data, params_size, err)`. This explains Netron's
+  extension list (`.dnn`, `params`, `.json`).
+- Header (both blobs), read by the code at 0x3ba1a0-0x3ba298 (E4 for the layout: it is the reader's own check):
+
+  | Offset | Bytes | Check in code |
+  | --- | --- | --- |
+  | 0 | `IMGDNN` | `strncmp(data, "IMGDNN", 6)` |
+  | 6 | `00` | both bytes `== '0'` |
+  | 8 | major digit | `<= '9'`, value = byte - '0' |
+  | 9 | `00` | both bytes `== '0'` |
+  | 11 | minor digit | `<= '9'`, value = byte - '0' |
+  | 12 | `\n` | `== 0x0a` |
+
+  Each blob must be longer than 12 bytes. The arch and params versions must be equal ("JSON IR version and
+  params IR versions mismatch"), and this library accepts only major 1, minor 7 ("Invalid IR version,
+  expected ..."), so a header from this SDK is `IMGDNN001007\n`.
+- After the header the arch body (size - 13) goes to NNVM's JSON loader (`NNGraphSetJSONAttr`, pass
+  `LoadJSON`, then `InferShape, InferType, NNVM2IMG`). The params body is most likely TVM's NDArray list
+  (the library carries `tvm::runtime::GraphRuntime::LoadParams` and `NDArray::Load`); that call site is not
+  yet traced (E1).
+- Compiled binaries from `imgdnnCreateNetworkBinary` are a separate `{size, data}` blob with no documented
+  layout; nothing shows they start with `IMGDNN`. Paddle-Lite's NNA driver never writes one (it builds a
+  network object in memory each run), so no Paddle-Lite flow produces an IMGDNN file.
+- Next: trace the params loader; build a sample pair (header + NNVM JSON, header + TVM params) and, if
+  aarch64 emulation is allowed, confirm it with `imgdnnCreateNetworkFromIR` as an oracle; then parse the
+  body after the header with pparse's JSON and `lazy/tvm` parsers as child extractions.
+
 ## Implementation (2026-12-23, yannt-1pb)
 - `lazy/imgdnn`: probe Rank.MAGIC on `IMGDNN` at 0 (label "IMGDNN (undocumented)"); no extension rule (`.dnn` is
   shared). The parser checks the magic and steps over the file; the value keeps only `data_offset`.
@@ -78,7 +114,7 @@ None.
 - Tests: `tests/unit/test_imgdnn_parser.py` (synthetic bytes), batch fixture `imgdnn` (load order, audit, XML resume).
 - Worth keeping? It only stops `.dnn` files with this magic from being mislabelled; drop the commit if an
   identify-only parser is not wanted before a layout is known.
-- 2026-12-23: one more web search found no public sample or layout.
+- 2026-12-23: one more web search found no public sample; the layout came from the SDK (above).
 
 ## Open questions / next session
 - Find any sample (Imagination developer portal downloads, Paddle-Lite demos for the Imagination NNA, forum posts) and run the first/last 4 KiB fingerprint check (§2).
