@@ -7,24 +7,11 @@ import os
 from typing import Any, Dict, List, Optional
 
 import thirdparty.pparse.lib as pparse
+from thirdparty.pparse.lazy.transformers.meta import DESCRIPTIONS, MAX_JSON, WEIGHTS, bare_name
 from thirdparty.pparse.view.base import View
 from thirdparty.pparse.view.espresso import _plain
 
-# Loader order of ``from_pretrained``: the first present supplies the weights.
-WEIGHTS = (
-    "model.safetensors", "model.safetensors.index.json", "pytorch_model.bin", "pytorch_model.bin.index.json",
-    "flax_model.msgpack", "flax_model.msgpack.index.json", "tf_model.h5", "tf_model.h5.index.json",
-)
-DESCRIPTIONS = (
-    "config.json", "generation_config.json", "tokenizer_config.json", "tokenizer.json", "special_tokens_map.json",
-    "added_tokens.json", "preprocessor_config.json", "processor_config.json",
-)
-MAX_JSON = 1 << 26
 READ_ERRORS = (OSError, ValueError, KeyError, pparse.UnsupportedFormatException, pparse.EndOfDataException)
-
-
-def _bare(name: Any) -> bool:
-    return isinstance(name, str) and name not in ("", ".", "..") and not any(c in name for c in "/\\\0")
 
 
 class Transformers(View):
@@ -125,7 +112,7 @@ class Transformers(View):
         records: Dict[str, Dict[str, Any]] = {}
         path = os.path.join(self.directory or "", name)
         try:
-            if not _bare(name) or not os.path.isfile(path):
+            if not bare_name(name) or not os.path.isfile(path):
                 raise ValueError("file is missing")
             if name.endswith(".safetensors"):
                 from thirdparty.pparse.view.safetensors import SafeTensors
@@ -177,7 +164,7 @@ class Transformers(View):
     def tensors(self) -> List[Dict[str, Any]]:
         records = []
         for name, shard in self.routes().items():
-            found = self._shard_tensors(shard).get(name) if _bare(shard) else None
+            found = self._shard_tensors(shard).get(name) if bare_name(shard) else None
             record = dict(name=name, data_file=shard, type=None, shape=None, nbytes=None, errors=[])
             if found is None:
                 record["errors"].append("shard file or tensor missing")
@@ -188,14 +175,14 @@ class Transformers(View):
 
     def tensor_data(self, tensor: Dict[str, Any]) -> Optional[bytes]:
         shard = tensor.get("data_file")
-        found = self._shard_tensors(shard).get(tensor["name"]) if _bare(shard) else None
+        found = self._shard_tensors(shard).get(tensor["name"]) if bare_name(shard) else None
         return None if found is None else found["read"]()
 
     def validate(self) -> List[str]:
         """Disagreements between the index and its shards."""
         issues = []
         routes = self.routes()
-        for shard in sorted({s for s in routes.values() if _bare(s)}):
+        for shard in sorted({s for s in routes.values() if bare_name(s)}):
             extra = [name for name in self._shard_tensors(shard) if routes.get(name) != shard]
             if extra:
                 issues.append(f"{shard}: {len(extra)} tensors the index does not route here")

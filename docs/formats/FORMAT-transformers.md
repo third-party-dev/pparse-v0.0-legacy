@@ -154,7 +154,7 @@ none shipped.
 Status identified because of the E3 line for the config files and the index/shard cross-check, with the limits above.
 
 ## Open questions / next session
-- Decide with the user whether `transformers` should be a **directory-level claim** only (my suggestion), with the JSON kinds as sub-recognisers, and whether a "model repo" is a pparse container/view (names for its members: config, generation_config, tokenizer, weights).
+- Decided 2026-12-23 (see Directory claim); the original question: should `transformers` be a **directory-level claim** only (my suggestion), with the JSON kinds as sub-recognisers, and whether a "model repo" is a pparse container/view (names for its members: config, generation_config, tokenizer, weights).
 - Read the other four shards of `hf-internal-testing/tiny-random-bert-sharded` and check that `weight_map` is exactly the union of shard headers (minus `__metadata__`), and that `total_size` equals the data bytes.
 - Done 2026-12-23: the `.bin` index and all five shards of `tiny-random-bert-sharded` were read; its 88 tensors have the same dtypes, shapes and bytes as in the safetensors shards.
 - `tokenizer.json` format (HF `tokenizers` crate, Apache-2.0): fields `version`, `truncation`, `padding`, `added_tokens`, `normalizer`, `pre_tokenizer`, `model` (`type` BPE/WordPiece/Unigram...), `post_processor`, `decoder` appear in Netron (`transformers.js:15,134-146`); a real sample should be read. Per the SKILL's rule about vocabularies, only field names, no interpretation.
@@ -181,6 +181,20 @@ Code: `lazy/transformers` (JSON delegation), `view/transformers.py`; CLI `pparse
 - The `safetensors.index` misclaim of `pytorch_model.bin.index.json` noted on the ticket does not reproduce
   (shard names must end `.safetensors`); a regression test covers it.
 
-Open: the same repo's `.bin` shards fail in the PyTorch parser ("Expected ReduceCall in pickle, found dict"), so
-those routes list with errors (torch ticket). `tf_model.h5` shards are routed but not read. No directory-level scanner
-claim yet (decision for the user: a claim would take the weight files away from their own parsers).
+The same repo's `.bin` shards are read too (2026-12-23). Open: `tf_model.h5` shards are routed but not read. See below for the directory claim.
+
+### Directory claim (user decision, 2026-12-23)
+
+The scanner claims a model directory as one group:
+
+- **Anchor:** a `config.json` with Transformers keys.
+- **Condition:** at least one complete set of weights beside it, under the names `from_pretrained` looks for. With a
+  shard index, every shard must be present and recognised by its format's parser. Otherwise nothing is claimed and
+  each file is handled on its own.
+- **Members:** all complete weight sets, their indexes, and the known description files. Anything else in the
+  directory (README, Python code, other JSON) stays outside the group.
+- **Parsing:** each member is parsed by its own format's parser; the root's `files` maps file name to that parse.
+  A Safetensors or Flax shard index first forms its own group with its shards, and that group joins this one.
+- Checked on the public `tiny-random-bert-sharded` (Safetensors and `.bin` shards together, and `.bin` alone).
+
+Not claimed: variant names (`model.fp16.safetensors`), weights in a subfolder, PEFT adapters, diffusers pipelines.
