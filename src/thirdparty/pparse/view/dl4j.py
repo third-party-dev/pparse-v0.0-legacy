@@ -77,6 +77,25 @@ class Dl4j(View):
     def tensor_names(self) -> List[str]:
         return list(self._value()["tensor_info"])
 
+    def graph(self) -> Dict[str, Any]:
+        """Layers and vertices with name-keyed edges (``pparse-graph`` shape); ``tensors`` lists each layer's slices."""
+        from thirdparty.pparse.lazy.dl4j.meta import config_graph
+
+        tensors: Dict[str, List[str]] = {}
+        for name, info in self._value()["tensor_info"].items():
+            tensors.setdefault(info["layer"], []).append(name)
+        return config_graph(self.config(), tensors)
+
+    def updater_names(self) -> List[str]:
+        """``<param>/<component>`` slices of ``updaterState.bin`` (e.g. ``layer0.W/M``)."""
+        return list(self._value().get("updater_info", {}))
+
+    def updater_tensor(self, name: str) -> Dl4jTensor:
+        v = self._value()
+        if name not in v.get("updater_info", {}):
+            raise ValueError(f"No updater state found with name: {name}")
+        return Dl4jTensor(name, v["updater_info"][name], v["updater_tensors"].get(name))
+
     def tensor(self, name: str) -> Dl4jTensor:
         v = self._value()
         if name not in v["tensor_info"]:

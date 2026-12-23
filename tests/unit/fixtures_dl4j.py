@@ -23,7 +23,7 @@ def nd4j_array(values: Optional[List[float]], count: Optional[int] = None, dtype
     out = utf(alloc) + cnt(8) + utf(shape_type) + struct.pack(">8" + w, *info)
     out += utf(alloc) + cnt(n) + utf(dtype)
     if values is not None:
-        out += struct.pack(">%d%s" % (n, "f" if dtype == "FLOAT" else "d"), *values)
+        out += struct.pack(">%d%s" % (n, {"FLOAT": "f", "DOUBLE": "d", "HALF": "e"}[dtype]), *values)
     return out
 
 
@@ -46,12 +46,19 @@ def mlp_config() -> Dict[str, Any]:
 MLP_PARAMS = 2 + 18 + 4 * 2 + 12 + 3  # conv b, W; bn gamma, beta, mean, var; dense W, b
 
 
-def dl4j_zip(params: Optional[List[float]] = None, config: Optional[Dict[str, Any]] = None, updater: bool = False, **kw: Any) -> bytes:
+def dl4j_zip(params: Optional[List[float]] = None, config: Optional[Dict[str, Any]] = None, updater: Any = False, **kw: Any) -> bytes:
+    """``updater``: ``True`` writes 2N zeros; a list writes those values."""
     values = [float(i) for i in range(MLP_PARAMS)] if params is None else params
     members: Dict[str, bytes] = {
         "configuration.json": json.dumps(config or mlp_config()).encode(),
         "coefficients.bin": nd4j_array(values, **kw),
     }
-    if updater:
-        members["updaterState.bin"] = nd4j_array([0.0] * (2 * len(values)))
+    if updater is True:
+        members["updaterState.bin"] = nd4j_array([0.0] * (2 * len(values)), **kw)
+    elif updater:
+        members["updaterState.bin"] = nd4j_array(list(updater), **kw)
     return zip_bytes(members)
+
+
+ADAM = {"@class": "org.nd4j.linalg.learning.config.Adam", "learningRate": 0.001, "beta1": 0.9, "beta2": 0.999}
+SGD = {"@class": "org.nd4j.linalg.learning.config.Sgd", "learningRate": 0.1}

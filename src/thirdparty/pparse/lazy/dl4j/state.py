@@ -158,6 +158,7 @@ class Dl4jParsingTensors(Dl4jParsingState):
         for name, array in v["arrays"].items():
             if "error" not in array and array["dtype"] is not None and name != meta.MEMBER_COEFFICIENTS:
                 pass
+        slices: List[Dict[str, Any]] = []
         if "error" not in coeff and coeff.get("dtype"):
             slices, problem = meta.plan_tensors(v["config"]["layers"], coeff["count"])
             if problem:
@@ -182,6 +183,30 @@ class Dl4jParsingTensors(Dl4jParsingState):
                     entry["data"] = "missing: coefficients.bin ends before this slice"
         v["tensors"] = tensors
         v["tensor_info"] = info
+        v["updater_tensors"], v["updater_info"] = {}, {}
+        state = v["arrays"].get(meta.MEMBER_UPDATER, {})
+        if info and len(info) == len(slices) and "error" not in state and state.get("dtype"):
+            planned, problem = meta.plan_updater(v["config"]["layers"], slices, state["count"])
+            if problem:
+                diagnostics.append(f"{meta.MEMBER_UPDATER}: {problem}")
+            data, start, _ = member_window(node, meta.MEMBER_UPDATER)
+            size = state["elem_size"]
+            for s in planned:
+                begin = state["data_offset"] + s["elem_offset"] * size
+                nbytes = s["elem_count"] * size
+                entry = dict(s, type=state["dtype"], offset=begin, nbytes=nbytes)
+                v["updater_info"][s["name"]] = entry
+                if begin + nbytes <= state["member_length"]:
+                    v["updater_tensors"][s["name"]] = parser.new_node(
+                        node,
+                        reader=data.open(start + begin),
+                        length=nbytes,
+                        state=Dl4jParsingBlob,
+                        ctx_class=Dl4jBlobContext,
+                        blob_length=nbytes,
+                    )
+                else:
+                    entry["data"] = "missing: updaterState.bin ends before this slice"
         v["diagnostics"] = diagnostics
         v["metadata"] = {
             "kind": v["config"].get("kind"),

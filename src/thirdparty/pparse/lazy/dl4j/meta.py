@@ -137,8 +137,21 @@ def layer_class(layer: Any) -> Optional[str]:
         return _short(layer["@class"])
     if len(layer) == 1:
         (key,) = layer
-        return key[:1].upper() + key[1:]
+        return LEGACY_NAMES.get(key, key[:1].upper() + key[1:])
     return None
+
+
+# Pre-1.0 wrapper-object names -> class (LegacyJsonFormat.java @JsonSubTypes, deeplearning4j-1.0.0-beta6:86-125).
+LEGACY_NAMES = {
+    "autoEncoder": "AutoEncoder", "convolution": "ConvolutionLayer", "convolution1d": "Convolution1DLayer",
+    "gravesLSTM": "GravesLSTM", "LSTM": "LSTM", "gravesBidirectionalLSTM": "GravesBidirectionalLSTM",
+    "output": "OutputLayer", "rnnoutput": "RnnOutputLayer", "loss": "LossLayer", "dense": "DenseLayer",
+    "subsampling": "SubsamplingLayer", "subsampling1d": "Subsampling1DLayer",
+    "batchNormalization": "BatchNormalization", "localResponseNormalization": "LocalResponseNormalization",
+    "embedding": "EmbeddingLayer", "activation": "ActivationLayer", "dropout": "DropoutLayer",
+    "GlobalPooling": "GlobalPoolingLayer", "zeroPadding": "ZeroPaddingLayer", "zeroPadding1d": "ZeroPadding1DLayer",
+    "ElementWiseMult": "ElementWiseMultiplicationLayer",
+}  # fmt: skip
 
 
 def layer_body(layer: Any) -> Dict[str, Any]:
@@ -152,6 +165,7 @@ NO_PARAM_LAYERS = frozenset({
     "ActivationLayer", "SubsamplingLayer", "Subsampling1DLayer", "ZeroPaddingLayer", "ZeroPadding1DLayer",
     "Cropping2D", "Cropping1D", "GlobalPoolingLayer", "Upsampling2D", "Upsampling1D", "DropoutLayer",
     "Yolo2OutputLayer", "LossLayer", "LocalResponseNormalization", "SpaceToDepthLayer",
+    "CnnLossLayer", "RnnLossLayer",   # EmptyParamInitializer (CnnLossLayer.java, RnnLossLayer.java, 1.0.0-beta6)
 })   # E3: sizes of these are 0 in the 4 samples' totals
 
 
@@ -173,12 +187,35 @@ def layer_params(layer: Any) -> Optional[List[Tuple[str, List[int], str]]]:
     body = layer_body(layer)
     if kind in NO_PARAM_LAYERS:
         return []
-    if kind in ("DenseLayer", "OutputLayer"):    # DefaultParamInitializer: W then b (E3 total)
+    if kind in DEFAULT_INIT or (isinstance(layer, dict) and layer.get("@class") in CUSTOM_DEFAULT_INIT):  # DefaultParamInitializer: W, b, layer-norm gain g
         n_in, n_out = _int(body, "nin", "nIn"), _int(body, "nout", "nOut")
         out = [("W", [n_in, n_out], "f")]
         if body.get("hasBias", True):
             out.append(("b", [n_out], "-"))
+        if kind == "DenseLayer" and body.get("hasLayerNorm"):  # DefaultParamInitializer.hasLayerNorm: DenseLayer only
+            out.append(("g", [n_out], "-"))
         return out
+    if kind in ("LSTM", "GravesLSTM"):  # (Graves)LSTMParamInitializer: W [nIn,4n], RW [n,4n(+3 peepholes)], b [4n]
+        n_in, n = _int(body, "nin", "nIn"), _int(body, "nout", "nOut")
+        peep = 3 if kind == "GravesLSTM" else 0
+        return [("W", [n_in, 4 * n], "f"), ("RW", [n, 4 * n + peep], "f"), ("b", [4 * n], "-")]
+    if kind == "GravesBidirectionalLSTM":  # GravesBidirectionalLSTMParamInitializer: forward block, then backward
+        n_in, n = _int(body, "nin", "nIn"), _int(body, "nout", "nOut")
+        return [(p + d, shape, o) for d in ("F", "B")
+                for p, shape, o in (("W", [n_in, 4 * n], "f"), ("RW", [n, 4 * n + 3], "f"), ("b", [4 * n], "-"))]  # fmt: skip
+    if kind == "SimpleRnn":  # SimpleRnnParamInitializer.getSubsets: W, RW, b, layer-norm gain g [2n]
+        n_in, n = _int(body, "nin", "nIn"), _int(body, "nout", "nOut")
+        out = [("W", [n_in, n], "f"), ("RW", [n, n], "f")]
+        if body.get("useBias", True):
+            out.append(("b", [n], "-"))
+        if body.get("hasLayerNorm"):
+            out.append(("g", [2 * n], "-"))
+        return out
+    if kind == "Bidirectional":  # BidirectionalParamInitializer: the wrapped layer twice, prefixed f then b
+        inner = [layer_params(body.get(side)) for side in ("fwd", "bwd")]
+        if any(params is None for params in inner):
+            return None
+        return [(prefix + p, shape, o) for prefix, params in zip("fb", inner) for p, shape, o in params]
     if kind in ("ConvolutionLayer", "Convolution2D"):   # bias first, then W [out,in,kH,kW] (E3 total; order from source)
         n_in, n_out = _int(body, "nin", "nIn"), _int(body, "nout", "nOut")
         k = body.get("kernelSize")
@@ -188,17 +225,33 @@ def layer_params(layer: Any) -> Optional[List[Tuple[str, List[int], str]]]:
         return out + [("W", [n_out, n_in, k[0], k[1]], "c")]
     if kind == "BatchNormalization":                    # gamma, beta, mean, var (E3 total; order E1)
         n = _int(body, "nout", "nOut")
-        names = ("mean", "var") if body.get("lockGammaBeta") else ("gamma", "beta", "mean", "var")
+        # BatchNormalizationParamInitializer (beta6:41-45): log10stdev replaces var when useLogStd
+        last = "log10stdev" if body.get("useLogStd") else "var"
+        names = ("mean", last) if body.get("lockGammaBeta") else ("gamma", "beta", "mean", last)
         return [(p, [n], "-") for p in names]
-    if kind == "SeparableConvolution2D":                # sizes E3 (3 samples); internal order unknown -> one slice
+    if kind in ("SeparableConvolution2D", "DepthwiseConvolution2D"):
+        # (Separable|Depthwise)ConvolutionParamInitializer: bias first, then the depthwise W ('c'
+        # [mult,nIn,kH,kW] separable, [kH,kW,nIn,mult] depthwise), then separable's pointwise pW [nOut,nIn*mult,1,1].
         n_in, n_out = _int(body, "nin", "nIn"), _int(body, "nout", "nOut")
         k = body.get("kernelSize")
         if not (isinstance(k, list) and len(k) == 2 and all(isinstance(i, int) and i >= 0 for i in k)):
             raise ValueError("missing kernelSize")
         mult = body.get("depthMultiplier", 1)
-        total = n_in * mult * k[0] * k[1] + n_in * mult * n_out + (n_out if body.get("hasBias", True) else 0)
-        return [("params", [total], "-")]
+        if not isinstance(mult, int) or isinstance(mult, bool) or mult <= 0:
+            raise ValueError("missing depthMultiplier")
+        out = [("b", [n_out], "-")] if body.get("hasBias", True) else []
+        if kind == "DepthwiseConvolution2D":
+            return out + [("W", [k[0], k[1], n_in, mult], "c")]
+        return out + [("W", [mult, n_in, k[0], k[1]], "c"), ("pW", [n_out, n_in * mult, 1, 1], "c")]
     return None
+
+
+# Layers whose initializer() is DefaultParamInitializer (DenseLayer/OutputLayer/RnnOutputLayer/EmbeddingLayer.java,
+# deeplearning4j-1.0.0-beta6).
+DEFAULT_INIT = frozenset({"DenseLayer", "OutputLayer", "RnnOutputLayer", "EmbeddingLayer"})
+# Classes outside DL4J proper, matched by full class name: the regression-test CustomLayer returns
+# DefaultParamInitializer (deeplearning4j-core test .../regressiontest/customlayer100a/CustomLayer.java:96-103).
+CUSTOM_DEFAULT_INIT = frozenset({"org.deeplearning4j.regressiontest.customlayer100a.CustomLayer"})
 
 
 def summarize_config(raw: bytes) -> Dict[str, Any]:
@@ -247,6 +300,8 @@ def summarize_config(raw: bytes) -> Dict[str, Any]:
         return out
     for i, (name, vcls, layer) in enumerate(entries):
         item: Dict[str, Any] = {"index": i, "name": name, "vertex": vcls, "class": layer_class(layer), "params": None}
+        item.update(layer_updaters(layer))
+        item["attributes"] = layer_attributes(layer)
         if layer is not None:
             try:
                 item["params"] = layer_params(layer)
@@ -256,6 +311,126 @@ def summarize_config(raw: bytes) -> Dict[str, Any]:
             item["params"] = []                      # non-layer vertex (merge, element-wise, ...): no parameters
         out["layers"].append(item)
     return out
+
+
+ATTRIBUTE_SKIP = frozenset({"layerName", "iupdater", "biasUpdater", "updater", "constraints", "regularization",
+                            "regularizationBias", "weightNoise", "idropout", "weightInitFn", "fwd", "bwd"})  # fmt: skip
+
+
+def layer_attributes(layer: Any) -> Dict[str, Any]:
+    """Plain configuration fields of a layer for graph nodes: scalars, lists of scalars, and the short class name of
+    nested ``@class`` objects (activations, loss functions)."""
+    out: Dict[str, Any] = {}
+    for key, value in layer_body(layer).items():
+        if key in ATTRIBUTE_SKIP or key.startswith("@"):
+            continue
+        if isinstance(value, dict) and "@class" in value:
+            out[key] = _short(value["@class"])
+        elif isinstance(value, (str, int, float, bool)) or value is None:
+            out[key] = value
+        elif isinstance(value, list) and all(isinstance(x, (str, int, float, bool)) for x in value):
+            out[key] = list(value)
+    return out
+
+
+def config_graph(summary: Dict[str, Any], tensors: Dict[str, List[str]]) -> Dict[str, Any]:
+    """``pparse-graph`` shaped graph (inputs, nodes, edges by name, outputs, errors) from a config summary.
+
+    ComputationGraph edges come from ``vertexInputs`` (CGC.java:74-104); a MultiLayerNetwork is the chain of its
+    ``confs`` from an input named ``input`` (as Netron dl4j.js:127-140 names it).
+    """
+    layers = summary.get("layers") or []
+    errors: List[str] = []
+    if summary.get("kind") == "ComputationGraph":
+        sources = summary.get("vertex_inputs") or {}
+        inputs = [dict(name=n) for n in summary.get("inputs") or []]
+        outputs = list(summary.get("outputs") or [])
+        wiring = {layer["name"]: list(sources.get(layer["name"]) or []) for layer in layers}
+    elif summary.get("kind") == "MultiLayerNetwork":
+        inputs = [dict(name="input")]
+        wiring = {layer["name"]: [layers[i - 1]["name"] if i else "input"] for i, layer in enumerate(layers)}
+        outputs = [layers[-1]["name"]] if layers else []
+    else:
+        return dict(inputs=[], nodes=[], edges=[], outputs=[], errors=["configuration.json has no confs or vertices"])
+    known = {i["name"] for i in inputs} | set(wiring)
+    nodes, edges = [], []
+    for layer in layers:
+        op = layer.get("class") or (layer.get("vertex") or "?").rsplit(".", 1)[-1]
+        nodes.append(dict(name=layer["name"], op=op, vertex=layer.get("vertex"), inputs=wiring[layer["name"]],
+                          attributes=layer.get("attributes") or {}, tensors=tensors.get(layer["name"], [])))  # fmt: skip
+        for position, source in enumerate(wiring[layer["name"]]):
+            if source not in known:
+                errors.append(f"{layer['name']!r} reads unknown vertex {source!r}")
+            edges.append(dict(source=source, target=layer["name"], position=position))
+    errors += [f"output {name!r} is not a vertex" for name in outputs if name not in wiring]
+    return dict(inputs=inputs, nodes=nodes, edges=edges, outputs=outputs, errors=errors)
+
+
+def layer_updaters(layer: Any) -> Dict[str, Any]:
+    """``updater`` / ``bias_updater`` (the ``iupdater`` / ``biasUpdater`` objects) of a layer; a Bidirectional
+    wrapper defers to its forward layer. ``legacy_updater`` holds a pre-1.0 ``updater`` enum string."""
+    body = layer_body(layer)
+    source = body if "iupdater" in body or "fwd" not in body else layer_body(body.get("fwd"))
+    out: Dict[str, Any] = {"updater": source.get("iupdater"), "bias_updater": source.get("biasUpdater")}
+    if isinstance(source.get("updater"), str):
+        out["legacy_updater"] = source["updater"]
+    return out
+
+
+# Updater state components, each one parameter-block long, in view order (setStateViewArray, nd4j-api
+# deeplearning4j-1.0.0-beta6: AdamUpdater.java:75-77 m then v halves; RmsPropUpdater.java:69 lastGradient;
+# NesterovsUpdater.java:70 v). Sgd and NoOp keep no state.
+UPDATER_STATE = {"Adam": ("M", "V"), "RmsProp": ("G",), "Nesterovs": ("V",), "Sgd": (), "NoOp": ()}
+NOOP = {"@class": "org.nd4j.linalg.learning.config.NoOp"}
+PRETRAIN_LAYERS = frozenset({"VariationalAutoencoder", "AutoEncoder", "RBM"})
+BIAS_PARAMS = frozenset({"b", "bF", "bB", "fb", "bb"})  # isBiasParam: b, Graves bF/bB, Bidirectional f/b prefixed
+
+
+def plan_updater(layers: List[Dict[str, Any]], slices: List[Dict[str, Any]], total: Optional[int]
+                 ) -> Tuple[List[Dict[str, Any]], Optional[str]]:  # fmt: skip
+    """Slice ``updaterState.bin`` (``total`` elements) per parameter and state component.
+
+    BaseMultiLayerUpdater (deeplearning4j-1.0.0-beta6:77-144) walks the parameters in vector order and starts a new
+    block whenever ``UpdaterUtils.updaterConfigurationsEquals`` fails (a different ``IUpdater`` for the parameter,
+    the bias updater for bias parameters). Each block's state view holds its components one after another.
+    """
+    by_name = {layer["name"]: layer for layer in layers}
+    blocks: List[Tuple[Any, List[Dict[str, Any]]]] = []
+    for s in slices:
+        layer = by_name[s["layer"]]
+        if layer.get("class") in PRETRAIN_LAYERS:
+            return [], f"layer {layer['name']!r}: pretrain parameters have per-layer updater blocks (not modelled)"
+        updater = layer.get("updater")
+        if layer.get("class") == "BatchNormalization" and s["param"] in ("mean", "var", "log10stdev"):
+            updater = NOOP  # BatchNormalization.getUpdaterByParam (beta6:175-187): running statistics are not trained
+        elif s["param"] in BIAS_PARAMS and layer.get("bias_updater") is not None:
+            updater = layer["bias_updater"]
+        if not isinstance(updater, dict):
+            legacy = layer.get("legacy_updater")
+            return [], f"layer {layer['name']!r}: " + (f"legacy updater {legacy!r}" if legacy else "no updater") + \
+                " (state layout not modelled)"
+        if blocks and blocks[-1][0] == updater:
+            blocks[-1][1].append(s)
+        else:
+            blocks.append((updater, [s]))
+    out: List[Dict[str, Any]] = []
+    cursor = 0
+    for updater, params in blocks:
+        kind = _short(updater.get("@class", "?"))
+        if kind not in UPDATER_STATE:
+            return [], f"updater {kind!r}: state layout not read"
+        size = sum(p["elem_count"] for p in params)
+        for k, component in enumerate(UPDATER_STATE[kind]):
+            within = 0
+            for p in params:
+                out.append({"name": f"{p['name']}/{component}", "param": p["name"], "updater": kind,
+                            "component": component, "shape": p["shape"], "elem_count": p["elem_count"],
+                            "elem_offset": cursor + k * size + within, "order": p["order"]})  # fmt: skip
+                within += p["elem_count"]
+        cursor += len(UPDATER_STATE[kind]) * size
+    if total is not None and cursor != total:
+        return [], f"updater blocks add up to {cursor} elements, updaterState.bin holds {total}"
+    return out, None
 
 
 def plan_tensors(layers: List[Dict[str, Any]], total: Optional[int]) -> Tuple[List[Dict[str, Any]], Optional[str]]:

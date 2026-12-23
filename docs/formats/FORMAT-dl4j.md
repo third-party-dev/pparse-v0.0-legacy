@@ -137,10 +137,10 @@ Fingerprint check, 2026-12-04, four public tiny samples, first/last 4 KiB only (
 - Negative finding: Netron's `INT`-only shape header support (dl4j.js:357) cannot open current-generation files; nothing in the four samples exercises the `LONG_SHAPE` / `MIXED_DATA_TYPES` header.
 
 ## Open questions / next session
-1. Current-generation header: confirm bytes of a file written by a recent ND4J (alloc `MIXED_DATA_TYPES`, shape buffer type `LONG`, int64 lengths, dtype in `extras`). Needs a small Java-produced sample (JVM + `ModelSerializer`), or a public one from a recent DL4J example/zoo repo; not found yet. Also whether `HALF`/`BFLOAT16`/`COMPRESSED` ever occur in `coefficients.bin`.
-2. Layout of `updaterState.bin` beyond the ND4J header: per-updater blocks (`UpdaterBlock`) and ordering vs params were not read; check Adam/Nesterov/RMSProp state sizes against layer param counts.
-3. Parameter ordering across layers for ComputationGraph (topological order list `topologicalOrder`?) and the remaining initializers (LSTM, BatchNorm param keys `gamma, beta, mean, var`, separable conv, embedding, ...). Verify against a sample with real weights (all four local-fetch samples have weights stripped).
-4. Whether real `ModelSerializer` zips carry zip data descriptors (flags bit 3), which matters for the lazy zip parser reading local headers sequentially (samples were re-packed, I1).
+1. (Answered 2026-12-23, I6.) Current-generation header: confirm bytes of a file written by a recent ND4J (alloc `MIXED_DATA_TYPES`, shape buffer type `LONG`, int64 lengths, dtype in `extras`). Needs a small Java-produced sample (JVM + `ModelSerializer`), or a public one from a recent DL4J example/zoo repo; not found yet. Also whether `HALF`/`BFLOAT16`/`COMPRESSED` ever occur in `coefficients.bin`.
+2. (Answered 2026-12-23, I8; component order E1.) Layout of `updaterState.bin` beyond the ND4J header: per-updater blocks (`UpdaterBlock`) and ordering vs params were not read; check Adam/Nesterov/RMSProp state sizes against layer param counts.
+3. (Answered 2026-12-23 for LSTM, SimpleRnn, Bidirectional, conv, separable, depthwise and graphs, I7.) Parameter ordering across layers for ComputationGraph (topological order list `topologicalOrder`?) and the remaining initializers (LSTM, BatchNorm param keys `gamma, beta, mean, var`, separable conv, embedding, ...). Verify against a sample with real weights (all four local-fetch samples have weights stripped).
+4. (Answered, I6: yes.) Whether real `ModelSerializer` zips carry zip data descriptors (flags bit 3), which matters for the lazy zip parser reading local headers sequentially (samples were re-packed, I1).
 5. `normalizer.bin` bodies per strategy, `preprocessor.bin` / `objects/*` (Java serialization), `noParams.marker` (zero-length member, ModelSerializer.java:251-252).
 6. JSON: full set of vertex/layer `@class` names, legacy wrapper-object style, `topologicalOrder*` fields; character set of the JSON (writer uses `json.getBytes()` with the platform default charset, ModelSerializer.java:238; ASCII in samples).
 7. Conflict with `ident/extensions.py`: replace the "Protobuf based" note, add `.zip` (with member names) to the identification entry.
@@ -156,8 +156,67 @@ Coverage: only zip structure and the ND4J headers are accounted for; JSON conten
 
 ## Phase B-E results (2026-12-14)
 Implemented: `lazy/dl4j` (probe on zip member names, STRUCTURE; zip -> config summary -> ND4J headers -> per-layer parameter slices), `view/dl4j.py`, CLI `pparse dl4j view`, tests `tests/unit/test_dl4j_parser.py` + generator `fixtures_dl4j.py`. Samples: the four public zips (sha256 above) re-fetched to the scratchpad; set `PPARSE_DL4J_SAMPLES` to run `test_real_samples`.
-- I5 (E3): sum of per-layer parameter counts equals the `coefficients.bin` element count N on all four samples (nasnet 5326716, tiny-yolo 15867885, unet 31466753, xception 22910480), using: Convolution = `hasBias? nOut : 0` + `nOut*nIn*kH*kW`; BatchNormalization = `4*nOut` (`2*nOut` when `lockGammaBeta`); Dense = `nIn*nOut + (hasBias? nOut)`; SeparableConvolution2D = `nIn*mult*kH*kW + nIn*mult*nOut + bias`; Activation/Subsampling/ZeroPadding/Cropping2D/GlobalPooling/Upsampling2D/Dropout/Yolo2Output = 0. Sizes are E3; the order of the slices *within* a layer (BN gamma,beta,mean,var; Conv bias before W) and the **layer order** for graphs (`topologicalOrderStr`, else `vertices` key order; nasnet has no `topologicalOrderStr`) is E1 (sources + plausibility): the samples have no weights, so order cannot be checked. Separable conv is emitted as one `params` slice.
+- I5 (E3): sum of per-layer parameter counts equals the `coefficients.bin` element count N on all four samples (nasnet 5326716, tiny-yolo 15867885, unet 31466753, xception 22910480), using: Convolution = `hasBias? nOut : 0` + `nOut*nIn*kH*kW`; BatchNormalization = `4*nOut` (`2*nOut` when `lockGammaBeta`); Dense = `nIn*nOut + (hasBias? nOut)`; SeparableConvolution2D = `nIn*mult*kH*kW + nIn*mult*nOut + bias`; Activation/Subsampling/ZeroPadding/Cropping2D/GlobalPooling/Upsampling2D/Dropout/Yolo2Output = 0. Sizes are E3; the order of the slices *within* a layer (BN gamma,beta,mean,var; Conv bias before W) and the **layer order** for graphs (`topologicalOrderStr`, else `vertices` key order; nasnet has no `topologicalOrderStr`) is E1 (sources + plausibility): the samples have no weights, so order cannot be checked. Separable conv is emitted as one `params` slice. (Superseded 2026-12-23: split into `b`, `W`, `pW` per SeparableConvolutionParamInitializer and confirmed by forward pass, I7. Tensor counts are now nasnet 1126 and xception 236.)
 - Parser behaviour: slices are produced only when every layer has a rule and the sum equals N, otherwise a diagnostic and no tensors. Tensor `data` nodes exist only when the member holds the bytes (all four public samples are stripped: tensor metadata only, regions list `missing`).
 - Dense `W` is viewed Fortran-order (`order f`, E1, from DefaultParamInitializer reshape 'f').
 - Negative: no sample exercises `LONG_SHAPE`/`MIXED_DATA_TYPES`; those headers are covered only by generated fixtures (E1).
 - Not done: `updaterState.bin` content layout, `normalizer.bin`, `preprocessor.bin`/`objects/*` (Java serialization, left unparsed), LSTM/embedding/other initializers, provenance beyond `metadata` (kind, alloc, dtype, parameter count). Coverage: zip structure, config summary and ND4J headers known; array data unverifiable on the samples.
+
+## Current-generation samples and verification (2026-12-23, yannt-96s)
+
+Samples: DL4J's own regression-test models in
+[KonduitAI/dl4j-test-resources](https://github.com/KonduitAI/dl4j-test-resources) (Apache-2.0), under
+`src/main/resources/regression_testing/`. They carry real weights and a saved input and output per model. Hashes
+are in [tests/labs/dl4j/README.md](../../tests/labs/dl4j/README.md). The 1.0.0-beta4 and beta6 files are
+ModelSerializer zips named `.bin`. The 0.8.0 files (`080_ModelSerializer_Regression_{MLP,LSTM,CG_LSTM}_1.zip`) were
+saved with `params = linspace(1..N)`.
+
+Sources added (deeplearning4j tag `deeplearning4j-1.0.0-beta6`, Apache-2.0; `master` where noted):
+`GravesLSTMParamInitializer`, `GravesBidirectionalLSTMParamInitializer`, `LSTMParamInitializer` (master),
+`SimpleRnnParamInitializer` (master), `BidirectionalParamInitializer` (master),
+`DepthwiseConvolutionParamInitializer` / `SeparableConvolutionParamInitializer` (master), `LSTMHelpers`,
+`SimpleRnn`, `BidirectionalLayer`, `BatchNormalization` (`getUpdaterByParam` 175-187), `LegacyJsonFormat`
+(@JsonSubTypes 86-125), `BaseMultiLayerUpdater` (77-144), `UpdaterUtils`, nd4j `AdamUpdater` (75-77),
+`RmsPropUpdater` (64-76), `NesterovsUpdater` (64-70), and the regression-test `customlayer100a/CustomLayer.java`
+(96-103: DefaultParamInitializer).
+
+Findings:
+- I6 (E4): current-generation header confirmed. 1.0.0-beta4/beta6 `coefficients.bin` and `updaterState.bin` start
+  with `MIXED_DATA_TYPES`, a `LONG` shape buffer and int64 counts, with HALF, FLOAT and DOUBLE data (CustomLayerExample
+  half/float/double). Unrepacked ModelSerializer zips do use data descriptors (bit 3), which answers open
+  question 4: Synthetic* (beta4/beta6) on every member, 0.8.0 (`JAVACPP`) on every member, and CustomLayer beta4
+  on the arrays. The beta6 CustomLayer zips have none, so the lazy zip reader must handle both.
+- I7 (E3): slice layouts are confirmed by forward passes. pparse's slices, run through numpy versions of the
+  beta6 layer code, reproduce the saved outputs:
+  - CustomLayerExample (Dense, custom layer, Output): double 5.6e-17, float 1.3e-8, half 1.1e-4. Dense/Output
+    `W [nIn,nOut]` is 'f' order followed by `b`. A C-order reading misses by 0.10.
+  - SyntheticBidirectionalRNNGraph: 7.8e-8. This confirms LSTM `W [nIn,4n]`, `RW [n,4n]`, `b [4n]` with gate
+    columns block input | forget | output | input modulation (i,f,g,o misses by 1.2e-2), SimpleRnn `W, RW, b`,
+    Bidirectional forward slices (prefix `f`) before backward (prefix `b`) (swapped misses by 0.10), MergeVertex
+    order, and graph layer order from `topologicalOrderStr`.
+  - SyntheticCNN: 5.6e-8. This confirms convolution bias first, then `W [out,in,kH,kW]` 'c' (W first misses by
+    0.042); separable `b, W [mult,nIn,kH,kW], pW [nOut,nIn*mult,1,1]`; and depthwise `b, W [kH,kW,nIn,mult]`
+    (another reshape misses by 0.076).
+- I8 (E3 sizes, E1 component order): the updater state is sliced per parameter and component
+  (`<param>/<component>`). BaseMultiLayerUpdater walks parameters in vector order and starts a new block whenever
+  the per-parameter `IUpdater` differs. Bias parameters use `biasUpdater` when one is set. BatchNormalization `mean`/`var`/`log10stdev`
+  always use NoOp. Each block's view holds its components one after another (Adam M then V; RmsProp G; Nesterovs V).
+  All modern samples tile exactly: Adam 2N without BatchNormalization; RmsProp N, initialised to epsilon
+  (`RmsPropUpdater.java:68`, seen as 1e-8). The tiny-yolo Netron sample (Adam, weights stripped) confirms the BatchNormalization rule: its
+  `updaterState.bin` header (N_u = 31,723,546) is tiled exactly by 52 slices, since
+  N_u = 2 x (15,867,885 - 2 x 3,056), where 3,056 is the BN channel total 16+32+...+1024+1024. The models were saved untrained (Adam state is all zero), so M/V order is from source.
+  0.8.0 `updater` enum strings (`RMSPROP`, `NESTEROVS`) predate UpdaterBlock and get a diagnostic, not slices.
+- New layout rules: LSTM, GravesLSTM (`RW [n,4n+3]` peepholes), GravesBidirectionalLSTM (`WF,RWF,bF,WB,RWB,bB`),
+  SimpleRnn (+`g [2n]` with layer norm), Bidirectional (wrapped rules twice), DepthwiseConvolution2D, separable
+  split into `b/W/pW` (replacing the single `params` slice), DenseLayer layer-norm `g`, RnnOutputLayer,
+  EmbeddingLayer (DefaultParamInitializer), CnnLossLayer/RnnLossLayer (no params), BatchNormalization `log10stdev`
+  with `useLogStd`, the regression `customlayer100a.CustomLayer` by full class name, and pre-1.0 wrapper names
+  mapped through LegacyJsonFormat (`dense`, `output`, `rnnoutput`, `gravesLSTM`, ...).
+- Graph view: `Dl4j.graph()` returns the `pparse-graph` shape (inputs, nodes with op, vertex, inputs,
+  attributes and tensors, name-keyed edges, outputs, errors). It is built from `vertexInputs`, `networkInputs`
+  and `networkOutputs`, or as a chain over `confs`. Unknown input vertices and outputs are reported as errors.
+
+Still open: the per-updater layout for AdaGrad, AdaDelta, AdaMax, Nadam and AMSGrad (sources not read; diagnosed);
+pretrain layers (VAE, AutoEncoder) with their own updater blocks; a trained sample with non-zero updater state; the
+`normalizer.bin`, `preprocessor.bin` and `objects/*` bodies; and release mapping of the header change (the beta4
+files already use MIXED_DATA_TYPES).
