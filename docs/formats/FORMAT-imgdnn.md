@@ -1,7 +1,7 @@
 # FORMAT: imgdnn
 
-Status: researched   Updated: 2026-12-09
-(researched = from sources only, nothing confirmed on bytes; no sample was read. Almost nothing is known about the layout, see below)
+Status: identified (magic only)   Updated: 2026-12-23
+(no sample was read; pparse recognises the magic and keeps the file as one opaque region: `lazy/imgdnn`, view `Imgdnn`)
 Blocked: no public layout; the vendor toolchain (Imagination Neural Compute SDK) is distributed through a developer portal (access terms not checked)
 Producer(s): Imagination Technologies Neural Compute SDK (IMGDNN API, compiler for the PowerVR Series3NX/NNA neural network accelerator)        Extensions: `.dnn`, `params`, `.json` (Netron's registration; the `.json` and `params` entries look like they belong to a Paddle-Lite-style companion layout, unverified)        Backlog: TASK-100
 
@@ -69,6 +69,16 @@ None.
 | Claim | Evidence | Counter-evidence checked |
 | --- | --- | --- |
 | A file starting with ASCII `IMGDNN` is an Imagination NNA compiled network. | E1: Netron's matcher and error text only. | no sample; no vendor statement read |
+
+## Implementation (2026-12-23, yannt-1pb)
+- `lazy/imgdnn`: probe Rank.MAGIC on `IMGDNN` at 0 (label "IMGDNN (undocumented)"); no extension rule (`.dnn` is
+  shared). The parser checks the magic and steps over the file; the value keeps only `data_offset`.
+- `view/imgdnn.py` (`Imgdnn`): `metadata()` (size), `regions()` = one opaque `imgdnn_data` region over the whole
+  file (computed from the extraction size, so a resumed cut file is mapped right), `coverage()` = 0.
+- Tests: `tests/unit/test_imgdnn_parser.py` (synthetic bytes), batch fixture `imgdnn` (load order, audit, XML resume).
+- Worth keeping? It only stops `.dnn` files with this magic from being mislabelled; drop the commit if an
+  identify-only parser is not wanted before a layout is known.
+- 2026-12-23: one more web search found no public sample or layout.
 
 ## Open questions / next session
 - Find any sample (Imagination developer portal downloads, Paddle-Lite demos for the Imagination NNA, forum posts) and run the first/last 4 KiB fingerprint check (§2).

@@ -69,6 +69,7 @@ BUILTIN_PARSER_MODULES: List[str] = [
     "thirdparty.pparse.lazy.paddle.tensors",
     "thirdparty.pparse.lazy.paddle",
     "thirdparty.pparse.lazy.paddle_lite",
+    "thirdparty.pparse.lazy.imgdnn",
     "thirdparty.pparse.lazy.xml",
     "thirdparty.pparse.lazy.msgpack",
     "thirdparty.pparse.lazy.bson",
