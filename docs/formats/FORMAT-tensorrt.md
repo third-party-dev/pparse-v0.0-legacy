@@ -373,6 +373,16 @@ and regions whose layout is unresolved.
    test the correlation between `NAEL` and the tag at +28 across SDK
    releases and platforms. Compare differential builds and stripped weights
    separately to infer `THGW` and the compiled graph record layouts.
+6. Graph lead (2026-12-23, not implemented): in the public `yolov8n.engine` (raw `ptrt`, Ultralytics
+   wrapper; sha256 of the ZIP member not pinned here) every one of 2,387 matches of
+   `u16 1, u16 L, 00 x6, 01 80 0c 80 01 00, u64 L, L bytes of text` has the two lengths equal and printable
+   text (E3 for the string record). The texts are fused layer names (`/model.0/conv/Conv + PWN(...)`),
+   reformat layers, generated kernel names and tensor names (`/model.22/Constant_14_output_0`), mostly in the
+   last ~500 KB (4.2-4.7 MB). The bytes after a string continue with words of the form `xx 80 01 00`, which
+   look like tags of a tagged serialization. `retinaface_1.trt` (older producer) has no such record. Next:
+   walk the `xx 80 01 00` tags around these strings to find layer records and their input/output tensor
+   references; check on one modern NGNE body. Both Netron samples are raw `ptrt`, so the NGNE payload
+   parser does not apply to them.
 5. Give the cache an independent identification experiment. Confirm any
    relationship to Netron's unnamed FlatBuffers heuristic using positive
    and negative samples.
