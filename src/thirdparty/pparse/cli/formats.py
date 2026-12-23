@@ -64,6 +64,10 @@ class FormatCommands:
 
 
 VIEWS: Dict[str, FormatCommands] = {
+    "snapml": FormatCommands(
+        "snapml", "inspect SnapML (Lens Studio) .dnn models",
+        (ViewCommand("view", "inspect SnapML (Lens Studio) .dnn models", "thirdparty.pparse.view.snapml:SnapML", "snapml",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata", "regions")}),)),
     "circle": FormatCommands(
         "circle", "inspect Samsung ONE Circle models",
         (ViewCommand("view", "inspect Samsung ONE Circle models", "thirdparty.pparse.view.circle:Circle", "circle",

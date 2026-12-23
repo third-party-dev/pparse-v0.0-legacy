@@ -213,6 +213,55 @@ CAFFE_OPTIONS = {
 }
 
 
+# SnapML ``.dnn`` (Lens Studio): hand-written schema, docs/formats/FORMAT-snapml.md.
+SNAPML_OPTIONS = {
+    "ext_list": [".dnn"],
+    "init_msgtype": ".dnn.Model",
+    "pkg_namespace": "thirdparty.pparse.data",
+    "relative_path": "proto/snapml.pb",
+}
+# ``dnn.Model`` top-level (field, wire type) pairs seen on the public models (field 4 also packed, as proto2 allows).
+_SNAPML_FIELDS = {(1, 2), (2, 0), (4, 0), (4, 2), (7, 2), (10, 2), (12, 2), (13, 2), (14, 1)}
+
+
+def _snapml_start(head: bytes, size: Optional[int]) -> bool:
+    """Top-level fields of ``dnn.Model`` only, up to the end of the head, with a ``Node`` that opens as
+    ``layer`` (field 1) whose ``Layer`` opens with ``name`` (field 1): ``52 <len> 0a <len> 0a``."""
+    pos, node = 0, False
+    limit = len(head) if size is None else min(len(head), size)
+    while pos < limit:
+        tag = _varint_at(head, pos)
+        if tag is None:
+            return False
+        key, pos = tag
+        field, wire = key >> 3, key & 7
+        if (field, wire) not in _SNAPML_FIELDS:
+            return False
+        if wire == 0:
+            found = _varint_at(head, pos)
+            if found is None:
+                return False
+            pos = found[1]
+        elif wire == 1:
+            pos += 8
+        else:
+            found = _varint_at(head, pos)
+            if found is None:
+                return False
+            length, start = found
+            if size is not None and start + length > size:
+                return False
+            if field == 10 and not node:
+                inner = _varint_at(head, start + 1) if head[start : start + 1] == b"\x0a" else None
+                if inner is None or head[inner[1] : inner[1] + 1] != b"\x0a":
+                    return False
+                node = True
+            pos = start + length
+            if field == 10:
+                break  # the first Node is enough; it may run past the head
+    return node
+
+
 def _mindir_start(head: bytes) -> bool:
     """``ir_version`` (field 1, a string; ONNX has an integer there) then ``producer_name`` "MindSpore"."""
     if head[:1] != b"\x0a" or len(head) < 2 or head[1] > 32:
@@ -405,6 +454,8 @@ def probe(sample: ProbeInput) -> Optional[Match]:
         return Match(Rank.STRUCTURE, "XIR serial_v2 graph and operation prefix", "XModel", XMODEL_OPTIONS)
     if sample.suffix == ".xmodel":
         return Match(Rank.EXTENSION, "extension .xmodel", "XModel", XMODEL_OPTIONS)
+    if _snapml_start(bytes(sample.head[:4096]), sample.size):
+        return Match(Rank.STRUCTURE, "dnn.Model fields and a Node opening with its Layer", "SnapML model", SNAPML_OPTIONS)
     if sample.suffix == '.caffemodel':
         return Match(Rank.EXTENSION, 'extension .caffemodel', 'Caffe NetParameter', CAFFE_OPTIONS)
     if sample.name.lower() in ('predict_net.pb', 'init_net.pb'):

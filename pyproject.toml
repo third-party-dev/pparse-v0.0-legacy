@@ -47,6 +47,7 @@ namespaces = true
     "data/proto/paddle/*",
     "data/proto/sentencepiece/*",
     "data/proto/coreml/*",
+    "data/proto/snapml/*",
     "data/proto/LICENSE-coreml.txt",
     "data/proto/LICENSE-bigdl.txt",
     "data/proto/LICENSE-caffe2.txt",
@@ -185,6 +186,7 @@ kmodel = "thirdparty.pparse.cli.pparse_kmodel:register_pparse_kmodel"
 mindir = "thirdparty.pparse.cli.pparse_mindir:register_pparse_mindir"
 dlc = "thirdparty.pparse.cli.pparse_dlc:register_pparse_dlc"
 circle = "thirdparty.pparse.cli.pparse_circle:register_pparse_circle"
+snapml = "thirdparty.pparse.cli.pparse_snapml:register_pparse_snapml"
 mslite = "thirdparty.pparse.cli.pparse_mslite:register_pparse_mslite"
 mediapipe = "thirdparty.pparse.cli.pparse_mediapipe:register_pparse_mediapipe"
 xgboost = "thirdparty.pparse.cli.pparse_xgboost:register_pparse_xgboost"
