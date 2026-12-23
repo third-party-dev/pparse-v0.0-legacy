@@ -368,3 +368,50 @@ def test_xml_round_trip_and_audit(fidelity: str) -> None:
     assert report.ok, str(report)
     c = imported.children()[0]
     assert c.open().peek(16)
+
+
+def _links(pairs, files=()):
+    """A tar of hard links ``(name, target)``, after regular ``(name, data)`` files; built with the standard library."""
+    import io
+    import tarfile
+
+    raw = io.BytesIO()
+    with tarfile.open(fileobj=raw, mode="w", format=tarfile.USTAR_FORMAT) as archive:
+        for name, data in files:
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            archive.addfile(info, io.BytesIO(data))
+        for name, target in pairs:
+            info = tarfile.TarInfo(name)
+            info.type, info.linkname = tarfile.LNKTYPE, target
+            archive.addfile(info)
+    return Tar(tolerant=False).from_bytesio(io.BytesIO(raw.getvalue()))
+
+
+@pytest.mark.parametrize(
+    "pairs, start, cycle",
+    [
+        ([("loop", "loop")], "loop", "loop -> loop"),
+        ([("a", "b"), ("b", "a")], "a", "a -> b -> a"),
+        ([("x", "a"), ("a", "b"), ("b", "c"), ("c", "a")], "x", "a -> b -> c -> a"),
+    ],
+)
+def test_hard_link_cycles_are_refused(pairs, start, cycle):
+    view = _links(pairs)
+    with pytest.raises(ValueError, match=f"hard link cycle: {cycle}$"):
+        view.entry(start)
+    with pytest.raises(ValueError, match="hard link cycle"):
+        view.open(start)
+
+
+def test_long_hard_link_chain_resolves_without_recursion():
+    count = 10_000
+    pairs = [(f"l{index}", f"l{index + 1}" if index + 1 < count else "real") for index in range(count)]
+    view = _links(pairs, files=[("real", b"payload")])
+    assert view.entry("l0")["path"] == "real"
+    assert view.open("l0").peek(7) == b"payload"
+
+
+def test_hard_link_to_a_missing_target_names_it():
+    with pytest.raises(KeyError, match="gone"):
+        _links([("link", "gone")]).entry("link")

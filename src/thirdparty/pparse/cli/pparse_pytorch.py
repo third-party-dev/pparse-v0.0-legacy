@@ -4,7 +4,7 @@ import logging
 
 log = logging.getLogger(__name__)
 
-from typing import Any
+from typing import Any, Optional
 
 from thirdparty.pparse.cli.formats import register_format, run_view, view_command
 
@@ -127,20 +127,26 @@ def pytorch_view(args: Any) -> None:
 '''
 
 
-def traverse(state: Any, path_arr: list[str], metrics: dict[str, int] = {'param_cnt': 0}) -> None:
-    print(f"Traversing into {'.'.join(path_arr)} id: {id(state)}")
+def traverse(state: Any, path_arr: list[str], metrics: Optional[dict[str, int]] = None) -> dict[str, int]:
+    """Print the module tree under ``state`` and count parameters; a loop, so deep module nesting does not recurse."""
+    metrics = {"param_cnt": 0} if metrics is None else metrics
+    pending = [(state, path_arr)]
+    while pending:
+        state, path_arr = pending.pop()
+        print(f"Traversing into {'.'.join(path_arr)} id: {id(state)}")
 
-    if not isinstance(state, dict) or not ('_modules' in state or '_parameters' in state):
-        print("  - Dead end.")
-        return
+        if not isinstance(state, dict) or not ("_modules" in state or "_parameters" in state):
+            print("  - Dead end.")
+            continue
 
-    if '_parameters' in state and len(state['_parameters'].keys()) > 0:
-        print("  - Parameters found.")
-        metrics['param_cnt'] += len(state['_parameters'].keys())
+        if "_parameters" in state and len(state["_parameters"].keys()) > 0:
+            print("  - Parameters found.")
+            metrics["param_cnt"] += len(state["_parameters"].keys())
 
-    if '_modules':
-        for mod in state['_modules']:
-            traverse(state['_modules'][mod].state, [*path_arr, mod], metrics)
+        if "_modules" in state:
+            modules = state["_modules"]
+            pending.extend((modules[mod].state, [*path_arr, mod]) for mod in reversed(list(modules)))
+    return metrics
 
 
 def pytorch_hash(args: Any) -> None:

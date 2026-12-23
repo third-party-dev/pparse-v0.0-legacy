@@ -28,13 +28,24 @@ class Tar(View):
 
 
     def entry(self, path: str) -> Dict[str, Any]:
-        """The last real entry called ``path`` (later entries win, as when extracting); hard links resolved."""
-        found = [e for e in self.entries() if e.get("path") == path and e.get("type") not in ("pax", "pax-global")]
-        if not found:
+        """The last real entry called ``path`` (later entries win, as when extracting); hard links resolved.
+
+        Raises ``KeyError`` for a missing path or link target and ``ValueError`` for a cycle of hard links.
+        """
+        last = {e.get("path"): e for e in self.entries() if e.get("type") not in ("pax", "pax-global")}
+        if path not in last:
             raise KeyError(path)
-        entry = found[-1]
-        if entry["type"] == "hardlink" and entry.get("linkpath"):
-            return self.entry(entry["linkpath"])
+        entry, followed, seen = last[path], [path], {path}
+        while entry["type"] == "hardlink" and entry.get("linkpath"):
+            target = entry["linkpath"]
+            if target in seen:
+                start = followed.index(target)
+                raise ValueError(f"hard link cycle: {' -> '.join(followed[start:] + [target])[:500]}")
+            if target not in last:
+                raise KeyError(target)
+            followed.append(target)
+            seen.add(target)
+            entry = last[target]
         return entry
 
 

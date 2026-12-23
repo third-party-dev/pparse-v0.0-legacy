@@ -18,6 +18,7 @@ from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.lazy.paddle import meta
+from thirdparty.pparse.lib.plain import resolved
 
 # PIR dtype spelling (``0.t_f32``) -> pparse dtype name.
 PIR_DTYPES = {
@@ -108,14 +109,7 @@ def program_persistables(root: Dict[str, Any]) -> Optional[List[Dict[str, Any]]]
 
 
 def _plain(node: Any) -> Any:
-    value = node
-    while isinstance(value, pparse.Node):
-        value = value.value
-    if isinstance(value, dict):
-        return {key: _plain(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_plain(item) for item in value]
-    return value
+    return resolved(node)
 
 
 def pir_persistables(root: Any) -> List[Dict[str, Any]]:

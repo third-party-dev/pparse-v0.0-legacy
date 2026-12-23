@@ -191,13 +191,17 @@ class PbImport:
             # TODO: OK to silently fail?
             return
 
-        for pbmsg in pbmsgtypes:
+        # Depth first, each message before its nested types, from a loop: a caller may supply the descriptor set
+        # (``pb_path``), so its nesting depth is not bounded by package data.
+        pending = [(pbmsg, prefix) for pbmsg in reversed(pbmsgtypes)]
+        while pending:
+            pbmsg, prefix = pending.pop()
             msg = Msg(pbmsg, prefix)
             self.db[msg.type_name()] = msg
             for field in pbmsg.field:
                 msg.add_field(field)
             self._add_enums(pbmsg.enum_type, msg.type_name())
-            self.process_descriptor_proto(pbmsg.nested_type, msg.type_name())
+            pending.extend((nested, msg.type_name()) for nested in reversed(pbmsg.nested_type))
 
 
     def _add_enums(self, pbenums: Any, prefix: str) -> None:

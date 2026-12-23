@@ -15,6 +15,7 @@ from thirdparty.pparse.lazy.pytorch.meta import DTYPES, PT, STORAGE_DTYPES
 
 MAX_VISITS = 5_000_000
 MAX_DEPTH = 500
+MAX_WRAPPERS = 64  # tensor rebuilds wrapped in subclass rebuilds (_rebuild_from_type_v2); real files use one or two
 MAX_DIMS = 64
 MODULE_TABLES = ("_parameters", "_buffers", "_modules")
 _LAYOUTS = {
@@ -127,7 +128,7 @@ def _torch_dtype(value: Any) -> str:
     return name[6:]
 
 
-def read_tensor(call: Any) -> Optional[Tuple[Optional[TensorRef], List[Tuple[str, Any]]]]:
+def read_tensor(call: Any, wrappers: int = 0) -> Optional[Tuple[Optional[TensorRef], List[Tuple[str, Any]]]]:
     """``(tensor, parts)`` when ``call`` rebuilds a tensor, else ``None``.
 
     ``parts`` are ``(suffix, value)`` still to walk: what a parameter wraps (empty suffix), the component tensors of
@@ -137,8 +138,10 @@ def read_tensor(call: Any) -> Optional[Tuple[Optional[TensorRef], List[Tuple[str
         return None
     name, arg = call.function, call.arg
     if name in ("_rebuild_from_type_v2", "_rebuild_from_type") and len(arg) == 4 and is_global(arg[0]):
+        if wrappers >= MAX_WRAPPERS:
+            raise ValueError(f"tensor rebuilds nested deeper than {MAX_WRAPPERS}")
         inner = call.derive_call(call, arg[0], arg[2])
-        found = read_tensor(inner)
+        found = read_tensor(inner, wrappers + 1)
         if found is not None and found[0] is not None:
             found = found[0]._replace(call=call, extra={**found[0].extra, "class": dotted(arg[1])}), found[1]
         return found if found is None else (found[0], found[1] + [("", arg[3])])

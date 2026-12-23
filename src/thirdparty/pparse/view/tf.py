@@ -37,8 +37,9 @@ def _unwrap(value: Any) -> Any:
 
 def type_name(code: Any) -> str:
     """The registry dtype name of a DataType; reference types (100 more) keep a ``_REF`` suffix."""
-    if isinstance(code, int) and code > 100:
-        return type_name(code - 100) + "_REF"
+    if isinstance(code, int) and code > 100:  # one level only: a file may hold any integer here
+        row = _TYPES.get(code - 100)
+        return (row[1] if row else f"DT {code - 100}") + "_REF"
     row = _TYPES.get(code)
     return row[1] if row else f"DT {code}"
 

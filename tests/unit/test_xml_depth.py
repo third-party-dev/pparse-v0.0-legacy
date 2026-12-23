@@ -445,8 +445,6 @@ def test_no_function_in_the_writer_reader_or_dumper_calls_itself() -> None:
         for func in ast.walk(tree):
             if not isinstance(func, ast.FunctionDef):
                 continue
-            if module is pickle_node and "dump" not in func.name:
-                continue  # pparse_repr there recurses; it is a follow-up (not part of XML or dump)
             calls = set()
             for n in ast.walk(func):
                 if isinstance(n, ast.Call):

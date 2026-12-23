@@ -11,6 +11,7 @@ from typing import Any, Dict, Iterator, List, Optional, Tuple
 import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.lazy.coreml.state import ALIGNMENT, SENTINEL
 from thirdparty.pparse.lib.derive import SourceWindow
+from thirdparty.pparse.steps import Steps, drive
 from thirdparty.pparse.view.base import View
 from thirdparty.pparse.view.espresso import _plain
 
@@ -236,6 +237,10 @@ class CoreMl(View):
         return records
 
     def _layer_tensors(self, prefix: str, network: Any, records: List[Dict[str, Any]]) -> None:
+        """Weight records of every layer, including layers nested in loop and branch layers (``drive``: no recursion)."""
+        drive(self._layer_tensors_steps(prefix, network, records))
+
+    def _layer_tensors_steps(self, prefix: str, network: Any, records: List[Dict[str, Any]]) -> Steps:
         for layer in _items(network, "layers"):
             name = prefix + str(_field(layer, "name", ""))
             work = [(key, _get(value)) for key, value in layer.items() if key not in _LAYER_KEYS and key != "name"]
@@ -251,7 +256,7 @@ class CoreMl(View):
                 for key, child in value.items():
                     child = _get(child)
                     if key in ("layers",):
-                        self._layer_tensors(f"{name}/", value, records)
+                        yield self._layer_tensors_steps(f"{name}/", value, records)
                     elif isinstance(child, dict):
                         work.append((f"{path}.{key}", child))
 

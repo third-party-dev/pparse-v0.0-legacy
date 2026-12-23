@@ -659,17 +659,23 @@ class PyTorch(View):
 
 
 def _argument_names(argument: Any, names: Dict[str, str]) -> List[str]:
-    """Names of the values an ``Argument`` of the export schema refers to."""
-    if isinstance(argument, list):
-        return [name for item in argument for name in _argument_names(item, names)]
-    if not isinstance(argument, dict):
-        return []
-    if isinstance(argument.get("name"), str):
-        return [names.get(argument["name"], argument["name"])]
-    if isinstance(argument.get("as_name"), str):  # a symbolic size
-        return [argument["as_name"]]
-    return [name for key, item in argument.items() if key.startswith("as_") and key not in ("as_graph", "as_string", "as_strings")
-            for name in _argument_names(item, names)]
+    """Names of the values an ``Argument`` of the export schema refers to, in order; a loop, as the JSON may nest deeply."""
+    found: List[str] = []
+    pending = [argument]
+    while pending:
+        argument = pending.pop()
+        if isinstance(argument, list):
+            pending.extend(reversed(argument))
+        elif not isinstance(argument, dict):
+            continue
+        elif isinstance(argument.get("name"), str):
+            found.append(names.get(argument["name"], argument["name"]))
+        elif isinstance(argument.get("as_name"), str):  # a symbolic size
+            found.append(argument["as_name"])
+        else:
+            pending.extend(reversed([item for key, item in argument.items()
+                                     if key.startswith("as_") and key not in ("as_graph", "as_string", "as_strings")]))
+    return found
 
 
 def _export_nodes(graph: Dict[str, Any], nodes: List[Dict[str, Any]], names: Dict[str, str], parent: Optional[int], block: Optional[str]) -> None:

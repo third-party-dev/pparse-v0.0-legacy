@@ -15,28 +15,25 @@ EXTENSIONS = (".pt", ".pth", ".ptl", ".pt2", ".ckpt")
 
 
 def iter_new_calls(value: Any) -> Iterator[Any]:
-    """Recursively yield every NewCall in the pickle value tree."""
+    """Yield every NewCall in the pickle value tree, depth first, from a loop (deep trees do not recurse)."""
     from thirdparty.pparse.lazy.pickle.node import NewNode, ReduceNode, PersistentNode
 
-    if isinstance(value, NewNode):
-        yield value
-        yield from iter_new_calls(value.arg)
-        if value.state is not None:
-            yield from iter_new_calls(value.state)
-        yield from iter_new_calls(dict(value.entries))
-    elif isinstance(value, ReduceNode):
-        yield from iter_new_calls(value.arg)
-        if value.state is not None:
-            yield from iter_new_calls(value.state)
-        yield from iter_new_calls(dict(value.entries))
-    elif isinstance(value, PersistentNode):
-        yield from iter_new_calls(value.arg)
-    elif isinstance(value, dict):
-        for v in value.values():
-            yield from iter_new_calls(v)
-    elif isinstance(value, (list, tuple)):
-        for item in value:
-            yield from iter_new_calls(item)
+    pending = [value]
+    while pending:
+        value = pending.pop()
+        if isinstance(value, (NewNode, ReduceNode)):
+            if isinstance(value, NewNode):
+                yield value
+            children = [value.arg] + ([value.state] if value.state is not None else []) + [dict(value.entries)]
+        elif isinstance(value, PersistentNode):
+            children = [value.arg]
+        elif isinstance(value, dict):
+            children = list(value.values())
+        elif isinstance(value, (list, tuple)):
+            children = list(value)
+        else:
+            continue
+        pending.extend(reversed(children))
 
 
 @pparse.parser_factory("thirdparty.pparse.lazy.pytorch")

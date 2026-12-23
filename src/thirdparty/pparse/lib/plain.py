@@ -72,6 +72,28 @@ def _is_unloaded(value: Any) -> bool:
     return value is UNLOADED_VALUE
 
 
+def resolved(value: Any) -> Any:
+    """``value`` with every node replaced by its value, at any depth: dicts stay dicts, lists and tuples become lists.
+
+    Runs from a loop, so a deep value (hostile JSON, a long chain of nested messages) does not recurse.
+    """
+    box: List[Any] = [None]
+    work: List[Tuple[Any, Any, Any]] = [(value, box, 0)]
+    while work:
+        source, target, key = work.pop()
+        while _is_node(source):
+            source = source.value
+        if isinstance(source, dict):
+            target[key] = copy = dict.fromkeys(source)
+            work.extend((item, copy, name) for name, item in reversed(list(source.items())))
+        elif isinstance(source, (list, tuple)):
+            target[key] = copy = [None] * len(source)
+            work.extend((item, copy, index) for index, item in reversed(list(enumerate(source))))
+        else:
+            target[key] = source
+    return box[0]
+
+
 def key_label(key: Any, limit: int = 80) -> str:
     """A short, bounded text for a dict key or other value in a path or message.
 

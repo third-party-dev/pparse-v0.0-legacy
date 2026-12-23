@@ -360,9 +360,12 @@ def element_bytes(scalar: Optional[str]) -> Optional[int]:
     """
     if scalar is None:
         return None
-    if scalar.startswith("complex<") and scalar.endswith(">"):
-        inner = element_bytes(scalar[8:-1])
-        return None if inner is None else 2 * inner
+    factor = 1  # complex<complex<...>> doubles per level; unwrapped in a loop, the text comes from the file
+    while scalar.startswith("complex<") and scalar.endswith(">"):
+        scalar, factor = scalar[8:-1], factor * 2
+    if factor > 1:
+        inner = element_bytes(scalar)
+        return None if inner is None else factor * inner
     width = int_width(scalar)
     if width is not None:
         return (width + 7) // 8

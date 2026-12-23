@@ -15,6 +15,8 @@ import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.lazy.paddle import meta
 from thirdparty.pparse.lazy.protobuf import PADDLE_PROGRAM_OPTIONS
 from thirdparty.pparse.lazy.protobuf.meta import PbImport
+from thirdparty.pparse.lib.plain import resolved
+from thirdparty.pparse.steps import Steps, drive
 from thirdparty.pparse.view.base import View
 
 NS = ".paddle.framework.proto."
@@ -44,14 +46,7 @@ def enum_name(type_name: str, value: Any) -> Optional[str]:
 
 def plain(node: Any) -> Any:
     """The value of a parse node, with nested nodes resolved (messages become dicts, lists stay lists)."""
-    value = node
-    while isinstance(value, pparse.Node):
-        value = value.value
-    if isinstance(value, dict):
-        return {key: plain(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [plain(item) for item in value]
-    return value
+    return resolved(node)
 
 
 def repeated(value: Any) -> List[Any]:
@@ -694,10 +689,17 @@ class PaddleModel(RootView):
 
 def _pir_attr(item: Any) -> Any:
     """A PIR attribute ``{"AT": {"#": type, "D": data}, "N": name}`` as data; arrays become lists."""
-    if isinstance(item, dict) and "D" in item:
-        data = item["D"]
-        return [_pir_attr(x) for x in data] if isinstance(data, list) else data
-    return item
+    box: List[Any] = [None]
+    work: List[Any] = [(item, box, 0)]  # a loop: arrays of arrays nest as deep as the JSON does
+    while work:
+        source, target, key = work.pop()
+        data = source["D"] if isinstance(source, dict) and "D" in source else source
+        if isinstance(source, dict) and "D" in source and isinstance(data, list):
+            target[key] = copy = [None] * len(data)
+            work.extend((x, copy, index) for index, x in enumerate(data))
+        else:
+            target[key] = data
+    return box[0]
 
 
 def _pir_ids(values: Any) -> List[int]:
@@ -720,6 +722,10 @@ class PaddlePirProgram(RootView):
         return dict(self.document().get("base_code", {}))
 
     def _ops(self, ops: List[Any], out: List[Dict[str, Any]], path: str) -> None:
+        """Operators and, nested in their regions, the operators of every block; run from one loop (``drive``)."""
+        drive(self._ops_steps(ops, out, path))
+
+    def _ops_steps(self, ops: List[Any], out: List[Dict[str, Any]], path: str) -> Steps:
         for index, op in enumerate(ops):
             name = op.get("#", "")
             dialect, _, short = str(name).partition(".")
@@ -735,13 +741,13 @@ class PaddlePirProgram(RootView):
                 entry["attributes"] = {a["N"]: _pir_attr(a["AT"]) for a in attrs if isinstance(a, dict) and "N" in a and "AT" in a}
             out.append(entry)
             for r, region in enumerate(op.get("regions", [])):
-                entry["regions"].append(self._region(region, f"{path}/{index}/regions/{r}"))
+                entry["regions"].append((yield self._region_steps(region, f"{path}/{index}/regions/{r}")))
 
-    def _region(self, region: Dict[str, Any], path: str) -> Dict[str, Any]:
+    def _region_steps(self, region: Dict[str, Any], path: str) -> Steps:
         blocks = []
         for b, block in enumerate(region.get("blocks", [])):
             nodes: List[Dict[str, Any]] = []
-            self._ops(block.get("ops", []), nodes, f"{path}/blocks/{b}/ops")
+            yield self._ops_steps(block.get("ops", []), nodes, f"{path}/blocks/{b}/ops")
             blocks.append({"args": _pir_ids(block.get("args")), "nodes": nodes})
         return {"blocks": blocks}
 

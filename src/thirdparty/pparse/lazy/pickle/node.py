@@ -212,13 +212,19 @@ class PersistentNode(PickleNode):
 
 
     def pparse_repr(self, depth: int = 0, step: str = " ") -> str:
-        from thirdparty.pparse.utils import pparse_repr
+        from thirdparty.pparse.steps import drive
+
+        return drive(self._pparse_repr_steps(depth, step))
+
+
+    def _pparse_repr_steps(self, depth: int, step: str) -> Any:
+        from thirdparty.pparse.utils import repr_steps
 
         res = ["PERSID_CALL(  # PERSID_CALL\n"]
         spacer = depth * step
         res.append(f"{spacer}{step}id: {self.id}\n")
         res.append(f"{spacer}{step}arg: ")
-        res.append(f"{pparse_repr(self.arg, depth + 1, step)}")
+        res.append(f"{(yield repr_steps(self.arg, depth + 1, step))}")
         res.append(f"{spacer})")
         return "".join(res)
 
@@ -366,7 +372,13 @@ class CallNode(PickleNode):
 
 
     def pparse_repr(self, depth: int = 0, step: str = "  ") -> str:
-        from thirdparty.pparse.utils import pparse_repr
+        from thirdparty.pparse.steps import drive
+
+        return drive(self._pparse_repr_steps(depth, step))
+
+
+    def _pparse_repr_steps(self, depth: int, step: str) -> Any:
+        from thirdparty.pparse.utils import repr_steps
 
         spacer = depth * step
         res = [
@@ -374,14 +386,14 @@ class CallNode(PickleNode):
         ]
         res.append(f"{spacer}{step}*(  # ARG\n")
         res.append(f"{spacer}{step}{step}")
-        res.append(pparse_repr(self.arg, depth + 2, step))
+        res.append((yield repr_steps(self.arg, depth + 2, step)))
         res.append(f"{spacer}{step})  # End of ARG\n")
         res.append(f"\n{spacer}{step}# STATE\n")
         res.append(f"{spacer}{step}")
-        res.append(pparse_repr(self.state, depth + 1, step))
+        res.append((yield repr_steps(self.state, depth + 1, step)))
         res.append(f"\n{spacer}{step}# ITEMS\n")
         res.append(f"{spacer}{step}")
-        res.append(pparse_repr(dict(self.entries), depth + 1, step))
+        res.append((yield repr_steps(dict(self.entries), depth + 1, step)))
         res.append(f"{spacer})")
         return "".join(res)
 

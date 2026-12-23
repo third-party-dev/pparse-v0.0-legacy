@@ -28,8 +28,13 @@ def dtype_name(numpy_name: str) -> str:
     return name.upper()
 
 
-def _element(data: bytes, at: int) -> Tuple[Any, int]:
+MAX_NESTING = 64  # arrays inside arrays of one ndarray header; deeper is refused by name
+
+
+def _element(data: bytes, at: int, depth: int = 0) -> Tuple[Any, int]:
     """Decode one msgpack element of a short header (arrays of scalars, str, bin header)."""
+    if depth > MAX_NESTING:
+        raise pparse.UnsupportedFormatException(f"Flax ndarray header nested deeper than {MAX_NESTING}")
     try:
         head = meta.header(data, at)
     except ValueError as error:
@@ -42,7 +47,7 @@ def _element(data: bytes, at: int) -> Tuple[Any, int]:
             raise pparse.UnsupportedFormatException("implausible Flax ndarray rank")
         items = []
         for _ in range(head.children):
-            item, start = _element(data, start)
+            item, start = _element(data, start, depth + 1)
             items.append(item)
         return items, start
     if head.kind == "bin":

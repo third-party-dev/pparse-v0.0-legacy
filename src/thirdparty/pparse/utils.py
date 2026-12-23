@@ -111,10 +111,25 @@ def find_project_root(start: Optional[pathlib.Path] = None) -> pathlib.Path:
 
 
 def pparse_repr(obj: Any, depth: int = 0, step: str = "  ") -> str:
+    """An indented text form of ``obj``. Runs from one loop (``steps.drive``), so deep values do not recurse."""
+    from thirdparty.pparse.steps import drive
+
+    return drive(repr_steps(obj, depth, step))
+
+
+def _node_repr_steps(obj: Any, depth: int, step: str) -> Any:
+    """``obj.pparse_repr(depth, step)``, run as a step when the object offers one."""
+    if hasattr(obj, "_pparse_repr_steps"):
+        return (yield obj._pparse_repr_steps(depth, step))
+    return obj.pparse_repr(depth, step)
+
+
+def repr_steps(obj: Any, depth: int = 0, step: str = "  ") -> Any:
+    """The step behind ``pparse_repr``: yields the steps for nested values instead of calling itself."""
     res = []
 
     if hasattr(obj, "pparse_repr"):
-        res.append(obj.pparse_repr(depth, step))
+        res.append((yield _node_repr_steps(obj, depth, step)))
 
     elif isinstance(obj, dict):
         dict_spacer = depth * step
@@ -124,9 +139,9 @@ def pparse_repr(obj: Any, depth: int = 0, step: str = "  ") -> str:
         key_spacer = (depth + 1) * step
         for k, v in obj.items():
             if hasattr(v, "pparse_repr"):
-                res.append(f"{key_spacer}{k}: {v.pparse_repr(depth + 1, step)}\n")
+                res.append(f"{key_spacer}{k}: {(yield _node_repr_steps(v, depth + 1, step))}\n")
             else:
-                res.append(f"{key_spacer}{k}: {pparse_repr(v, depth + 1, step)}")
+                res.append(f"{key_spacer}{k}: {(yield repr_steps(v, depth + 1, step))}")
 
         res.append(dict_spacer + "}\n")
 
@@ -137,9 +152,9 @@ def pparse_repr(obj: Any, depth: int = 0, step: str = "  ") -> str:
         elem_spacer = (depth + 1) * step
         for elem in obj:
             if hasattr(elem, "pparse_repr"):
-                res.append(f"{elem_spacer}{elem.pparse_repr(depth + 1, step)}\n")
+                res.append(f"{elem_spacer}{(yield _node_repr_steps(elem, depth + 1, step))}\n")
             else:
-                res.append(f"{elem_spacer}{pparse_repr(elem, depth + 1, step)}")
+                res.append(f"{elem_spacer}{(yield repr_steps(elem, depth + 1, step))}")
 
         res.append(itr_spacer + "]\n")
 

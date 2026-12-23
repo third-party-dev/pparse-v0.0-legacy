@@ -165,7 +165,7 @@ class Tables:
         elif kind == "array":
             text = f"[{', '.join(sub(i) for i in a['elements'])}]"
         elif kind == "dictionary":
-            text = "{" + ", ".join(f"{self.key(k)} = {sub(v)}" for k, v in a["items"]) + "}"
+            text = "{" + ", ".join(f"{self.key(k, depth + 1, budget)} = {sub(v)}" for k, v in a["items"]) + "}"
         elif kind == "type":
             text = ty(a["type"])
         elif kind == "unit":
@@ -198,12 +198,12 @@ class Tables:
             text = f"#builtin.{kind}"
         return text[:MAX_TEXT]
 
-    def key(self, index: int) -> str:
-        """Name of a dictionary key (a StringAttr) as plain text."""
+    def key(self, index: int, depth: int = 0, budget: Optional[List[int]] = None) -> str:
+        """Name of a dictionary key (a StringAttr) as plain text; another key kind keeps the caller's depth and budget."""
         a = self.attr(index)
         if a and a.get("kind") == "string":
             return self.string(a["string"]) or f"<attr {index}>"
-        return self.attr_text(index)
+        return self.attr_text(index, depth, budget)
 
     def plain(self, index: Optional[int]) -> Any:
         """A plain Python value for simple attributes (strings, integers, bools); text otherwise."""
