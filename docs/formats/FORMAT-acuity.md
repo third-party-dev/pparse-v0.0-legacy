@@ -1,7 +1,8 @@
 # FORMAT: acuity
 
-Status: identified   Updated: 2026-12-04
-(identified = fingerprint check passed on two public samples; everything else is from sources only, nothing else confirmed on bytes)
+Status: graph   Updated: 2026-12-23
+(graph = layers and edges of all 78 public zoo graphs match independent counts; `.data` weights and `.quantize`
+files are not decoded)
 Blocked: needs toolchain (VeriSilicon Acuity toolkit, licensed/login-gated) for the companion `.data` weights and `.quantize` files; the `.json` graph file itself is not blocked
 2026-12-18: Implemented a progressive JSON graph adapter, bounded signature
 probe, layer/port edges, metadata, CLI, and missing/opaque weight-companion

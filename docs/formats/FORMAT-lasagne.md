@@ -1,7 +1,7 @@
 # FORMAT: lasagne
 
-Status: graph   Updated: 2026-12-22
-(researched = from sources only, nothing confirmed on bytes; no sample was read)
+Status: graph   Updated: 2026-12-23
+(graph = layers, edges and parameter bytes checked on one public model, see Implementation)
 Blocked: none for joblib since 2026-12-10 (TASK-101: `lazy/pickle` reads joblib inline arrays, option `joblib`, default on; compressed joblib files go through the zlib/gzip/bzip2/xz/lzma-alone/lz4 container parsers; see FORMAT-joblib.md). Was: needs a joblib-aware step in front of `lazy/pickle` for `.joblib` files (same dependency as FORMAT-sklearn.md); Theano objects inside the pickle need class-name-level handling only
 Producer(s): `pickle.dump` / `joblib.dump` of a `nolearn.lasagne.NeuralNet`        Extensions: `.pkl`, `.pickle`, `.joblib`, `.model`, `.pkl.z`, `.joblib.z`        Backlog: TASK-97
 
@@ -82,7 +82,9 @@ None.
 - Whether the project is worth the effort given both libraries are archived: confirm with the user before Phase B.
 
 ## Test vectors
-None (no sample).
+- Public `net2.pkl` (Aabglov/LasaganeTest, 2,963,799 bytes, no license: local only, `LASAGNE_SAMPLE=<path>`):
+  9 layers, 8 edges, 10 parameters.
+- Committed: `tests/data/lasagne/net-p2.pkl`, `net-p4.pkl`, `net.joblib` (written by stand-in classes).
 
 ## Implementation (2026-12-22)
 
@@ -96,5 +98,6 @@ Code: `lazy/lasagne` (pickle delegation), `view/lasagne.py`; CLI `pparse lasagne
   (`tests/labs/lasagne/make_samples.py`): Theano no longer installs. Protocol 2 from a real Python 2 stack is unverified.
 - Pickle parser additions: `ADDITEMS` and `FROZENSET` (the real model holds sets). Nothing is imported or executed.
 
-Open: audit rule R1 rejects the pickle parser's object dictionary keys (separate bug); merge layers
+Dictionaries keyed by objects (`params`) pass the audit and survive XML since 2026-12-23 (yannt-yq92).
+Open: merge layers
 (`input_layers`/`incomings`) have no sample.

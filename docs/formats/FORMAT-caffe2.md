@@ -1,7 +1,8 @@
 # FORMAT: caffe2
 
-Status: identified   Updated: 2026-12-04
-(identified = Phase A breadth pass from sources plus a first/last-4-KiB fingerprint check of two public samples; nothing else confirmed on bytes)
+Status: graph   Updated: 2026-12-23
+(graph = tensors and operator edges checked against `protoc` on the public SqueezeNet pair; nested graph attributes,
+other init operations and quantized variants are open)
 Blocked: none at the container level. The binary schema is available, and `lazy/protobuf_text` reads `.pbtxt` and `.prototxt`.
 2026-12-18: The previously downloaded scratchpad and upstream schema are no
 longer local, and the execution environment cannot resolve external hosts.

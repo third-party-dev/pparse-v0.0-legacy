@@ -1,7 +1,8 @@
 # FORMAT: executorch
 
-Status: identified   Updated: 2026-12-04
-(researched = from sources only, nothing confirmed on bytes; identified = fingerprint check on the first/last 4 KiB of one public sample passed, see Inferences)
+Status: graph   Updated: 2026-12-23
+(graph = plans, tensors and segments checked on the public `mv2.pte`; mutable/external tensors, full instruction
+validation and complete coverage are open; delegate payloads stay opaque)
 Blocked: none
 2026-12-18 implementation progress: official `program.fbs` and
 `scalar_type.fbs` were recovered from upstream main with the accompanying BSD

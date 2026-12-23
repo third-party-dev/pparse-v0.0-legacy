@@ -103,6 +103,14 @@ joblib writes no version of its own (the presence of the alignment field dates i
 - Coverage: every byte of p2/p4/p5, linreg and bare-array is covered by opcode nodes, pad
   regions and array nodes (test `test_every_byte_is_accounted_for`).
 
+## Decisions (user, 2026-12-23, yannt-cvh)
+- Alignment gaps: a pad region whose bytes are all 0xFF and that ends on the 16-byte boundary is
+  recorded as kind `padding` (alignment 16, fill 0xFF), not `opaque`; any other gap stays `opaque`
+  with evidence. This follows the skill's rule for uniform fill ending at an aligned offset.
+- Legacy `ZF` files (joblib < 0.9.3, zlib whole-file wrapper with a `ZF` prefix): not identified;
+  no probe is added. They are reported by nothing and parse as nothing (the pickle parser stops at
+  opcode 0x5A). Revisit only if such files turn up.
+
 ## Open questions / next session
 - joblib 0.10-1.1 files (no pad byte) and legacy `NDArrayWrapper`/`ZF` files: source-stated
   only; no samples. The parser handles a wrapper without the alignment field (synthetic test) and
@@ -110,8 +118,8 @@ joblib writes no version of its own (the presence of the alignment field dates i
   companion files the pickle names).
 - Structured dtypes with object fields, datetime units (`M8[ns]` metadata in the dtype state)
   and subarray dtypes: not sampled.
-- `NEWOBJ_EX`, `FROZENSET`, `ADDITEMS` and the protocol 0 text opcodes are still unsupported by
-  the pickle interpreter; a model that uses them stops with UnsupportedFormatException.
+- (2026-12-23) `NEWOBJ_EX`, `FROZENSET`, `ADDITEMS` and the protocol 0 text opcodes are now handled
+  by the pickle interpreter (added during the lasagne and PyTorch work).
 
 ## Test vectors
 `tests/unit/test_joblib.py`: per array dtype/shape/order/bytes against `manifest.json`; coverage

@@ -1,7 +1,8 @@
 # FORMAT: armnn
 
-Status: researched   Updated: 2026-12-04
-(researched = from sources only, nothing confirmed on bytes)
+Status: graph (synthetic file only)   Updated: 2026-12-23
+(graph = layers, connections and tensor bytes checked on a `flatc`-generated file; no file from the Arm NN serializer
+has been read)
 Blocked: none
 2026-12-18: Recovered the official MIT schema (SHA-256
 `235cb8ee4beb6374a0cd1753220a8ca7853a4f5a85ec75558101deaced717906`)

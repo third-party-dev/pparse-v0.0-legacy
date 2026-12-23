@@ -1,7 +1,7 @@
 # FORMAT: sklearn
 
-Status: tensors   Updated: 2026-12-22
-(researched = from sources only, nothing confirmed on bytes; no sample was read)
+Status: tensors   Updated: 2026-12-23
+(tensors = arrays checked against scikit-learn 1.10.0 itself, see Implementation; older releases unchecked)
 Blocked: none for joblib since 2026-12-10 (TASK-101: `lazy/pickle` reads joblib inline arrays, option `joblib`, default on; compressed joblib files go through the zlib/gzip/bzip2/xz/lzma-alone/lz4 container parsers; see FORMAT-joblib.md). Was: needs a joblib-aware step in front of `lazy/pickle` for `.joblib` files (see Companion files); no `pparse-cont:` task exists for joblib yet
 Producer(s): scikit-learn estimators saved with `pickle.dump` or `joblib.dump`; the same module in Netron also takes scipy objects, hmmlearn models and the `sklearn`-API wrappers of xgboost and lightgbm        Extensions: `.pkl`, `.pickle`, `.joblib`, `.model`, `.meta`, `.pb`, `.pt`, `.h5`, `.pkl.z`, `.joblib.z`, `.pickle.dat`, `.bin` (Netron's registration; only `.pkl`/`.pickle`/`.joblib` are conventional)        Backlog: TASK-96
 
@@ -92,7 +92,8 @@ None. Possibly a table `data/sklearn/classes.json` derived from Netron's `sklear
 - scipy and hmmlearn objects: which classes (sparse matrices, `scipy.stats` frozen distributions, `hmmlearn.hmm.*`) are in scope?
 
 ## Test vectors
-None (no sample).
+Files written by scikit-learn 1.10.0: a Pipeline (pickle protocols 2 and 4, joblib) and a RandomForest
+(protocol 5). No sample from an older release, scipy or hmmlearn.
 
 ## Implementation (2026-12-22)
 
@@ -106,4 +107,4 @@ Code: `lazy/sklearn/`, `view/sklearn.py`; CLI `pparse sklearn view`.
   `_frombuffer`); Pipeline step edges. Structured arrays (tree node tables) are located, fields not mapped.
 - Not checked: old scikit-learn releases, hmmlearn and scipy objects (probe only). A dict or list root whose
   first class is not in these families is left to the pickle parser.
-- joblib arrays rely on TASK-101 (yannt-cvh), still awaiting review.
+- joblib arrays rely on yannt-cvh (closed 2026-12-23).

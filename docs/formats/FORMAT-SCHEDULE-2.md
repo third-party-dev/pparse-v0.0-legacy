@@ -1,12 +1,12 @@
 # pparse format schedule, revision 2
 
-**Status snapshot · 2026-12-22 · updates [FORMAT-SCHEDULE.md](FORMAT-SCHEDULE.md) of 2026-12-14**
+**Status snapshot · 2026-12-23 · updates [FORMAT-SCHEDULE.md](FORMAT-SCHEDULE.md) of 2026-12-14**
 
-Of the 70 scheduled formats, **31 are closed**, **34 are implemented and waiting for your review**, and **5 are unfinished** (om, pytorch, tensorrt, snapml, imgdnn). Most of what remains is review and a few decisions. The largest piece of unwritten parser work is PyTorch.
+Of the 70 scheduled formats, **33 are closed**, **36 are implemented and waiting for your review**, and **1 is unfinished** (tensorrt, which needs an NVIDIA GPU host). What remains is mostly review and two decisions.
 
 ## Scope and sources
 
-This document covers 84 Beads tickets: the 73 named in the original schedule (70 formats, the planning ticket `yannt-ayu`, `yannt-cvh` and `yannt-5bv.1.4`), their 9 child tickets, and 2 directly linked tickets (`yannt-47t`, `yannt-5bv.16`). Follow-up tickets that are only mentioned in ticket notes are left out, so a closed format can still have known gaps tracked elsewhere.
+This document covers 85 Beads tickets: the 73 named in the original schedule (70 formats, the planning ticket `yannt-ayu`, `yannt-cvh` and `yannt-5bv.1.4`), their 10 child tickets, and 2 directly linked tickets (`yannt-47t`, `yannt-5bv.16`). Follow-up tickets that are only mentioned in ticket notes are left out, so a closed format can still have known gaps tracked elsewhere.
 
 Status comes from the live Beads database. "Implemented" means the ticket says so and the parser code and its tests are in the working tree. Oracle and sample results are quoted from the tickets and were not repeated for this document.
 
@@ -16,9 +16,9 @@ Status comes from the live Beads database. "Implemented" means the ticket says s
 
 | State | Formats | Original estimate | Share |
 | --- | ---: | ---: | ---: |
-| Closed | 31 | 2,547 | 45% |
-| Implemented, waiting for review | 34 | 2,700 | 47% |
-| Unfinished | 5 | 449 | 8% |
+| Closed | 33 | 2,678 | 47% |
+| Implemented, waiting for review | 36 | 2,951 | 52% |
+| Unfinished | 1 | 67 | 1% |
 | **Total** | **70** | **5,696** | **100%** |
 
 | Original day | Closed | Waiting for review | Unfinished |
@@ -28,48 +28,41 @@ Status comes from the live Beads database. "Implemented" means the ticket says s
 | 3 | 7 | 0 | – |
 | 4 | 4 | 2 | tensorrt |
 | 5 | 6 | 1 | – |
-| 6 | 4 | 2 | pytorch |
+| 6 | 4 | 3 | – |
 | 7 | 0 | 7 | – |
-| 8 | 0 | 6 | snapml |
+| 8 | 1 | 6 | – |
 | 9 | 1 | 6 | – |
-| 10 | 0 | 5 | om, imgdnn |
-| **Total** | **31** | **34** | **5** |
+| 10 | 1 | 6 | – |
+| **Total** | **33** | **36** | **1** |
 
 ## Decisions needed from you
 
 | Ticket | Decision | What it unblocks |
 | --- | --- | --- |
-| `yannt-cvh` joblib arrays | Accept alignment gaps recorded as `padding` instead of `opaque` (criterion 6). Accept that legacy ZF files are simply not identified, or ask for a probe (criterion 11). | Closing cvh, then lasagne and sklearn |
 | `yannt-5bv.1.4` HDF5 hard links | (a) keep the load-order behaviour and document it, (b) choose the holding link by a fixed rule, or (c) keep all objects in one table under the root. The ticket recommends (c), which changes the tree of every HDF5 file. | The ticket itself; no format is formally blocked by it |
-| `yannt-tpl` transformers | Whether the scanner should claim a whole model directory. | Final scope of transformers |
-| `yannt-1pb` imgdnn | Whether identification by magic alone is worth shipping. | Starting or dropping imgdnn |
 | `yannt-fl8` cambricon | Close at the current evidence, or keep open for the vendor toolchain. | Closing cambricon |
+
+Decided on 2026-12-23: `yannt-cvh` (gaps are `padding`; legacy ZF files are not identified), `yannt-tpl` (the scanner claims a complete model directory) and `yannt-1pb` (the format is parsed, not only identified).
 
 ## Remaining work
 
 ### 1. Shared checks
 
-Do these first, because every review relies on them.
-
-- **Fix four failing shared tests.** `test_consistency.py` (2), `test_registry_options.py` (1) and `test_scan.py` (1) fail. The `OPTIONS` table in the tests lacks 18 built-in parsers, the generated-view list lacks several formats, and `nnabla.binary` is registered without a probe or being listed as built in.
-- **Run the full unit suite.** Most tickets report targeted runs only, and the project rules leave the full run to you.
-- **Commit the work.** The last commit to the package is from 2026-12-17. The Day 5 to Day 10 parsers, circle, and later changes to gguf, darknet and tensorrt exist only in the working tree.
-- **Check the wheel.** The dlc ticket reports that clean wheel builds omit schemas listed under the `thirdparty_pparse` package-data key. Editable installs work. This was not rechecked here.
-- **Refresh stale references.** The status lines of the onnx, caffe, caffe2, executorch, armnn and acuity documents still say `identified` or `researched`. The espdl and lasagne documents still say "no sample" under test vectors.
+All done on 2026-12-23: the failing shared tests are fixed, the full suite passes, the wheel holds every package file, and the stale status lines in the format documents are corrected. The work is on branch `format-schedule-2`, not pushed.
 
 ### 2. Review and close the implemented formats
 
-All 34 are `in_progress` in Beads. The review estimate is the original Verify figure, 613k in total. It is an upper guide, since much of that checking has been done.
+All 36 are `in_progress` in Beads. The review estimate is the original Verify figure, 657k in total. It is an upper guide, since much of that checking has been done.
 
 | Format | Beads | Day | Review · k | Known gaps and what closing needs |
 | --- | --- | ---: | ---: | --- |
-| [tflite](FORMAT-tflite.md) | `yannt-43z` | 1 | 22 | Code review and full suite are the two open criteria. Metadata decoding is in `yannt-43z.1`. |
-| [paddle](FORMAT-paddle.md) | `yannt-l10` | 1 | 29 | All seven phases are done, but the acceptance boxes are not ticked. Paddle Lite is in `yannt-l10.1`. |
+| [tflite](FORMAT-tflite.md) | `yannt-43z` | 1 | 22 | Metadata is decoded (`yannt-43z.1`). The nested metadata buffers are not split up in the file map. |
+| [paddle](FORMAT-paddle.md) | `yannt-l10` | 1 | 29 | All seven phases are done, but the acceptance boxes are not ticked. Paddle Lite `.nb` is read (`yannt-l10.1`). |
 | [weka](FORMAT-weka.md) | `yannt-h9z` | 1 | 17 | Only J48 and Instances were checked. Other learners are untested. Acceptance boxes are not ticked. |
 | [dl4j](FORMAT-dl4j.md) | `yannt-8te` | 1 | 20 | No updaterState, normalizer or graph view. The current header is unconfirmed on a real file, and tensor order is inferred. |
 | [sentencepiece](FORMAT-sentencepiece.md) | `yannt-wzq` | 2 | 11 | The planned 99% coverage is unreachable because the charsmap stays opaque. Accept that; boxes are not ticked. |
 | [circle](FORMAT-circle.md) | `yannt-w9g` | 4 | 16 | All acceptance boxes are ticked. HUFFMAN, sparse and MX payloads stay opaque. |
-| [tosa](FORMAT-tosa.md) | `yannt-71z` | 4 | 16 | File map/coverage and the v0.80 schema are open criteria, both in `yannt-71z.1`. |
+| [tosa](FORMAT-tosa.md) | `yannt-71z` | 4 | 16 | v0.80, released 1.x, the JSON form and the file map are done (`yannt-71z.1`). External tensor data has no sample; 30 bytes of one public file are unexplained. |
 | [onednn](FORMAT-onednn.md) | `yannt-brz` | 5 | 10 | All acceptance boxes are ticked. The format holds no tensor data. |
 | [caffe](FORMAT-caffe.md) | `yannt-jpb` | 6 | 13 | Phase filtering and older producer files are not covered. |
 | [cambricon](FORMAT-cambricon.md) | `yannt-fl8` | 6 | 17 | Both layouts parse as far as the evidence goes. Tensors and graph are blocked on Neuware/CNRT or more files. |
@@ -82,9 +75,8 @@ All 34 are `in_progress` in Beads. The review estimate is the original Verify fi
 | [qnn](FORMAT-qnn.md) | `yannt-pok` | 7 | 20 | Converter output resolves fully. The context binary is signature plus opaque payload until a real sample arrives. |
 | [coreml](FORMAT-coreml.md) | `yannt-xqj` | 8 | 24 | MIL text, `coremldata.bin`, encrypted models and neural-network weight shapes are open. |
 | [flax](FORMAT-flax.md) | `yannt-1mn` | 8 | 22 | Zarr v3 and multi-host Orbax, and a real sharded export, are open. |
-| [transformers](FORMAT-transformers.md) | `yannt-tpl` | 8 | 17 | The PyTorch parser cannot read `.bin` shards in the test repository; `.h5` shards are open. Directory claim needs your decision. |
+| [transformers](FORMAT-transformers.md) | `yannt-tpl` | 8 | 17 | `.bin` shards and the directory claim are done. The view does not read `.h5` weights. Variant names and subfolders are not claimed. |
 | [torch](FORMAT-torch.md) | `yannt-u4c` | 8 | 23 | 14 public files parse to the end. 32-bit, big-endian, Half and tds data have no real sample (open criterion). |
-| [lasagne](FORMAT-lasagne.md) | `yannt-tyo` | 8 | 14 | Cannot close before `yannt-cvh`. Merge layers have no sample, and an XML audit rule rejects object dictionary keys. |
 | [dot](FORMAT-dot.md) | `yannt-bxi` | 8 | 10 | No open gap recorded. |
 | [dlc](FORMAT-dlc.md) | `yannt-wqh` | 9 | 20 | v2, HTP cache records and quantization fields are open. |
 | [kann](FORMAT-kann.md) | `yannt-75s` | 9 | 12 | No open gap recorded. The public zoo files carry no weight values. |
@@ -94,21 +86,18 @@ All 34 are `in_progress` in Beads. The review estimate is the original Verify fi
 | [tengine](FORMAT-tengine.md) | `yannt-app` | 9 | 19 | No open gap recorded. 14 public models checked. |
 | [mnn](FORMAT-mnn.md) | `yannt-0z8` | 10 | 20 | Codebook weights are not decoded. The sidecar is checked on synthetic data only. |
 | [megengine](FORMAT-megengine.md) | `yannt-p02` | 10 | 19 | The v1 graph is not decoded. Packed and v1 files are synthetic only. `.tm` pickles are out of scope. |
-| [sklearn](FORMAT-sklearn.md) | `yannt-gqv` | 10 | 18 | Cannot close before `yannt-cvh`. |
 | [cntk](FORMAT-cntk.md) | `yannt-upe` | 10 | 22 | v1 per-operator attributes are not decoded. The `ktnc` variant is synthetic only. |
 | [uff](FORMAT-uff.md) | `yannt-e3l` | 10 | 16 | No open gap recorded. Checked on a real 21 MB binary file. |
+| [pytorch](FORMAT-pytorch.md) | `yannt-7ay` | 6 | 28 | 12 generated samples match PyTorch by hash. `Tensor.get_data_bytes()` now returns bytes and shapes are no longer reversed. Mobile (PTMF) graph edges and the oldest tar files are open. |
+| [om](FORMAT-om.md) | `yannt-k25` | 10 | 23 | Seven public samples checked. Rarer partition types, PICO parameters and encrypted files have no evidence. |
+| [snapml](FORMAT-snapml.md) | `yannt-ib5` | 8 | 14 | Three public files map completely. The schema is hand-written from their bytes. |
+| [imgdnn](FORMAT-imgdnn.md) | `yannt-1pb` | 10 | 11 | Only the header comes from the vendor library's code. The bodies are checked on synthetic files; `yannt-1pb.1` is to confirm them. |
 
-### 3. Finish the unfinished formats
-
-Estimates are the original evidence / build / verify figures.
+### 3. Finish the unfinished format
 
 | Format | Beads | Status | Estimate · k | State and next step |
 | --- | --- | --- | ---: | --- |
-| [pytorch](FORMAT-pytorch.md) | `yannt-7ay` | open | 42 / 73 / 28 · **143** | Not started; the older parser is unchanged. Fix stride and storage offsets, shared storages and checkpoint walks, then add new dtypes and legacy streams. Also lets transformers read `.bin` shards. |
-| [om](FORMAT-om.md) | `yannt-k25` | in progress | 45 / 49 / 23 · **117** | The ticket says implementation started, but the om code in the working tree is unchanged since its last commit on 2026-12-07. Seven public samples have been found, so the evidence step can go ahead without `atc`. Then fix the partition table and embedded ModelDef bounds. |
 | [tensorrt](FORMAT-tensorrt.md) | `yannt-1b9` | open | 35 / 16 / 16 · **67** | Envelope parser closed and payload parser partly done, so part of this estimate is spent. The rest is in the child tickets below. |
-| [snapml](FORMAT-snapml.md) | `yannt-ib5` | open | 39 / 18 / 14 · **71** | Not started. Needs a real `.dnn` file from a Lens Studio project. |
-| [imgdnn](FORMAT-imgdnn.md) | `yannt-1pb` | open | 32 / 8 / 11 · **51** | Not started. Needs the decision above and a real sample. |
 
 ### 4. Child tickets
 
@@ -116,29 +105,26 @@ None of these had an estimate in the original schedule, so none is given here.
 
 | Ticket | Parent | Status | Remaining work |
 | --- | --- | --- | --- |
-| `yannt-43z.1` | tflite | open | Decode the M001 and CONVERSION_METADATA buffers. This also covers the metadata left out of mediapipe. |
-| `yannt-l10.1` | paddle | open | Build the Paddle Lite `.nb` parser. The plan is written, and nothing in the parent blocks it. |
-| `yannt-71z.1` | tosa | open | Ship the v0.80 schema, file map and coverage, and JSON form. Test a file from a real producer. |
+| `yannt-43z.1` | tflite | in progress | Done; your review. |
+| `yannt-l10.1` | paddle | in progress | Done; your review. |
+| `yannt-71z.1` | tosa | in progress | Done; your review. |
+| `yannt-1pb.1` | imgdnn | open | Load the sample pair with the vendor library on an aarch64 host. |
 | `yannt-1b9.1` | tensorrt | blocked | Check headers against plans built with a pinned SDK. Needs an NVIDIA GPU host with TensorRT. |
-| `yannt-1b9.3` | tensorrt | in progress | 658 tensor records and 56 CUDA binaries are extracted from five public plans. Graph edges are open; the weight-stripped comparison needs the SDK host. |
-| `yannt-1b9.4` | tensorrt | open | Identify builder timing caches. Needs controlled SDK samples. |
+| `yannt-1b9.3` | tensorrt | in progress | 658 tensor records and 56 CUDA binaries are extracted from five public plans. Graph edges are open, with one lead recorded; the weight-stripped comparison needs the SDK host. |
+| `yannt-1b9.4` | tensorrt | open | Identify builder timing caches. No public sample exists; needs the SDK host. |
 
 ## Suggested order
 
-1. Fix the shared tests, run the full suite and commit.
-2. Decide `yannt-cvh`, then review sklearn and lasagne.
-3. Review the formats with the fewest gaps: circle, onednn, dot, kann, tengine and uff. Then work through the rest of the review table.
-4. Build PyTorch, then recheck the transformers `.bin` shards.
-5. Finish om, using the public samples.
-6. Do `yannt-71z.1` to complete tosa, then `yannt-43z.1` and `yannt-l10.1`.
-7. Resolve `yannt-5bv.1.4` when the tree shape can change without disturbing the reviews.
-8. Take up tensorrt children, snapml, imgdnn and further cambricon work when hardware, samples or toolchains arrive.
+1. Review the formats with the fewest gaps: circle, onednn, dot, kann, tengine and uff. Then work through the rest of the review table.
+2. Decide `yannt-fl8` (cambricon).
+3. Decide and resolve `yannt-5bv.1.4` when the tree shape can change without disturbing the reviews.
+4. Take up the tensorrt children, `yannt-1pb.1` and further cambricon work when hardware, samples or toolchains arrive.
 
 ## Dependencies
 
 | Ticket | Relation | State |
 | --- | --- | --- |
-| `yannt-cvh` | Blocks lasagne and sklearn | Implemented; waiting for the decisions above |
+| `yannt-cvh` | Blocked lasagne and sklearn | All closed on 2026-12-23 |
 | `yannt-6vq` mlir | Blocked jax-export | Both closed |
 | `yannt-9kz.1`, then `yannt-9kz.2` | NNR parser, then DeepCABAC decoder; children of nnc | Both closed. Profile 1 was added later; see [FORMAT-nnr.md](FORMAT-nnr.md). |
 | `yannt-47t` | Related to nnc: FlatBuffers union bug | Closed |
@@ -181,6 +167,8 @@ None of these had an estimate in the original schedule, so none is given here.
 | [tnn](FORMAT-tnn.md) | `yannt-4nf` | 6 | 2026-12-22 | Paired proto and model reader, checked with TNN's own loader and packer. |
 | [xgboost](FORMAT-xgboost.md) | `yannt-34x` | 6 | 2026-12-22 | JSON, UBJSON and legacy binary, matched to XGBoost 1.7.6, 2.0.3 and 3.5.0. |
 | [vnnmodel](FORMAT-vnnmodel.md) | `yannt-dfh` | 9 | 2026-12-22 | 15 public files (36 networks) fully mapped. Weight axis order is inferred; no reference reader exists. |
+| [lasagne](FORMAT-lasagne.md) | `yannt-tyo` | 8 | 2026-12-23 | Layers, edges and parameters of nolearn networks, checked on one public model. Merge layers have no sample. |
+| [sklearn](FORMAT-sklearn.md) | `yannt-gqv` | 10 | 2026-12-23 | Estimators, arrays and Pipeline steps, checked against scikit-learn 1.10.0. Older releases, scipy and hmmlearn are unchecked. |
 
 The planning ticket `yannt-ayu` closed on 2026-12-14 with the original schedule.
 

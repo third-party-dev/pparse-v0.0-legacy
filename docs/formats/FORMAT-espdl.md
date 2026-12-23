@@ -1,7 +1,7 @@
 # FORMAT: espdl
 
-Status: graph   Updated: 2026-12-22
-(researched = from sources only, nothing confirmed on bytes; no sample was read)
+Status: graph   Updated: 2026-12-23
+(graph = checked on public esp-dl models, see Implementation; no encrypted sample)
 Blocked: partly encrypted by design: an AES-128-CTR payload option exists with a key that is not in the file (see Companion files)
 Producer(s): ESP-PPQ (`esp-ppq`, `esp_ppq/parser/espdl_exporter.py`, `espdl/helper.py` `save`), ESP-DL's `pack_espdl_models.py`        Extensions: `.espdl`        Backlog: TASK-98
 
@@ -105,7 +105,8 @@ Not shipped in this pass. Proposed: `data/fbs/espdl/espdl.fbs` from esp-dl maste
 - Does the packer pad EDL2 data, and with which byte? (Needed for a coverage figure.)
 
 ## Test vectors
-None (no sample).
+Public esp-dl test and release models (MIT), read from `ESPDL_SAMPLE_DIR`; packages written by the official
+`pack_espdl_models.py`. Results are under Implementation. Not covered: encrypted payloads, producer-written EDL1/PDL1.
 
 ## Implementation (2026-12-22)
 

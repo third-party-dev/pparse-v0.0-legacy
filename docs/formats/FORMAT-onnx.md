@@ -1,7 +1,8 @@
 # FORMAT: onnx
 
-Status: identified   Updated: 2026-12-04
-(identified = two samples fingerprint-checked on first/last 4 KiB; nothing else confirmed on bytes)
+Status: graph   Updated: 2026-12-23
+(tensors, external data, nested graphs and functions are read; open: scanner grouping of non-sibling companions,
+some low-precision float encodings, further graph validation)
 Blocked: none for the `.onnx` protobuf form. `.ort` (ONNX Runtime FlatBuffers) is a sibling format needing its own task (see Open questions).
 Producer(s): PyTorch `torch.onnx.export` (local sample: `pytorch 2.9.1`), onnx-caffe2 (public sample), tf2onnx, onnxruntime tools, skl2onnx, `onnx.helper`, many more
 Extensions: `.onnx`; external tensor data `.onnx_data` / `.onnx.data` / any name (referenced by `location`); `.ort`; text form (no extension defined upstream)   Backlog: TASK-76
