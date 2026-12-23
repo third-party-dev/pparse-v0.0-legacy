@@ -299,13 +299,13 @@ def test_graph_computation_graph_edges() -> None:
     assert graph["errors"] == ["'out' reads unknown vertex 'ghost'"]
 
 
-REGRESSION = os.environ.get("PPARSE_DL4J_REGRESSION")
+DATA = Path(__file__).parents[1] / "data/dl4j"  # DL4J's own regression models, Apache-2.0 (SOURCE.txt)
 
 
-@pytest.mark.skipif(not REGRESSION, reason="PPARSE_DL4J_REGRESSION not set")
 def test_regression_forward_passes() -> None:
     """DL4J's own 1.0.0-beta6 regression models (real weights): numpy forward passes over pparse's slices reproduce
-    the saved outputs (tests/labs/dl4j/forward.py)."""
+    the saved outputs (tests/labs/dl4j/forward.py). ``PPARSE_DL4J_REGRESSION`` may point at another copy."""
+    REGRESSION = os.environ.get("PPARSE_DL4J_REGRESSION", str(DATA))
     import importlib.util
 
     spec = importlib.util.spec_from_file_location("dl4j_forward", Path(__file__).parents[1] / "labs/dl4j/forward.py")
@@ -317,3 +317,22 @@ def test_regression_forward_passes() -> None:
     assert set(errors) == set(limits)
     for name, error in errors.items():
         assert error < limits[name], (name, error)
+
+
+@pytest.mark.parametrize("name,tensors", [
+    ("080_ModelSerializer_Regression_MLP_1.zip", ["layer0.W", "layer0.b", "layer1.W", "layer1.b"]),
+    ("080_ModelSerializer_Regression_LSTM_1.zip", ["layer0.W", "layer0.RW", "layer0.b", "layer1.WF", "layer1.RWF",
+                                                   "layer1.bF", "layer1.WB", "layer1.RWB", "layer1.bB", "layer2.W",
+                                                   "layer2.b"]),
+])  # fmt: skip
+def test_legacy_regression_models(name, tensors) -> None:
+    """0.8.0 wrapper-object JSON (``dense``, ``gravesLSTM``, ...) with ``params = linspace(1..N)``: every slice
+    holds the next run of the sequence, and the legacy updater enum is diagnosed."""
+    view = Dl4j(tolerant=False).open_fpath(str(DATA / name))
+    assert view.tensor_names() == tensors and view.updater_names() == []
+    assert "legacy updater" in view.diagnostics()[0]
+    expected = 1.0
+    for tensor in tensors:
+        flat = view.tensor(tensor).as_numpy().ravel(order="F")
+        assert flat.tolist() == [expected + i for i in range(flat.size)]
+        expected += flat.size

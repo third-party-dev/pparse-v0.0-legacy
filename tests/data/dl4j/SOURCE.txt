@@ -1,0 +1,8 @@
+github.com/KonduitAI/dl4j-test-resources, Apache-2.0 (LICENSE), master e95182762844cb67d575997c048e6b6f45a9e7b5
+(2023-04-07), src/main/resources/regression_testing/:
+  100b6/CustomLayerExample_100b6_{double,float,half}.bin, CustomLayerExample_{Input,Output}_100b6_{double,float,half}.bin
+  100b6/SyntheticBidirectionalRNNGraph_100b6.bin, SyntheticBidirectionalRNNGraph_{Input,Output}_100b6.bin
+  100b6/SyntheticCNN_100b6.bin, SyntheticCNN_{Input,Output}_100b6.bin
+  080/080_ModelSerializer_Regression_{MLP,LSTM,CG_LSTM}_1.zip
+DL4J's own regression-test models (ModelSerializer zips; the 100b6 ones are named .bin) and their saved inputs
+and outputs (bare Nd4j.write arrays). Unmodified. See tests/labs/dl4j/README.md and FORMAT-dl4j.md (I6-I8).

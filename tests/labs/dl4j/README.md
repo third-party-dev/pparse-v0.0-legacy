@@ -2,7 +2,8 @@
 
 DL4J's own regression-test models carry real weights plus a saved input and output for each model. They come from
 [KonduitAI/dl4j-test-resources](https://github.com/KonduitAI/dl4j-test-resources) (Apache-2.0), under
-`src/main/resources/regression_testing/100b6/`. Keep the files in a scratch directory outside the repository:
+`src/main/resources/regression_testing/100b6/`. They are committed unmodified in `tests/data/dl4j` (LICENSE,
+SOURCE.txt), so the test runs by default. `PPARSE_DL4J_REGRESSION` can point the test at another copy:
 
 | File | Size | SHA-256 |
 | --- | --- | --- |

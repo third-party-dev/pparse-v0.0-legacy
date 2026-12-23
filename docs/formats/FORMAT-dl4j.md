@@ -167,7 +167,8 @@ Implemented: `lazy/dl4j` (probe on zip member names, STRUCTURE; zip -> config su
 Samples: DL4J's own regression-test models in
 [KonduitAI/dl4j-test-resources](https://github.com/KonduitAI/dl4j-test-resources) (Apache-2.0), under
 `src/main/resources/regression_testing/`. They carry real weights and a saved input and output per model. Hashes
-are in [tests/labs/dl4j/README.md](../../tests/labs/dl4j/README.md). The 1.0.0-beta4 and beta6 files are
+are in [tests/labs/dl4j/README.md](../../tests/labs/dl4j/README.md). The 100b6 models with their inputs and outputs,
+and the three 0.8.0 zips, are committed in `tests/data/dl4j` (Apache-2.0, SOURCE.txt). The 1.0.0-beta4 and beta6 files are
 ModelSerializer zips named `.bin`. The 0.8.0 files (`080_ModelSerializer_Regression_{MLP,LSTM,CG_LSTM}_1.zip`) were
 saved with `params = linspace(1..N)`.
 
