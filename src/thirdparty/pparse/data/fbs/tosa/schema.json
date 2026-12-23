@@ -67,15 +67,6 @@
             "index": 1,
             "element_size": 1
           },
-          "id": 5,
-          "offset": 14
-        },
-        {
-          "name": "input_zp",
-          "type": {
-            "base_type": "Int",
-            "element_size": 1
-          },
           "id": 3,
           "offset": 10
         },
@@ -88,15 +79,6 @@
           },
           "offset": 4,
           "optional": true
-        },
-        {
-          "name": "output_zp",
-          "type": {
-            "base_type": "Int",
-            "element_size": 1
-          },
-          "id": 4,
-          "offset": 12
         },
         {
           "name": "pad",
@@ -751,22 +733,22 @@
     {
       "name": "tosa.NegateAttribute",
       "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.OpLocation",
+      "fields": [
         {
-          "name": "input1_zp",
+          "name": "text",
           "type": {
-            "base_type": "Int",
+            "base_type": "String",
             "element_size": 1
           },
-          "offset": 4
-        },
-        {
-          "name": "output_zp",
-          "type": {
-            "base_type": "Int",
-            "element_size": 1
-          },
-          "id": 1,
-          "offset": 6
+          "offset": 4,
+          "optional": true
         }
       ],
       "minalign": 1,
@@ -775,16 +757,7 @@
     {
       "name": "tosa.PadAttribute",
       "fields": [
-        {
-          "name": "pad_const",
-          "type": {
-            "base_type": "Vector",
-            "element": "UByte",
-            "element_size": 1
-          },
-          "offset": 4,
-          "optional": true
-        }
+
       ],
       "minalign": 1,
       "declaration_file": ""
@@ -935,7 +908,7 @@
       "name": "tosa.RescaleAttribute",
       "fields": [
         {
-          "name": "double_round",
+          "name": "input_unsigned",
           "type": {
             "base_type": "Bool",
             "base_size": 1,
@@ -945,44 +918,7 @@
           "offset": 10
         },
         {
-          "name": "input_unsigned",
-          "type": {
-            "base_type": "Bool",
-            "base_size": 1,
-            "element_size": 1
-          },
-          "id": 5,
-          "offset": 14
-        },
-        {
-          "name": "input_zp",
-          "type": {
-            "base_type": "Int",
-            "element_size": 1
-          },
-          "offset": 4
-        },
-        {
           "name": "output_unsigned",
-          "type": {
-            "base_type": "Bool",
-            "base_size": 1,
-            "element_size": 1
-          },
-          "id": 6,
-          "offset": 16
-        },
-        {
-          "name": "output_zp",
-          "type": {
-            "base_type": "Int",
-            "element_size": 1
-          },
-          "id": 1,
-          "offset": 6
-        },
-        {
-          "name": "per_channel",
           "type": {
             "base_type": "Bool",
             "base_size": 1,
@@ -992,7 +928,7 @@
           "offset": 12
         },
         {
-          "name": "scale32",
+          "name": "per_channel",
           "type": {
             "base_type": "Bool",
             "base_size": 1,
@@ -1000,6 +936,25 @@
           },
           "id": 2,
           "offset": 8
+        },
+        {
+          "name": "rounding_mode",
+          "type": {
+            "base_type": "UInt",
+            "index": 5,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "scale32",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
         }
       ],
       "minalign": 1,
@@ -1152,7 +1107,7 @@
           "type": {
             "base_type": "Vector",
             "element": "Obj",
-            "index": 71,
+            "index": 72,
             "element_size": 4
           },
           "id": 1,
@@ -1171,11 +1126,23 @@
           "optional": true
         },
         {
+          "name": "shapes",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 74,
+            "element_size": 4
+          },
+          "id": 5,
+          "offset": 14,
+          "optional": true
+        },
+        {
           "name": "tensors",
           "type": {
             "base_type": "Vector",
             "element": "Obj",
-            "index": 73,
+            "index": 75,
             "element_size": 4
           },
           "id": 2,
@@ -1194,7 +1161,7 @@
           "type": {
             "base_type": "Vector",
             "element": "Obj",
-            "index": 72,
+            "index": 73,
             "element_size": 4
           },
           "id": 1,
@@ -1205,7 +1172,7 @@
           "name": "version",
           "type": {
             "base_type": "Obj",
-            "index": 79,
+            "index": 81,
             "element_size": 1
           },
           "offset": 4,
@@ -1252,6 +1219,17 @@
           "optional": true
         },
         {
+          "name": "location",
+          "type": {
+            "base_type": "Obj",
+            "index": 45,
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14,
+          "optional": true
+        },
+        {
           "name": "op",
           "type": {
             "base_type": "UInt",
@@ -1283,7 +1261,7 @@
           "type": {
             "base_type": "Vector",
             "element": "Obj",
-            "index": 69,
+            "index": 70,
             "element_size": 4
           },
           "id": 1,
@@ -1298,6 +1276,42 @@
           },
           "offset": 4,
           "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "tosa.TosaShape",
+      "fields": [
+        {
+          "name": "data",
+          "type": {
+            "base_type": "Vector",
+            "element": "UByte",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "rank",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
         }
       ],
       "minalign": 1,
@@ -1337,6 +1351,16 @@
           "optional": true
         },
         {
+          "name": "offset",
+          "type": {
+            "base_type": "ULong",
+            "base_size": 8,
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18
+        },
+        {
           "name": "shape",
           "type": {
             "base_type": "Vector",
@@ -1346,6 +1370,16 @@
           "id": 1,
           "offset": 6,
           "optional": true
+        },
+        {
+          "name": "size",
+          "type": {
+            "base_type": "ULong",
+            "base_size": 8,
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20
         },
         {
           "name": "type",
@@ -1542,14 +1576,6 @@
       ],
       "minalign": 1,
       "declaration_file": ""
-    },
-    {
-      "name": "tosa.YieldAttribute",
-      "fields": [
-
-      ],
-      "minalign": 1,
-      "declaration_file": ""
     }
   ],
   "enums": [
@@ -1641,7 +1667,7 @@
           "value": 9,
           "union_type": {
             "base_type": "Obj",
-            "index": 47,
+            "index": 48,
             "element_size": 1
           }
         },
@@ -1650,7 +1676,7 @@
           "value": 10,
           "union_type": {
             "base_type": "Obj",
-            "index": 75,
+            "index": 77,
             "element_size": 1
           }
         },
@@ -1677,7 +1703,7 @@
           "value": 13,
           "union_type": {
             "base_type": "Obj",
-            "index": 62,
+            "index": 63,
             "element_size": 1
           }
         },
@@ -1686,7 +1712,7 @@
           "value": 14,
           "union_type": {
             "base_type": "Obj",
-            "index": 67,
+            "index": 68,
             "element_size": 1
           }
         },
@@ -1821,7 +1847,7 @@
           "value": 29,
           "union_type": {
             "base_type": "Obj",
-            "index": 46,
+            "index": 47,
             "element_size": 1
           }
         },
@@ -1830,7 +1856,7 @@
           "value": 30,
           "union_type": {
             "base_type": "Obj",
-            "index": 65,
+            "index": 66,
             "element_size": 1
           }
         },
@@ -1839,7 +1865,7 @@
           "value": 31,
           "union_type": {
             "base_type": "Obj",
-            "index": 66,
+            "index": 67,
             "element_size": 1
           }
         },
@@ -1938,7 +1964,7 @@
           "value": 42,
           "union_type": {
             "base_type": "Obj",
-            "index": 48,
+            "index": 49,
             "element_size": 1
           }
         },
@@ -1947,7 +1973,7 @@
           "value": 43,
           "union_type": {
             "base_type": "Obj",
-            "index": 59,
+            "index": 60,
             "element_size": 1
           }
         },
@@ -1956,7 +1982,7 @@
           "value": 44,
           "union_type": {
             "base_type": "Obj",
-            "index": 63,
+            "index": 64,
             "element_size": 1
           }
         },
@@ -1965,7 +1991,7 @@
           "value": 45,
           "union_type": {
             "base_type": "Obj",
-            "index": 61,
+            "index": 62,
             "element_size": 1
           }
         },
@@ -2001,7 +2027,7 @@
           "value": 49,
           "union_type": {
             "base_type": "Obj",
-            "index": 49,
+            "index": 50,
             "element_size": 1
           }
         },
@@ -2010,7 +2036,7 @@
           "value": 50,
           "union_type": {
             "base_type": "Obj",
-            "index": 50,
+            "index": 51,
             "element_size": 1
           }
         },
@@ -2019,7 +2045,7 @@
           "value": 51,
           "union_type": {
             "base_type": "Obj",
-            "index": 51,
+            "index": 52,
             "element_size": 1
           }
         },
@@ -2028,7 +2054,7 @@
           "value": 52,
           "union_type": {
             "base_type": "Obj",
-            "index": 52,
+            "index": 53,
             "element_size": 1
           }
         },
@@ -2037,7 +2063,7 @@
           "value": 53,
           "union_type": {
             "base_type": "Obj",
-            "index": 53,
+            "index": 54,
             "element_size": 1
           }
         },
@@ -2046,7 +2072,7 @@
           "value": 54,
           "union_type": {
             "base_type": "Obj",
-            "index": 54,
+            "index": 55,
             "element_size": 1
           }
         },
@@ -2064,7 +2090,7 @@
           "value": 56,
           "union_type": {
             "base_type": "Obj",
-            "index": 45,
+            "index": 46,
             "element_size": 1
           }
         },
@@ -2073,7 +2099,7 @@
           "value": 57,
           "union_type": {
             "base_type": "Obj",
-            "index": 56,
+            "index": 57,
             "element_size": 1
           }
         },
@@ -2082,7 +2108,7 @@
           "value": 58,
           "union_type": {
             "base_type": "Obj",
-            "index": 58,
+            "index": 59,
             "element_size": 1
           }
         },
@@ -2091,7 +2117,7 @@
           "value": 59,
           "union_type": {
             "base_type": "Obj",
-            "index": 64,
+            "index": 65,
             "element_size": 1
           }
         },
@@ -2100,7 +2126,7 @@
           "value": 60,
           "union_type": {
             "base_type": "Obj",
-            "index": 68,
+            "index": 69,
             "element_size": 1
           }
         },
@@ -2109,7 +2135,7 @@
           "value": 61,
           "union_type": {
             "base_type": "Obj",
-            "index": 74,
+            "index": 76,
             "element_size": 1
           }
         },
@@ -2127,7 +2153,7 @@
           "value": 63,
           "union_type": {
             "base_type": "Obj",
-            "index": 60,
+            "index": 61,
             "element_size": 1
           }
         },
@@ -2136,7 +2162,7 @@
           "value": 64,
           "union_type": {
             "base_type": "Obj",
-            "index": 57,
+            "index": 58,
             "element_size": 1
           }
         },
@@ -2154,7 +2180,7 @@
           "value": 66,
           "union_type": {
             "base_type": "Obj",
-            "index": 55,
+            "index": 56,
             "element_size": 1
           }
         },
@@ -2199,31 +2225,13 @@
           "value": 71,
           "union_type": {
             "base_type": "Obj",
-            "index": 80,
-            "element_size": 1
-          }
-        },
-        {
-          "name": "YieldAttribute",
-          "value": 72,
-          "union_type": {
-            "base_type": "Obj",
-            "index": 81,
+            "index": 82,
             "element_size": 1
           }
         },
         {
           "name": "VariableAttribute",
-          "value": 73,
-          "union_type": {
-            "base_type": "Obj",
-            "index": 76,
-            "element_size": 1
-          }
-        },
-        {
-          "name": "VariableWriteAttribute",
-          "value": 74,
+          "value": 72,
           "union_type": {
             "base_type": "Obj",
             "index": 78,
@@ -2231,17 +2239,26 @@
           }
         },
         {
-          "name": "VariableReadAttribute",
-          "value": 75,
+          "name": "VariableWriteAttribute",
+          "value": 73,
           "union_type": {
             "base_type": "Obj",
-            "index": 77,
+            "index": 80,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "VariableReadAttribute",
+          "value": 74,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 79,
             "element_size": 1
           }
         },
         {
           "name": "ConstShapeAttribute",
-          "value": 76,
+          "value": 75,
           "union_type": {
             "base_type": "Obj",
             "index": 16,
@@ -2278,7 +2295,7 @@
           }
         },
         {
-          "name": "UINT8",
+          "name": "INT4",
           "value": 2,
           "union_type": {
             "base_size": 1,
@@ -2286,7 +2303,7 @@
           }
         },
         {
-          "name": "INT4",
+          "name": "INT8",
           "value": 3,
           "union_type": {
             "base_size": 1,
@@ -2294,7 +2311,7 @@
           }
         },
         {
-          "name": "INT8",
+          "name": "INT16",
           "value": 4,
           "union_type": {
             "base_size": 1,
@@ -2302,7 +2319,7 @@
           }
         },
         {
-          "name": "INT16",
+          "name": "INT32",
           "value": 5,
           "union_type": {
             "base_size": 1,
@@ -2310,7 +2327,7 @@
           }
         },
         {
-          "name": "INT32",
+          "name": "INT48",
           "value": 6,
           "union_type": {
             "base_size": 1,
@@ -2318,7 +2335,7 @@
           }
         },
         {
-          "name": "INT48",
+          "name": "FP32",
           "value": 7,
           "union_type": {
             "base_size": 1,
@@ -2326,7 +2343,7 @@
           }
         },
         {
-          "name": "FP32",
+          "name": "FP16",
           "value": 8,
           "union_type": {
             "base_size": 1,
@@ -2334,7 +2351,7 @@
           }
         },
         {
-          "name": "UINT16",
+          "name": "BF16",
           "value": 9,
           "union_type": {
             "base_size": 1,
@@ -2342,7 +2359,7 @@
           }
         },
         {
-          "name": "FP16",
+          "name": "SHAPE",
           "value": 10,
           "union_type": {
             "base_size": 1,
@@ -2350,7 +2367,7 @@
           }
         },
         {
-          "name": "BF16",
+          "name": "FP8E4M3",
           "value": 11,
           "union_type": {
             "base_size": 1,
@@ -2358,24 +2375,8 @@
           }
         },
         {
-          "name": "SHAPE",
-          "value": 12,
-          "union_type": {
-            "base_size": 1,
-            "element_size": 1
-          }
-        },
-        {
-          "name": "FP8E4M3",
-          "value": 13,
-          "union_type": {
-            "base_size": 1,
-            "element_size": 1
-          }
-        },
-        {
           "name": "FP8E5M2",
-          "value": 14,
+          "value": 12,
           "union_type": {
             "base_size": 1,
             "element_size": 1
@@ -3004,7 +3005,7 @@
           }
         },
         {
-          "name": "YIELD",
+          "name": "VARIABLE",
           "value": 72,
           "union_type": {
             "base_size": 1,
@@ -3012,7 +3013,7 @@
           }
         },
         {
-          "name": "VARIABLE",
+          "name": "VARIABLE_WRITE",
           "value": 73,
           "union_type": {
             "base_size": 1,
@@ -3020,7 +3021,7 @@
           }
         },
         {
-          "name": "VARIABLE_WRITE",
+          "name": "VARIABLE_READ",
           "value": 74,
           "union_type": {
             "base_size": 1,
@@ -3028,16 +3029,8 @@
           }
         },
         {
-          "name": "VARIABLE_READ",
-          "value": 75,
-          "union_type": {
-            "base_size": 1,
-            "element_size": 1
-          }
-        },
-        {
           "name": "CONST_SHAPE",
-          "value": 76,
+          "value": 75,
           "union_type": {
             "base_size": 1,
             "element_size": 1
@@ -3085,6 +3078,49 @@
         "element_size": 1
       },
       "declaration_file": ""
+    },
+    {
+      "name": "tosa.RoundingMode",
+      "values": [
+        {
+          "name": "UNKNOWN",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SINGLE_ROUND",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "INEXACT_ROUND",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "DOUBLE_ROUND",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "UInt",
+        "index": 5,
+        "element_size": 1
+      },
+      "declaration_file": ""
     }
   ],
   "file_ident": "TOSA",
@@ -3097,7 +3133,7 @@
         "type": {
           "base_type": "Vector",
           "element": "Obj",
-          "index": 72,
+          "index": 73,
           "element_size": 4
         },
         "id": 1,
@@ -3108,7 +3144,7 @@
         "name": "version",
         "type": {
           "base_type": "Obj",
-          "index": 79,
+          "index": 81,
           "element_size": 1
         },
         "offset": 4,

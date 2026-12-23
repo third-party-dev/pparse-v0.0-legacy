@@ -43,6 +43,7 @@ OPTIONS: Dict[str, Dict[str, Any]] = {
     "thirdparty.pparse.lazy.lightgbm": {},
     "thirdparty.pparse.lazy.json": {},
     "thirdparty.pparse.lazy.acuity": {},
+    "thirdparty.pparse.lazy.tosa_json": {},
     "thirdparty.pparse.lazy.zip": {},
     "thirdparty.pparse.lazy.gzip": {},
     "thirdparty.pparse.lazy.tar": {},

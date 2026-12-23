@@ -62,6 +62,7 @@ BUILTIN_PARSER_MODULES: List[str] = [
     "thirdparty.pparse.lazy.hailo",
     "thirdparty.pparse.lazy.onednn",
     "thirdparty.pparse.lazy.acuity",
+    "thirdparty.pparse.lazy.tosa_json",
     "thirdparty.pparse.lazy.nnef",
     "thirdparty.pparse.lazy.darknet.cfg",
     "thirdparty.pparse.lazy.darknet",

@@ -242,6 +242,13 @@ TOSA_OPTIONS = {
     "pkg_namespace": "thirdparty.pparse.data",
     "relative_path": "fbs/tosa/schema.json",
 }
+# TOSA 0.80 files need the 0.80 schema: its Op, DType and Attribute numbering differs from 1.x (FORMAT-tosa.md).
+TOSA_V0_OPTIONS = dict(TOSA_OPTIONS, relative_path="fbs/tosa/schema_v0.json")
+
+
+def tosa_options(version: Optional[tuple[int, int, int]]) -> dict:
+    """The schema options for a TOSA file of ``version`` (``None``: unknown, the current schema)."""
+    return dict(TOSA_V0_OPTIONS if version is not None and version[0] == 0 else TOSA_OPTIONS)
 
 EXECUTORCH_OPTIONS = {
     "ext_list": [".pte"],
@@ -410,9 +417,13 @@ def probe(sample: ProbeInput) -> Optional[Match]:
         return Match(Rank.MAGIC, "file identifier ARMN", "Arm NN graph", ARMNN_OPTIONS)
     if sample.head[4:8] == b"TOSA":
         version = tosa_version(sample.head)
-        if version is not None:
-            return Match(Rank.STRUCTURE, "file identifier TOSA, version %d.%d.%d" % version, "TOSA graph", TOSA_OPTIONS)
-        return Match(Rank.MAGIC, "file identifier TOSA", "TOSA graph", TOSA_OPTIONS)
+        if version is None:
+            return Match(Rank.MAGIC, "file identifier TOSA", "TOSA graph", TOSA_OPTIONS)
+        reason = "file identifier TOSA, version %d.%d.%d" % version
+        if version[0] == 0 and version[1] < 80:
+            # only the 0.80 schema is shipped for 0.x; older 0.x numbering is not checked (Netron refuses them)
+            return Match(Rank.MAGIC, reason + ", read with the 0.80 schema (unverified)", "TOSA graph", tosa_options(version))
+        return Match(Rank.STRUCTURE, reason + (", schema 0.80" if version[0] == 0 else ""), "TOSA graph", tosa_options(version))
     if sample.suffix in TFLITE_SUFFIXES:
         # A model without the identifier is still TFLite when Model.version is 3 (Netron's fallback).
         if tflite_version(sample.head) == 3:

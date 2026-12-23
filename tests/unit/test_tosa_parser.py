@@ -19,11 +19,15 @@ import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.lazy.flatbuffers import tosa_version
 from thirdparty.pparse.lib import Rank
 from thirdparty.pparse.lib.audit import audit
-from thirdparty.pparse.view.tosa import DTYPES, Tosa, _Schema
+from thirdparty.pparse.lazy.tosa_json import probe as json_probe
+from thirdparty.pparse.view.tosa import DTYPES, TOSA_V0_PATH, Tosa, _Schema
 
 LABS = Path(__file__).resolve().parent.parent / "labs" / "tosa"
 SELECT = (LABS / "select_2048x2048x3_i8.tosa").read_bytes()
 CONV = (LABS / "conv2d_256x256x3_f32.tosa").read_bytes()
+FC_V0 = (LABS / "fc_v0.80.tosa").read_bytes()
+FC_V0_JSON = (LABS / "fc_v0.80.json").read_bytes()
+CONV_JSON = (LABS / "conv2d_256x256x3_f32.json").read_bytes()
 
 
 def view(data: bytes, name: str = "m.tosa") -> Tosa:
@@ -86,7 +90,8 @@ def test_tosa_version_is_none_on_garbage() -> None:
 
 
 def test_every_schema_dtype_has_an_entry() -> None:
-    assert set(_Schema.get().enums["DType"].values()) == set(DTYPES)
+    names = set(_Schema.get().enums["DType"].values()) | set(_Schema.get(TOSA_V0_PATH).enums["DType"].values())
+    assert names == set(DTYPES)
 
 
 def test_tensors_and_declared_lengths(select: Tosa, conv: Tosa) -> None:
@@ -135,7 +140,7 @@ def test_graph_is_consistent_and_a_bad_reference_is_found(select: Tosa, conv: To
 
 def test_provenance(select: Tosa) -> None:
     assert select.version == {"major": 1, "minor": 1, "patch": 0, "draft": True}
-    assert select.metadata() == {"tosa_version": select.version}
+    assert select.metadata() == {"tosa_version": select.version, "schema": "1.x", "form": "flatbuffers"}
 
 
 # ----- hostile and truncated input -----
@@ -176,3 +181,87 @@ def test_audit_and_xml_round_trip(data: bytes, fidelity: str) -> None:
     assert report.ok, str(report)
     first, _, second = roundtrip(v._extraction, fidelity=fidelity)
     assert first == second
+
+
+# ----- schema per version, JSON form, file map -----
+
+
+def test_a_0_80_file_is_read_with_the_0_80_schema() -> None:
+    v = view(FC_V0)
+    assert v.errors == [] and v.metadata()["schema"] == "0.80"
+    ops = v.blocks()[0].operators
+    # with the 1.x schema these would read RESIZE, RESIZE, FFT2D (the Op numbering changed)
+    assert [o.op_type for o in ops] == ["CONST", "CONST", "FULLY_CONNECTED"]
+    assert ops[2].attribute_type == "FullyConnectedAttribute" and ops[2].attributes == {}
+    weight = v.blocks()[0].tensors[1]
+    assert weight.type_name == "FP32" and len(weight.data) == weight.nbytes == 24 and weight.data[:4] == struct.pack("<f", 1.0)
+    assert v.check_graph() == []
+
+
+def test_probe_options_follow_the_version() -> None:
+    from thirdparty.pparse.lazy.flatbuffers import probe
+
+    match = probe(sample_of(FC_V0))
+    assert match.rank == Rank.STRUCTURE and "schema 0.80" in match.reason and match.options["relative_path"].endswith("schema_v0.json")
+    assert probe(sample_of(CONV)).options["relative_path"].endswith("tosa/schema.json")
+    old = bytearray(FC_V0)
+    at = old.index(struct.pack("<i", 80))  # Version._minor
+    old[at : at + 4] = struct.pack("<i", 70)
+    match = probe(sample_of(bytes(old)))
+    assert match.rank == Rank.MAGIC and "unverified" in match.reason
+
+
+def sample_of(raw: bytes):
+    from format_checks import sample
+
+    return sample(raw, "m.tosa")
+
+
+@pytest.mark.parametrize("raw,schema", [(FC_V0_JSON, "0.80"), (CONV_JSON, "1.x")], ids=["v0", "v1"])
+def test_json_form_gives_the_same_graph(raw: bytes, schema: str) -> None:
+    v = view(raw, "m.json")
+    assert v.errors == [] and v.metadata() == {"tosa_version": v.version, "schema": schema, "form": "json"}
+    binary = view(FC_V0 if schema == "0.80" else CONV)
+    assert [o.as_dict()["op_type"] for o in v.blocks()[0].operators] == [o.op_type for o in binary.blocks()[0].operators]
+    assert [(t.name, t.type_name, t.get_shape(), t.data) for t in v.tensors()] == [(t.name, t.type_name, t.get_shape(), t.data) for t in binary.tensors()]
+    assert v.check_graph() == [] and v.coverage()["fraction"] == 1.0
+
+
+def test_json_probe_and_no_false_positives() -> None:
+    from format_checks import check_probe
+
+    assert json_probe(sample_of(FC_V0_JSON)).rank == Rank.STRUCTURE
+    assert probe_all("m.json", CONV_JSON)["tosa_json"] == Rank.STRUCTURE
+    assert json_probe(sample_of(b'{"regions": 1}')) is None
+    check_probe(json_probe, {"tosa_json"}, [FC_V0_JSON, CONV_JSON])
+
+
+def test_json_without_regions_is_refused() -> None:
+    v = Tosa(tolerant=True).from_bytesio(io.BytesIO(b'{"version": {"_major": 1}, "blocks": [], "_major": 1}'), fname="m.json")
+    assert isinstance(v.errors[0], pparse.UnsupportedFormatException)
+
+
+@pytest.mark.parametrize("raw", [SELECT, CONV, FC_V0], ids=["select", "conv", "fc_v0"])
+def test_regions_cover_every_byte(raw: bytes) -> None:
+    regions = view(raw).regions()
+    assert sum(r["length"] for r in regions) == len(raw)
+    assert all(a["offset"] + a["length"] == b["offset"] for a, b in zip(regions, regions[1:]))
+    assert view(raw).coverage()["fraction"] == 1.0
+
+
+def test_constant_payloads_are_data_regions(conv: Tosa) -> None:
+    data = [r for r in conv.regions() if r["kind"] == "data"]
+    assert sorted(r["length"] for r in data) == [12, 100]
+
+
+@pytest.mark.skipif(not __import__("os").environ.get("TOSA_SAMPLE_DIR"), reason="set TOSA_SAMPLE_DIR to public .tosa/.json files")
+def test_public_samples() -> None:
+    import os
+
+    paths = sorted(p for p in Path(os.environ["TOSA_SAMPLE_DIR"]).iterdir() if p.suffix in (".tosa", ".json"))
+    assert paths
+    for path in paths:
+        v = Tosa().open_fpath(str(path))
+        assert v.errors == [], path
+        assert all(len(t.data) == t.nbytes for t in v.tensors() if t.has_data and t.nbytes is not None), path
+        assert v.coverage()["fraction"] > 0.99, path
