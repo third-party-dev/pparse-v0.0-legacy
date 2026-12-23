@@ -64,13 +64,15 @@ TENSOR_TYPES: dict[str, tuple[Optional[str], Optional[int]]] = {
 
 
 class _Schema:
-    """Enum names of the bundled schema (loaded once)."""
+    """Enum names of the bundled schema (loaded once). Derived formats (Circle) subclass it with their own path."""
 
+    PATH = SCHEMA_PATH
+    NAMESPACE = "tflite"
     _cache: Optional["_Schema"] = None
 
 
     def __init__(self) -> None:
-        with (resources.files(SCHEMA_NAMESPACE) / SCHEMA_PATH).open("r") as fobj:
+        with (resources.files(SCHEMA_NAMESPACE) / self.PATH).open("r") as fobj:
             raw = json.load(fobj)
         self.enums: dict[str, dict[int, str]] = {}
         self.enums_by_index: list[dict[int, str]] = []
@@ -85,6 +87,10 @@ class _Schema:
         if cls._cache is None:
             cls._cache = cls()
         return cls._cache
+
+
+    def enum(self, name: str) -> dict[int, str]:
+        return self.enums[f"{self.NAMESPACE}.{name}"]
 
 
 def _plain(value: Any, depth: int = 0) -> Any:
@@ -139,6 +145,9 @@ class Quantization:
 class Tensor(pparse.Tensor):
     """One ``SubGraph.tensors`` entry with its ``Model.buffers`` entry."""
 
+    SCHEMA = _Schema
+    TYPES = TENSOR_TYPES
+
     # TensorType ids kept for callers of the original view (names come from the schema).
     FLOAT32: int = 0
     FLOAT16: int = 1
@@ -186,12 +195,12 @@ class Tensor(pparse.Tensor):
     @property
     def type_name(self) -> str:
         """Schema name of the ``TensorType`` (``FLOAT32``...), ``TYPE_<id>`` for an id this schema lacks."""
-        return _Schema.get().enums["tflite.TensorType"].get(self.type_id, f"TYPE_{self.type_id}")
+        return self.SCHEMA.get().enum("TensorType").get(self.type_id, f"TYPE_{self.type_id}")
 
 
     def get_type(self) -> str:
         """pparse dtype name (``F32``...); raises ``KeyError`` for types without one (RESOURCE, VARIANT, unknown)."""
-        dtype = TENSOR_TYPES.get(self.type_name, (None, None))[0]
+        dtype = self.TYPES.get(self.type_name, (None, None))[0]
         if dtype is None:
             raise KeyError(self.type_name)
         return dtype
@@ -246,7 +255,7 @@ class Tensor(pparse.Tensor):
 
         Sub-byte types use ceil(elements x bits / 8) (packing unconfirmed, FORMAT-tflite.md).
         """
-        bits = TENSOR_TYPES.get(self.type_name, (None, None))[1]
+        bits = self.TYPES.get(self.type_name, (None, None))[1]
         if bits is None or self.sparsity:
             return None
         return (self.elem_count * bits + 7) // 8
@@ -306,7 +315,7 @@ class Tensor(pparse.Tensor):
             "index": self.index,
             "name": self.name,
             "type": self.type_name,
-            "dtype": TENSOR_TYPES.get(self.type_name, (None, None))[0],
+            "dtype": self.TYPES.get(self.type_name, (None, None))[0],
             "shape": self.get_shape(),
             "shape_signature": self.shape_signature,
             "buffer": self.buffer_index,
@@ -322,15 +331,22 @@ class Tensor(pparse.Tensor):
 class OperatorCode:
     """``Model.operator_codes`` entry."""
 
+    SCHEMA = _Schema
+
 
     def __init__(self, table: dict) -> None:
         deprecated = int(_get(table, "deprecated_builtin_code", 0))
-        # TFLite uses the larger of the two fields (the byte one saturates at 127).
-        self.builtin_code = max(int(_get(table, "builtin_code", 0)), deprecated)
+        self.builtin_code = self._select(int(_get(table, "builtin_code", 0)), deprecated)
         self.custom_code = _get(table, "custom_code")
         self.version = int(_get(table, "version", 1))
-        names = _Schema.get().enums["tflite.BuiltinOperator"]
+        names = self.SCHEMA.get().enum("BuiltinOperator")
         self.builtin_name = names.get(self.builtin_code, f"OP_{self.builtin_code}")
+
+
+    @staticmethod
+    def _select(extended: int, deprecated: int) -> int:
+        # TFLite uses the larger of the two fields (the byte one saturates at 127).
+        return max(extended, deprecated)
 
 
     @property
@@ -354,6 +370,8 @@ _SUBGRAPH_FIELDS = {
 
 class Operator:
     """One ``SubGraph.operators`` entry."""
+
+    SCHEMA = _Schema
 
 
     def __init__(self, index: int, table: dict, codes: list[OperatorCode]) -> None:
@@ -385,11 +403,11 @@ class Operator:
         return self.code.name if self.code else f"opcode_{self.opcode_index}"
 
 
-    @staticmethod
-    def _decode_options(node: pparse.Node) -> dict[str, Any]:
+    @classmethod
+    def _decode_options(cls, node: pparse.Node) -> dict[str, Any]:
         """Option table as plain values; enum-typed fields are replaced by their names."""
         desc = node.ctx().type_desc()
-        enums = _Schema.get().enums_by_index
+        enums = cls.SCHEMA.get().enums_by_index
         fields = {f["name"]: f for f in desc.get("fields", [])}
         out: dict[str, Any] = {}
         for name, value in node.value.items():
@@ -433,6 +451,9 @@ class Operator:
 class SubGraph:
     """One ``Model.subgraphs`` entry."""
 
+    TENSOR = Tensor
+    OPERATOR = Operator
+
 
     def __init__(self, index: int, table: dict, model: "TFLite") -> None:
         self.index = index
@@ -446,10 +467,10 @@ class SubGraph:
             entry = t.value if isinstance(t, pparse.Node) else t
             b = int(_get(entry, "buffer", 0))
             node = buffers[b] if b < len(buffers) else None
-            self.tensors.append(Tensor(entry, node.value if node else None, model, i, node))
+            self.tensors.append(self.TENSOR(entry, node.value if node else None, model, i, node))
         codes = model.operator_codes()
         self.operators: list[Operator] = [
-            Operator(i, op.value if isinstance(op, pparse.Node) else op, codes)
+            self.OPERATOR(i, op.value if isinstance(op, pparse.Node) else op, codes)
             for i, op in enumerate(_get(table, "operators", ()) or ())
         ]
 
@@ -492,6 +513,9 @@ class TFLite(View):
     PARSER_MODULE = "thirdparty.pparse.lazy.flatbuffers"
     RESULT_KEY = "flatbuffers"
     DEFAULT_NAME = "unnamed.tflite"
+    FORMAT = "tflite"
+    SUBGRAPH = SubGraph
+    OPERATOR_CODE = OperatorCode
 
 
     def __init__(self, extraction: Optional[pparse.BytesExtraction] = None, tolerant: bool = True) -> None:
@@ -573,10 +597,13 @@ class TFLite(View):
     def _buffer_data_location(self, table_pos: int) -> tuple[int, int]:
         """Extraction-relative ``(offset, length)`` of ``Buffer.data`` of the Buffer table at ``table_pos``.
 
+        ``table_pos`` is a node position, absolute in the extraction's ``Data``.
+
         Read from the table's own vtable (slot 0) rather than from the vector node: a deferred byte
         vector restarts at its data, a loaded one at its length prefix.
         """
         win = self._source()
+        table_pos -= win.start
         vt = table_pos - struct.unpack("<i", win.read(win.start + table_pos, 4))[0]
         slot = struct.unpack("<H", win.read(win.start + vt + 4, 2))[0]
         field = table_pos + slot
@@ -599,7 +626,7 @@ class TFLite(View):
     def operator_codes(self) -> list[OperatorCode]:
         if self._codes is None:
             self._codes = [
-                OperatorCode(c.value if isinstance(c, pparse.Node) else c)
+                self.OPERATOR_CODE(c.value if isinstance(c, pparse.Node) else c)
                 for c in _get(self._model(), "operator_codes", ()) or ()
             ]
         return self._codes
@@ -608,7 +635,7 @@ class TFLite(View):
     def subgraphs(self) -> list[SubGraph]:
         if self._subgraphs is None:
             self._subgraphs = [
-                SubGraph(i, s.value if isinstance(s, pparse.Node) else s, self)
+                self.SUBGRAPH(i, s.value if isinstance(s, pparse.Node) else s, self)
                 for i, s in enumerate(_get(self._model(), "subgraphs", ()) or ())
             ]
         return self._subgraphs
@@ -679,7 +706,7 @@ class TFLite(View):
     def graph(self) -> dict:
         """Graph view: every subgraph with nodes, derived edges and signatures."""
         return {
-            "format": "tflite",
+            "format": self.FORMAT,
             "version": self.version,
             "subgraphs": [sg.graph() for sg in self.subgraphs()],
             "signatures": self.signatures(),

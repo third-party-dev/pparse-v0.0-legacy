@@ -1,6 +1,6 @@
 # FORMAT: megengine
 
-Status: identified   Updated: 2026-12-04
+Status: graph   Updated: 2026-12-22
 (identified = tiny public samples fingerprint-checked on first/last 4 KiB; nothing else confirmed on bytes)
 Blocked: none (dump format needs only the existing FlatBuffers parser plus shipped schemas; the pickle variants need the existing pickle parser)
 Producer(s): MegEngine (Megvii, Apache-2.0) `megengine.jit.trace.dump` (graph dumps, FBS v1/v2), `megengine.save` / `megengine.traced_module` (pickles), MegEngine Lite `pack_model_and_info.py` (packed model)        Extensions: .mge (also .tm, .pkl)        Backlog: TASK-45
@@ -239,3 +239,20 @@ Netron's schema lacks Complex64) plus `schema.fbs` for v1 and `pack_model.fbs`.
 - test.mge (1176 B, sha256 above): prefix 1172 at 0, root offset 0x1c at 4, `mgv2` at 8, Model table at 32, vtable at 12 (slots 28,24,20,16,12,8,0,4), mge_version 101101, model_version 2, 6 oprs (5x Host2DeviceCopy, Subtensor), buffer ends at EOF (coverage of FlatBuffer region 100%; tensors/params not decoded).
 - add_with_data.mge (1172 B): `mgbtest0` (0-8), count u32 = 1 (8), size 756 at 12, `mgv2` at 20, Model table at 44, vtable at 24, mge_version 101200, model_version 2, 3 oprs (Host2DeviceCopy, ImmutableTensor, Elemwise), FlatBuffer ends at 772, 400 B test data to EOF.
 - tensor_v1_1.mge (275 B): pickle protocol 4, `megengine.tensor.Tensor`.
+
+## Implementation (2026-12-22)
+
+Code: `lazy/megengine/`, `view/megengine.py`, schemas in `data/fbs/megengine/`; CLI `pparse megengine view`.
+
+- Confirmed on 4 public Netron dumps (MegEngine 1.10.0, 1.11.1, 1.12.0, one with `mgbtest0` data;
+  `MEGENGINE_SAMPLE_DIR`, not committed): no dangling ids, constant byte lengths match shape x dtype.
+- The shipped `schema.fbs` is the repository's frozen V2 set (identifier `mge2`); real dumps carry `mgv2`. The
+  current `src/` schema needs a generated `opr_param_defs.fbs`; parameter types added after the backup stay
+  unknown union tags.
+- `additional_params` is a union vector: read as tags and raw offsets, not decoded.
+- Lite packed (`packed_model` + `PackModel`) and v1 (`MGBC`/`MGBS`): **synthetic fixtures only**. The packed
+  inner model is reported as an embedded region. v1 is header + opaque regions: no schema shipped.
+- `.tm` / pickle `.mge` files are pickles and are left to the pickle parser.
+
+Shared change needed for real dumps (`lazy/flatbuffers`): a non-UTF-8 string is returned as bytes (`user_info`
+is a pickle), and vectors of unions no longer raise.

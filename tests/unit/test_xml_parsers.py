@@ -16,6 +16,7 @@ from fixtures_msgpack import pack
 from fixtures_hdf5 import sample as hdf5_sample
 from fixtures_keras import sample as keras_sample
 from fixtures_ubjson import ubj
+from fixtures_batch import BATCH
 
 import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.lib.registry import BUILTIN_PARSER_MODULES
@@ -136,6 +137,10 @@ def _resume_cases() -> List[Any]:
         ("thirdparty.pparse.lazy.numpy", "numpy", CASES["numpy-npz"].doc),
         ("thirdparty.pparse.lazy.paddle.tensors", "paddle_tensors", CASES["paddle-tensors"].doc),
         ("thirdparty.pparse.lazy.mlir", "mlir", CASES["mlir"].doc),
+        ("thirdparty.pparse.lazy.cuda_fatbin", "cuda-fatbin", CASES["cuda-fatbin"].doc),
+        ("thirdparty.pparse.lazy.pe", "pe", CASES["pe"].doc),
+        ("thirdparty.pparse.lazy.macho", "macho", CASES["macho"].doc),
+        *[("thirdparty.pparse.lazy." + m, k, d) for m, k, _f, d, o in BATCH.values() if not o],
     ]
 
 

@@ -1,0 +1,209 @@
+{
+  "objects": [
+    {
+      "name": "model_parse.Model",
+      "fields": [
+        {
+          "name": "data",
+          "type": {
+            "base_type": "Obj",
+            "index": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "header",
+          "type": {
+            "base_type": "Obj",
+            "index": 2,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "info",
+          "type": {
+            "base_type": "Obj",
+            "index": 3,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "model_parse.ModelData",
+      "fields": [
+        {
+          "name": "data",
+          "type": {
+            "base_type": "Vector",
+            "element": "UByte",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "model_parse.ModelHeader",
+      "fields": [
+        {
+          "name": "info_cache_parse_method",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        },
+        {
+          "name": "info_decryption_method",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "info_parse_method",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "is_fast_run_cache",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "model_decryption_method",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "model_parse.ModelInfo",
+      "fields": [
+        {
+          "name": "algo_policy",
+          "type": {
+            "base_type": "Vector",
+            "element": "UByte",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "binary_cache",
+          "type": {
+            "base_type": "Vector",
+            "element": "UByte",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "data",
+          "type": {
+            "base_type": "Vector",
+            "element": "UByte",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "model_parse.PackModel",
+      "fields": [
+        {
+          "name": "models",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 0,
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    }
+  ],
+  "enums": [
+
+  ],
+  "file_ident": "",
+  "file_ext": "",
+  "root_table": {
+    "name": "model_parse.PackModel",
+    "fields": [
+      {
+        "name": "models",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 0,
+          "element_size": 4
+        },
+        "offset": 4,
+        "optional": true
+      }
+    ],
+    "minalign": 1,
+    "declaration_file": ""
+  },
+  "services": [
+
+  ]
+}

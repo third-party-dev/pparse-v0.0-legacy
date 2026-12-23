@@ -1,6 +1,6 @@
 # FORMAT: uff
 
-Status: identified   Updated: 2026-12-04
+Status: graph   Updated: 2026-12-22
 (identified = one public 38-byte binary `.uff` and one public 536 KB `.pbtxt` checked against the Netron-derived layout; first/last 4 KiB only, see Inferences)
 Blocked: none at the container level. The binary `.uff` schema and a realistic-size sample remain open. `lazy/protobuf_text` reads the text variant.
 Producer(s): NVIDIA `uff` Python package (`convert-to-uff`, TensorFlow/Keras to UFF), TensorRT UFF parser consumer (deprecated)        Extensions: .uff (binary), .pb (binary, ambiguous), .pbtxt / .uff.txt (text)        Backlog: TASK-68
@@ -121,3 +121,14 @@ None shipped yet. Plan (Phase D): write `data/proto/uff.proto` from the field nu
 ## Test vectors
 - `resnet50_tensorflow_1.6.uff` (38 B): version=1, core version=1, 1 descriptor, 1 graph with 0 nodes, 0 tensors; expected coverage 100% (all bytes inside decoded fields).
 - `tmp_v2_coco.pbtxt`: 2 descriptors, 1 graph `main`, 1,094 nodes (sum of op counts above; counted by `operation:` lines), 458 `referenced_data` entries, 1 `Input` (dtype F32, shape starting `1,3,...`), 1 `MarkOutput` (`MarkOutput_0` <- `NMS`). Text only; blobs elided.
+
+## Implementation (2026-12-22)
+
+Code: `lazy/uff/`, `view/uff.py`, `data/proto/uff.proto` + `.pb`; CLI `pparse uff view`.
+
+- Binary layout now confirmed on a real 21 MB `.uff` with weights (`sample_unpruned_mobilenet_v2`, Netron issue
+  #511): 574 nodes, 347 constants, every blob length equals shape x dtype, no unresolved inputs.
+- Text form (`.pbtxt`): 1,094 nodes; elided blobs are reported per tensor, small inline ones are read.
+- `UFF_SAMPLE_DIR` (not committed). Fixtures are `protoc`-encoded from `tests/labs/uff/tiny.txtpb`.
+- Not mapped: `dim_orders` values (shown as a placeholder attribute), `extra_fields`.
+- Not changed: the `uff` entry of `ident/extensions.py` still lists `.trt`/`.engine` (TensorRT, see above).

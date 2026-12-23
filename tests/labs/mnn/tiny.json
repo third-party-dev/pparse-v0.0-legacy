@@ -1,0 +1,19 @@
+{
+  "bizCode": "{\"author\": \"t\"}",
+  "sourceType": "ONNX",
+  "tensorName": ["x", "w", "conv", "fc", "out", "far"],
+  "outputName": ["out"],
+  "extraInfo": {"version": "3.0.0", "buffer": [1, 2, 3, 4]},
+  "oplists": [
+    {"type": "Input", "name": "x", "outputIndexes": [0], "main_type": "Input", "main": {"dims": [1, 1, 2, 2]}},
+    {"type": "Const", "name": "w", "outputIndexes": [1], "main_type": "Blob",
+     "main": {"dims": [2, 2], "dataType": "DT_FLOAT", "float32s": [1.0, 2.0, 3.0, 4.0]}},
+    {"type": "Convolution", "name": "conv", "inputIndexes": [0], "outputIndexes": [2], "main_type": "Convolution2D",
+     "main": {"common": {"kernelX": 1, "kernelY": 1, "inputCount": 1, "outputCount": 2}, "weight": [0.5, 1.5], "bias": [1.0, -1.0]}},
+    {"type": "InnerProduct", "name": "fc", "inputIndexes": [2], "outputIndexes": [3], "main_type": "InnerProduct",
+     "main": {"outputCount": 2, "quanParameter": {"type": 4, "buffer": [1, 2, 3, 4], "alpha": [0.25]}}},
+    {"type": "BinaryOp", "name": "add", "inputIndexes": [3, 1], "outputIndexes": [4]},
+    {"type": "Const", "name": "far", "outputIndexes": [5], "main_type": "Blob",
+     "main": {"dims": [3], "dataType": "DT_FLOAT", "external": [4, 12]}}
+  ]
+}

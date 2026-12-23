@@ -1,0 +1,1 @@
+{"version":1,"execution_plan":[{"name":"forward","values":[{"val_type":"Tensor","val":{"scalar_type":"FLOAT","sizes":[2],"data_buffer_idx":1}}],"inputs":[],"outputs":[0]}],"segments":[{"offset":0,"size":8}],"constant_segment":{"segment_index":0,"offsets":[0,0]}}

@@ -3,6 +3,8 @@
 import struct
 from math import prod
 
+from thirdparty.pparse.lazy.cuda_fatbin import meta as fatbin
+
 COUNT_TAG = bytes.fromhex("08 80 01 00")
 TENSOR_TAG = bytes.fromhex("9f 80 01 00 26 80 01 00")
 NAME_TAG = bytes.fromhex("18 80 01 00")
@@ -18,8 +20,6 @@ SHAPE_LAYOUTS = {
 # Observed wire IDs agree with nvinfer1::DataType in the 10.13 SDK.
 DTYPES = {0: "F32", 1: "F16", 2: "I8", 3: "I32", 4: "BOOL", 8: "I64"}
 MIN_TENSOR_SIZE = 188  # 46 bytes before the name, 142 through a rank-zero shape.
-FATBIN_HEADER = bytes.fromhex("50 ed 55 ba 01 00 10 00")
-FATBIN_ENTRY = struct.Struct("<HHIQ")
 # Section-relative offsets checked against five modern NGNE samples.
 WEIGHT_ARENA_TAG_OFFSET = 218
 WEIGHT_TABLE_TAG = bytes.fromhex("e9 80 01 00")
@@ -84,22 +84,11 @@ def tensor_record(data, revision, has_next):
 
 def fatbin_length(read, offset, limit):
     """Confirm both length declarations and complete inner entry tiling."""
-    if offset + 16 > limit:
+    if offset + fatbin.HEADER.size > limit:
         return None
-    header = read(offset - 4, 20)
-    size, = struct.unpack_from("<Q", header, 12)
-    length = 16 + size
-    if header[4:12] != FATBIN_HEADER or int.from_bytes(header[:4], "big") != length:
+    prelude = read(offset - 4, 4 + fatbin.HEADER.size)
+    length = int.from_bytes(prelude[:4], "big")
+    _, _, header_size, body_size = fatbin.HEADER.unpack_from(prelude, 4)
+    if length != header_size + body_size:
         return None
-    end = offset + length
-    if size < FATBIN_ENTRY.size or end > limit:
-        return None
-    pos = offset + 16
-    while pos <= end - FATBIN_ENTRY.size:
-        kind, version, header_size, padded_size = FATBIN_ENTRY.unpack(read(pos, FATBIN_ENTRY.size))
-        if kind not in (1, 2) or version != 0x101 or header_size < FATBIN_ENTRY.size or not padded_size:
-            return None
-        pos += header_size + padded_size
-        if pos == end:
-            return length
-    return None
+    return fatbin.bundle_length(read, offset, limit)

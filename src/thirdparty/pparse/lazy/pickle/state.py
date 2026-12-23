@@ -412,6 +412,18 @@ class PickleInterpreter(PickleParsingState):
             # TODO: Record instructions that involve tuple.
             return pparse.AGAIN
 
+        if op.opcode == PklOp.ADDITEMS:
+            items = _pop_to_mark(ctx, op, node)
+            target = ctx.stack[-1] if ctx.stack else None
+            if not isinstance(target, set):
+                pparse.unexpected(f"ADDITEMS on a {type(target).__name__} is not supported yet", node)
+            try:
+                target.update(items)
+            except TypeError:
+                pparse.unexpected("ADDITEMS with an unhashable item", node)
+            _record(ctx, op)
+            return pparse.AGAIN
+
         if op.opcode == PklOp.APPENDS:
             # Expect dict before mark.
             mark_index = None
@@ -490,10 +502,15 @@ class PickleInterpreter(PickleParsingState):
             _record(ctx, op)
             return pparse.AGAIN
 
-        if op.opcode in (PklOp.POP_MARK, PklOp.LIST, PklOp.DICT):
+        if op.opcode in (PklOp.POP_MARK, PklOp.LIST, PklOp.DICT, PklOp.FROZENSET):
             items = _pop_to_mark(ctx, op, node)
             if op.opcode == PklOp.LIST:
                 ctx.stack.append(items)
+            elif op.opcode == PklOp.FROZENSET:
+                try:
+                    ctx.stack.append(frozenset(items))
+                except TypeError:
+                    pparse.unexpected("FROZENSET with an unhashable item", node)
             elif op.opcode == PklOp.DICT:
                 if len(items) % 2:
                     pparse.unexpected("DICT with an odd number of items", node)

@@ -1,0 +1,2 @@
+3DBall.nn: Unity ML-Agents, branch release_2, Project/Assets/ML-Agents/Examples/3DBall/TFModels/3DBall.nn
+(Apache-2.0, https://github.com/Unity-Technologies/ml-agents). Barracuda format version 16.

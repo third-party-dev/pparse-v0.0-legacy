@@ -1,6 +1,6 @@
 # FORMAT: qnn
 
-Status: identified   Updated: 2026-12-04
+Status: graph (converter output), identified (context binary)   Updated: 2026-12-22
 (identified = the converter artifacts `_net.json` + weights `.bin` (tar) were confirmed on one public sample's first/last 4 KiB. The context binary is from sources only, so it stays at researched level.)
 Blocked: the context binary (`.bin`/`.serialized.bin`) is undocumented: Qualcomm calls it an "internal"/"proprietary" format. The converter artifacts are not blocked (JSON and tar already have pparse parsers)
 Producer(s): Qualcomm AI Engine Direct (QNN) SDK / QAIRT: `qnn-onnx-converter`, `qnn-tflite-converter`, `qnn-tensorflow-converter`, `qnn-pytorch-converter`, `qnn-model-lib-generator`, `qnn-context-binary-generator`, `qnn-net-run --retrieve_context`        Extensions: `_net.json`, `.bin`, `.serialized.bin`, `.cpp`, `.so`/`.dll` (`.dlc`: see FORMAT-dlc.md)        Backlog: TASK-58
@@ -136,3 +136,14 @@ None to ship. The `_net.json` key set could become a small JSON description unde
 not covered in breadth pass
 
 Priority note: Phase A: status=identified schema=none netron=yes samples=public blockers=undocumented:context-binary family=Companion-file sets effort=M
+
+## Implementation (2026-12-22)
+
+Code: `lazy/qnn`, `view/qnn.py`; CLI `pparse qnn view <m_net.json>` (`<m>.bin` tar found beside it).
+
+- Converter pair checked against the public ResNet-18 sample (local only, license unknown, not committed; set
+  `QNN_SAMPLE_DIR` to run that test): every static tensor has a `<name>.raw` member of the size its shape needs, and
+  the graph resolves with no errors.
+- `Qnn_DataType_t`: high byte is the kind, low byte reads in hex as the width (0x0232 = F32).
+- Context binary: identified by Netron's six 16-byte signatures (and the ExecuTorch 256-byte wrapper). The payload is
+  one opaque region. Tests use a synthetic stub: **no real context binary has been seen**.

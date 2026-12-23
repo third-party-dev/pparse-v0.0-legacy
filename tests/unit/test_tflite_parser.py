@@ -352,3 +352,18 @@ def test_unknown_or_none_union_type_is_kept_raw(utype: int) -> None:
     assert v.errors == []
     op = v.subgraphs()[0].operators[0]
     assert op.options_type is None and op.options == {}
+
+
+def test_inline_offsets_of_a_nested_model() -> None:
+    """Buffer locations stay relative to the model when it sits inside a larger file (yannt-r28)."""
+    data = tiny_tflite()
+    outer = pparse.BytesIoData(bytes_io=io.BytesIO(b"\xee" * 13 + data + b"\xee" * 7))
+    nested = TFLite()
+    extraction = pparse.BytesExtraction(name="m.tflite", reader=pparse.Range(outer.open(13), len(data)))
+    factory = pparse.default_registry().parser(nested.PARSER_MODULE)
+    factory(**nested.parser_options("m.tflite"))(extraction, nested.RESULT_KEY).new_result_root().load()
+    nested._extraction = extraction
+    nested._after_load()
+    plain = TFLite().from_bytesio(io.BytesIO(data), "m.tflite")
+    assert nested.tensor("w").data_ref() == plain.tensor("w").data_ref()
+    assert nested.file_map() == plain.file_map()

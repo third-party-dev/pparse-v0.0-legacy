@@ -8,7 +8,7 @@ Resolution: "tvm" = Apache TVM artifacts. It is **not one file format** but a fa
 The task text (".json, .params") and ident/extensions.py (l.818-830: exts `.json`, `.params`; note "`.so` / compiled runtime modules + relay IR") are right but incomplete: `.json` is far too generic to claim by extension, `.params` is also used by MXNet (see FORMAT-mxnet.md, magic `0x112`, different) and the notes miss the Relax VM executable and the tensor-cache layout. Also, ident/extensions.py says "relay IR": **Relay itself was deleted from TVM in v0.20.0** (GitHub contents API: `src/relay` is 200 at v0.19.0, 404 at v0.20.0; `src/runtime/graph_executor` 404 at v0.20.0 and main; fetched 2026-12-04); the artifacts above are still produced by <= v0.19 and persist in the wild.
 
 Status: graph   Updated: 2026-12-16
-Blocked: none for tiers 1–2 or for Linux libraries in tier 3. `lazy/elf` locates the TVM symbol bytes in Linux libraries. Tier 3 still needs Mach-O and PE readers for macOS and Windows. `.tar` is covered by `lazy/tar`.
+Blocked: none for tiers 1–2 or for Linux libraries in tier 3. `lazy/elf` locates the TVM symbol bytes in Linux libraries. The Mach-O and PE readers expose bounded macOS symbol and Windows export ranges. TVM-specific module lookup for Windows and macOS is tracked in yannt-41y. `.tar` is covered by `lazy/tar`.
 Producer(s): TVM `relay.build` / `tvmc compile` / `export_library` (<= v0.19), `relax.build` + `VMExecutable.export_library` (>= v0.18), MLC-LLM (tensor-cache)        Extensions: .json, .params, .so, .tar, .o (+ `.dylib`/`.dll`)        Backlog: TASK-67
 
 Priority note: Phase A: status=researched schema=none netron=yes samples=none blockers=container:Mach-O/PE family=none(sequential binary NDArray list + JSON graph companion; compiled module in native library) effort=M
@@ -89,7 +89,7 @@ Graph JSON optional top-level `metadata` key (loader breaks at it, graph_executo
 
 ## Companion files and dependencies
 - `.json` <-> `.params` pair, found by swapping the extension (Netron tvm.js:35, 46); in tvmc `.tar` as `mod.json` + `mod.params` + `mod.so`/`mod.tar` (tvmc model.py:253-254, 424-452).
-- Container parsers are available for ELF (`lazy/elf`), tar (`lazy/tar`) and JSON (`lazy/json`). Mach-O and PE readers are still needed for `.dylib` and `.dll` files.
+- Container parsers are available for ELF (`lazy/elf`), tar (`lazy/tar`) and JSON (`lazy/json`). The [PE reader](FORMAT-pe.md) maps `.dll` exports to file ranges. The [Mach-O reader](FORMAT-macho.md) maps `.dylib` symbols to file ranges, including thin slices of a universal library.
 - Embedded: device modules inside `__tvm_dev_mblob` (CUDA PTX/cubin, OpenCL source, Vulkan SPIR-V, metadata): `embedded:<format>` regions, formats keyed by `tkey` (not enumerated).
 
 ## Schemas
@@ -145,7 +145,7 @@ and child index [1]. These agree with the CPU producer and
   module records. Preserve the tail from the first unknown type key.
 - Find a native VM 0.14 V1 producer fixture, and historical VM streams
   with differing version strings. V1 omits the memory-scope vector.
-- Mach-O and PE need their own readers before TVM symbols can be resolved.
+- Use the Mach-O and PE readers to verify TVM module lookup on macOS and Windows samples.
 - Add a modern large multi-shard cache oracle and older tensor-cache names
   with distinct layouts if encountered.
 

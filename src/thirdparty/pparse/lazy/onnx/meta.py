@@ -31,6 +31,10 @@ class OnnxDataType:
     INT4: int = 22
     FLOAT4E2M1: int = 23
     FLOAT8E8M0: int = 24
+    UINT2: int = 25
+    INT2: int = 26
+    FLOAT6E2M3: int = 27
+    FLOAT6E3M2: int = 28
 
     STTYPES: dict[int, str] = {
         UNDEFINED: "UNK",
@@ -47,17 +51,19 @@ class OnnxDataType:
         DOUBLE: "F64",
         UINT32: "U32",
         UINT64: "U64",
-        COMPLEX64: "UNK",
-        COMPLEX128: "UNK",
+        COMPLEX64: "C64",
+        COMPLEX128: "C128",
         BFLOAT16: "BF16",
         FLOAT8E4M3FN: "UNK",
         FLOAT8E4M3FNUZ: "UNK",
         FLOAT8E5M2: "UNK",
         FLOAT8E5M2FNUZ: "UNK",
-        UINT4: "UNK",
-        INT4: "UNK",
+        UINT4: "U4",
+        INT4: "I4",
         FLOAT4E2M1: "UNK",
         FLOAT8E8M0: "UNK",
+        UINT2: "U2",
+        INT2: "I2",
     }
 
     NPTYPES: dict[int, Optional[type]] = {

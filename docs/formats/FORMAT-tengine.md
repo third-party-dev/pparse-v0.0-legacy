@@ -22,7 +22,7 @@ Little activity for 2+ years; no releases listed. The documented model zoo is
 on Baidu Netdisk / Google Drive (not freely scriptable). The `tengine.org` host
 did not resolve from the research machine.
 
-Status: researched   Updated: 2026-12-04
+Status: graph   Updated: 2026-12-22
 Blocked: none (format is open, header-documented; no container needed)
 Producer(s): Tengine `convert_tool` (`tools/convert_tool`), `save_graph` (`tools/save_graph`, C API `save_graph`)        Extensions: .tmfile        Backlog: TASK-61
 
@@ -132,3 +132,21 @@ No fingerprint check done (no local sample, no public tiny sample). No E-level c
 
 ## Test vectors
 not covered in breadth pass
+
+## Implementation (2026-12-22)
+
+Code: `lazy/tengine/` (`meta.py` generated from `tm2_format.h` by `tests/labs/tengine/gen_meta.py`),
+`view/tengine.py`; CLI `pparse tengine view`.
+
+Confirmed on 14 public Netron models (Caffe, ONNX, TensorFlow, TFLite sources; `TENGINE_SAMPLE_DIR`, not
+committed):
+- Header is 12 bytes (`u16 x3`, pad, `u32 offset_root`); the root table is last in the file.
+- `offect_vo_quantparams` points to a **vector of offsets** `{count, offset...}`; Netron reads it as one struct.
+- A dims offset of 0 means no dimensions.
+- `op_ver` does not identify the parameter layout. The writer puts each parameter block right before its
+  operator table, so the block size does: smaller than the header's struct = older revision (leading fields
+  decoded: `Eltwise`, `Reshape`, `Deconvolution`, `Slice`); larger = unknown, kept as `raw_words`
+  (`Split` with `squeeze_axis`, a 6-word `Reshape`). The trailing fields of an old `Slice` are unreliable.
+- `retinaface_benchmark.tmfile` ships constants without data (buffer offset 0).
+
+Not done: `TM2_Sub_Info` (only counted); tm1 files (rejected).

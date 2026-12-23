@@ -1,6 +1,6 @@
 # FORMAT: kmodel
 
-Status: identified   Updated: 2026-12-04
+Status: tensors   Updated: 2026-12-22
 (identified = magic/version and header arithmetic checked on head bytes of public samples; no full Phase B)
 Blocked: none for the container; K230/K510 module payloads come from closed-source nncase backends (opaque); graph for V5+ needs a stackvm bytecode decoder
 Producer(s): nncase (`kendryte/nncase`): v0.1.x (C#, `ncc -o k210model`) -> V3; v0.2.x -> V4; v1.x -> V5; v2.0.0-v2.3.0 -> V6; v2.4.0+ and v3.x -> V7        Extensions: .kmodel        Backlog: TASK-42
@@ -121,3 +121,19 @@ None shipped.
 not covered in breadth pass (see Inferences for header values).
 
 Priority note: Phase A: status=identified schema=none netron=yes samples=public blockers=none family=Partitioned proprietary container effort=M
+
+## Implementation (2026-12-22)
+
+Code: `lazy/kmodel/` (container tables, one record per step), `view/kmodel.py`; CLI `pparse kmodel view`.
+
+Confirmed on Netron's public samples (V3 x2, V4 x8, V5 x4, V6 x3, V7 x2; `KMODEL_SAMPLE_DIR`, not committed):
+- V3 `K210_CONV` body offsets are absolute file offsets; `FULLY_CONNECTED` body length is exactly 24 + weights + bias.
+- V4: node bodies end at file size; every `kpu_conv2d` yields its weights through the relative offsets in its
+  register block. `test1.kmodel` is 4 bytes short of its own node table.
+- V5-V7: module, function and section walk ends exactly at each module end. V7 function header is
+  {parameters u32, sections u32, entrypoint u64, text_size u64, size u64} (official header; Netron differs).
+- One upstream "V7" download (`person_detect_yolov5n.v7.kmodel`) is a zip archive.
+
+Graph: V3/V4 layers joined by memory address (no names in the format). V5+: one node per function.
+Not done: StackVM bytecode, K210/K230 kernel sections and `.rdata` contents (reported as regions, so V5+ has
+no tensor list); V5+ function type signatures in V6/V7; KPU batch-norm/activation tables (offsets only).

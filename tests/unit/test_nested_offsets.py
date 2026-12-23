@@ -15,6 +15,7 @@ import pytest
 from fixtures_numpy import npy_bytes
 from fixtures_mlnet import linear_bytes as mlnet_linear
 from fixtures_nnabla import nnb_bytes
+from fixtures_batch import DATA
 from pparse_fixtures import bytes_extraction, om_bytes, parse_with, safetensors_bytes, unwrap
 
 import thirdparty.pparse.lib as pparse
@@ -42,6 +43,10 @@ def _gguf_bytes() -> bytes:
 
 
 CASES = [
+    pytest.param("thirdparty.pparse.lazy.torch7", "torch7", lambda: (DATA / "torch7" / "tiny.t7").read_bytes(), id="torch7"),
+    pytest.param("thirdparty.pparse.lazy.torch7", "torch7", lambda: (DATA / "torch7" / "tiny_ascii.t7").read_bytes(), id="torch7-ascii"),
+    pytest.param("thirdparty.pparse.lazy.ncnn", "ncnn", lambda: (DATA / "ncnn" / "tiny.param").read_bytes(), id="ncnn"),
+    pytest.param("thirdparty.pparse.lazy.ncnn", "ncnn", lambda: (DATA / "ncnn" / "tiny.param.bin").read_bytes(), id="ncnn-binary"),
     pytest.param("thirdparty.pparse.lazy.mlnet", "mlnet", mlnet_linear, id="mlnet-model"),
     pytest.param("thirdparty.pparse.lazy.nnabla", "nnabla", nnb_bytes, id="nnabla-nnb"),
     pytest.param("thirdparty.pparse.lazy.numpy", "numpy", npy_bytes, id="numpy"),

@@ -1,6 +1,6 @@
 # FORMAT: espdl
 
-Status: researched   Updated: 2026-12-09
+Status: graph   Updated: 2026-12-22
 (researched = from sources only, nothing confirmed on bytes; no sample was read)
 Blocked: partly encrypted by design: an AES-128-CTR payload option exists with a key that is not in the file (see Companion files)
 Producer(s): ESP-PPQ (`esp-ppq`, `esp_ppq/parser/espdl_exporter.py`, `espdl/helper.py` `save`), ESP-DL's `pack_espdl_models.py`        Extensions: `.espdl`        Backlog: TASK-98
@@ -106,3 +106,22 @@ Not shipped in this pass. Proposed: `data/fbs/espdl/espdl.fbs` from esp-dl maste
 
 ## Test vectors
 None (no sample).
+
+## Implementation (2026-12-22)
+
+Code: `lazy/espdl` (EDL1/EDL2 header + FlatBuffers model, PDL1/2/3 package table), `view/espdl.py`,
+`data/fbs/espdl/` (official `espdl.fbs`, MIT); CLI `pparse espdl view`.
+
+Confirmed on public esp-dl test and release models (MIT; `ESPDL_SAMPLE_DIR`), upgrading the source-only claims:
+- EDL2: `magic, u32 0, u32 file_size - 16, four zero bytes`, FlatBuffers at 16 (E3, 8 files).
+- `raw_data` is a vector of 16-byte structs; the tensor is its first `prod(dims) x width` bytes. Tensor bytes
+  reported by pparse equal the file bytes.
+- `producer_name` is absent in those files.
+- **Open:** two `RotaryEmbedding_*_sin/cos_cache` tensors in `ltdetrv2_s_512` store 80 bytes for a 65,600-byte
+  shape. They are reported with `stored_bytes` and no data.
+- PDL2/PDL3 checked on packages written by the official `pack_espdl_models.py`; EDL1/PDL1 only from
+  `fbs_loader.cpp` (test builds an EDL1 header by hand). No encrypted sample; flag 1 gives an `encrypted` region.
+
+Shared change: `lazy/flatbuffers` now reads a vector of structs that hold one fixed byte array as a byte blob
+(deferred above `defer_bytes`); before, it raised on this schema.
+Weight layout (`doc_string` "layout ==> ...") is not converted. PDL SHA-256 is checked by `verify_package()`.

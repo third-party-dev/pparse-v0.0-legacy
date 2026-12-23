@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, Optional, Type
 
 import thirdparty.pparse.lib as pparse
+from thirdparty.pparse.lazy.cuda_fatbin.container import CudaChildren
 from thirdparty.pparse.lazy.elf import meta
 from thirdparty.pparse.lazy.elf.node import ElfContext
 from thirdparty.pparse.lazy.elf.state import ElfParsingHeader, ElfParsingState
@@ -74,6 +75,7 @@ INFO = ParserInfo(
     # The flat root has required header tables and optional section contents at depth 1.
     default_load=LoadPolicy("depth", max_depth=0),
     partial_ok=True,
+    container=CudaChildren((".fatbin",)),
 )
 
 

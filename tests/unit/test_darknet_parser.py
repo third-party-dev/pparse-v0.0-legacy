@@ -193,10 +193,11 @@ def test_numload_route_groups_reorg_and_transpose() -> None:
     [
         section("lstm", output=4),
         section("local", filters=4, size=3),
-        section("shortcut", **{"from": -2}, weights_type="per_channel"),
+        section("shortcut", **{"from": -2}, weights_type="per_mood"),
         section("route", layers=5),
         section("mystery"),
-        section("convolutional", filters=2, share_index=0),
+        section("convolutional", filters=2, share_index=7),
+        section("sam", **{"from": 5}),
     ],
 )
 def test_unsupported_layers_stop_after_a_partial_layout(layer: str) -> None:
@@ -206,6 +207,43 @@ def test_unsupported_layers_stop_after_a_partial_layout(layer: str) -> None:
         for spec in meta.layers(sections_):
             seen.append(spec)
     assert len(seen) == 2  # everything before the first unsupported layer is laid out
+
+
+def test_alexeyab_layers() -> None:
+    """Rules of AlexeyAB parser.c; the sizes of the published yolov4-csp, p5 and yolov7 weights confirm the common ones."""
+    text = net(8, 8, 3) + conv(4, 3, bn=False) + conv(4, 1, bn=False)
+    found = layout(
+        text
+        + section("shortcut", **{"from": "-2"}, weights_type="per_feature")
+        + section("shortcut", **{"from": "-2,0"}, weights_type="per_channel")
+        + section("avgpool")
+        + section("scale_channels", **{"from": -2})
+        + section("sam", **{"from": 0})
+        + section("convolutional", filters=4, size=3, share_index=0)
+        + section("convolutional", filters=2, size=3, pad=1, flipped=1, cbn=1)
+        + section("implicit", filters=6, atoms=2)
+        + section("Gaussian_yolo")
+    )
+    shapes = [{t.name: t.shape for t in spec.tensors} for spec in found]
+    assert shapes[2:8] == [{"weights": (2,)}, {"weights": (3, 4)}, {}, {}, {}, {}]
+    assert found[5].out_shape == found[3].out_shape and found[5].inputs == (4, 3)
+    assert shapes[8]["weights"] == (4 * 9, 2) and len(shapes[8]) == 5 and "flipped" in found[8].notes[0]
+    assert shapes[9] == {"weights": (2, 6)} and found[9].inputs == () and found[10].out_shape == (6, 2, 1)
+
+
+def test_regions_and_partial_graph(tmp_path: Path) -> None:
+    (tmp_path / "m.cfg").write_text(net(8, 8, 3) + conv(2, 3, bn=False) + section("lstm", output=4))
+    (tmp_path / "m.weights").write_bytes(weights_bytes(100))
+    view = Darknet().open_fpath(str(tmp_path / "m.weights"))
+    kinds = [(r["kind"], r["offset"], r["length"]) for r in view.regions()]
+    assert kinds == [("structure", 0, 20), ("data", 20, 8), ("data", 28, 216), ("opaque", 244, 176)]
+    graph = view.graph()
+    assert len(graph["nodes"]) == 1 and "lstm" in graph["errors"][0]
+    (tmp_path / "m.cfg").write_text(net(8, 8, 3) + conv(2, 3, bn=False))
+    (tmp_path / "m.weights").write_bytes(weights_bytes(56))
+    assert Darknet().open_fpath(str(tmp_path / "m.weights")).coverage()["fraction"] == 1.0
+    (tmp_path / "m.weights").write_bytes(weights_bytes(56)[:100])
+    assert Darknet().open_fpath(str(tmp_path / "m.weights")).regions()[-1]["kind"] == "missing"
 
 
 def test_hostile_option_values_do_not_break_the_layout() -> None:

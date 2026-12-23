@@ -11,7 +11,8 @@ Value layout of the root (result key ``gguf``; offsets are relative to the GGUF 
     tensors: [{index, name, n_dims, dims, shape, ggml_type, type, offset, abs_offset, n_elements,
                block: [elems, bytes] | None, nbytes | None, data: Node (UNLOADED) | None, errors}],
     kv_end, infos_end, alignment, alignment_error, data_start, data_end, data_size, tiled,
-    regions: [{kind, name, offset, length, evidence, ...}], metadata_summary, split
+    regions: [{kind, name, offset, length, evidence, ...}], metadata_summary, split,
+    shards: {number: Node}      # only on a scanner group: the other shards, each the root of its own file
 
 A KV value is a plain value, or a ``Node`` for an array that is not small and scalar: its value is
 ``{elem_type, elem_name, count, items | None, offset, nbytes, data}``. See docs/formats/FORMAT-gguf.md.
@@ -20,8 +21,9 @@ A KV value is a plain value, or a ``Node`` for an array that is not small and sc
 from __future__ import annotations
 
 import logging
+import re
 import struct
-from typing import Any, Optional, Type
+from typing import Any, Dict, Iterable, Iterator, Optional, Tuple, Type
 
 log = logging.getLogger(__name__)
 
@@ -31,9 +33,10 @@ from thirdparty.pparse.lazy.gguf.state import (
     GgufParsingHeader,
     GgufParsingState,
 )
-from thirdparty.pparse.lib.identify import LoadPolicy, Match, ParserInfo, ProbeInput, Rank
+from thirdparty.pparse.lib.identify import Claim, Listing, LoadPolicy, Match, ParserInfo, ProbeInput, Rank
 
 MODULE = "thirdparty.pparse.lazy.gguf"
+_SHARD = re.compile(r"(?P<base>.*)-(?P<no>\d{5})-of-(?P<count>\d{5})\.gguf")
 
 
 @pparse.parser_factory(MODULE)
@@ -99,12 +102,34 @@ def probe(sample: ProbeInput) -> Optional[Match]:
     return None
 
 
+def shard_sets(names: Iterable[str]) -> Dict[Tuple[str, int], Dict[int, str]]:
+    """``{(base, count): {number: name}}`` of the names llama-gguf-split gives shards; numbers start at 1."""
+    found: Dict[Tuple[str, int], Dict[int, str]] = {}
+    for name in names:
+        match = _SHARD.fullmatch(name)
+        if match and 1 <= int(match["no"]) <= int(match["count"]):
+            found.setdefault((match["base"], int(match["count"])), {})[int(match["no"])] = name
+    return found
+
+
+def claim(listing: Listing) -> Iterator[Claim]:
+    """Group shards on the first one, which holds the metadata; a set with holes is a weaker claim."""
+    entries = {
+        e.name: e for e in listing.entries if not e.is_group and MODULE in e.matches and e.matches[MODULE].rank >= Rank.MAGIC
+    }
+    for (_base, count), names in shard_sets(entries).items():
+        if 1 in names and len(names) > 1:
+            members = {f"shard{no}": entries[names[no]].path for no in sorted(names) if no != 1}
+            yield Claim(MODULE, entries[names[1]].path, members, rank=Rank.STRUCTURE if len(names) == count else Rank.MAGIC)
+
+
 INFO = ParserInfo(
     MODULE,
     probe=probe,
     label="GGUF model",
     default_load=LoadPolicy("identify"),
     partial_ok=True,
+    claim=claim,
 )
 
 

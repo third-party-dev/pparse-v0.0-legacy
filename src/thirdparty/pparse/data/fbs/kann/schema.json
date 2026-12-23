@@ -1,0 +1,450 @@
+{
+  "objects": [
+    {
+      "name": "kann.Arc",
+      "fields": [
+        {
+          "name": "attributes",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 1,
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "type",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "kann.Attribute",
+      "fields": [
+        {
+          "name": "attributes",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 1,
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "type",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "value",
+          "type": {
+            "base_type": "Obj",
+            "index": 2,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "kann.Data",
+      "fields": [
+        {
+          "name": "list_float",
+          "type": {
+            "base_type": "Vector",
+            "element": "Double",
+            "element_size": 8
+          },
+          "id": 6,
+          "offset": 16,
+          "optional": true
+        },
+        {
+          "name": "list_int",
+          "type": {
+            "base_type": "Vector",
+            "element": "Long",
+            "element_size": 8
+          },
+          "id": 7,
+          "offset": 18,
+          "optional": true
+        },
+        {
+          "name": "list_string",
+          "type": {
+            "base_type": "Vector",
+            "element": "String",
+            "element_size": 4
+          },
+          "id": 5,
+          "offset": 14,
+          "optional": true
+        },
+        {
+          "name": "list_uint",
+          "type": {
+            "base_type": "Vector",
+            "element": "ULong",
+            "element_size": 8
+          },
+          "id": 8,
+          "offset": 20,
+          "optional": true
+        },
+        {
+          "name": "type",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "value_float",
+          "type": {
+            "base_type": "Double",
+            "base_size": 8,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "value_int",
+          "type": {
+            "base_type": "Long",
+            "base_size": 8,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "value_string",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "value_uint",
+          "type": {
+            "base_type": "ULong",
+            "base_size": 8,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "kann.Graph",
+      "fields": [
+        {
+          "name": "arcs",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 0,
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "inputs",
+          "type": {
+            "base_type": "Vector",
+            "element": "String",
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "nodes",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 5,
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "outputs",
+          "type": {
+            "base_type": "Vector",
+            "element": "String",
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "kann.Model",
+      "fields": [
+        {
+          "name": "graph",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 3,
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "kann.Node",
+      "fields": [
+        {
+          "name": "attributes",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 1,
+            "element_size": 4
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        },
+        {
+          "name": "inputs",
+          "type": {
+            "base_type": "Vector",
+            "element": "String",
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "outputs",
+          "type": {
+            "base_type": "Vector",
+            "element": "String",
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "params",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 6,
+            "element_size": 4
+          },
+          "id": 7,
+          "offset": 18,
+          "optional": true
+        },
+        {
+          "name": "relu",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        },
+        {
+          "name": "tensor",
+          "type": {
+            "base_type": "Obj",
+            "index": 6,
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14,
+          "optional": true
+        },
+        {
+          "name": "type",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "kann.Param",
+      "fields": [
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "scale",
+          "type": {
+            "base_type": "Obj",
+            "index": 2,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        },
+        {
+          "name": "shape",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "type",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "value",
+          "type": {
+            "base_type": "Obj",
+            "index": 2,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "zero_point",
+          "type": {
+            "base_type": "Obj",
+            "index": 2,
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    }
+  ],
+  "enums": [
+
+  ],
+  "file_ident": "KaNN",
+  "file_ext": "",
+  "root_table": {
+    "name": "kann.Model",
+    "fields": [
+      {
+        "name": "graph",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 3,
+          "element_size": 4
+        },
+        "offset": 4,
+        "optional": true
+      }
+    ],
+    "minalign": 1,
+    "declaration_file": ""
+  },
+  "services": [
+
+  ]
+}

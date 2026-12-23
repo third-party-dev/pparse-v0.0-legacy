@@ -300,10 +300,10 @@ first three PCB bundles found one sm_75 cubin in each. The header layout
 also agrees with the [LLVM producer](https://codebrowser.dev/llvm/clang/lib/Interpreter/DeviceOffload.cpp.html).
 Standalone ELF signatures occur elsewhere in the samples, including in
 Whisper. The signatures alone do not establish object boundaries.
-`pparse-cont: cuda-fatbin` (yannt-5bv.19) tracks decoding the extracted
-bundles. The `NAEL` PE files also have a fatbinary signature in their
-`.nv_fatb` section; this is part of the PE child rather than an `NGNE`
-range.
+The [CUDA fatbinary parser](FORMAT-cuda-fatbin.md) reads the extracted
+bundles and preserves their compressed entries. Payload inspection also
+checks the `.nv_fatb` section of each verified `NAEL` PE image for
+bundles, which are attached to the PE extraction.
 
 ## Tensors, graph and provenance
 

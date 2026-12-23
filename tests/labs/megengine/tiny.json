@@ -1,0 +1,13 @@
+{
+  "mge_version": 101200,
+  "model_version": 2,
+  "oprs": [
+    {"type": "Host2DeviceCopy", "outputs": [0], "tensors": [{"shape": [1, 2]}]},
+    {"type": "ImmutableTensor", "outputs": [1], "tensors": [{"shape": [1, 2], "dtype": {}, "data": [0, 0, 128, 63, 0, 0, 0, 64]}]},
+    {"type": "Elemwise", "opr_version": 2, "inputs": [0, 1], "outputs": [2], "param_type": "param_Elemwise", "param": {"mode": "ADD"},
+     "additional_params_type": ["param_Elemwise"], "additional_params": [{"mode": "MUL"}]}
+  ],
+  "middle_tensors": [{"name": "x"}, {"name": "w"}, {"name": "y"}],
+  "output_vars_idx": [{"compact_id": 2, "original_id": 7}],
+  "metadata": {"is_valid": true, "user_info": "u"}
+}

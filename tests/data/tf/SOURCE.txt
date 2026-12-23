@@ -1,0 +1,2 @@
+Written by tests/labs/tf/make_samples.py with TensorFlow 2.22.1 (CPU) from counting patterns; no third-party weights.
+*.oracle.json is what TensorFlow reads back: nodes, constants, functions, signatures, variables, fingerprint.

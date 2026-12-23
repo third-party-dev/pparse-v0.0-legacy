@@ -6,7 +6,7 @@ FlatBuffers core + optional trailing model parts), plus the pickled
 CoreML, JSON, PMML, C++/Python source) are other formats, covered only under
 "Companion files and dependencies".
 
-Status: identified   Updated: 2026-12-04
+Status: graph   Updated: 2026-12-22
 Blocked: none (needs only the existing `lazy/flatbuffers` machinery; no pparse-cont task needed)
 Producer(s): CatBoost (`catboost` Python package / CLI / C++ lib), `save_model(..., format="cbm")`   Extensions: .cbm   Backlog: TASK-26
 
@@ -110,3 +110,23 @@ None shipped yet. Candidates: `model.fbs`, `ctr_data.fbs` (and the text/embeddin
 
 ## Test vectors
 Not covered in breadth pass beyond the fingerprints above: `numeric_only_model.cbm` size 2716, core_size 2708, no parts (coverage target 100%: 8-byte prefix + core); `model.cbm` size 3776, core_size 3532, CTR part 236 bytes at 3540; `iris_model.cbm` size 2081368, core_size 2081360, no parts.
+
+## Implementation (2026-12-22)
+
+Code: `lazy/catboost`, `view/catboost.py`, schemas in `data/fbs/catboost/` (upstream `.fbs`, include paths shortened;
+regenerate with `build.sh`); CLI `pparse catboost view`. Oracle: catboost 1.2.10
+(`tests/labs/catboost/make_samples.py` -> `tests/data/catboost/`: regression, multiclass, categorical+CTR, Lossguide).
+
+- E5: the core decodes with the upstream schema; `LeafValues`, split ids, borders, scale and bias equal the JSON export.
+- `TreeSplits` indexes bin features in the order float borders, estimated borders, one-hot values, CTR borders
+  (`model.cpp` `CalcBinFeatures`). Symmetric trees: bit d of the leaf number is split d (test `>`).
+- Non-symmetric trees: node i moves ahead by `RightSubtreeDiff` when its test holds, else `LeftSubtreeDiff`; a zero diff
+  ends at `LeafValues[NonSymmetricNodeIdToLeafId[i]]`. Paths and leaf values equal the JSON export.
+- CTR part (`static_provider_v1`): `u32 count`, then `count` x (`SaveSize` length + `TCtrValueTable` flatbuffer)
+  (`ctr_value_table.cpp` `Save`; confirmed on a sample with one table).
+- Text/embedding collections: left as one opaque region (no sample, layout not read).
+
+Shared change: `lazy/flatbuffers` now reads vectors of structs (`FlatbuffersParsingVectorOfStructs`); before, they were
+misread as vectors of tables.
+
+Not done: the pickled `catboost.core.*` variant; decoding the CTR hash/blob contents; more than one CTR table unsampled.

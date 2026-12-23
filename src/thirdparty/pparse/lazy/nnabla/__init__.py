@@ -6,7 +6,6 @@ import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.lazy.zip.container import ZipContainer, central_directory_names
 from thirdparty.pparse.lib.identify import Claim, LoadPolicy, Match, ParserInfo, ProbeInput, Rank
 
-from .binary import BINARY, NnablaBinaryContext, configure_binary
 from .meta import (
     HDF_MAGIC,
     MODULE,
@@ -145,6 +144,4 @@ INFO = ParserInfo(
 
 def register(registry):
     registry.register_parser(MODULE, configure_pparser, INFO)
-    registry.register_parser(BINARY, configure_binary)
     registry.register_type(NnablaParsingState)
-    registry.register_type(NnablaBinaryContext)

@@ -1,6 +1,6 @@
 # FORMAT: coreml
 
-Status: identified   Updated: 2026-12-04
+Status: graph   Updated: 2026-12-22
 (identified = Phase A sources plus a first/last 4 KiB fingerprint check on public samples; nothing beyond that confirmed on bytes)
 Blocked: none at the container level for plain `.mlmodel`, `.mlpackage`, unencrypted `.mlmodelc`, and `.pbtxt`. Encrypted `.mlmodelc` remains a stop-at-header case.
 Producer(s): coremltools (latest on PyPI 9.0, BSD; 7.2 .. 9.0 tags exist), Xcode / `coremlc` (compiler, `.mlmodel`/`.mlpackage` -> `.mlmodelc`)        Extensions: .mlmodel, .mlpackage (directory), .mlmodelc (directory), plus the in-bundle names Manifest.json, weight.bin, metadata.json, featuredescriptions.json, model.mil, coremldata.bin        Backlog: TASK-29
@@ -154,3 +154,20 @@ Negative findings: Netron's `manifest.json` probe is dead code: `entries.filter(
 
 ## Test vectors
 Not yet. Candidate vectors from this pass (windows only; need full files for counts): MobileViT `weight.bin`: count 219, version 2, entry 0 at 64 (dtype 2, size 24576, offset 128), last entry at 9268224 (dtype 2, size 1536, offset 9268288), file size 9269824. MobileViT `model.mlmodel`: spec version 6, size 175904, `description` length 321 at offset 2..5 (the length varint `c1 02` follows tag `12`). Whisper tiny encoder `metadata.json`: spec 9, `modelType.name "MLModelType_mlProgram"`, 8 distinct op types in `mlProgramOperationTypeHistogram`.
+
+## Implementation (2026-12-22)
+
+Code: `lazy/coreml`, `view/coreml.py`, `data/proto/coreml/` (apple/coremltools `mlmodel/format`, commit a207b1a,
+BSD-3; `data/proto/coreml.pb` from `protoc --include_imports`); CLI `pparse coreml view <model|Manifest.json|package|weight.bin>`.
+
+- Checked on the public `MobileViT.mlpackage` (local only, Apple license; `COREML_SAMPLE=<dir>` runs the test):
+  551 constants resolve with no errors, the 219 `BlobFileValue.offset` values are exactly the 219 `blob_metadata`
+  positions of `weight.bin`, and header + entries + padding account for every byte of the file.
+- Committed test models are tiny ones written with Apple's generated classes (`tests/labs/coreml/make_samples.py`).
+- Neural-network weights: values and offsets; shapes are not stored with `WeightParams` and are left unknown.
+- Pipelines recurse; MIL control-flow blocks are walked.
+- Compiled `.mlmodelc`: `model.mil` is identified and kept as one opaque region; Espresso files are read by the
+  `espresso` parser; `coremldata.bin` and encrypted models are not handled.
+
+Open: MIL text parsing; `coremldata.bin`; bit order of sub-byte blobs; neural-network weight shapes per layer type;
+no real legacy `neuralNetwork` model was tested.

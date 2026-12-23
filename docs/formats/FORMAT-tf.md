@@ -33,10 +33,9 @@ Corrections to the task text and `ident/extensions.py`:
 - `.pb` is also used by ONNX `TensorProto`/`ModelProto`, Caffe2 (`predict_net.pb`), Keras `keras_metadata.pb`, UFF, etc.;
   Netron carves these out in `tf.js:38-45,111-123`. Discrimination is by protobuf tag/wire-type signature, not by name.
 
-Status: identified   Updated: 2026-12-04
-(identified = three files of one public SavedModel (`saved_model.pb`, `variables.index`, `variables.data-00000-of-00001`) checked on their first/last 4 KiB; all three are <= 12 KiB so the 4 KiB windows plus the tiny sizes mean the whole index and data files were seen; no other artifact kind (frozen `.pb`, `.meta`, `.pbmm`, tfevents) was fingerprinted)
-Blocked: needs pparse-cont: tf-table (TASK-18.6) for artifact 4/5 and pparse-cont: tfrecord (TASK-18.7) for artifact 8; needs a Snappy decoder for table blocks (no codec in pparse: `grep -ri snappy src/` found nothing; TASK-7 codec plugins). Binary `.pb` artifacts (1, 2, 3) are not blocked: `lazy/protobuf` exists.
-Producer(s): TensorFlow 1.x (Saver, `freeze_graph`, SavedModel builder), TensorFlow 2.x (`tf.saved_model.save`, `tf.train.Checkpoint`, `model.save`), `convert_graphdef_memmapped_format` (pbmm), TF Hub legacy modules        Extensions: .pb .meta .pbtxt .index .data-NNNNN-of-MMMMM .ckpt .graphdef .pbmm (+ .prototxt .pt .txt for text)        Backlog: TASK-63
+Status: complete   Updated: 2026-12-22
+Blocked: none
+Producer(s): TensorFlow 1.x (Saver, `freeze_graph`, SavedModel builder), TensorFlow 2.x (`tf.saved_model.save`, `tf.train.Checkpoint`, `model.save`), `convert_graphdef_memmapped_format` (pbmm), TF Hub legacy modules        Extensions: .pb .meta .pbtxt .index .data-NNNNN-of-MMMMM .ckpt .graphdef .pbmm (+ .prototxt .pt .txt for text)        Beads: yannt-bgf
 
 Priority note: Phase A: status=identified schema=official netron=yes samples=public blockers=container:tf-table,container:tfrecord,codec:snappy family=Protobuf graph (+ weights inside or beside) effort=M
 
@@ -152,7 +151,34 @@ Deferred to Phase B. Field numbers are in Sources (official `.proto`). The three
 - Siblings, no task created: **TensorFlow.js** (`model.json` + shards), `saved_model.cpb`/Riegeli, TFLite and Keras are separate tasks.
 
 ## Schemas
-None shipped yet. Candidates: the `.proto` files in Sources from tensorflow/tensorflow (record the commit); Netron `tf-proto.js` is a cross-check only.
+`data/proto/tf/`: 21 unchanged `.proto` files of tensorflow/tensorflow v2.22.0 (Apache-2.0), the import closure of `SavedModel`,
+`FingerprintDef` and `MemmappedFileSystemDirectory`; `build.sh` renders `tf.pb` (27 KB). Checkpoint messages are in `tf_checkpoint.proto`.
+
+## pparse parser
+`lazy/tf` finds out which message a file holds and hands the same bytes to `lazy/protobuf` (with the schema) or `lazy/protobuf_text`;
+`view/tf.py` (`Tf`) gives one shape for all of them. CLI: `pparse tf view PATH` (a file or a SavedModel directory). Lab: `tests/labs/tf`.
+
+| Artifact | Read by |
+| --- | --- |
+| GraphDef, MetaGraphDef, SavedModel (binary, text), `fingerprint.pb`, `.pbmm` | `lazy/tf`, `view/tf.py` |
+| `.index` with its shards, V1 `.ckpt` | `lazy/tf_table`, `view/tf_checkpoint.py` ([FORMAT-tf-table.md](FORMAT-tf-table.md)); `Tf.variables()` opens the one beside a SavedModel or `.meta` |
+| event files, TFRecord | `lazy/tfrecord` ([FORMAT-tfrecord.md](FORMAT-tfrecord.md)) |
+
+Settled on 2026-12-22 (TensorFlow 2.22.1 as oracle, `tests/data/tf/*.oracle.json`):
+- **Probe**: protobuf has no signature, so the fields decide. GraphDef: every whole or cut `node` has a plausible name and op, and its
+  attributes are map entries. MetaGraphDef: `meta_info_def` with an `OpList` or a version string, or a `graph_def` that passes the
+  graph test. SavedModel: a schema version, then a MetaGraphDef. The rules hold when the head ends inside any field.
+- **Nodes, functions, constants and signatures** equal TensorFlow's for a frozen graph (binary and text), a TF1 `.meta` and a TF2
+  SavedModel. Values come from `tensor_content` or the typed lists.
+- **Short lists**: `TensorProto` drops a repeated tail, so the last value fills up the tensor; none at all means zeros.
+- `half_val` holds raw 16-bit patterns for F16 and BF16. Complex values are pairs. Negative int32 values are 10-byte varints.
+- **Inputs**: `node`, `node:port`, `^node` (control), and in function bodies `node:output:port`. A plain GraphDef lists no inputs or
+  outputs: the view reports placeholders and nodes nobody uses.
+- **TF2 names (E5)**: the checkpoint's `_CHECKPOINTABLE_OBJECT_GRAPH` string is a `TrackableObjectGraph`; its attributes link a
+  `checkpoint_key` such as `w/.ATTRIBUTES/VARIABLE_VALUE` to the variable's `full_name`.
+- **`.pbmm`** (source only, fixture written after `memmapped_file_system_writer.cc`): the last u64 is the directory's offset; an
+  `ImmutableConst` node names its region. Regions without a length reach to the next one.
+- SavedModels are not grouped by the scanner: a claim sees one directory, and the variables are in a subdirectory.
 
 ## Inferences
 Evidence ladder per SKILL §3. All on the public tensorflow/serving `half_plus_two_cpu` sample (sha256 in Samples).
@@ -172,19 +198,15 @@ Negative findings: no `object_graph_def` (field 7) in this TF1.14 sample, so it 
 `mmap`, `.meta`, frozen `.pb` and text forms: not fingerprinted. See [TFRecord](FORMAT-tfrecord.md) for the public and generated event fixtures.
 
 ## Open questions / next session
-1. **Scope decision for the TASK-63 plan** (recommended): core = (1) frozen GraphDef, (2) MetaGraphDef, (3) SavedModel `.pb` + companion set, (4) TensorBundle; then (6) pbmm, (5) V1; (7) text after TASK-18.2; defer (8/9/10). Consider splitting TASK-63 into per-artifact subtasks or at least a per-artifact checklist: the artifacts share only the protobuf schema.
-2. Schema subset to ship: compute the minimal import closure from `SavedModel`, `GraphDef`, `BundleHeaderProto`/`BundleEntryProto`, `MemmappedFileSystemDirectory`, `Event`, `SavedTensorSlices`. `AttrValue`/`TensorProto` are needed to expose tensor byte ranges.
-3. Verify masked CRC32C of table blocks (`format.cc` reads/validates the block CRC; CRC32C needs a table implementation) and of `BundleEntryProto.crc32c` against the data.
-4. Snappy: Snappy-compressed index blocks occur in real TF 1.x files (sample above); a minimal raw-Snappy decoder (~40 lines, see scratchpad `tfidx.py`) is required for any `.index` with compression byte 1. Decide codec-layer placement (TASK-7).
-5. How `Const.value` bytes are exposed as a tensor region: `TensorProto.tensor_content` vs typed `*_val` (half/bfloat16 stored in `half_val` as int32, `tensor.proto:63`; string_val lists). Packed `INT4/UINT4/INT2` layout.
-6. TF2 variable-name mapping: `_CHECKPOINTABLE_OBJECT_GRAPH` entry is a string tensor holding a `TrackableObjectGraph` proto (name from `constants.h:75`; the layout was not read). Use a Keras/`tf.Module` SavedModel for Phase B.
-7. Sample gaps: no public sample fetched for frozen `.pb`, `.meta`, `.pbmm`, text `.pbtxt`, V1 `.ckpt`, TF2 SavedModel with `object_graph_def` / `fingerprint.pb`. Generate with `tensorflow-cpu` (CPU wheel) or find Apache-licensed tiny ones in tensorflow/tensorflow `testdata` dirs (path listing via the GitHub API returned HTTP 403 here; use known raw paths or a sparse checkout).
-8. `ident/extensions.py` mismatch to fix: add name patterns `.data-NNNNN-of-MMMMM`, `saved_model.pb`, `events.out.tfevents.*`, `.cpb`; drop `.pt`/`.txt`/`.json` from the *binary* TF list or make them text-only; note `.index` needs the tail-magic check.
-9. Sibling formats without tasks: TensorFlow.js graph model, TFRecord datasets (`tf.train.Example`), `saved_model.cpb` (Riegeli, chunked), TF Hub module formats.
-10. Netron reads the tfevents `graph_def`/`meta_graph_def` (`tf.js:343-347`); decide if tfevents get a parser or only a `Claim`.
+1. `.pbmm`: no file from TensorFlow's own converter was available (a C++ tool that is not in the wheel).
+2. Values of `RESOURCE`, `VARIANT` and the 4-bit and 8-bit float types are listed but not decoded.
+3. `saved_model.cpb` (chunked, Riegeli) is not read; the open-source builds do not write it.
+4. The `SavedObjectGraph` (field 7 of MetaGraphDef) is parsed but has no view of its own.
+5. TensorFlow.js (`model.json` and shards) has no parser and no task.
 
 ## Test vectors
-Per sample (from the public `half_plus_two_cpu` files; derived from this pass's scripts, not yet from pparse):
-- `variables.index` (172 B): footer at `[124,172)`; metaindex handle `(92,8)`; index handle `(105,14)`; data block `(0,87)` Snappy; entries = 6 (header + `a`,`a2`,`b`,`c`,`c2`); header `num_shards=1`.
-- `variables.data-00000-of-00001` (20 B): five float32 tensors at 0/4/8/12/16, all `size=4`, scalars (shape `[]`). Coverage target: 100%.
-- `saved_model.pb` (12107 B): top-level `{f1=1, f2 len 12102}`; MetaGraphDef with 5 collection_def entries (field 4: `asset_filepaths`, `trainable_variables`, `variables`, `saved_model_main_op`, `saved_model_assets`) and 5 signature_defs (field 5); `tensorflow_version` "1.14.0". Op count not computed.
+- `saved_model.pb` of `half_plus_two_cpu` (12,107 B): 74 nodes, 94 edges, 27 constants, 5 signatures, TensorFlow 1.14.0; 100 % of bytes.
+- `variables.index` (172 B): see [FORMAT-tf-table.md](FORMAT-tf-table.md); data file: five F32 scalars at 0, 4, 8, 12, 16.
+- Ten more public files from tensorflow/tensorflow v2.22.0 (list in `tests/labs/tf/README.md`): no parse or graph errors, every
+  constant decodes, 100 % of bytes.
+- `tests/data/tf/frozen.pb` (2,800 B): 35 nodes, 27 edges, 23 constants, 90 bytes of tensor data.

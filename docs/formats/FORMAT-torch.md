@@ -2,8 +2,8 @@
 
 Resolution: "torch" in `ident/extensions.py:791-805` (exts `.t7`, `.net`) is the legacy **Lua Torch7** object serialization (`torch.save` / `torch.load`, class `torch.File`), NOT PyTorch. Evidence: Netron has a separate `source/torch.js` that reads "Torch v7" (`torch.js:34`, registered for `.t7`/`.net` at `view.js:7288`) and a fingerprint check of two public Torch7 files (below) matched the Torch7 serializer. PyTorch (zip of pickles, `.pt`/`.pth`/`.bin`) is TASK-80 / ident key `pytorch` and is a different format. This task is NOT a duplicate of TASK-80, but the two overlap in two places: (a) `ident/extensions.py:643` also lists `.t7` under `pytorch` (inherited from Netron's `pytorch` registration, `view.js:7280`; Netron's `pytorch.js` has no `.t7`/Lua handling, grep found none), so the extension `.t7` alone must route to the Lua-serialization probe first; (b) the `torch` entry's notes (`extensions.py:802`, "Serialization format: .pt / .pth (TorchScript or state_dict)") and links (pytorch.org) are copy-paste from PyTorch and are wrong for this format; the `# TODO: Torch separate from PyTorch?!` at `extensions.py:791` is answered: yes, separate. Maintainer is not "Meta / PyTorch community": Torch7 is `torch/torch7` (Collobert, Kavukcuoglu, Farabet et al., `COPYRIGHT.txt`), declared "not in active development".
 
-Status: identified   Updated: 2026-12-04
-(identified = first/last 4 KiB range-read of 3 public samples (ASCII x2, binary x1) matched the grammar derived from the Torch7 source; nothing else confirmed on bytes)
+Status: complete   Updated: 2026-12-22
+(both encodings, tensors and the module graph are parsed; the sections up to "Implementation" are the original source research, and "Implementation" says what was confirmed on bytes and corrects it where needed)
 Blocked: none
 Producer(s): Torch7 `torch.save(filename, obj [, 'binary'|'ascii'])` (Lua/LuaJIT) with packages nn, cunn/cudnn/cutorch, nngraph, optnet-style user classes; also `torch.serialize`        Extensions: `.t7` (also `.net`, per ident/Netron; both are convention only, any name works)        Backlog: TASK-65
 
@@ -117,19 +117,50 @@ None shipped. A class-name to category/attribute table could be derived from Net
 | Top-level object in all three samples is `nn.Sequential` with a table of fields (`gradInput`, `train`, `_type`, `output`, `modules`, ...) | E1 from heads | Netron `test/models.json` entries are the same kind of file |
 | `.t7` ASCII mode exists in the wild as a deliverable (waifu2x ships ASCII) | E1 (two samples) | Netron's own heuristic for ASCII (`torch.js:244-246`) matches the sample first two bytes `4\n` |
 
+## Implementation (2026-12-22)
+
+Code: `lazy/torch7` (named after the framework so that it is not mistaken for PyTorch; the ident key stays `torch`), `view/torch7.py`, `pparse torch7 view`. Tests: `tests/unit/test_torch7_parser.py`; the test files are written by `tests/labs/torch7/make_samples.py`, a Python transcription of the writer in `File.lua` / `THDiskFile.c` (Torch7 itself was not run).
+
+Confirmed on public files (Netron `test/models.json` links; not committed): **all 14 decode from the first tag to exactly the last byte (E4)**, 193.6 MB in total, 11 binary (little-endian, 8-byte `long`) and 3 ASCII. Every tensor lies inside its storage, and the values of all weights and buffers are finite.
+
+Answers to the questions of the first pass:
+
+- **ASCII framing**: every `write` call prints its elements separated by spaces and then one newline; a call with no elements prints nothing, not even the newline. Byte and Char data (so strings and Byte/Char storages) are raw bytes also in ASCII files, followed by the newline.
+- **Width of `long`**: not recorded. The parser settles it at the first tensor, because what follows the longs must be the storage (tag 4 and an index already seen, or `V <n>`); a bare storage must fit in the file. Until then `long_size` is `None` and read as 8. A 4-byte file whose first `long` belongs to a bare storage that starts with a zero element looks like a truncated 8-byte file: pass `long_size=4`.
+- **Byte order**: the first tag (0-8) shows it. Only checked on generated big-endian and 4-byte files; no public one was found.
+- **`referenced=false`**: the writer still writes a fresh index for every object (`File.lua`, `writeObject`), so nothing special is needed.
+- **Type 6 functions**: read with an index, as Netron, torchfile and OpenCV do. No sample has one. `net_kitti2015_fast` has a type 8 function.
+- **Netron's `torch.CudaFloatStorage` = float64** is not followed: no such class exists in cutorch (`torch.CudaStorage` is the float one); if it appears it is read as F32.
+- **Strides** are honoured; Netron ignores them. No public sample has a non-contiguous tensor.
+- **tds**: `tds.Hash` / `tds.Vec` are a `long` count and then the elements (tds `hash.lua`, `vec.lua`); generated data only.
+
+Graph: the file holds a module tree. The view connects the leaf modules the way the containers run them: `Sequential` and `SpatialLPPooling` (a `Sequential` subclass) in a chain; `Concat`, `DepthConcat`, `ConcatTable` as branches; `Parallel`, `ParallelTable` per input; `Inception` through its `module` field; `gModule` through `forwardnodes`, `children`, `mapindex` and `selectindex` (`gmodule.lua`, `runForwardFunction`). This resolves all 14 samples without errors, two of them nngraph models (Helen_8x, rnnTracker). Any other container is listed with its children but without edges, and is named in `errors`. Shared modules can make a small file describe an exponential tree, so nodes, links and depth are capped.
+
+Tensors are named by path (`modules.1.weight`). `scratch` marks buffers that a module fills while running (outputs, gradients), by field name.
+
+Not done: decoding Lua bytecode (opaque; never run); a class-to-category table.
+
 ## Open questions / next session
 
-- Full-file walk on a small sample (vgg_7, 4.4 MB: download is under 5 MB, deferred): confirm index/count consistency, storage framing in ASCII (separator between elements, trailing newline per storage, whether the storage size line is `long size` text), whether any `LuaFunction` appears, and what fraction of bytes is tensor payload vs module scratch (`output`/`gradInput` are CudaTensors with 0 dims in the heads, i.e. empty).
-- Byte order and `long` width detection for binary files without a header (b32 vs b64, BE): design a trial parse (first tag, first string length plausible) and check against a 32-bit-written sample (none found).
-- TYPE_FUNCTION (6) index quirk between `File.lua:273-284` and Netron/torchfile/OpenCV (see Structures); `torch.CudaFloatStorage` mapping in Netron (`torch.js:592`).
-- `referenced=false` files: do they exist, and do Netron/torchfile misread them?
-- Which classes have custom `read`/`write` (Tensor, Storage, `tds.Vec`, `tds.Hash`, `torch.CharStorage`, user classes with `__write`/`write` metamethods) and their layouts (torchfile handles `tds.Vec`/`tds.Hash`, `torchfile.py:206-228`); `torch.HalfStorage` layout.
-- nngraph `gModule` field layout for real graph edges; `nn.*` field names per class (read torch/nn, cunn, cudnn.torch, optnet, rnn sources).
-- Lua bytecode in `LuaFunction`: LuaJIT vs PUC 5.1 header bytes; whether to expose as opaque only.
-- Siblings with no task: Torch `.t7` embeddings in PyTorch's removed `torch.utils.serialization.load_lua` (not verified, only recalled from the ident `.t7`-under-pytorch overlap, no source read); OpenCV `readNetFromTorch` format flag shows callers cannot autodetect ASCII vs binary, pparse can by the first bytes.
-- Licence of the sample repos (waifu2x, fer-cnn-sota, dcgan.torch, ...) was not checked.
-- Fix `ident/extensions.py` `torch` entry notes/links (not done here, PKG edits out of scope).
+- A public file from a 32-bit or big-endian machine, and one with a type 6 function, `tds` or `Half` data.
+- Containers whose flow is not modelled (`nn.MapTable`, `nn.Bottle`, `nn.Sequencer`, `nn.Recursor`, `nn.DataParallelTable`): their Lua sources define it, no sample has them.
 
 ## Test vectors
 
-Not covered in breadth pass. Prefix vectors from the fingerprint check (head bytes, not full-file): inception.t7 first 16 bytes `04 00 00 00 01 00 00 00 03 00 00 00 56 20 31 0d`; waifu2x vgg_7 first 40 bytes `4\n1\n3\nV 1\n13\nnn.Sequential\n3\n2\n9\n2\n13\n` (ASCII, table of 9 fields). Expected tensor/op counts and coverage: unknown until a full walk.
+| File | sha256 (first 16) | Bytes | Objects | Tensors | Graph nodes / edges |
+| --- | --- | --- | --- | --- | --- |
+| 2ch2stream_liberty.t7 | 476d24b1da8da134 | 10215229 | 229 | 120 | 30 / 29 |
+| 2ch_notredame.t7 | b763126a1b106c28 | 3660621 | 73 | 39 | 10 / 9 |
+| apple2orange.t7 | 9d4b34559d4d8350 | 23026590 | 1286 | 752 | 100 / 108 |
+| bedrooms_4_net_G.t7 | b1950fd39a6a9f31 | 14328096 | 128 | 68 | 15 / 14 |
+| celebA_25_net_G.t7 | 1f7c9f7bc0845cfc | 14328096 | 128 | 68 | 15 / 14 |
+| cunet_art_14l_scale2.0x_model.t7 (ASCII) | 430d95be87e59efe | 27592163 | 742 | 310 | 90 / 99 |
+| Helen_8x.t7 (nngraph) | 182d3148ec73211c | 21765279 | 5604 | 2473 | 394 / 438 |
+| inception.t7 | 166459e6038db9d7 | 9797518 | 1703 | 989 | 150 / 170 |
+| net_kitti2015_fast_-a_train_all.t7 (ASCII) | cc43b4cebbdcb6be | 1518843 | 97 | 60 | 9 / 8 |
+| net_kitti2015_slow_-a_train_all.t7 (ASCII) | 7b581da473feb38c | 11775056 | 184 | 118 | 18 / 16 |
+| openface.nn4.small2.v1.t7 | 9b72d54aeb24a64a | 31510785 | 1636 | 1037 | 144 / 160 |
+| rnnTracker_r300_l1_n1_m1_d4.t7 (nngraph) | 0e079cf519f0acdb | 1567381 | 917 | 112 | 38 / 38 |
+| siam_liberty.t7 | bbf88b64146b2814 | 8335922 | 173 | 90 | 24 / 23 |
+| vgg.t7 | b7712b53c0e3e619 | 14227779 | 340 | 210 | 38 / 37 |
+| tests/data/torch7/tiny.t7, tiny_ascii.t7, gmodule.t7 | generated | 2532, 1739, 2384 | 45, 45, 50 | 10, 10, 1 | 6 / 6, 6 / 6, 3 / 2 |

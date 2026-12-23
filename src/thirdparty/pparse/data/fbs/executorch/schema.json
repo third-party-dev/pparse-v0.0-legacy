@@ -1,0 +1,1817 @@
+{
+  "objects": [
+    {
+      "name": "executorch_flatbuffer.AllocationDetails",
+      "fields": [
+        {
+          "name": "memory_id",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "memory_offset_high",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "memory_offset_low",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.BackendDelegate",
+      "fields": [
+        {
+          "name": "compile_specs",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 8,
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "id",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "processed",
+          "type": {
+            "base_type": "Obj",
+            "index": 2,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.BackendDelegateDataReference",
+      "fields": [
+        {
+          "name": "index",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "location",
+          "type": {
+            "base_type": "Byte",
+            "index": 0,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.BackendDelegateInlineData",
+      "fields": [
+        {
+          "name": "data",
+          "type": {
+            "base_type": "Vector",
+            "element": "UByte",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.Bool",
+      "fields": [
+        {
+          "name": "bool_val",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.BoolList",
+      "fields": [
+        {
+          "name": "items",
+          "type": {
+            "base_type": "Vector",
+            "element": "Bool",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.Buffer",
+      "fields": [
+        {
+          "name": "storage",
+          "type": {
+            "base_type": "Vector",
+            "element": "UByte",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.Chain",
+      "fields": [
+        {
+          "name": "inputs",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "instructions",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 21,
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "outputs",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "stacktrace",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 19,
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.CompileSpec",
+      "fields": [
+        {
+          "name": "key",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "value",
+          "type": {
+            "base_type": "Vector",
+            "element": "UByte",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.ContainerMetadata",
+      "fields": [
+        {
+          "name": "encoded_inp_str",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "encoded_out_str",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.DataSegment",
+      "fields": [
+        {
+          "name": "offset",
+          "type": {
+            "base_type": "ULong",
+            "base_size": 8,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "size",
+          "type": {
+            "base_type": "ULong",
+            "base_size": 8,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.DelegateCall",
+      "fields": [
+        {
+          "name": "args",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "delegate_index",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "scratch",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 12,
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.DelegateScratch",
+      "fields": [
+        {
+          "name": "allocation",
+          "type": {
+            "base_type": "Obj",
+            "index": 0,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "size",
+          "type": {
+            "base_type": "ULong",
+            "base_size": 8,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.Double",
+      "fields": [
+        {
+          "name": "double_val",
+          "type": {
+            "base_type": "Double",
+            "base_size": 8,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.DoubleList",
+      "fields": [
+        {
+          "name": "items",
+          "type": {
+            "base_type": "Vector",
+            "element": "Double",
+            "element_size": 8
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.EValue",
+      "fields": [
+        {
+          "name": "val",
+          "type": {
+            "base_type": "Union",
+            "index": 3,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "val_type",
+          "type": {
+            "base_type": "UType",
+            "index": 3,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.ExecutionPlan",
+      "fields": [
+        {
+          "name": "chains",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 7,
+            "element_size": 4
+          },
+          "id": 5,
+          "offset": 14,
+          "optional": true
+        },
+        {
+          "name": "container_meta_type",
+          "type": {
+            "base_type": "Obj",
+            "index": 9,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "delegates",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 1,
+            "element_size": 4
+          },
+          "id": 7,
+          "offset": 18,
+          "optional": true
+        },
+        {
+          "name": "inputs",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "non_const_buffer_device",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 28,
+            "element_size": 4
+          },
+          "id": 9,
+          "offset": 22,
+          "optional": true
+        },
+        {
+          "name": "non_const_buffer_sizes",
+          "type": {
+            "base_type": "Vector",
+            "element": "Long",
+            "element_size": 8
+          },
+          "id": 8,
+          "offset": 20,
+          "optional": true
+        },
+        {
+          "name": "operators",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 30,
+            "element_size": 4
+          },
+          "id": 6,
+          "offset": 16,
+          "optional": true
+        },
+        {
+          "name": "outputs",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        },
+        {
+          "name": "values",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 15,
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.ExtraTensorInfo",
+      "fields": [
+        {
+          "name": "device_index",
+          "type": {
+            "base_type": "Byte",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "device_type",
+          "type": {
+            "base_type": "Byte",
+            "index": 1,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "fully_qualified_name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "location",
+          "type": {
+            "base_type": "Byte",
+            "index": 5,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "mutable_data_segments_idx",
+          "type": {
+            "base_type": "ULong",
+            "base_size": 8,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.Frame",
+      "fields": [
+        {
+          "name": "context",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "filename",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "lineno",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.FrameList",
+      "fields": [
+        {
+          "name": "items",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 18,
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.FreeCall",
+      "fields": [
+        {
+          "name": "value_index",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.Instruction",
+      "fields": [
+        {
+          "name": "instr_args",
+          "type": {
+            "base_type": "Union",
+            "index": 2,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "instr_args_type",
+          "type": {
+            "base_type": "UType",
+            "index": 2,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.Int",
+      "fields": [
+        {
+          "name": "int_val",
+          "type": {
+            "base_type": "Long",
+            "base_size": 8,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.IntList",
+      "fields": [
+        {
+          "name": "items",
+          "type": {
+            "base_type": "Vector",
+            "element": "Long",
+            "element_size": 8
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.JumpFalseCall",
+      "fields": [
+        {
+          "name": "cond_value_index",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "destination_instruction",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.KernelCall",
+      "fields": [
+        {
+          "name": "args",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "op_index",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.MoveCall",
+      "fields": [
+        {
+          "name": "move_from",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "move_to",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.NamedData",
+      "fields": [
+        {
+          "name": "key",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "segment_index",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.NonConstBufferDevice",
+      "fields": [
+        {
+          "name": "buffer_idx",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "device_index",
+          "type": {
+            "base_type": "Byte",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "device_type",
+          "type": {
+            "base_type": "Byte",
+            "index": 1,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.Null",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.Operator",
+      "fields": [
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "overload",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.OptionalTensorList",
+      "fields": [
+        {
+          "name": "items",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.Program",
+      "fields": [
+        {
+          "name": "backend_delegate_data",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 3,
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "constant_buffer",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 6,
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "constant_segment",
+          "type": {
+            "base_type": "Obj",
+            "index": 34,
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14,
+          "optional": true
+        },
+        {
+          "name": "execution_plan",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 16,
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "mutable_data_segments",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 34,
+            "element_size": 4
+          },
+          "id": 6,
+          "offset": 16,
+          "optional": true
+        },
+        {
+          "name": "named_data",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 27,
+            "element_size": 4
+          },
+          "id": 7,
+          "offset": 18,
+          "optional": true
+        },
+        {
+          "name": "segments",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 10,
+            "element_size": 4
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        },
+        {
+          "name": "version",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.String",
+      "fields": [
+        {
+          "name": "string_val",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.SubsegmentOffsets",
+      "fields": [
+        {
+          "name": "offsets",
+          "type": {
+            "base_type": "Vector",
+            "element": "ULong",
+            "element_size": 8
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "segment_index",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.Tensor",
+      "fields": [
+        {
+          "name": "allocation_info",
+          "type": {
+            "base_type": "Obj",
+            "index": 0,
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16,
+          "optional": true
+        },
+        {
+          "name": "data_buffer_idx",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "dim_order",
+          "type": {
+            "base_type": "Vector",
+            "element": "UByte",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "extra_tensor_info",
+          "type": {
+            "base_type": "Obj",
+            "index": 17,
+            "element_size": 1
+          },
+          "id": 9,
+          "offset": 22,
+          "optional": true
+        },
+        {
+          "name": "layout",
+          "type": {
+            "base_type": "Byte",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18
+        },
+        {
+          "name": "requires_grad",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "scalar_type",
+          "type": {
+            "base_type": "Byte",
+            "index": 4,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "shape_dynamism",
+          "type": {
+            "base_type": "Byte",
+            "index": 6,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20
+        },
+        {
+          "name": "sizes",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "storage_offset",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.TensorList",
+      "fields": [
+        {
+          "name": "items",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//program.fbs"
+    }
+  ],
+  "enums": [
+    {
+      "name": "executorch_flatbuffer.DataLocation",
+      "values": [
+        {
+          "name": "INLINE",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SEGMENT",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 0,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.DeviceType",
+      "values": [
+        {
+          "name": "CPU",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CUDA",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 1,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.InstructionArguments",
+      "values": [
+        {
+          "name": "NONE",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "KernelCall",
+          "value": 1,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 25,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "DelegateCall",
+          "value": 2,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 11,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MoveCall",
+          "value": 3,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 26,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "JumpFalseCall",
+          "value": 4,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 24,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FreeCall",
+          "value": 5,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 20,
+            "element_size": 1
+          }
+        }
+      ],
+      "is_union": true,
+      "underlying_type": {
+        "base_type": "UType",
+        "index": 2,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.KernelTypes",
+      "values": [
+        {
+          "name": "NONE",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Null",
+          "value": 1,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 29,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Int",
+          "value": 2,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Bool",
+          "value": 3,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 4,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Double",
+          "value": 4,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 13,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Tensor",
+          "value": 5,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 35,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "String",
+          "value": 6,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 33,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "IntList",
+          "value": 7,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 23,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "DoubleList",
+          "value": 8,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 14,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BoolList",
+          "value": 9,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 5,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TensorList",
+          "value": 10,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 36,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "OptionalTensorList",
+          "value": 11,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 31,
+            "element_size": 1
+          }
+        }
+      ],
+      "is_union": true,
+      "underlying_type": {
+        "base_type": "UType",
+        "index": 3,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.ScalarType",
+      "values": [
+        {
+          "name": "BYTE",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CHAR",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SHORT",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "INT",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LONG",
+          "value": 4,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "HALF",
+          "value": 5,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FLOAT",
+          "value": 6,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "DOUBLE",
+          "value": 7,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BOOL",
+          "value": 11,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "QINT8",
+          "value": 12,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "QUINT8",
+          "value": 13,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "QINT32",
+          "value": 14,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BFLOAT16",
+          "value": 15,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "QUINT4X2",
+          "value": 16,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "QUINT2X4",
+          "value": 17,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BITS16",
+          "value": 22,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FLOAT8E5M2",
+          "value": 23,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FLOAT8E4M3FN",
+          "value": 24,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FLOAT8E5M2FNUZ",
+          "value": 25,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FLOAT8E4M3FNUZ",
+          "value": 26,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "UINT16",
+          "value": 27,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "UINT32",
+          "value": 28,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "UINT64",
+          "value": 29,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 4,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//scalar_type.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.TensorDataLocation",
+      "values": [
+        {
+          "name": "SEGMENT",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "EXTERNAL",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 5,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//program.fbs"
+    },
+    {
+      "name": "executorch_flatbuffer.TensorShapeDynamism",
+      "values": [
+        {
+          "name": "STATIC",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "DYNAMIC_BOUND",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "DYNAMIC_UNBOUND",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 6,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//program.fbs"
+    }
+  ],
+  "file_ident": "ET12",
+  "file_ext": "pte",
+  "root_table": {
+    "name": "executorch_flatbuffer.Program",
+    "fields": [
+      {
+        "name": "backend_delegate_data",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 3,
+          "element_size": 4
+        },
+        "id": 3,
+        "offset": 10,
+        "optional": true
+      },
+      {
+        "name": "constant_buffer",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 6,
+          "element_size": 4
+        },
+        "id": 2,
+        "offset": 8,
+        "optional": true
+      },
+      {
+        "name": "constant_segment",
+        "type": {
+          "base_type": "Obj",
+          "index": 34,
+          "element_size": 1
+        },
+        "id": 5,
+        "offset": 14,
+        "optional": true
+      },
+      {
+        "name": "execution_plan",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 16,
+          "element_size": 4
+        },
+        "id": 1,
+        "offset": 6,
+        "optional": true
+      },
+      {
+        "name": "mutable_data_segments",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 34,
+          "element_size": 4
+        },
+        "id": 6,
+        "offset": 16,
+        "optional": true
+      },
+      {
+        "name": "named_data",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 27,
+          "element_size": 4
+        },
+        "id": 7,
+        "offset": 18,
+        "optional": true
+      },
+      {
+        "name": "segments",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 10,
+          "element_size": 4
+        },
+        "id": 4,
+        "offset": 12,
+        "optional": true
+      },
+      {
+        "name": "version",
+        "type": {
+          "base_type": "UInt",
+          "element_size": 1
+        },
+        "offset": 4
+      }
+    ],
+    "minalign": 1,
+    "declaration_file": "//program.fbs"
+  },
+  "services": [
+
+  ],
+  "fbs_files": [
+    {
+      "filename": "//program.fbs",
+      "included_filenames": [
+        "//scalar_type.fbs"
+      ]
+    },
+    {
+      "filename": "//scalar_type.fbs",
+      "included_filenames": [
+
+      ]
+    }
+  ]
+}

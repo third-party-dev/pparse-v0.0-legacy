@@ -3,6 +3,8 @@
 import struct
 
 import thirdparty.pparse.lib as pparse
+from thirdparty.pparse.lazy.cuda_fatbin import meta as fatbin
+from thirdparty.pparse.lazy.cuda_fatbin.container import discover_section
 from thirdparty.pparse.lib.derive import SourceWindow
 from thirdparty.pparse.lib.identify import PROBE_HEAD
 
@@ -277,16 +279,23 @@ def _section_regions(ctx, window, section):
         regions = _ngne(ctx, window, section)
         if regions is not None:
             return regions
-    if tag == b"NAEL" and meta.verified_pe(
-        lambda relative, size: _exact(ctx, window, offset + relative, size, "NAEL PE header"), length
-    ):
-        name = f"NAEL-{offset:x}.dll"
-        extraction = ctx.parser().source()
-        if not any(child.name() == name for child in extraction.children()):
-            reader = pparse.Range(window.data.open(window.start + offset), length)
-            pparse.BytesExtraction.child_of(extraction, name, reader)
-        return [_region("NAEL", offset, length, "embedded", "verified PE image extent",
-                        format="pe", extraction=name)]
+    if tag == b"NAEL":
+        def read_pe(relative, size):
+            return _exact(ctx, window, offset + relative, size, "NAEL PE image")
+
+        cuda = meta.pe_cuda_sections(read_pe, length)
+        if cuda is not None:
+            name = f"NAEL-{offset:x}.dll"
+            extraction = ctx.parser().source()
+            pe = next((child for child in extraction.children() if child.name() == name), None)
+            if pe is None:
+                reader = pparse.Range(window.data.open(window.start + offset), length)
+                pe = pparse.BytesExtraction.child_of(extraction, name, reader)
+            if ctx.parser().inspect_pe_cuda:
+                for start, size in cuda:
+                    discover_section(pe, read_pe, start, size)
+            return [_region("NAEL", offset, length, "embedded", "verified PE image extent",
+                            format="pe", extraction=name)]
     return [_region(tag.decode("ascii", errors="backslashreplace"), offset, length, "opaque",
                     "bounded ftrt directory entry")]
 
@@ -481,12 +490,12 @@ class TensorRTParsingFatbinary(TensorRTParsingState):
         window = _window(ctx)
         start = ctx.payload_cursor
         end = value["offset"] + value["length"]
-        magic_length = len(payload.FATBIN_HEADER)
+        magic_length = len(fatbin.SIGNATURE)
         if end - start < magic_length:
             return _finish_payload(node)
         size = min(PROBE_HEAD, end - start)
         chunk = _exact(ctx, window, start, size, "NGNE code search")
-        match = chunk.find(payload.FATBIN_HEADER)
+        match = chunk.find(fatbin.SIGNATURE)
         if match < 0:
             ctx.payload_cursor += size - magic_length + 1
             return pparse.AGAIN

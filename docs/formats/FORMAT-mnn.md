@@ -1,6 +1,6 @@
 # FORMAT: mnn
 
-Status: identified   Updated: 2026-12-04
+Status: graph   Updated: 2026-12-22
 (identified = structure confirmed on the first and last 4 KiB of one local sample; nothing else confirmed on bytes)
 Blocked: none for plain files; the optional external weight file `<model>.mnn.weight` is a companion (see Companion files)
 Producer(s): Alibaba MNN `MNNConvert` (`tools/converter`, from Caffe/TF/TFLite/ONNX/Torch), MNN on-device training export, MNN LLM export        Extensions: `.mnn` (+ `.mnn.weight`)        Backlog: TASK-78
@@ -247,3 +247,20 @@ Fingerprint check on the local sample (head 4 KiB and tail 4 KiB only, `python -
 
 ## What this doc adds beyond the existing parser
 The parser (`view/mnn.py` -> `lazy/flatbuffers`, schema `data/fbs/mnn/MNN.json`) already walks the whole `Net`; it does not know (a) that the shipped schema lags upstream (new ops/fields), (b) how to read the nested/compressed byte payloads (`IDSTQuan.buffer` types 1/2/3/4/8, `QuantizedFloatParam`), (c) that weights may live in `<model>.mnn.weight` addressed by `external` triples, (d) that `ExtraInfo.buffer` is a nested FlatBuffer and `bizCode` may hold JSON, (e) the dtype/quantization registry input and the graph shape above (two index spaces, control flow by name). `docs/notes/mnn-notes.md` only records the flatc JSON recipe.
+
+## Implementation (2026-12-22)
+
+Code: `view/mnn.py` (tensors, graph, metadata, regions) over the existing FlatBuffers parse; schema refreshed from
+upstream master (`MNN.fbs`, `CaffeOp.fbs`, `TensorflowOp.fbs`, additive changes only) with `data/fbs/mnn/build.sh`
+(the script reproduced the previous `MNN.json` byte for byte before the refresh).
+
+- Confirmed on 11 public Netron models (`MNN_SAMPLE_DIR`, not committed): all op types resolve, no dangling
+  tensor indices. Several benchmark models ship without weights.
+- Quantized weights: `symmetricQuan` (ConvInt8) and `IDSTQuan` types 3 (fp16) and 4 (int8) give typed tensors;
+  codebook types 1/2 keep the encoded buffer. Exercised by the synthetic fixture and `blazeface_quant`.
+- Sidecar `<model>.mnn.weight`: read only from beside the model; `Op.externalPath` is never followed. Layout from
+  `writeFb.cpp`/`ConvolutionCommon.cpp` (Blob `[offset, bytes]`, Convolution2D `[offset, weight bytes, bias or
+  alpha bytes]`, second segment right after the first). **No public sample uses it: synthetic fixture only.**
+- `ExtraInfo.buffer` (nested `MNN.Extra`) is reported as an embedded region, not parsed.
+
+Not done: IDSTQuan codebook decoding; sidecar layouts of Scale/LayerNorm/attention parameters.

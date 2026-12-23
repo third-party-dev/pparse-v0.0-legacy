@@ -195,6 +195,13 @@ enum OpType : int {
     SplitGeLU = 303,
     GroupNorm = 304,
     LinearAttention = 305,
+    RoPE = 306,
+    FusedLinear = 307,
+    // out = RMSNorm(x) * silu(z); parameter is LayerNorm (gamma/beta/epsilon).
+    GatedRMSNorm = 308,
+    IndexedLinear = 309,
+    SparseAttentionIndexer = 310,
+    HyperConnection = 401,
 
     Extra = 512,
     // quantization
@@ -207,7 +214,7 @@ enum OpType : int {
     While = 600,
     If    = 601,
     LayerNorm = 603,
-    GridSample = 604,
+    GridSample = 604
 }
 
 table Plugin {
@@ -228,8 +235,28 @@ table StringVec {
     data: [string];
 }
 
+enum SparseAttentionAlgorithm : byte {
+    QSA = 0,
+    SlidingWindow = 1
+}
+
+table SparseAttentionIndexerParam {
+    algorithm: SparseAttentionAlgorithm = QSA;
+    kv_cache: bool = true;
+    compress_ratio: int = 4;
+    token_budget: int = 2048;
+    epsilon: float = 0.000001;
+    window_size: int = 0;
+}
+
 table AttentionParam {
     kv_cache: bool = true;
+    kv_shared_layer: string;
+    layer_index: int = -1;
+    kv_shared_layer_index: int = -1;
+    mhq_quant:[TensorQuantInfo]; // qk_scale_q, qk_scale_k, sv_scale_s, sv_scale_v
+    output_c4:bool = false;
+    has_token_indices: bool = false;
 }
 
 table LinearAttentionParam {
@@ -239,6 +266,54 @@ table LinearAttentionParam {
     head_k_dim: int;
     head_v_dim: int;
     use_qk_l2norm: bool;
+    // Export-time gate/beta fold (--fuse_linear_attn_gate): inputs 1/2 carry the
+    // raw a/b projections instead of the computed gate/beta, and the op applies
+    // gate = gate_coef[h] * softplus(a + gate_bias[h]) and beta = sigmoid(b)
+    // inline, replacing the exported elementwise chain. Per-head arrays.
+    gate_fold: bool = false;
+    gate_coef: [float];
+    gate_bias: [float];
+}
+
+table RoPEParam {
+    rope_cut_head_dim: int = 0;
+    num_head: int = 0;
+    kv_num_head: int = 0;
+    head_dim: int = 0;
+    q_norm: LayerNorm;
+    k_norm: LayerNorm;
+    interleaved: bool = false;
+    norm_after: bool = false;
+}
+
+// Indexed linear projections selected by int32 IDs[T,K].
+// inputMode: 0 = X[T,I], 1 = X[T,K,I]; output Y[T,K,O].
+// fusedActivation uses UnaryOpOperation values; -1 disables fusion.
+// Otherwise, each linear stores [gate; up]; activation(gate) * up halves its output channels.
+table IndexedLinearParam {
+    linears: [Convolution2D];
+    inputMode: int = 0;
+    fusedActivation: int = -1;
+    routeWeight: int = 0;
+    routeEps: float = 0;
+    routeScale: float = 1;
+}
+
+// Projections sharing one input, executed as a single backend op.
+// row_mul uses one projection, act_silu_mul uses gate and up, otherwise 2-5 outputs.
+table FusedLinearParam {
+    convs: [Convolution2D];
+    // When set: output = SiLU(gate) * up, computed inline from convs 0/1.
+    act_silu_mul: bool = false;
+    // Binary RMSNorm prologue (2in/2out): when set, the op also takes
+    // [residual, hidden] as inputs 1/2 and appends residual_out as its last
+    // output; the normalized hidden feeds the projections inline.
+    has_ln: bool = false;
+    ln: LayerNorm;
+    // Export-time license (--fuse_ln_proj) for the C4 pass to fold a preceding
+    // binary RMSNorm into this op (produces the has_ln variant).
+    ln_fold: bool = false;
+    row_mul: bool = false;
 }
 
 table FmhaV2Param {
@@ -253,6 +328,13 @@ table StftParam {
     n_fft: int;
     hop_length: int;
     abs: bool = true;
+}
+
+table ShapeParam {
+    hasStart: bool = false;
+    start: int = 0;
+    hasEnd: bool = false;
+    end: int = 0;
 }
 
 table WhileParam {
@@ -432,7 +514,12 @@ union OpParameter {
     FmhcaParam,
     AttentionParam,
     StftParam,
-    LinearAttentionParam
+    LinearAttentionParam,
+    ShapeParam,
+    RoPEParam,
+    FusedLinearParam,
+    IndexedLinearParam,
+    SparseAttentionIndexerParam
 }
 
 table Op {

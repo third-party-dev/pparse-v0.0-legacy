@@ -1,0 +1,2 @@
+model_checkpoint_path: "/tmp/claude-1001/s/287279875911/scratchpad/tfout/saver/model.ckpt"
+all_model_checkpoint_paths: "/tmp/claude-1001/s/287279875911/scratchpad/tfout/saver/model.ckpt"

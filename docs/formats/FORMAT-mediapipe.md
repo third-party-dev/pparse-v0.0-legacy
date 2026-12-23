@@ -1,9 +1,8 @@
 # FORMAT: mediapipe
 
-Status: identified   Updated: 2026-12-04
-(identified = magic/structure confirmed on the first and last 4 KiB of two public samples; nothing else confirmed on bytes)
-Blocked: `.binarypb` needs a shippable `CalculatorGraphConfig` descriptor set. Parsers are available for the ZIP and FlatBuffers containers and for protobuf text.
-Producer(s): MediaPipe (Google, `google-ai-edge/mediapipe`): `mediapipe_binary_graph` / `text_to_binary_graph` (graphs), `mediapipe.tasks.python.metadata.metadata_writers` (`.task` bundles, tflite metadata), TFLite Metadata Writer / Model Maker        Extensions: .task, .binarypb, .pbtxt, .tflite (+ zip with `.tflite`/`.binarypb` members)        Backlog: TASK-44
+Status: complete (bundles and graph envelope; calculator options stay opaque in binary graphs)   Updated: 2026-12-22
+Blocked: none
+Producer(s): MediaPipe (Google, `google-ai-edge/mediapipe`): `mediapipe_binary_graph` / `text_to_binary_graph` (graphs), `mediapipe.tasks.python.metadata.metadata_writers` (`.task` bundles, tflite metadata), TFLite Metadata Writer / Model Maker        Extensions: .task, .binarypb, .pbtxt, .tflite (+ zip with `.tflite`/`.binarypb` members)        Beads: yannt-yr5
 
 Resolution: "MediaPipe" is **not one file format**. The task text ("MediaPipe
 files (.pbtxt)") and the `mediapipe` entry in `ident/extensions.py:404-415`
@@ -129,7 +128,22 @@ not covered in breadth pass. Pointers: zip structures are handled by `lazy/zip`;
 - Container parsers include `lazy/protobuf_text` for `.pbtxt` and the existing ZIP, FlatBuffers and binary protobuf parsers.
 
 ## Schemas
-none shipped yet. Candidates: `calculator.proto` closure (+ `bundle_manifest.proto`) under `data/proto/mediapipe/`, `metadata_schema.fbs` under `data/fbs/tflite_metadata/`.
+`data/proto/mediapipe/` (`build.sh`): `calculator.proto` with its imports, `bundle_manifest.proto` and the face geometry
+protos, unchanged from commit 67251e976f74723d963cf9cc6f6b8f188ec7854f (Apache-2.0).
+
+## Implementation
+`lazy/mediapipe` and `view/mediapipe.py` (`MediaPipe`), CLI `pparse mediapipe view PATH`. Lab: `tests/labs/mediapipe`.
+
+- **Bundle**: records are read front to back. `lazy/zip` cannot read these files alone: up to 4 zero bytes stand before every
+  local header (a full 4 when already aligned, as the bundler computes `4 - x % 4`). Members become child extractions (slices).
+  Deflated, encrypted or data-descriptor members are refused, as MediaPipe does.
+- **Models** are found by `TFL3`, not by name, and opened with the TFLite view. Tensor offsets are given relative to the bundle.
+- **Graph**: `node`, streams and side packets in one shape for text and binary. A port is `name`, `TAG:name` or `TAG:INDEX:name`
+  (this order; the `INDEX:TAG` order noted above is wrong). `input_stream_info.back_edge` marks loops, matched by `TAG` or `TAG:INDEX`.
+  Side packets without a producer are listed as `undeclared_side_packets`: the application supplies them (16 official graphs do).
+- `.binarypb` kinds are told apart by content: `GeometryPipelineMetadata` begins with `Mesh3d` enum fields; a graph has calculator
+  names and streams. A TensorFlow `GraphDef` also has `node` in field 1 but puts a message in `NodeDef` field 5.
+- A binary or text graph cut exactly between two top-level fields is itself a valid message, so the cut cannot be detected.
 
 ## Inferences
 | Claim | Evidence | Counter-evidence checked |
@@ -145,15 +159,15 @@ Fingerprint check result: success for `.task` (zip, stored) and for TFLite
 `.pbtxt`.
 
 ## Open questions / next session
-- Which message type is `geometry_pipeline_metadata_landmarks.binarypb`, and are there `.task` bundles whose member is a serialised `CalculatorGraphConfig` or whose members include `manifest.pb`? Download one bundle from the bucket and list the central directory (already known for face_landmarker).
-- Legacy on-device LLM `.task` bundles (Gemma etc.): not verified here (the docs page now points to LiteRT-LM and the repo tree lists no python `genai` bundler). Member names and layout unknown; recalled-from-memory member names are deliberately not recorded. `.litertlm` (LiteRT-LM file builder) is a separate format; `mediapipe/tasks/cc/core/litert_lm_utils.cc` shows MediaPipe embedders accepting LiteRT-LM model assets. Check whether a Backlog task for `.litertlm` is wanted (search found none on 2026-12-04).
-- Offset basis of the appended zip in `.tflite` with associated files (absolute vs relative to the zip start) and whether pparse's zip container handles a prefix.
-- Which pparse zip behaviour is wanted for stored-only members: report members as embedded byte ranges (no copy), since `zip_utils.cc:145-154` itself exposes them as in-place slices.
-- Custom-calculator option messages: how much of `node_options` to decode without all `*_options.proto` (opaque `Any` payload, mark as named opaque regions).
-- Which `.pbtxt` files are MediaPipe: tag test as in `mediapipe.js:7-9`.
-- Licence of each public model file: read the model card per bundle before using it as a test vector.
+- TFLite Metadata (`M001`) is not decoded: yannt-43z.1.
+- Binary `options` extensions and `Any` values need hundreds of per-calculator protos; they are kept as bytes or `_unknown_fields`.
+- LLM bundles (`.task` with a tokenizer and model sections) were not available without a login; members are listed whatever they are.
 
 ## Test vectors
-Not yet. Candidate vector: `face_landmarker.task` (3,758,596 bytes): 4 zip entries; embedded sizes 229,746 / 2,553,590 / 19,376 / 955,312 (E3, from the central directory); expected coverage 100% of file at zip level (2 bytes leading padding + entries + inter-entry fill + CD + EOCD).
-
-Priority note: effort S for `.task` (zip with stored members, parser exists) plus pbtxt via TASK-18.2; M for `.binarypb` schema shipping and metadata view; low-medium priority, useful mostly as a zip+tflite test case.
+- `face_landmarker.task` (3,758,596 bytes): 4 members at 52 / 229,860 / 2,783,528 / 2,802,960; 164 + 471 + 182 operators; padding 10,
+  zip structure 562, members 3,758,024 bytes; coverage 100 %. `geometry_pipeline_metadata_landmarks.binarypb` is a
+  `GeometryPipelineMetadata`. `hand_landmarker.task` (7,819,105 bytes): 2 members, 272 + 165 operators, coverage 100 %.
+  Not kept in git; tests use them when `PPARSE_MEDIAPIPE_SAMPLES` names their directory.
+- All 215 `.pbtxt` files of the MediaPipe repository: the probe takes the 183 with a calculator and none of the other 32; 1,249
+  nodes, equal per file to an independent brace count; 1,513 edges, 51 of them back edges.
+- `tests/data/mediapipe`: text written for pparse, encoded by protoc.

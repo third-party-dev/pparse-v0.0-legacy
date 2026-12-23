@@ -32,13 +32,14 @@ ALIASES: Dict[str, str] = {
 }  # fmt: skip
 
 # Sections that carry no weights and pass the shape through (FORMAT "Payload per layer", "Shape propagation").
-SHAPED = frozenset({"convolutional", "connected", "maxpool", "avgpool", "route", "upsample", "reorg", "crop"})
+SHAPED = frozenset({"implicit", "convolutional", "connected", "maxpool", "avgpool", "route", "upsample", "reorg", "crop"})
 PASS_THROUGH = frozenset(
-    {"yolo", "region", "detection", "dropout", "softmax", "cost", "activation", "normalization", "logistic", "l2norm"}
+    {"yolo", "region", "detection", "dropout", "softmax", "cost", "activation", "normalization", "logistic", "l2norm",
+     "gaussian_yolo", "empty", "silence"}
 )
 # Weight-bearing or shape-defining types v1 cannot lay out (plan D5): the engine stops at the first one.
 UNSUPPORTED = frozenset(
-    {"local", "rnn", "gru", "lstm", "crnn", "conv_lstm", "deconvolutional", "implicit", "scale_channels", "sam"}
+    {"local", "rnn", "gru", "lstm", "crnn", "conv_lstm", "deconvolutional"}
 )
 
 
@@ -187,17 +188,21 @@ def layer_spec(
         stride_x, stride_y = opt_int(options, "stride_x", stride), opt_int(options, "stride_y", stride)
         groups = opt_int(options, "groups", 1) or 1
         padding = size // 2 if opt_int(options, "pad") else opt_int(options, "padding")
-        if "share_index" in options:
-            raise _bad(f"darknet layer {index}: convolutional share_index not supported yet")
         if stride_x < 1 or stride_y < 1 or size < 1 or n < 1:
             raise _bad(f"darknet layer {index}: bad convolutional size/stride/filters")
         out = (n, (h + 2 * padding - size) // stride_y + 1, (w + 2 * padding - size) // stride_x + 1)
         n_load = opt_int(options, "numload") or n  # pjreddie: numload replaces n for the load only
         if n_load != n:
             notes.append(f"numload {n_load} replaces filters {n} in the weights")
-        if not dontload:
-            batch = opt_int(options, "batch_normalize") != 0 and not opt_int(options, "dontloadscales")
-            shape = (n_load, c // groups, size, size)
+        if "share_index" in options:  # AlexeyAB: the weights of another layer, not stored again
+            shared = _resolve(opt_int(options, "share_index"), index, "convolutional share_index")
+            notes.append(f"shares the weights of layer {shared}")
+        elif not dontload:
+            batch = (opt_int(options, "batch_normalize") or opt_int(options, "cbn")) and not opt_int(options, "dontloadscales")
+            shape: Tuple[int, ...] = (n_load, c // groups, size, size)
+            if opt_int(options, "flipped"):  # both forks transpose after reading
+                shape = (_count(*shape[1:]), n_load)
+                notes.append("flipped: weights stored as [inputs, filters]")
             tensors = (TensorSpec("biases", (n_load,), n_load),)
             tensors += _bn_tensors("", n_load) if batch else ()
             tensors += (TensorSpec("weights", shape, _count(*shape)),)
@@ -239,12 +244,24 @@ def layer_spec(
         if any(outs[i][1:] != first[1:] for i in inputs):
             notes.append("route inputs differ in height or width")
     elif kind == "shortcut":
-        if "weights_type" in options and (options["weights_type"] or "none") != "none":
-            raise _bad(f"darknet layer {index}: shortcut weights_type not supported yet")
         refs = opt_list(options, "from")
         if not refs:
             raise _bad(f"darknet layer {index}: shortcut without from")
         inputs = (index - 1, *(_resolve(r, index, "shortcut from") for r in refs))
+        weighted = options.get("weights_type") or "none"
+        if weighted != "none":  # AlexeyAB: one factor per input, or per input and channel
+            if weighted not in ("per_feature", "per_layer", "per_channel"):
+                raise _bad(f"darknet layer {index}: shortcut weights_type {weighted!r}")
+            shape = (len(inputs), c) if weighted == "per_channel" else (len(inputs),)
+            tensors = (TensorSpec("weights", shape, _count(*shape)),)
+    elif kind in ("scale_channels", "sam"):  # no weights; the shape of the layer ``from`` names
+        source = _resolve(opt_int(options, "from"), index, f"{kind} from")
+        inputs = (index - 1, source)
+        out = outs[source]
+    elif kind == "implicit":  # AlexeyAB: a learned constant, read without any input
+        inputs = ()
+        out = (opt_int(options, "filters", 128), opt_int(options, "atoms", 1), 1)
+        tensors = (TensorSpec("weights", (out[1], out[0]), _count(*out)),)
     elif kind == "upsample":
         stride = opt_int(options, "stride", 2)
         if stride == 0:
@@ -288,6 +305,17 @@ def layers(
 def plan_layout(sections: Sequence[Mapping[str, Any]], transpose: bool = False) -> List[LayerSpec]:
     """All layers of ``sections`` (raises at the first unsupported layer)."""
     return list(layers(sections, transpose))
+
+
+def partial_layout(sections: Sequence[Mapping[str, Any]], transpose: bool = False) -> Tuple[List[LayerSpec], List[str]]:
+    """The layers up to the first one that cannot be laid out, and why it cannot."""
+    found: List[LayerSpec] = []
+    try:
+        for spec in layers(sections, transpose):
+            found.append(spec)
+    except UnsupportedFormatException as error:
+        return found, [str(error)]
+    return found, []
 
 
 def total_floats(specs: Sequence[LayerSpec]) -> int:

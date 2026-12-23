@@ -248,13 +248,16 @@ def test_all_format_clis_register_generated_views() -> None:
 
     from thirdparty.pparse.cli.formats import VIEWS
 
-    modules = {
-        "json": "pparse_json", "zip": "pparse_zip", "gzip": "pparse_gzip", "tar": "pparse_tar", "bzip2": "pparse_bzip2", "xz": "pparse_xz", "7z": "pparse_7z", "rar": "pparse_rar", "pickle": "pparse_pickle", "xml": "pparse_xml", "om": "pparse_om", "nnc": "pparse_nnc", "nnr": "pparse_nnr",
-        "onnx": "pparse_onnx", "tflite": "pparse_tflite", "tosa": "pparse_tosa", "mnn": "pparse_mnn", "flatbuffers": "pparse_flatbuffers",
-        "protobuf": "pparse_protobuf", "sentencepiece": "pparse_sentencepiece", "protobuf-text": "pparse_protobuf_text", "tfrecord": "pparse_tfrecord", "mlir": "pparse_mlir", "tf-table": "pparse_tf_table", "ocdbt": "pparse_ocdbt", "zarr": "pparse_zarr", "gguf": "pparse_gguf", "darknet": "pparse_darknet", "paddle": "pparse_paddle", "java-serialization": "pparse_java_serialization", "weka": "pparse_weka", "msgpack": "pparse_msgpack", "flexbuffers": "pparse_flexbuffers", "bson": "pparse_bson", "ubjson": "pparse_ubjson", "hdf5": "pparse_hdf5", "keras": "pparse_keras", "elf": "pparse_elf", "safetensors": "pparse_safetensors", "pytorch": "pparse_pytorch",
-    }  # fmt: skip
-    assert set(modules) == set(VIEWS)
-    registrars = [getattr(importlib.import_module(f"thirdparty.pparse.cli.{m}"), "register_pparse_" + f.replace("-", "_")) for f, m in modules.items()]
+    # Every format has cli/pparse_<name>.py with a register_pparse_<name> function (7z included).
+    names = {name: name.replace("-", "_") for name in VIEWS}
+    registrars = [
+        getattr(importlib.import_module(f"thirdparty.pparse.cli.pparse_{n}"), f"register_pparse_{n}")
+        for n in names.values()
+    ]
+    # ... and an entry point: without it the command is missing from an installed pparse.
+    pyproject = (Path(__file__).parents[2] / "pyproject.toml").read_text()
+    for name, n in names.items():
+        assert f'{name} = "thirdparty.pparse.cli.pparse_{n}:register_pparse_{n}"' in pyproject, name
     parser = _cli(*registrars)
     args = parser.parse_args(["pytorch", "view", "--force_traverse", "x.pt", "--save-xml", "s.xml"])
     assert args.force_traverse and args.save_xml == "s.xml" and callable(args.func)
@@ -343,7 +346,7 @@ def test_no_breakpoint_calls_in_parsers() -> None:
 @pytest.mark.parametrize(
     "module,data,match",
     [
-        ("thirdparty.pparse.lazy.pickle", b"\x80\x04(\x91.", r"pickle opcode FROZENSET is not supported yet \(offset 4\)"),
+        ("thirdparty.pparse.lazy.pickle", b"\x80\x04)))\x92.", r"pickle opcode NEWOBJ_EX is not supported yet"),
         ("thirdparty.pparse.lazy.zip", b"XXXXXXXX", r"invalid zip record signature \(offset 4\) \[data: 58 58 58 58\]"),
         ("thirdparty.pparse.lazy.xml", b"\xff\xfe<\x00a\x00/\x00>\x00", "UTF-16LE XML is not supported yet"),
     ],

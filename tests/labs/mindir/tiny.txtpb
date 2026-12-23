@@ -1,0 +1,22 @@
+ir_version: "0.1.1"
+producer_name: "MindSpore"
+model_version: "2.2.10"
+little_endian: true
+mind_ir_version: 1
+user_info { key: "author" value: "t" }
+graph {
+  name: "main"
+  parameter { dims: 2 dims: 3 data_type: 1 name: "w" raw_data: "\000\001\002\003\004\005\006\007\010\011\012\013\014\015\016\017\020\021\022\023\024\025\026\027" }
+  parameter { dims: 4 data_type: 3 name: "far" external_data { location: "tiny_variables/data_0" offset: 2 length: 4 } }
+  input { name: "x" tensor { dims: 1 dims: 2 data_type: 1 } }
+  output { name: "y" tensor { dims: 1 dims: 3 data_type: 1 } }
+  node { output: "c" name: "c" op_type: "Constant" attribute { name: "value" type: TENSOR t { dims: 2 data_type: 7 int64_data: 5 int64_data: 6 } } }
+  node {
+    input: "x" input: "w" output: "h" name: "mm" op_type: "REF::MatMul:18"
+    attribute { tensors { dims: 1 dims: 3 data_type: 1 } ref_attr_name: "shape:shape1," }
+    attribute { name: "transpose_b" i: 1 type: BOOL }
+    attribute { name: "stride" ints: 1 ints: 2 type: INT64 }
+    attribute { name: "format" s: "NCHW" type: STRING }
+  }
+  node { input: "h" input: "c" output: "y" name: "add" op_type: "Add" }
+}

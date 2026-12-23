@@ -1,0 +1,1 @@
+{"execution_plan":[{"name":"forward","values":[{"val_type":"Int","val":{"int_val":5}}],"inputs":[0],"outputs":[0],"operators":[{"name":"aten::relu","overload":"default"}],"chains":[{"inputs":[0],"outputs":[0],"instructions":[{"instr_args_type":"KernelCall","instr_args":{"op_index":0,"args":[0]}}]}]}]}

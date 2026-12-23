@@ -1,0 +1,17 @@
+7767517
+15 16
+Input                    in           0 1 data 0=8 1=8 2=3 -23330=4,3,8,8,3
+Convolution              conv1        1 1 data c1 0=4 1=3 5=1 6=108
+ReLU                     relu         1 1 c1 r1 0=0.25
+Convolution              conv2        1 1 r1 c2 0=5 1=1 5=1 6=20 9=2 -23310=1,0.5
+Convolution              conv3        1 1 c2 c3 0=3 1=1 6=15
+Split                    split        1 2 c3 s0 s1 -23330=8,3,6,6,3,3,6,6,3
+ConvolutionDepthWise     dw           1 1 s0 d 0=3 1=1 6=3 7=3 8=101
+BinaryOp                 add          2 1 d s1 a 0=0
+Convolution              conv4        1 1 a c4 0=2 1=1 6=6
+Custom                   mine         1 1 c4 m 3=hello
+PReLU                    prelu        1 1 m p 0=2
+InnerProduct             fc           1 1 p f 0=3 1=1 2=6 8=2
+LSTM                     lstm         1 1 f l 0=2 1=24 2=0
+MemoryData               mem          0 1 k 0=3 1=2
+Gemm                     gemm         1 1 l out 3=1 5=1 6=1 8=2 9=5 10=4 18=410

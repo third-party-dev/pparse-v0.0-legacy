@@ -1,6 +1,6 @@
 # FORMAT: sklearn
 
-Status: researched   Updated: 2026-12-09
+Status: tensors   Updated: 2026-12-22
 (researched = from sources only, nothing confirmed on bytes; no sample was read)
 Blocked: none for joblib since 2026-12-10 (TASK-101: `lazy/pickle` reads joblib inline arrays, option `joblib`, default on; compressed joblib files go through the zlib/gzip/bzip2/xz/lzma-alone/lz4 container parsers; see FORMAT-joblib.md). Was: needs a joblib-aware step in front of `lazy/pickle` for `.joblib` files (see Companion files); no `pparse-cont:` task exists for joblib yet
 Producer(s): scikit-learn estimators saved with `pickle.dump` or `joblib.dump`; the same module in Netron also takes scipy objects, hmmlearn models and the `sklearn`-API wrappers of xgboost and lightgbm        Extensions: `.pkl`, `.pickle`, `.joblib`, `.model`, `.meta`, `.pb`, `.pt`, `.h5`, `.pkl.z`, `.joblib.z`, `.pickle.dat`, `.bin` (Netron's registration; only `.pkl`/`.pickle`/`.joblib` are conventional)        Backlog: TASK-96
@@ -93,3 +93,17 @@ None. Possibly a table `data/sklearn/classes.json` derived from Netron's `sklear
 
 ## Test vectors
 None (no sample).
+
+## Implementation (2026-12-22)
+
+Code: `lazy/sklearn/`, `view/sklearn.py`; CLI `pparse sklearn view`.
+
+- Identification: the first class the pickle names (opcode walk, nothing executed) is under `sklearn`, `scipy`,
+  `hmmlearn`, `xgboost.sklearn` or `lightgbm.sklearn`; supersedes the generic pickle parser.
+- Verified against scikit-learn 1.10.0 itself (Pipeline: pickle protocols 2 and 4, joblib; RandomForest:
+  protocol 5): array bytes and shapes match.
+- Views: estimators with hyper-parameters and fitted attribute names; arrays as tensors (including protocol 5
+  `_frombuffer`); Pipeline step edges. Structured arrays (tree node tables) are located, fields not mapped.
+- Not checked: old scikit-learn releases, hmmlearn and scipy objects (probe only). A dict or list root whose
+  first class is not in these families is left to the pickle parser.
+- joblib arrays rely on TASK-101 (yannt-cvh), still awaiting review.

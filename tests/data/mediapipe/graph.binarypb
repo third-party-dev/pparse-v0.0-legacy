@@ -1,0 +1,7 @@
+
+0ConstantSidePacketCalculator2PACKET:num_hands
+n
+flow_limiterFlowLimiterCalculatorinput_videoFINISHED:output_video"throttled_input_videoj
+FINISHED
+çTrackerSubgraphIMAGE:0:throttled_input_video"IMAGE:output_video*NUM_HANDS:num_handsB2
+,type.googleapis.com/mediapipe.TrackerOptionsRinput_videozoutput_video¢ExampleGraph

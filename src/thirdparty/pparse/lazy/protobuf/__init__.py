@@ -8,7 +8,7 @@ from typing import Any, Optional, Type
 log = logging.getLogger(__name__)
 
 import thirdparty.pparse.lib as pparse
-from thirdparty.pparse.lib.identify import LoadPolicy, Match, ParserInfo, ProbeInput, Rank
+from thirdparty.pparse.lib.identify import Claim, LoadPolicy, Match, ParserInfo, ProbeInput, Rank
 from thirdparty.pparse.lazy.protobuf.meta import Protobuf, PbImport
 from thirdparty.pparse.lazy.protobuf.node import NodeContext
 from thirdparty.pparse.lazy.protobuf.state import ProtobufParsingTag, ProtobufParsingState
@@ -190,6 +190,36 @@ XMODEL_OPTIONS = {
     "defer_bytes": 0,
 }
 
+CAFFE2_OPTIONS = {
+    'ext_list': ['.pb'],
+    'init_msgtype': '.caffe2.NetDef',
+    'pkg_namespace': 'thirdparty.pparse.data',
+    'relative_path': 'proto/caffe2_netdef.pb',
+}
+
+MINDIR_OPTIONS = {
+    "ext_list": [".mindir"],
+    "init_msgtype": ".mind_ir.ModelProto",
+    "pkg_namespace": "thirdparty.pparse.data",
+    "relative_path": "proto/mind_ir.pb",
+    "defer_bytes": 0,
+}
+
+CAFFE_OPTIONS = {
+    'ext_list': ['.caffemodel'],
+    'init_msgtype': '.caffe.NetParameter',
+    'pkg_namespace': 'thirdparty.pparse.data',
+    'relative_path': 'proto/caffe.pb',
+}
+
+
+def _mindir_start(head: bytes) -> bool:
+    """``ir_version`` (field 1, a string; ONNX has an integer there) then ``producer_name`` "MindSpore"."""
+    if head[:1] != b"\x0a" or len(head) < 2 or head[1] > 32:
+        return False
+    at = 2 + head[1]
+    return head[at : at + 1] == b"\x12" and head[at + 2 : at + 11] == b"MindSpore"
+
 
 def _xmodel_start(head: bytes, size: Optional[int]) -> bool:
     """Check the ordered XIR writer prefix (FORMAT-xmodel.md)."""
@@ -367,10 +397,52 @@ def probe(sample: ProbeInput) -> Optional[Match]:
         if sample.suffix == ".pdmodel":
             return Match(Rank.EXTENSION, "extension .pdmodel", "PaddlePaddle program (ProgramDesc)", PADDLE_PROGRAM_OPTIONS)
         return None
+    if _mindir_start(sample.head):
+        return Match(Rank.STRUCTURE, "ir_version string + producer MindSpore", "MindSpore MindIR", MINDIR_OPTIONS)
+    if sample.suffix == ".mindir":
+        return Match(Rank.EXTENSION, "extension .mindir", "MindSpore MindIR", MINDIR_OPTIONS)
     if _xmodel_start(bytes(sample.head[:4096]), sample.size):
         return Match(Rank.STRUCTURE, "XIR serial_v2 graph and operation prefix", "XModel", XMODEL_OPTIONS)
     if sample.suffix == ".xmodel":
         return Match(Rank.EXTENSION, "extension .xmodel", "XModel", XMODEL_OPTIONS)
+    if sample.suffix == '.caffemodel':
+        return Match(Rank.EXTENSION, 'extension .caffemodel', 'Caffe NetParameter', CAFFE_OPTIONS)
+    if sample.name.lower() in ('predict_net.pb', 'init_net.pb'):
+        head = sample.head
+        pos = 0
+        if head[:1] == b'\x0a':
+            name = _varint_at(head, 1)
+            if name is not None:
+                size, start = name
+                pos = start + size
+        if head[pos:pos + 1] == b'\x12':
+            length = _varint_at(head, pos + 1)
+            if length is not None:
+                size, start = length
+                end = start + size
+                if size > 0 and (sample.size is None or end <= sample.size):
+                    pos, output, op_type = start, False, False
+                    while pos < min(end, len(head)):
+                        tag = _varint_at(head, pos)
+                        if tag is None:
+                            break
+                        key, pos = tag
+                        if key & 7 != 2:
+                            break
+                        field = _varint_at(head, pos)
+                        if field is None:
+                            break
+                        count, pos = field
+                        stop = pos + count
+                        if stop > end or stop > len(head):
+                            break
+                        content = head[pos:stop]
+                        if key >> 3 in (2, 4) and content and all(32 <= x < 127 for x in content):
+                            output |= key >> 3 == 2
+                            op_type |= key >> 3 == 4
+                        if output and op_type:
+                            return Match(Rank.STRUCTURE, 'named Caffe2 NetDef with an operator', 'Caffe2 NetDef', CAFFE2_OPTIONS)
+                        pos = stop
     if sample.suffix != ".onnx":
         if sample.head[:1] == b"\x0a" and sample.suffix not in (".pdmodel", ".pb", ".pbtxt"):
             pieces = _sentencepiece_pieces(sample.head)
@@ -387,12 +459,104 @@ def probe(sample: ProbeInput) -> Optional[Match]:
     return Match(Rank.EXTENSION, "extension .onnx", "ONNX model", ONNX_OPTIONS)
 
 
+def claim_onnx(listing):
+    """Group ONNX files with siblings within bounded parsing and I/O budgets."""
+    from io import BytesIO
+    from pathlib import PurePosixPath
+    from thirdparty.pparse.view.onnx import Onnx, Tensor
+
+    module = "thirdparty.pparse.lazy.protobuf"
+    for entry in listing.entries:
+        if entry.is_group or not entry.name.lower().endswith('.onnx') or module not in entry.matches:
+            continue
+        if entry.size is None:
+            continue
+        try:
+            sample = listing.sample(entry.path)
+            if sample is not None and sample.read_at is not None:
+                class SampleData(pparse.Data):
+                    length = entry.size
+                    used = 0
+                    def peek(self, cursor, length):
+                        self.used += length
+                        if self.used > 8 * 1024 * 1024:
+                            raise ValueError('ONNX claim read limit exceeded')
+                        return sample.read_at(cursor.tell(), length)
+                source = SampleData()
+            else:
+                if entry.size > 8 * 1024 * 1024:
+                    continue
+                raw = listing.read(entry.path, 8 * 1024 * 1024)
+                if len(raw) != entry.size:
+                    continue
+                source = pparse.BytesIoData(bytes_io=BytesIO(raw))
+            count = 0
+            control = pparse.RecursionControl()
+            def limit(node):
+                nonlocal count
+                count += 1
+                if count > 100000 or control.cur_depth > 64:
+                    raise ValueError('ONNX claim parse limit exceeded')
+                return False
+            control.cb = limit
+            view = Onnx(tolerant=False).from_data(source, fname=entry.name, recursion=control)
+            if 'ir_version' not in view.model or 'graph' not in view.model:
+                continue
+            graphs = [view.graph] + [item.value for item in view.model.get('functions', [])]
+            tensors = []
+            while graphs:
+                graph = graphs.pop()
+                tensors.extend(graph.get('initializer', []))
+                for sparse in graph.get('sparse_initializer', []):
+                    tensors.extend(sparse.value[key] for key in ('values', 'indices') if key in sparse.value)
+                for node in graph.get('node', []):
+                    for attribute in node.value.get('attribute', []):
+                        attr = attribute.value
+                        tensors.extend([attr['t']] if 't' in attr else [])
+                        tensors.extend(attr.get('tensors', []))
+                        if 'g' in attr:
+                            graphs.append(attr['g'].value)
+                        graphs.extend(item.value for item in attr.get('graphs', []))
+            members = {}
+            for node in tensors:
+                if node.value.get('data_location', 0) != 1:
+                    continue
+                location = Tensor(view, node, '').external_data().get('location', '')
+                path = PurePosixPath(location)
+                if (not location or '/' in location or '\\' in location or path.is_absolute()
+                        or location in ('.', '..')):
+                    raise ValueError('companion is not a sibling')
+                found = listing.get(location)
+                if found is None or found.is_group or found.name != location:
+                    raise ValueError('missing companion')
+                members[location] = found.path
+            if members:
+                yield Claim(module, entry.path, members, frozenset(members), options=ONNX_OPTIONS)
+        except (ValueError, KeyError, OSError, pparse.EndOfDataException, pparse.UnsupportedFormatException):
+            continue
+
+
+def claim_companions(listing):
+    yield from claim_onnx(listing)
+    module = 'thirdparty.pparse.lazy.protobuf'
+    predict = listing.get('predict_net.pb')
+    init = listing.get('init_net.pb')
+    if predict is None or init is None or predict.is_group or init.is_group:
+        return
+    for entry in (predict, init):
+        match = entry.matches.get(module)
+        if match is None or match.options.get('init_msgtype') != '.caffe2.NetDef' or match.rank < Rank.STRUCTURE:
+            return
+    yield Claim(module, predict.path, {'init_net': init.path}, frozenset({'init_net'}), options=CAFFE2_OPTIONS)
+
+
 INFO = ParserInfo(
     "thirdparty.pparse.lazy.protobuf",
     probe=probe,
     label="protobuf (ONNX, Paddle program, SentencePiece model)",
     default_load=LoadPolicy("depth", max_depth=64),
     partial_ok=True,
+    claim=claim_companions,
 )
 
 

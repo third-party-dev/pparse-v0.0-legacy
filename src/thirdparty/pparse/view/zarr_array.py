@@ -65,7 +65,9 @@ class ZarrArray:
                 raise ValueError("unsupported Zarr v2 storage order")
             if not isinstance(doc["dtype"], str):
                 raise ValueError("unsupported Zarr v2 structured dtype")
-            self.dtype = np.dtype(doc["dtype"])
+            # Orbax writes bfloat16 by name in v2 metadata too (little-endian, as in v3).
+            self.bf16 = doc["dtype"] == "bfloat16"
+            self.dtype = np.dtype("<u2" if self.bf16 else doc["dtype"])
             if doc.get("filters"):
                 self.unsupported = "unsupported Zarr v2 filters"
             compressor = doc.get("compressor")

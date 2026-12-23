@@ -157,7 +157,8 @@ def validate_envelope(vector, windows):
 def compare_parser(name, vector, windows, payload_vector=None):
     """Exercise pparse with a reader that has only the recorded windows."""
     import thirdparty.pparse.lib as pparse
-    from thirdparty.pparse.view.tensorrt import TensorRT, TensorRTPayload
+    from thirdparty.pparse.lazy.cuda_fatbin import configure_pparser as fatbin_parser
+    from thirdparty.pparse.view.tensorrt import TensorRT
 
     class WindowData(pparse.Data):
         length = vector["size"]
@@ -169,7 +170,11 @@ def compare_parser(name, vector, windows, payload_vector=None):
                     return data[offset - start:offset - start + length]
             raise ValueError(f"parser requested unrecorded bytes at {offset} for {length} bytes")
 
-    view_class = TensorRTPayload if payload_vector else TensorRT
+    class NGNEView(TensorRT):
+        # The cached windows cover NGNE and the PE envelope.
+        PARSER_OPTIONS = {"inspect_payload": True}
+
+    view_class = NGNEView if payload_vector else TensorRT
     view = view_class(tolerant=False).from_data(WindowData(), fname=name)
     check(view.complete, f"{name}: incomplete parser result")
     value = view.root_node().value
@@ -192,6 +197,17 @@ def compare_parser(name, vector, windows, payload_vector=None):
                   f"{name}: fatbinary count differs")
             check(result["coverage"]["embedded"] == payload_vector["fatbinary_bytes"],
                   f"{name}: fatbinary coverage differs")
+            images = 0
+            for child in view._extraction.children():
+                if not child.name().startswith("NGNE-"):
+                    continue
+                fatbin = fatbin_parser()(child).new_result_root()
+                fatbin.load()
+                images += len(fatbin.value["entries"])
+                counts = fatbin.value["coverage"]
+                check(counts["embedded"] == 0 and counts["total"] == counts["known"] + counts["opaque"],
+                      f"{name}: expected only compressed CUDA entries")
+            check(images == payload_vector["fatbinary_entries"], f"{name}: CUDA entry count differs")
             layout = result["weight_layout"]
             check([layout["leading_length"], layout["indexed_length"], len(layout["slots"])]
                   == payload_vector["weight_layout"], f"{name}: weight arena layout differs")

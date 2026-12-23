@@ -3,6 +3,14 @@
 Status: identified   Updated: 2026-12-04
 (identified = fingerprint check passed on two public samples; everything else is from sources only, nothing else confirmed on bytes)
 Blocked: needs toolchain (VeriSilicon Acuity toolkit, licensed/login-gated) for the companion `.data` weights and `.quantize` files; the `.json` graph file itself is not blocked
+2026-12-18: Implemented a progressive JSON graph adapter, bounded signature
+probe, layer/port edges, metadata, CLI, and missing/opaque weight-companion
+reports. Synthetic fixtures based on the observations below cover graph edges,
+malformed references, audit and XML. All 78 public zoo graphs were subsequently
+downloaded to scratch storage and parsed: 17,698 layers and 21,102 edges,
+matching independent `json` counts with no unresolved references. This includes
+the 23 larger files. Zoo files were not added to the repository because their
+license is unstated. `.data`/`.quantize` bodies remain unverified.
 Producer(s): VeriSilicon Acuity toolkit ("AcuityNet", `pegasus import ...`; ACUITY 6.x seen in third-party docs)        Extensions: `.json` (plus companion `.data`, `.quantize`)        Backlog: TASK-19
 
 Priority note: Phase A: status=identified schema=none netron=yes samples=public blockers=toolchain:acuity-toolkit (for .data weights and .quantize companions only) family=JSON claimed by key signature on lazy/json (no catalog row) effort=M

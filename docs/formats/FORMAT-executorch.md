@@ -3,6 +3,26 @@
 Status: identified   Updated: 2026-12-04
 (researched = from sources only, nothing confirmed on bytes; identified = fingerprint check on the first/last 4 KiB of one public sample passed, see Inferences)
 Blocked: none
+2026-12-18 implementation progress: official `program.fbs` and
+`scalar_type.fbs` were recovered from upstream main with the accompanying BSD
+license. Their SHA-256 hashes are respectively
+`2f4299137290608eb5eb749f56f91782a7f4dd8dcf643c057df6ef081c18b3ab` and
+`e4ba7fb4992ad81295a5d37e0b35e16dbb4b053c2a3ac943dd6e44ab3c36407d`;
+`flatc` 23.5.26 generated the reflection schema. The ET12 probe and view parse
+programs, inline constants, extended-header segment ranges, and raw kernel
+arguments. Three tiny `flatc` fixtures in `tests/labs/executorch` cover inline
+data, a manually constructed 24-byte extended header with a segment, and a
+kernel call. These synthetic fixtures do not replace producer-generated
+programs. The view checks the extended header before parsing and bounds
+FlatBuffer references to `program_size`; it also projects control-flow
+instruction fields and exposes inline or segmented delegate payloads without
+decoding them. The public `mv2.pte` was subsequently retrieved to scratch
+storage: one plan, 1,603 values, 573 tensor records, 314 constant references,
+and one 14,155,952-byte segment. A separately generated flatc Python reader
+confirmed the plan and segment counts and 264 monotonic constant offsets;
+supported constant tensor bytes match the file ranges. The sample is not
+included in the repository because its license is unstated. Mutable/external
+tensors, full instruction validation and complete coverage remain open.
 Producer(s): ExecuTorch `exir` (`to_edge(...).to_executorch()`, serializer `exir/_serialize/_program.py`); backend partitioners (XNNPACK, CoreML, Vulkan, QNN, Ethos-U, OpenVINO, Rockchip) embed delegate payloads        Extensions: .pte        Backlog: TASK-35
 
 Resolution: "executorch" is the PyTorch ExecuTorch **program file** (`.pte`): a

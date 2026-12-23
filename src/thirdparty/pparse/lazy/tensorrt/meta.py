@@ -79,45 +79,47 @@ def ptrt_header(raw, revision, size, layouts):
     }
 
 
-def verified_pe(read, length):
-    """Recognize an x86-64 PE32+ image that accounts for the whole NAEL entry."""
+def pe_cuda_sections(read, length):
+    """Return CUDA section ranges if the x86-64 PE32+ image spans NAEL."""
     if length < 64:
-        return False
+        return None
     dos = read(0, 64)
     if dos[:2] != b"MZ":
-        return False
+        return None
     pe_offset, = struct.unpack_from("<I", dos, 60)
     if not 64 <= pe_offset <= length - 24:
-        return False
+        return None
     header = read(pe_offset, 24)
     signature, machine, count = struct.unpack_from("<4sHH", header)
     if signature != b"PE\x00\x00" or machine != 0x8664 or not count:
-        return False
+        return None
     optional_size, = struct.unpack_from("<H", header, 20)
     table_length = optional_size + count * 40
     table_end = pe_offset + 24 + table_length
     if optional_size < 152 or table_length > PROBE_HEAD or table_end > length:
-        return False
+        return None
     table = read(pe_offset + 24, table_length)
     optional_magic, = struct.unpack_from("<H", table)
     directories, = struct.unpack_from("<I", table, 108)
     headers_size, = struct.unpack_from("<I", table, 60)
     if optional_magic != 0x20B or directories < 5 or not table_end <= headers_size <= length:
-        return False
-    sections = []
+        return None
+    sections, cuda = [], []
     for index in range(count):
-        size, start = struct.unpack_from("<II", table, optional_size + index * 40 + 16)
+        name, virtual_size, _, size, start = struct.unpack_from("<8sIIII", table, optional_size + index * 40)
         if size:
             sections.append((start, start + size))
+            if name == b".nv_fatb":
+                cuda.append((start, min(size, virtual_size or size)))
     end = headers_size
     for start, stop in sorted(sections):
         if start < end or stop > length:
-            return False
+            return None
         end = stop
     cert_offset, cert_size = struct.unpack_from("<II", table, 144)
     if cert_size == 0:
-        return cert_offset == 0 and end == length
+        return cuda if cert_offset == 0 and end == length else None
     if cert_offset != end or cert_size < 8 or cert_offset + cert_size != length:
-        return False
+        return None
     record_size, revision, kind = struct.unpack("<IHH", read(cert_offset, 8))
-    return record_size == cert_size and revision == 0x0200 and kind == 2
+    return cuda if record_size == cert_size and revision == 0x0200 and kind == 2 else None

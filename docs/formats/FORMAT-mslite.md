@@ -1,9 +1,9 @@
 # FORMAT: mslite
 
-Status: identified   Updated: 2026-12-04
-(identified = magic/structure confirmed on the first and last 4 KiB of one public sample; nothing else confirmed on bytes)
+Status: complete (layout; packed weights stay opaque)   Updated: 2026-12-22
+(one public MSL0 model tiled byte for byte; MSL1, MSL2 and external weights checked on flatc-written files and official source)
 Blocked: none for plain files (an optional AES-GCM encrypted wrapper and a model-obfuscation mode exist, see Companion files)
-Producer(s): MindSpore Lite `converter_lite` (`--saveType MINDIR_LITE`, the default; `--outputFile x` gives `x.ms`), MindSpore Lite on-device training export        Extensions: `.ms` (Netron also registers `.bin`)        Backlog: TASK-48
+Producer(s): MindSpore Lite `converter_lite` (`--saveType MINDIR_LITE`, the default; `--outputFile x` gives `x.ms`), MindSpore Lite on-device training export        Extensions: `.ms`, `.msw` (weights; Netron also registers `.bin`)        Beads: yannt-9vm
 
 Resolution: "MSLite" (`ident/extensions.py:469-482`) is the **MindSpore Lite model**,
 a FlatBuffers file whose root table is `mindspore.schema.MetaGraph`, written by the
@@ -44,10 +44,22 @@ Netron reader: yes (`source/mslite.js`, `source/mslite-schema.js`, `source/mslit
 The `MetaGraph.version` string (for example `"MindSpore Lite 1.0.0"`, see Inferences) is
 the producer version; Netron extracts a trailing `d.d.d` from it for the display name
 (`mslite.js:51-52`). The runtime compares it with its own version and only warns
-(`lite_model.cc:427-431`). Within FlatBuffers, appended fields are backward
-compatible, so one superset schema (master) can in principle read all three
-generations; MSL0/MSL1 files lack the identifier check, not a different layout (unconfirmed:
-only MSL0 root/vtable/version layout was checked, see Inferences).
+(`lite_model.cc:427-431`). 
+
+**One schema does not read all versions** (checked 2026-12-22 on the tagged schemas; corrects the earlier note). The
+`PrimitiveType` union has different members and numbers in MSL0/MSL1 and MSL2, so pparse ships three schemas and
+picks by identifier. MSL1 extends MSL0 in place. Inside MSL2 the union grew at the end, but these tags were reused:
+
+| Tag | Old meaning (releases) | Meaning since |
+| --- | --- | --- |
+| 32 | ControlDepend (1.2-1.4) | Attention |
+| 89 | MatMul (1.2-1.5) | MatMulFusion (same leading fields) |
+| 94 | Merge (1.2-1.5) | SwitchLayer (both without fields) |
+| 167 / 171 | While / If (1.2-1.4) | LSTMGrad / ScatterNdUpdate |
+| 201 | Attention (1.3-1.4) | AllGather |
+| 202 / 203 | LSTMGrad / ScatterNdUpdate (1.4) | ReduceScatter / DynamicQuant |
+
+The release in `MetaGraph.version` therefore decides the operator name (E5, union text of tags v1.2.0 to v2.3.0).
 
 ## Samples
 | File | sha256 | Size | Version | Source | License | Produced by (tool + command) |
@@ -114,6 +126,21 @@ Netron slot numbers (field byte offset in vtable = 4 + 2*id, e.g. `MetaGraph` na
 ## Schemas
 Not shipped in this pass. Proposed: `data/fbs/mslite/{model,ops,ops_types}.fbs` from tag v2.3.0 (identical to master on 2026-12-04), plus a rendered `schema.json`; a second, older schema (v1.0.0 with no identifier) is probably unnecessary because FlatBuffers readers tolerate missing trailing fields.
 
+## External weights and encryption (official source, v2.3.0)
+
+- `.msw` (`tools/common/meta_graph_serializer.cc`): u32 `0x12345678`, zero up to 4096, then tensor bytes back to back
+  without alignment. `ExternalData.location` is `<model>.msw`, `offset` is absolute in that file (first 4096).
+  `checkSum` is `std::hash<char>` of the first byte only, so it proves nothing. Tensors of type 17 (control flow) stay inline.
+- Encrypted model (`src/common/decrypt.cc`, buffer path): repeated chunks of u32 `0x7F3A5ED8`, 16-byte GCM tag, i32 block
+  size, block. A block is i32 iv length, iv, i32 cipher length, cipher (AES-128-GCM). The two lengths must fill the
+  block exactly (E4). The key is supplied by the application: the cipher text is an `encrypted` region.
+
+## Implementation
+
+`lazy/mslite` (kind detection, schema choice, encrypted chunks, `.msw`, claim `<stem>.ms` + `<stem>.msw`), `view/mslite.py`
+(`Mslite(weights=None)`), `pparse mslite view PATH`. `location` is reported and never opened as a path: only the file beside
+the model is used. Schemas in `data/fbs/mslite` (`build.sh`). Lab: `tests/labs/mslite`.
+
 ## Inferences
 | Claim | Evidence | Counter-evidence checked |
 | --- | --- | --- |
@@ -121,13 +148,13 @@ Not shipped in this pass. Proposed: `data/fbs/mslite/{model,ops,ops_types}.fbs` 
 | FlatBuffers vectors/strings are built back to front, so the first-created strings (version) are last in the file. | E3 on the same sample (see above) | none |
 
 ## Open questions / next session
-- Obtain or build an `MSL2` sample (converter 2.x or `flatc` on JSON) and confirm `head[4:8] == b"MSL2"`, the extended `MetaGraph` slot list, `subGraph`, and that a v2 file has a vtable not at 4.
-- Meaning and use of `Tensor.offset`, `ExternalData.location/offset/length` (relative to what, which file), `Tensor.data` alignment, packed layouts for `weightQuantCompressType` (INDEXING/SPARSE/FSE/BITPACKING), `quantClusters`, `enableHuffmanCode`.
-- Whether `.bin` is a real mslite extension (only Netron says so) and what the encrypted-file header looks like (if any magic besides the iv/cipher lengths; where `0x7F3A5ED8` is used); `obfMetaData` layout.
-- Diff `model.fbs` across v1.1.0 -> v1.2.0 -> v2.3.0 to record the field additions per version (only the v1.0.0 and master `MetaGraph` were compared by eye).
-- Does `lazy/flatbuffers` handle `union PrimitiveType` (221 members) and 2 GiB-limit offsets? Run the schema through it first.
-- Rank interaction: an MSL0 file's `head[4:8]` is a vtable, so the generic flatbuffers probe needs the `.ms` extension rule; check clash with other `.bin`/`.ms` files.
-- Pinned sample size: the model-zoo mobilenetv2 files are 11-14 MB (too big to commit); pick or build a tiny one.
+- Packed weights: layouts of `weightQuantCompressType` INDEXING/SPARSE/FSE/BITPACKING, `quantClusters`, `enableHuffmanCode`.
+  Kept as raw bytes with `packing` set and no size check.
+- `Tensor.offset` is unused in the sources read; `obfMetaData` layout is unknown (`obfuscated` is reported).
+- No converter-written MSL1/MSL2 or encrypted file was available; those paths rest on flatc output and source.
 
 ## Test vectors
-Not covered in breadth pass. MSL0 sample (remote mobilenetv2.ms, 11,572,456 bytes): root offset 24; vtable at 4 (vsize 20, tsize 24); version string at 11,572,428 (len 20); `allTensors` vector at 48 with 327 entries; `inputIndex` = [0]; `outputIndex` = [257]; `nodes` vector at 11,545,284. Coverage not measured.
+- `mobilenetv2.ms` (MSL0, 11,572,456 bytes, model zoo, not kept in git; `PPARSE_MSLITE_SAMPLE=<path>`): 327 tensors, 191 with
+  data, every stored length equal to shape x dtype (E3); 135 operators, 144 edges, input 0, output 257, no index errors;
+  structure 40,246 + data 11,531,984 + padding 226 bytes = file size, coverage 100 %.
+- `tests/data/mslite/*.ms` (flatc): MSL2 with external bias, quantization and a subgraph; a 1.3.0 file with reused tags; MSL1.

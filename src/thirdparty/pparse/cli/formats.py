@@ -64,6 +64,136 @@ class FormatCommands:
 
 
 VIEWS: Dict[str, FormatCommands] = {
+    "circle": FormatCommands(
+        "circle", "inspect Samsung ONE Circle models",
+        (ViewCommand("view", "inspect Samsung ONE Circle models", "thirdparty.pparse.view.circle:Circle", "circle",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "mslite": FormatCommands(
+        "mslite", "inspect MindSpore Lite models",
+        (ViewCommand("view", "inspect MindSpore Lite models", "thirdparty.pparse.view.mslite:Mslite", "mslite",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "mediapipe": FormatCommands(
+        "mediapipe", "inspect MediaPipe bundles and graphs",
+        (ViewCommand("view", "inspect MediaPipe bundles and graphs", "thirdparty.pparse.view.mediapipe:MediaPipe", "mediapipe",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "xgboost": FormatCommands(
+        "xgboost", "inspect XGBoost models",
+        (ViewCommand("view", "inspect XGBoost models", "thirdparty.pparse.view.xgboost:Xgboost", "xgboost",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "tnn": FormatCommands(
+        "tnn", "inspect Tencent TNN models",
+        (ViewCommand("view", "inspect Tencent TNN models", "thirdparty.pparse.view.tnn:Tnn", "tnn",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "tf": FormatCommands(
+        "tf", "inspect TensorFlow graphs and SavedModels",
+        (ViewCommand("view", "inspect TensorFlow graphs and SavedModels", "thirdparty.pparse.view.tf:Tf", "tf",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "vnnmodel": FormatCommands(
+        "vnnmodel", "JOYY VNN model",
+        (ViewCommand("view", "JOYY VNN model", "thirdparty.pparse.view.vnnmodel:Vnn", "vnnmodel",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "cambricon": FormatCommands(
+        "cambricon", "Cambricon offline model",
+        (ViewCommand("view", "Cambricon offline model", "thirdparty.pparse.view.cambricon:Cambricon", "cambricon",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "torch7": FormatCommands(
+        "torch7", "inspect Lua Torch7 files (.t7)",
+        (ViewCommand("view", "inspect a Lua Torch7 object file: tensors and module graph", "thirdparty.pparse.view.torch7:Torch7",
+                     "torch7", locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata")}),)),
+    "ncnn": FormatCommands(
+        "ncnn", "inspect ncnn and PNNX models",
+        (
+            ViewCommand("view", "inspect an ncnn or PNNX graph (.param, .param.bin)", "thirdparty.pparse.view.ncnn:Ncnn", "ncnn",
+                        locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata")}),
+            ViewCommand("weights", "inspect ncnn weights laid out by their graph", "thirdparty.pparse.view.ncnn:NcnnWeights",
+                        "ncnn weights",
+                        args=((("--param",), {"default": None, "help": "graph file (default: the .param beside the weights)"}),),
+                        view_kwargs=("param",), hints=("  obj.tensors()", "  obj.status()")),
+        )),
+    "uff": FormatCommands(
+        "uff", "inspect NVIDIA UFF graphs",
+        (ViewCommand("view", "inspect NVIDIA UFF graphs", "thirdparty.pparse.view.uff:Uff", "uff",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "cntk": FormatCommands(
+        "cntk", "inspect CNTK models",
+        (ViewCommand("view", "inspect CNTK models", "thirdparty.pparse.view.cntk:Cntk", "cntk",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "sklearn": FormatCommands(
+        "sklearn", "inspect pickled scikit-learn models",
+        (ViewCommand("view", "inspect pickled scikit-learn models", "thirdparty.pparse.view.sklearn:Sklearn", "sklearn",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "megengine": FormatCommands(
+        "megengine", "inspect MegEngine graph dumps",
+        (ViewCommand("view", "inspect MegEngine graph dumps", "thirdparty.pparse.view.megengine:MegEngine", "megengine",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "tengine": FormatCommands(
+        "tengine", "inspect Tengine tm2 models",
+        (ViewCommand("view", "inspect Tengine tm2 models", "thirdparty.pparse.view.tengine:Tengine", "tengine",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "kmodel": FormatCommands(
+        "kmodel", "inspect Kendryte KModel files",
+        (ViewCommand("view", "inspect Kendryte KModel files", "thirdparty.pparse.view.kmodel:KModel", "kmodel",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "mindir": FormatCommands(
+        "mindir", "inspect MindSpore MindIR graphs",
+        (ViewCommand("view", "inspect MindSpore MindIR graphs", "thirdparty.pparse.view.mindir:Mindir", "mindir",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "dlc": FormatCommands(
+        "dlc", "inspect SNPE/QAIRT DLC models",
+        (ViewCommand("view", "inspect SNPE/QAIRT DLC models", "thirdparty.pparse.view.dlc:Dlc", "dlc",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "espdl": FormatCommands(
+        "espdl", "inspect ESP-DL models",
+        (ViewCommand("view", "inspect ESP-DL models", "thirdparty.pparse.view.espdl:Espdl", "espdl",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "kann": FormatCommands(
+        "kann", "inspect Kalray KaNN graphs",
+        (ViewCommand("view", "inspect Kalray KaNN graphs", "thirdparty.pparse.view.kann:Kann", "kann",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "dot": FormatCommands(
+        "dot", "inspect Graphviz DOT graphs",
+        (ViewCommand("view", "inspect Graphviz DOT graphs", "thirdparty.pparse.view.dot:Dot", "dot",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "lasagne": FormatCommands(
+        "lasagne", "inspect pickled nolearn/Lasagne networks",
+        (ViewCommand("view", "inspect pickled nolearn/Lasagne networks", "thirdparty.pparse.view.lasagne:Lasagne", "lasagne",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "transformers": FormatCommands(
+        "transformers", "inspect Hugging Face Transformers model directories",
+        (ViewCommand("view", "inspect Hugging Face Transformers model directories", "thirdparty.pparse.view.transformers:Transformers", "transformers",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "flax": FormatCommands(
+        "flax", "inspect Flax msgpack, shard index and Orbax checkpoints",
+        (ViewCommand("view", "inspect Flax msgpack, shard index and Orbax checkpoints", "thirdparty.pparse.view.flax:Flax", "flax",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "coreml": FormatCommands(
+        "coreml", "inspect Apple Core ML models, packages and weight files",
+        (ViewCommand("view", "inspect Apple Core ML models, packages and weight files", "thirdparty.pparse.view.coreml:CoreMl", "coreml",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "qnn": FormatCommands(
+        "qnn", "inspect Qualcomm QNN graphs and context binaries",
+        (ViewCommand("view", "inspect Qualcomm QNN graphs and context binaries", "thirdparty.pparse.view.qnn:Qnn", "qnn",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "openvino": FormatCommands(
+        "openvino", "inspect OpenVINO IR",
+        (ViewCommand("view", "inspect OpenVINO IR", "thirdparty.pparse.view.openvino:OpenVino", "openvino",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "barracuda": FormatCommands(
+        "barracuda", "inspect Unity Barracuda .nn models",
+        (ViewCommand("view", "inspect Unity Barracuda .nn models", "thirdparty.pparse.view.barracuda:Barracuda", "barracuda",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "espresso": FormatCommands(
+        "espresso", "inspect Apple Espresso networks",
+        (ViewCommand("view", "inspect Apple Espresso networks", "thirdparty.pparse.view.espresso:Espresso", "espresso",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "catboost": FormatCommands(
+        "catboost", "inspect CatBoost .cbm models",
+        (ViewCommand("view", "inspect CatBoost .cbm models", "thirdparty.pparse.view.catboost:CatBoost", "catboost",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
+    "lightgbm": FormatCommands(
+        "lightgbm", "inspect LightGBM text models",
+        (ViewCommand("view", "inspect LightGBM text models", "thirdparty.pparse.view.lightgbm:LightGbm", "lightgbm",
+                     locals=lambda obj: {name: getattr(obj, name) for name in ("tensors", "graph", "metadata") if hasattr(obj, name)}),)),
     "flux": FormatCommands("flux", "Flux command",
         (ViewCommand("view", "Inspect Flux BSON", "thirdparty.pparse.view.flux:Flux", "Flux",
                      locals=lambda obj: {"tensors": obj.tensors, "graph": obj.graph}),)),
@@ -149,6 +279,17 @@ VIEWS: Dict[str, FormatCommands] = {
                 hints=("  list(obj.fields('node'))", "  obj.to_python()"),
             ),
         ),
+    ),
+    "macho": FormatCommands(
+        "macho",
+        "Mach-O image command",
+        (ViewCommand("view", "inspect Mach-O sections and symbols",
+                     "thirdparty.pparse.view.macho:MachO", "Mach-O"),),
+    ),
+    "pe": FormatCommands(
+        "pe",
+        "Portable Executable image command",
+        (ViewCommand("view", "inspect PE headers, sections and exports", "thirdparty.pparse.view.pe:Pe", "PE"),),
     ),
     "elf": FormatCommands(
         "elf",
@@ -440,6 +581,14 @@ VIEWS: Dict[str, FormatCommands] = {
             ),
         ),
     ),
+    "cuda-fatbin": FormatCommands(
+        "cuda-fatbin",
+        "CUDA fatbinary command",
+        (
+            ViewCommand("view", "inspect CUDA fatbinary image ranges",
+                        "thirdparty.pparse.view.cuda_fatbin:CudaFatbin", "CUDA fatbinary"),
+        ),
+    ),
     "tensorrt": FormatCommands(
         "tensorrt",
         "TensorRT plan commands",
@@ -538,6 +687,26 @@ VIEWS: Dict[str, FormatCommands] = {
             ),
         ),
     ),
+    "acuity": FormatCommands(
+        "acuity", "inspect Acuity graph descriptions",
+        (ViewCommand("view", "inspect Acuity graph descriptions", "thirdparty.pparse.view.acuity:Acuity", "acuity"),),
+    ),
+    "armnn": FormatCommands(
+        "armnn", "inspect Arm NN serialized graphs",
+        (ViewCommand("view", "inspect Arm NN serialized graphs", "thirdparty.pparse.view.armnn:Armnn", "armnn"),),
+    ),
+    "executorch": FormatCommands(
+        "executorch", "inspect ExecuTorch programs",
+        (ViewCommand("view", "inspect ExecuTorch programs", "thirdparty.pparse.view.executorch:ExecuTorch", "executorch"),),
+    ),
+    "caffe": FormatCommands(
+        "caffe", "inspect Caffe NetParameter models",
+        (ViewCommand("view", "inspect Caffe NetParameter models", "thirdparty.pparse.view.caffe:Caffe", "caffe"),),
+    ),
+    "caffe2": FormatCommands(
+        "caffe2", "inspect Caffe2 NetDef models",
+        (ViewCommand("view", "inspect Caffe2 NetDef models", "thirdparty.pparse.view.caffe2:Caffe2", "caffe2"),),
+    ),
     "xmodel": FormatCommands(
         "xmodel", "inspect Xilinx XIR model graphs",
         (ViewCommand("view", "inspect Xilinx XIR model graphs", "thirdparty.pparse.view.xmodel:XModel", "xmodel"),),
@@ -545,6 +714,10 @@ VIEWS: Dict[str, FormatCommands] = {
     "hailo": FormatCommands(
         "hailo", "inspect Hailo HEF, HN, HAR and manifests",
         (ViewCommand("view", "inspect Hailo HEF, HN, HAR and manifests", "thirdparty.pparse.view.hailo:Hailo", "hailo"),),
+    ),
+    "onednn": FormatCommands(
+        "onednn", "inspect oneDNN Graph API dumps",
+        (ViewCommand("view", "inspect oneDNN Graph API dumps", "thirdparty.pparse.view.onednn:OneDnn", "onednn"),),
     ),
     "nnef": FormatCommands(
         "nnef", "inspect NNEF graphs, quantization and tensors",

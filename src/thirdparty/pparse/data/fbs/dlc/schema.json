@@ -1,0 +1,1088 @@
+{
+  "objects": [
+    {
+      "name": "dlc.v3.Attribute",
+      "fields": [
+        {
+          "name": "attributes",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 0,
+            "element_size": 4
+          },
+          "id": 12,
+          "offset": 28,
+          "optional": true
+        },
+        {
+          "name": "bool_value",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "byte_list",
+          "type": {
+            "base_type": "Vector",
+            "element": "Byte",
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20,
+          "optional": true
+        },
+        {
+          "name": "float32_list",
+          "type": {
+            "base_type": "Vector",
+            "element": "Float",
+            "element_size": 4
+          },
+          "id": 10,
+          "offset": 24,
+          "optional": true
+        },
+        {
+          "name": "float32_value",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "int32_list",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 9,
+          "offset": 22,
+          "optional": true
+        },
+        {
+          "name": "int32_value",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "string_value",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16,
+          "optional": true
+        },
+        {
+          "name": "type",
+          "type": {
+            "base_type": "UByte",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "uint32_value",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "unk10",
+          "type": {
+            "base_type": "Vector",
+            "element": "Byte",
+            "element_size": 1
+          },
+          "id": 11,
+          "offset": 26,
+          "optional": true
+        },
+        {
+          "name": "unk6",
+          "type": {
+            "base_type": "Vector",
+            "element": "Byte",
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "dlc.v3.Model",
+      "fields": [
+        {
+          "name": "attributes",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 0,
+            "element_size": 4
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        },
+        {
+          "name": "nodes",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 3,
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "unk1",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "unk2",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "unk3",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "dlc.v3.ModelParameters",
+      "fields": [
+        {
+          "name": "nodes",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 4,
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "dlc.v3.Node",
+      "fields": [
+        {
+          "name": "attributes",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 0,
+            "element_size": 4
+          },
+          "id": 5,
+          "offset": 14,
+          "optional": true
+        },
+        {
+          "name": "index",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "inputs",
+          "type": {
+            "base_type": "Vector",
+            "element": "String",
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "outputs",
+          "type": {
+            "base_type": "Vector",
+            "element": "String",
+            "element_size": 4
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        },
+        {
+          "name": "type",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "dlc.v3.NodeParameters",
+      "fields": [
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "weights",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 5,
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "dlc.v3.Tensor",
+      "fields": [
+        {
+          "name": "attributes",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 0,
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "data",
+          "type": {
+            "base_type": "Obj",
+            "index": 6,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "shape",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "dlc.v3.TensorData",
+      "fields": [
+        {
+          "name": "bytes",
+          "type": {
+            "base_type": "Vector",
+            "element": "UByte",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "dtype",
+          "type": {
+            "base_type": "UByte",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "floats",
+          "type": {
+            "base_type": "Vector",
+            "element": "Float",
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "dlc.v4.Attribute",
+      "fields": [
+        {
+          "name": "flag",
+          "type": {
+            "base_type": "UByte",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "kind",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "tensor",
+          "type": {
+            "base_type": "Obj",
+            "index": 16,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        },
+        {
+          "name": "value",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "dlc.v4.Buffer",
+      "fields": [
+        {
+          "name": "bytes",
+          "type": {
+            "base_type": "Vector",
+            "element": "UByte",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "dlc.v4.Graph",
+      "fields": [
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "nodes",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 14,
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "tensors",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 16,
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "dlc.v4.GraphParameters",
+      "fields": [
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "nodes",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 15,
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "tensors",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 17,
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "dlc.v4.Model",
+      "fields": [
+        {
+          "name": "graphs",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 9,
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "dlc.v4.ModelParameters",
+      "fields": [
+        {
+          "name": "graphs",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 10,
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "dlc.v4.ModelParameters64",
+      "fields": [
+        {
+          "name": "buffers",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 8,
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "params",
+          "type": {
+            "base_type": "Vector",
+            "element": "UByte",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "dlc.v4.Node",
+      "fields": [
+        {
+          "name": "attributes",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 7,
+            "element_size": 4
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        },
+        {
+          "name": "inputs",
+          "type": {
+            "base_type": "Vector",
+            "element": "String",
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "outputs",
+          "type": {
+            "base_type": "Vector",
+            "element": "String",
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "type",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "dlc.v4.NodeParameters",
+      "fields": [
+        {
+          "name": "tensors",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 17,
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "dlc.v4.Tensor",
+      "fields": [
+        {
+          "name": "dtype",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        },
+        {
+          "name": "info",
+          "type": {
+            "base_type": "Obj",
+            "index": 18,
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14,
+          "optional": true
+        },
+        {
+          "name": "location",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "output_dtype",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18
+        },
+        {
+          "name": "shape",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "unk1",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "unk2",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "unk6",
+          "type": {
+            "base_type": "UByte",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "dlc.v4.TensorData",
+      "fields": [
+        {
+          "name": "bytes",
+          "type": {
+            "base_type": "Vector",
+            "element": "UByte",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "dlc.v4.TensorInfo",
+      "fields": [
+        {
+          "name": "a",
+          "type": {
+            "base_type": "Obj",
+            "index": 19,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "b",
+          "type": {
+            "base_type": "Obj",
+            "index": 20,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "b1",
+          "type": {
+            "base_type": "UByte",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "i1",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "dlc.v4.TensorInfo1",
+      "fields": [
+        {
+          "name": "f1",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "f2",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "f3",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "i1",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "i2",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "dlc.v4.TensorInfo2",
+      "fields": [
+        {
+          "name": "i1",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "l",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 21,
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "dlc.v4.TensorInfo3",
+      "fields": [
+        {
+          "name": "b1",
+          "type": {
+            "base_type": "UByte",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "f1",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "f2",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "f3",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "i1",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "i2",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "dlc.v4.Value",
+      "fields": [
+        {
+          "name": "float32_value",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "int32_value",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "kind",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "string_value",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    }
+  ],
+  "enums": [
+    {
+      "name": "dlc.v3.Activation",
+      "values": [
+        {
+          "name": "ReLU",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Sigmoid",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "UInt",
+        "index": 0,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    }
+  ],
+  "file_ident": "",
+  "file_ext": "",
+  "services": [
+
+  ]
+}

@@ -6,6 +6,26 @@ Blocked: none for the `.onnx` protobuf form. `.ort` (ONNX Runtime FlatBuffers) i
 Producer(s): PyTorch `torch.onnx.export` (local sample: `pytorch 2.9.1`), onnx-caffe2 (public sample), tf2onnx, onnxruntime tools, skl2onnx, `onnx.helper`, many more
 Extensions: `.onnx`; external tensor data `.onnx_data` / `.onnx.data` / any name (referenced by `location`); `.ort`; text form (no extension defined upstream)   Backlog: TASK-76
 
+2026-12-18 implementation progress: the view handles graphs without nodes or
+initializers, walks `g` and `graphs` attributes, and ignores empty optional
+input/output names. Scalar shape is `[]`; unsupported NumPy dtypes raise
+instead of being interpreted as float64. Standard numeric typed initializer
+fields, including float16 bit patterns and complex pairs, can be read through
+`as_numpy()`, as can strings and 2-bit/4-bit integers. External tensors can
+be read on demand from a local companion, with checked relative paths and
+offsets; missing companions do not prevent model parsing. `graph_view()`
+preserves nested graphs and function scopes. The descriptor has been updated
+for IR 14. An ONNX 1.23.2-generated IR 14 model confirmed external ranges,
+and generated If/function graphs confirmed nested captures. These changes are
+covered by `tests/unit/test_onnx_view.py`. The scanner groups sibling external
+companions using bounded random reads (or whole-file reads up to 8 MiB when
+random access is unavailable) and node/depth limits. An ONNX-generated 9 MB
+model with inline and external weights also grouped successfully. Sparse
+initializers expose separate value and index tensors. Scanner grouping for
+non-sibling companions, some low-precision float encodings and further graph
+validation remain outstanding. The earlier gap
+analysis below describes the baseline before these fixes.
+
 Identity: ONNX = Open Neural Network Exchange; the file is a serialized `onnx.ModelProto` (proto3, package `onnx`). The task is NOT a placeholder
 and pparse ALREADY has a working schema-driven parser (generic `lazy/protobuf` + `data/proto/onnx.pb`, view `view/onnx.py`, constants
 `lazy/onnx/meta.py`, CLI `cli/pparse_onnx.py`). This doc records what it does not yet cover.

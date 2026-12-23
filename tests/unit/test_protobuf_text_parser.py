@@ -208,7 +208,7 @@ def test_probe_is_conservative():
     assert match(b"stuff", "d.pt") is None
     assert match(b"\x08\x00", "d.pbtxt") is None
     for name, case in CASES.items():
-        if name != "protobuf-text":
+        if name not in ("protobuf-text", "mediapipe-text", "tf-text"):  # these are protobuf text
             assert match(case.doc, case.name) is None, name
 
 

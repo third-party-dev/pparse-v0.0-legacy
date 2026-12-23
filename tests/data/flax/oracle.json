@@ -1,0 +1,1 @@
+{"kernel": [0, 1, 2, 3, 4, 5], "chunked": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "orbax": {"params/kernel": ["float32", [2, 3]], "params/bias": ["bfloat16", [3]], "step": ["int64", []]}}

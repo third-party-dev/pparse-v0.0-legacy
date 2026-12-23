@@ -1,0 +1,1 @@
+{"nodes": [["conv", "ConvolutionCV2"], ["out", "Softmax"]], "params": [["conv/weights", "int8", [2, 2, 1, 1]], ["conv/biases", "int32", [2]]]}

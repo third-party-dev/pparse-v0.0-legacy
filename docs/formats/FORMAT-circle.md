@@ -1,7 +1,7 @@
 # FORMAT: circle
 
-Status: metadata  
-Updated: 2026-12-17  
+Status: complete (layout; HUFFMAN, GGML and sparse payloads stay opaque)  
+Updated: 2026-12-22  
 Blocked: none for schema-driven parsing  
 Producers: Samsung ONE (`tflite2circle`, `onnx2circle`, `circle_plus_gen`), TICO  
 Extension: `.circle` · Beads: `yannt-w9g` · Backlog: TASK-27
@@ -252,13 +252,20 @@ schema can use the same reflection path if nested decoding is implemented.
   alone cannot describe the tail; the measured fields and contents do.
 - E5: 0.10 JSON decoding follows the 248 and 254 option tags to their
   tables. FlatBuffers 23.5.26's annotator reports those tags invalid and
-  misses the reachable tables at [544,588) and [640,648). The current
-  pparse generic reader also attempts to index the reflection list by tag
-  and raises IndexError on the modern control. A numeric lookup is a
-  prerequisite for parsing these options.
+  misses the reachable tables at [544,588) and [640,648). The pparse
+  reader looks union members up by value and follows both.
 - E5: The official training schema consumes the CTR0 slice returned via
   the public Model metadata indirection. The Model-level and training
   payload versions are independent.
+
+## Implementation
+
+`view/circle.py` (`Circle`, `CircleTraining`) over `lazy/flatbuffers` with `CIRCLE_OPTIONS`; `pparse circle view PATH`.
+It subclasses the TFLite view and replaces the schema, the opcode rule, the type table and the file map.
+`view/fbs.py::extents` walks every reachable object by schema and gives the file map its exact vtable, table,
+vector, string and payload extents. It reproduces the structure / padding / payload totals of the table above on
+the four public samples (`tests/unit/test_circle_parser.py`, lab README in `tests/labs/circle`). Buffers that
+neither a tensor nor known metadata refers to are reported as `opaque`.
 
 ## Open questions / next session
 

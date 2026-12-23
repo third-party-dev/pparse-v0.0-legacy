@@ -1,0 +1,1 @@
+{"name": "net", "directed": true, "nodes": ["linear", "linear.bias", "linear.weight", "output", "relu", "x"], "edges": [["linear", "relu"], ["linear.bias", "linear"], ["linear.weight", "linear"], ["relu", "output"], ["x", "linear"]], "subgraphs": []}

@@ -1,6 +1,6 @@
 # FORMAT: darknet
 
-Status: tensors (parsed; see "pparse parser")   Updated: 2026-12-14
+Status: complete (layout; see "pparse parser")   Updated: 2026-12-22
 (header, cfg grammar, per-layer payload order, conv/connected axis order and channel propagation confirmed on bytes and
 against the reference implementation; graph edges are source-stated only)
 Blocked: none (the `.weights` layout needs the companion `.cfg`; both ship together)
@@ -211,17 +211,38 @@ CfgSetup, one Layer per step, tensors as UNLOADED data nodes), `view/darknet.py`
 - Known limitation: a cfg truncated exactly at a line end is indistinguishable from a complete shorter cfg, so the cfg parser
   is not in the generic resume-against-truncated tests.
 - Unsupported layers (rnn, gru, lstm, local, ...) raise `UnsupportedFormatException` with the layer index.
-- Deviations: decisions D1-D3 and D5 of the plan were implemented as recommended, without separate confirmation.
+- Decisions D1-D3 and D5 of the plan were implemented as recommended and confirmed by the user on 2026-12-22.
 - Verified: the generated yolov3 / yolov3-tiny cfgs reproduce the totals above; the real yolov3-tiny weights match
   `expected_bytes`; a numpy forward over the parsed tensors reproduces the oracle outputs.
 
 ## Open questions / next session
 
-- hank-ai/darknet V3+ header and any layout change; AlexeyAB files with `[shortcut] weights_type`, `share_index`,
-  `[implicit]`; a transposed (> 1000) header sample.
+- hank-ai/darknet V3+ header and any layout change; a transposed (> 1000) header sample.
+- Weights files that use `[shortcut] weights_type`, `share_index`, `flipped`, `cbn` or `[implicit]`: laid out from the reference
+  source only. A wrong rule would show as a size mismatch.
 - RNN/GRU/LSTM/local/conv_lstm nested order (out of v1 scope).
 - 32-bit pjreddie build writing (0,2,0) with a 4-byte `seen` (would only show as a 4-byte size mismatch).
 - Where `.model` as a Darknet extension (ident) comes from.
+
+## AlexeyAB layers (2026-12-22)
+
+From AlexeyAB `parser.c` and the `*_layer.c` files (master, read 2026-12-22). Sizes computed from the public cfgs equal the published
+release assets exactly (E4): yolov4 257,717,640; yolov4-csp 211,944,840; yolov4-p5 283,669,892; yolov7 147,898,248; yolov7-tiny
+24,967,560. Only the size was compared; these weights were not downloaded. `enet-coco`, `csresnext50-panet-spp`,
+`Gaussian_yolov3_BDD` and `yolov4-tiny-3l` cfgs lay out without errors, with no published size to compare.
+
+| Section or option | Weights in the file | Output shape |
+| --- | --- | --- |
+| `[scale_channels]`, `[sam]` | none | that of the layer `from` names |
+| `[Gaussian_yolo]`, `[empty]`, `[silence]` | none | unchanged |
+| `[shortcut] weights_type` | `per_feature`/`per_layer`: one float per input; `per_channel`: inputs x channels | unchanged |
+| `[implicit]` | filters x atoms floats | (filters, atoms, 1); reads no input |
+| `[convolutional] share_index` | none (another layer's) | as usual |
+| `[convolutional] cbn=1` | as `batch_normalize` | as usual |
+| `[convolutional] flipped=1` (both forks) | stored transposed: `[c/groups*size*size, filters]` | as usual |
+
+`local`, `rnn`, `gru`, `lstm`, `crnn`, `conv_lstm` and `deconvolutional` still end the layout; the layers before them stay usable, and
+`graph()` returns them with the reason in `errors`. `Darknet.regions()` and `coverage()` name every byte.
 
 ## Test vectors
 

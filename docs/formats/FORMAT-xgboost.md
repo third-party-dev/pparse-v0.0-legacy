@@ -6,9 +6,9 @@ Resolution: "xgboost" = XGBoost saved **models** (`Booster.save_model()` / `XGBo
 4. **Text dump** (`booster[0]:` lines, `Booster.dump_model()`): an interpretation dump, not loadable by XGBoost.
 `ident/extensions.py` lists `.xgb .xgboost .json .model .bin .txt` and no `.ubj`; Netron's view.js adds `.ubj`. Both `.json` and `.model` and `.bin`/`.txt` are generic: content must decide. Not a duplicate of another task (LightGBM TASK-43 and CatBoost are separate).
 
-Status: identified   Updated: 2026-12-04
+Status: complete   Updated: 2026-12-22
 Blocked: none (UBJSON is parsed by `lazy/ubjson`, see [FORMAT-ubjson.md](FORMAT-ubjson.md); the JSON variant needs only `lazy/json`)
-Producer(s): XGBoost (C++ core, Python/R/JVM bindings)   Extensions: `.json`, `.ubj`, `.model`/`.bin` (legacy or UBJSON by conventional use), `.txt` (dump)   Backlog: TASK-71
+Producer(s): XGBoost (C++ core, Python/R/JVM bindings)   Extensions: `.json`, `.ubj`, `.model`/`.bin` (legacy or UBJSON by conventional use), `.txt` (dump)   Beads: yannt-34x
 
 Priority note: Phase A: status=identified schema=none netron=yes samples=public blockers=container:ubjson family=none(JSON/UBJSON document with typed-array tree ensemble) effort=M
 
@@ -104,17 +104,32 @@ None to ship (see Schema and family).
 | pickle of XGBClassifier embeds UBJSON snapshot `{Config, Model}` | E1 (`{L..\x06Config{L..\x07learner` after `bytearray`) | pickle opcodes around it not parsed |
 | text dump starts `booster[0]:` with `id:[fN<thr] yes=..,no=..,missing=..` | E1 head of `xgb_classifier.txt` | stats variants unchecked |
 
+## Implementation
+`lazy/xgboost` (encoding choice, binary records, text dump) and `view/xgboost.py` (`Xgboost`), CLI `pparse xgboost view PATH`.
+Documents are read by `lazy/json` (with `allow_nan`) or `lazy/ubjson`. Lab: `tests/labs/xgboost`.
+
+Settled on 2026-12-22 from source and checked on files written by XGBoost 1.7.6, 2.0.3 and 3.5.0:
+- **Child rule**: `left_children[i] == -1` is a leaf and `split_conditions[i]` its value. A row goes left when `value < threshold`,
+  to `default_left` when missing, and for a category split left when its value is **not** in the set (E4: 12 rows per model reach
+  the leaf `pred_leaf` reports in every tree, in every encoding; leaf sums equal the reported margin).
+- **Binary** (little-endian): optional `binf`; 136-byte learner struct; objective and booster as u64 length + bytes; gbtree: 160-byte
+  parameters, per tree 148-byte parameters, 20-byte nodes, 16-byte statistics (gain, cover, weight, i32 leaf child count),
+  then i32 `tree_info` per tree. dart adds u64 count + f32 weights. gblinear: 136-byte parameters, u64 count, f32 weights. If
+  `contain_extra_attrs`, u64 count of (key, value) strings. Files without magic are recognised by the struct and the objective name.
+- **dart** documents: `gradient_booster.{gbtree, weight_drop}`; current source also reads `weight_drop` inside the model.
+  **gblinear**: `model.weights`, features x groups, then one bias per group.
+- **Category splits**: `categories_nodes[k]` owns `categories[segments[k] : segments[k] + sizes[k]]`. The threshold is unused; 2.0.3
+  writes it as bare `NaN`, which is not JSON.
+- **Vector leaves** (`size_leaf_vector` > 1): with `leaf_weights` (3.5.0), a leaf's `right_children` entry numbers its vector; in
+  2.0.3 there is no `leaf_weights` and `base_weights` holds one vector per node.
+- `parents` of the root is -1 in binary files and 2147483647 in documents.
+
 ## Open questions / next session
-- Raw legacy binary **without** `binf` (e.g. `save_raw` of 0.x/1.x boosters): no magic, first 4 bytes are the f32 `base_score`; need a structural check (136 B param struct with plausible `num_feature`, `reserved` zeros, then a known objective string like `binary:logistic`). Also how old `bs64` was framed (`dmlc` base64 stream).
-- dmlc-core string/vector serialisation (u64 length prefix seen on the sample; cite `dmlc-core/include/dmlc/serializer.h`), `TreeParam` / `GBTreeModelParam` field order and `RTreeNodeStat` size for the legacy layout (v2.0.3 `tree_model.h`, `gbtree_model.h`: only sizes were read), and endianness (DMLC_IO_NO_ENDIAN_SWAP; big-endian-host files).
-- Child/leaf convention in the JSON arrays (leaf = `left_children[i] == -1`; leaf value in `split_conditions`) and categorical split bitset layout (`categories*`): read `tree_model.cc` `LoadModelImpl` 1110-1162.
-- `dart` and `gblinear` JSON layouts (`weight_drop`, `gbtree` nesting, `model.weights`), multi-target / vector-leaf tree layout (`MultiTargetTree::SaveModel`), `cats` object keys (`feature_segments`, `sorted_idx`, `enc`, per docs summary).
-- Whether the UBJSON reader must accept what XGBoost never writes (object `#` counts, `$`-typed arrays with non-`L` counts, `S` string lengths in `i/U/I/l`): Netron's reader accepts them; XGBoost's does not (`json.cc` 799-876). Third-party writers (python `ubjson`/`py-ubjson`) may differ; only needed if such files exist.
-- Official JSON schema: older tags of `doc/model.schema` (removed in 3.2) may give exact field types; license Apache-2.0.
-- Release-by-release changes to keys (`iteration_indptr`, `cats`, `base_score` formatting `"[5E-1]"` in 3.2.0 vs scalar string in 2.x) and the pre-1.6 JSON layout.
-- `.xgb`/`.xgboost` extensions from `ident/extensions.py`: no source found that XGBoost itself writes these (docs mention only `.json`/`.ubj`); treat as folklore. `.ubj` is missing from the extension seed list (present in Netron `view.js:7345`).
-- Large-model scale (tree count x nodes) and whether parse-by-range on JSON text is practical (no offsets for number lists).
-- Decision-2: dtypes needed are F32/I32/I64/U8 (+F64/I8/I16 writer-capable); decision-3: forest graph, no control flow.
+- `bs64` files: no sample and no writer left; reported as one opaque region.
+- Binary files of releases before 1.0 (extra fields such as `num_pbuffer`) are read by the same layout; none was available.
+- The `cats` object is reachable in the document but not interpreted.
 
 ## Test vectors
-Not covered in breadth pass. Fingerprint facts: `xgb_booster.ubj` 9835 B, 3.2.0, 10 trees x 7 nodes, `num_feature` 10, `base_score` `[5E-1]`, 142 `[$` typed arrays; `xgb_booster.model` (binf) 4543 B, base_score 0.5, num_feature 10, num_trees 10, version 1.7, attributes `best_iteration`=9, `best_ntree_limit`=10; `xgb_classifier.txt` first tree: root `f10<0.250588447`, node 1 `f10<-0.270623833`, leaves 3/4 `-0.183673471`/`-0.0181818195`.
+- Public files (Netron issue 1452, licence unknown, not kept in git): `xgb_booster.{json,ubj,model}` and `xgb_classifier.{json,model,txt}`:
+  10 trees each, no unreachable node, coverage 100 %. The binary file is 4,543 bytes: structure 2,023, records 2,520.
+- `tests/data/xgboost` (XGBoost 1.7.6 and 3.5.0, random data) with XGBoost's own dump, leaves and margins in `*.oracle.json`.

@@ -82,6 +82,58 @@ class FlatbuffersParsingVectorOfTables(FlatbuffersParsingState):
         return pparse.ASCEND
 
 
+class FlatbuffersParsingVectorOfStructs(FlatbuffersParsingState):
+    """A vector of inline fixed-width structs of scalars: the value is a list of ``{field: value}``."""
+
+
+    def parse_data(self, node: pparse.Node) -> int:
+        ctx = node.ctx()
+        parser = ctx.parser()
+        desc = parser.schema.objects_by_index[ctx.type_desc()['type']['index']]
+        size = desc['bytesize']
+        fields = desc.get('fields', [])
+        kind = fields[0]['type'] if len(fields) == 1 else {}
+        if (
+            kind.get('base_type') == 'Array'
+            and kind.get('element', '').lower() in ('ubyte', 'byte')
+            and kind.get('fixed_length') == size
+        ):
+            return self._blob(node, parser.peek_u32(ctx) * size)
+        layout = []
+        for field in desc.get('fields', []):
+            code = parser.SCALAR_CODES.get(field['type']['base_type'].lower())
+            offset = field.get('offset', 0)
+            if code is None or offset + struct.calcsize('<' + code) > size:
+                raise pparse.UnsupportedFormatException('unsupported FlatBuffers struct layout')
+            layout.append((field.get('id', 0), field['name'], offset, '<' + code))
+        layout.sort()
+        count = parser.peek_u32(ctx)
+        data = ctx.read_exact(4 + count * size, "flatbuffers vector of structs")[4:]
+        node._value = [
+            OrderedDict((name, struct.unpack_from(fmt, data, at * size + offset)[0]) for _i, name, offset, fmt in layout)
+            for at in range(count)
+        ]
+        ctx._next_state(FlatBuffersParsingComplete)
+        return pparse.ASCEND
+
+
+    def _blob(self, node: pparse.Node, nbytes: int) -> int:
+        """Structs that are only fixed byte arrays (aligned data chunks) are one byte string."""
+        ctx = node.ctx()
+        if nbytes > ctx.parser().defer_bytes:
+            ctx.parser().read_u32(ctx)
+            ctx._next_state(FlatbuffersParsingBlob)
+            blob = ctx.state()
+            blob.nbytes = nbytes
+            blob.signed = False
+            node._value = pparse.UNLOADED_VALUE
+            ctx._capture_init(node)
+            return pparse.ASCEND
+        node._value = TypedBytes(ctx.read_exact(4 + nbytes, "flatbuffers byte blocks")[4:], ListType.UBYTE)
+        ctx._next_state(FlatBuffersParsingComplete)
+        return pparse.ASCEND
+
+
 class FlatbuffersParsingBlob(FlatbuffersParsingState):
     """Leaf that reads one large ``ubyte``/``byte`` vector from its own range.
 
@@ -120,6 +172,8 @@ class FlatbuffersParsingVectorOfScalars(FlatbuffersParsingState):
         elem_count = parser.peek_u32(ctx)
         elem_size = type_desc['type']['element_size']
         element = type_desc['type']['element'].lower()
+        # A vector of unions is stored as its type tags and a vector of offsets; both are read as numbers.
+        element = {'utype': 'ubyte', 'union': 'uint'}.get(element, element)
 
         if element in ('ubyte', 'byte') and elem_size * elem_count > parser.defer_bytes:
             # Large blob: leave it unloaded. The node restarts in FlatbuffersParsingBlob (at the
@@ -244,9 +298,12 @@ class FlatbuffersParsingTableField(FlatbuffersParsingState):
         if type_desc['type']['base_type'].lower() == 'vector':
             # TODO: All of these are good candidates for deferral.
             if type_desc['type']['element'].lower() == 'obj':
-                ctx._next_state(FlatbuffersParsingVectorOfTables)
+                element = parser.schema.objects_by_index[type_desc['type']['index']]
+                ctx._next_state(
+                    FlatbuffersParsingVectorOfStructs if element.get('is_struct') else FlatbuffersParsingVectorOfTables
+                )
                 return pparse.AGAIN
-            if type_desc['type']['element'].lower() == 'ubyte' or type_desc['type']['element'].lower() in SCALAR_VECTOR_FORMATS:
+            if type_desc['type']['element'].lower() in ('ubyte', 'utype', 'union', *SCALAR_VECTOR_FORMATS):
                 ctx._next_state(FlatbuffersParsingVectorOfScalars)
                 return pparse.AGAIN
             if type_desc['type']['element'].lower() == 'string':
@@ -348,6 +405,17 @@ class FlatbuffersParsingTable(FlatbuffersParsingState):
                 # Skipping union in favor of handling from utype
                 continue
 
+            field_type = field_descs[field_idx]['type']
+            if field_type['base_type'].lower() == 'obj':
+                object_desc = parser.schema.objects_by_index[field_type['index']]
+                if object_desc.get('is_struct'):
+                    if field_offset + object_desc['bytesize'] > ctx._table_size:
+                        raise pparse.UnsupportedFormatException('FlatBuffers struct lies outside its table')
+                    ctx._fields[field_idx] = parser.new_node(
+                        node, state=FlatbuffersParsingStruct, _type_desc=object_desc
+                    )
+                    fields_by_name[field_descs[field_idx]['name']] = ctx._fields[field_idx]
+                    continue
             _follow_offset(ctx)
             ctx._fields[field_idx] = parser.new_node(
                 node, state=FlatbuffersParsingTableField, _type_desc=field_descs[field_idx]
@@ -365,6 +433,29 @@ class FlatbuffersParsingTable(FlatbuffersParsingState):
                 ctx.queue(field, required=parser.required_children)
 
         # We're done.
+        ctx._next_state(FlatBuffersParsingComplete)
+        return pparse.ASCEND
+
+
+class FlatbuffersParsingStruct(FlatbuffersParsingState):
+    """Read fixed-width inline scalar fields from a FlatBuffers struct."""
+
+    def parse_data(self, node: pparse.Node) -> int:
+        ctx = node.ctx()
+        parser = ctx.parser()
+        desc = ctx.type_desc()
+        ctx.peek_exact(desc['bytesize'], 'flatbuffers struct')
+        values = OrderedDict()
+        for field in desc.get('fields', []):
+            if not parser.is_simple(field):
+                raise pparse.UnsupportedFormatException('unsupported nested FlatBuffers struct field')
+            offset = field.get('offset', 0)
+            if offset >= desc['bytesize']:
+                raise pparse.UnsupportedFormatException('FlatBuffers struct field outside struct')
+            ctx.seek(node.tell() + offset)
+            child = parser.new_node(node, state=FlatbuffersParsingTableField, _type_desc=field)
+            values[field['name']] = parser.peek_simple(child.ctx())
+        node._value = values
         ctx._next_state(FlatBuffersParsingComplete)
         return pparse.ASCEND
 
@@ -412,10 +503,16 @@ class FlatbuffersParsingRootTableOffset(FlatbuffersParsingState):
 
         # Assuming that the parser has been advanced to the start of flatbuffers stream.
         table_offset = parser.read_u32(ctx, peek=True)
-        node._value['root_abs_off'] = table_offset + ctx.tell()
+        start = ctx.tell()
 
-        # Advance cursor to table.
+        # Advance cursor to table. A range stops at the end of the data it has: a root table that has not arrived
+        # yet would be remembered at the wrong place, so wait for it.
         ctx.skip(table_offset)
+        if ctx.tell() != start + table_offset:
+            available = ctx.tell() - start
+            ctx.seek(start)
+            raise ctx.not_enough(table_offset, available, "flatbuffers root table")
+        node._value['root_abs_off'] = start + table_offset
 
         # Seed root table node
         root = parser.new_node_table(node, parser.schema.root_table_name)

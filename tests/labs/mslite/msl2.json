@@ -1,0 +1,12 @@
+{"name": "tiny", "version": "MindSpore Lite 2.3.0", "fmkType": 1, "inputIndex": [0], "outputIndex": [4],
+ "nodes": [
+  {"name": "matmul", "primitive": {"value_type": "MatMulFusion", "value": {"transpose_b": true, "activation_type": "RELU"}}, "inputIndex": [0, 1, 2], "outputIndex": [3], "quantType": "QUANT_WEIGHT", "deviceType": 1},
+  {"name": "act", "primitive": {"value_type": "Activation", "value": {"activation_type": "RELU6", "max_val": 6.0}}, "inputIndex": [3], "outputIndex": [4]}],
+ "allTensors": [
+  {"nodeType": 0, "dataType": 43, "dims": [1, 2], "name": "x", "format": "NHWC"},
+  {"nodeType": 0, "dataType": 32, "dims": [3, 2], "name": "w", "data": [1, 2, 3, 4, 5, 6], "quantParams": [{"scale": 0.5, "zeroPoint": 1}, {"scale": 0.25}, {"scale": 0.125, "numBits": 7}]},
+  {"nodeType": 0, "dataType": 43, "dims": [3], "name": "b", "externalData": [{"checkSum": "7", "location": "msl2.msw", "offset": 4096, "length": 12}]},
+  {"nodeType": 0, "dataType": 43, "dims": [1, 3], "name": "h"},
+  {"nodeType": 0, "dataType": 43, "dims": [1, 3], "name": "y"},
+  {"nodeType": 0, "dataType": 32, "dims": [64], "name": "packed", "data": [9, 9, 9], "weightQuantCompressType": "FSE"}],
+ "subGraph": [{"name": "main", "inputIndices": [0], "outputIndices": [4], "nodeIndices": [0, 1], "tensorIndices": [0, 1, 2, 3, 4]}]}

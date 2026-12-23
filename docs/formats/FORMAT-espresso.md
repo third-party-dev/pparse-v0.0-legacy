@@ -1,6 +1,6 @@
 # FORMAT: espresso
 
-Status: identified   Updated: 2026-12-04
+Status: graph   Updated: 2026-12-22
 (identified = fingerprint check on one public sample, see "Inferences"; no Phase B walk)
 Blocked: none for the JSON `.net` variant; the binary `pbze` `.net` variant needs an LZFSE codec (not in the stdlib)
 Producer(s): Apple's Core ML compiler (`coremlc` / `xcrun coremlcompiler`, Xcode) writing the `neuralnetwork` flavour of `.mlmodelc`; Apple system frameworks ship pre-built ones (e.g. under `/System/Library/...`)        Extensions: .espresso.net, .espresso.shape, .espresso.weights        Backlog: TASK-34
@@ -135,3 +135,19 @@ The fingerprint check read only: first 4 KiB of `.net` and `.weights`, last 4 Ki
 
 ## Test vectors
 Sample `SqueezeNet.mlmodelc` (public, not stored in PKG): weights N=104 blobs, header 1672 B, data 4,989,368 B, total 4,991,040 B; `.net` 18,962 B, `format_version` 200, first layer `conv1` convolution with `blob_weights`=3 (6912 B) and `blob_biases`=1 (1024 B); layer types seen: convolution, pool, concat, softmax; `.shape` 3,802 B with 40 `layer_shapes` entries. Expected coverage: tensors from layer-driven blob lookup; op count not yet measured (only head/tail of `.net` read).
+
+## Implementation (2026-12-22)
+
+Code: `lazy/espresso`, `view/espresso.py`; CLI `pparse espresso view <model.espresso.net>` (companions found beside it).
+No producer exists off macOS, so unit tests use a synthetic triple (`tests/unit/fixtures_espresso.py`). The public
+SqueezeNet sample was checked locally (not committed, no license): run with `ESPRESSO_SAMPLE_DIR=<dir>`.
+
+Confirmed on that sample:
+- E4: the blob table tiles `.weights` exactly; all 52 weight/bias references resolve.
+- E3: **bias blobs are `C` float32 followed by `3*C` zero floats** (all 26 convolutions). The view reports
+  `shape=[C]`, `nbytes=4*C`, `padding_bytes=12*C`. This answers the "4x" open question.
+- Convolution weights are `C*(K/n_groups)*Nx*Ny` floats (groups > 1 not present in the sample: unconfirmed).
+
+Darknet's `.weights` probe now declines `*.espresso.weights`.
+Not done: LZFSE (`pbze`) nets stay opaque; `loop`/`branch` sub-networks are not expanded (kept as layer attributes);
+int8 quantization parameters.

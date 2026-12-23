@@ -2,7 +2,7 @@
 
 Resolution: "cntk" = Microsoft Cognitive Toolkit model files. Two unrelated on-disk formats share the name: **v1** (legacy ComputationNetwork binary, UTF-16 section markers) and **v2** (a protobuf `CNTK.proto.Dictionary`, the current `Function.save()` output). `.cntk` is, per the repo's own examples, normally a training *config* text file, not a model (see Open questions).
 
-Status: researched   Updated: 2026-12-04
+Status: graph   Updated: 2026-12-22
 Blocked: none (v2 needs only the existing protobuf state machine; v1 needs a new hand-written marker/record reader; no missing container)
 Producer(s): CNTK 1.x and 2.x (repo archived/maintenance mode; last model-format version CNTK_MODEL_VERSION_31 for v1, CompositeFunction serialization version 3 for v2)        Extensions: .model (primary), .dnn, .cmf, .cntk (see Identification)        Backlog: TASK-28
 
@@ -109,3 +109,19 @@ None (no sample checked). Negative finding: no local sample and www.cntk.ai TLS 
 
 ## Test vectors
 Not covered in breadth pass (no sample).
+
+## Implementation (2026-12-22)
+
+Code: `lazy/cntk/`, `view/cntk.py`, `data/proto/cntk.proto` + `.pb` (`LICENSE-cntk.txt`, MIT); CLI `pparse cntk view`.
+
+- Confirmed on 19 public Netron models (10 v2, 9 v1 `.dnn`/`.cmf`; `CNTK_SAMPLE_DIR`, not committed): every
+  node gets an op type, no unresolved edges, tensor byte lengths match the shapes.
+- Schema change: `FloatValues.value` / `DoubleValues.value` are declared `bytes` (same wire encoding as packed
+  float/double) so weight data stays unread and keeps its file offset.
+- v1: header, every `BMAT`...`EMAT` matrix, relations and root groups are read. Per-op payloads are not decoded
+  (opaque `node records` region); a node's op type is found as the op name written before its node name
+  (inferred, E3). Versions seen: 10, 14, 18, 31.
+- v2 `ktnc` (large) variant: **synthetic only**; payload region is opaque and its tensors are not mapped.
+- Not decoded: sparse arrays, Int8/Int16 (varint) values.
+- Graph outputs in v2 are results no other node consumes.
+- Test fixtures are written from the layouts above (`tests/labs/cntk/`), not produced by CNTK.

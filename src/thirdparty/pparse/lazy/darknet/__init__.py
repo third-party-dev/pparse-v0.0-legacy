@@ -63,6 +63,8 @@ def configure_pparser(cfg: Optional[str] = None, find_cfg: bool = True, **kwargs
 
 def probe(sample: ProbeInput) -> Optional[Match]:
     """``.weights`` with a plausible header and a size that is a whole number of floats (STRUCTURE); no suffix, no match."""
+    if sample.name.lower().endswith(".espresso.weights"):
+        return None  # Apple Espresso blob table, not a Darknet header
     if sample.suffix != ".weights" or len(sample.head) < meta.HEADER_BYTES:
         return None
     major, minor, revision = struct.unpack_from("<iii", sample.head)

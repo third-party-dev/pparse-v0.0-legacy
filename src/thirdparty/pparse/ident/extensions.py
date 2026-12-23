@@ -101,6 +101,7 @@ typedb = {
         ],
         'notes': [
             'Serialization format: Hardware‑specific compiled binaries or proprietary formats for its NPUs (not a common exchange format).',
+            'Offline model of the CNRT runtime. Two unrelated layouts: text magic cambricon_offlineV1..., binary magic 7F 4D 45 46.',
         ],
     },
     'catboost': {
@@ -120,14 +121,14 @@ typedb = {
     'circle': {
         'exts': ['.circle'],
         # [], [/^....CIR0/],
-        'name': 'Circle ML',
-        'maintainer': 'Circle Inc. (Private AI company)',
-        'purpose': 'Onprim AI-powered data processing for business intel',
+        'name': 'Samsung ONE Circle',
+        'maintainer': 'Samsung',
+        'purpose': 'TFLite-derived FlatBuffers model of the ONE (On-device Neural Engine) toolchain',
         'links': [
-            'https://www.circleinc.ai/',
+            'https://github.com/Samsung/ONE',
         ],
         'notes': [
-            'Serializes to JSON, Parquet, Protobuf, potential ONNX'
+            'FlatBuffers, file identifier CIR0; see FORMAT-circle.md'
         ],
     },
     'cntk': {
@@ -189,17 +190,17 @@ typedb = {
         ],
     },
     'dlc': {
-        'exts': ['.dlc', '.params'],
-            #/^model$/]);
-        'name': 'DLC (DeepLabCut)',
-        'maintainer': 'DeepLabCut developer community',
-        'purpose': 'A deep‑learning‑based toolbox for markerless pose estimation (tracking bodyparts / animal / human movement)',
+        # docs/formats/FORMAT-dlc.md. Not DeepLabCut, which has no .dlc model file.
+        'exts': ['.dlc'],
+        # ZIP of dlc.metadata, model, model.params.
+        'name': 'Qualcomm DLC (SNPE / QAIRT)',
+        'maintainer': 'Qualcomm',
+        'purpose': 'Model container of the SNPE and QAIRT SDKs',
         'links': [
-            'https://deeplabcut.github.io/DeepLabCut/README.html',
-            'https://github.com/DeepLabCut/DeepLabCut',
+            'https://docs.qualcomm.com/bundle/publicresource/80-63442-10/topics/SNPE_general_tools.md',
         ],
         'notes': [
-            'Stores data and project meta in YAML. Uses TensorFlow/PyTorch checkpoints.',
+            'FlatBuffers members behind a D5 0A header; schema reverse engineered (Netron)',
         ],
     },
     # 'dnn': {
@@ -338,16 +339,17 @@ typedb = {
     #     ],
     # },
     'kann': {
-        'exts': ['.kann', '.bin', '.kgraph'],
-        # [], [/^....KaNN/]);
-        'name': 'KANN',
-        'maintainer': 'Eric Jang / OSS',
-        'purpose': 'A minimalist C++ neural network library',
+        # docs/formats/FORMAT-kann.md. Not attractivechaos/kann (``.kan``, magic KAN\1).
+        'exts': ['.kgraph', '.kann'],
+        # FlatBuffers, file identifier KaNN at offset 4.
+        'name': 'Kalray KaNN graph',
+        'maintainer': 'Kalray',
+        'purpose': 'Compiled network graph for Kalray MPPA processors',
         'links': [
-            'https://github.com/ericjang/kann',
+            'https://github.com/kalray/kann-models-zoo',
         ],
         'notes': [
-            'Custom JSON/Text for model definitions',
+            'FlatBuffers (kann.Model); public zoo files declare weights without values',
         ],
     },
     'keras': {
@@ -405,7 +407,7 @@ typedb = {
         ],
     },
     'mediapipe': {
-        'exts': ['.pbtxt'],
+        'exts': ['.task', '.binarypb', '.pbtxt'],
         'name': 'MediaPipe',
         'maintainer': 'Google + open‑source',
         'purpose': 'Cross‑platform perception and multimedia ML pipelines (e.g., face/pose tracking)',
@@ -414,7 +416,8 @@ typedb = {
             'https://github.com/google/mediapipe',
         ],
         'notes': [
-            'Models often in TensorFlow Lite / custom graph files embedded in MediaPipe pipelines.',
+            '.task is a zip of stored, 4-byte aligned members (.tflite models, .binarypb metadata).',
+            '.binarypb and .pbtxt are calculator graphs; .pbtxt is shared with other protobuf text formats.',
         ],
     },
     'megengine': {
@@ -470,8 +473,8 @@ typedb = {
         ],
     },
     'mslite': {
-        'exts': ['.ms', '.bin'],
-        # [], [/^....MSL0/, /^....MSL1/, /^....MSL2/]);
+        'exts': ['.ms', '.msw'],
+        # FlatBuffers identifier MSL1 / MSL2 at 4; files of 1.0.x have none.
         'name': 'MSLite',
         'maintainer': 'MindSpore / Huawei.',
         'purpose': 'Lightweight MindSpore inference engine for edge devices.',
@@ -480,7 +483,7 @@ typedb = {
             'https://gitee.com/mindspore/mindspore',
         ],
         'notes': [
-            'MindSpore Lite model files (.ms / .mindir).',
+            'Flatbuffers model (.ms) with optional weights beside it (.msw). `.mindir` is a different, protobuf format.',
         ],
     },
     'mxnet': {
@@ -507,7 +510,8 @@ typedb = {
             'https://github.com/Tencent/ncnn',
         ],
         'notes': [
-            '.param + .bin binary files.',
+            'Companion pair: .param (text graph) or .param.bin (binary graph) with a headerless .bin of weights.',
+            'PNNX writes the same text header; its .pnnx.bin is a zip of raw tensors.',
         ],
     },
     'nnabla': {
@@ -590,6 +594,7 @@ typedb = {
         ],
         'notes': [
             'Low-level operator library; no standard model format.',
+            'The one file artifact is the Graph API dump (ONEDNN_GRAPH_DUMP): JSON, no weights; parsed by lazy/onednn.',
         ],
     },
     'onnx': {
@@ -741,6 +746,14 @@ typedb = {
             'Serialization format: .tmfile / framework-specific IR.',
         ],
     },
+    'cuda_fatbin': {
+        'exts': ['.fatbin'],
+        'name': 'CUDA fatbinary',
+        'maintainer': 'NVIDIA',
+        'purpose': 'Container of CUDA code images for one or more GPU targets.',
+        'links': ['https://docs.nvidia.com/cuda/nvfatbin/'],
+        'notes': ['Observed v1 signature: 50 ed 55 ba 01 00 10 00.'],
+    },
     'tensorrt': {
         'exts': ['.trt', '.trtmodel', '.engine', '.model', '.txt', '.uff', '.pb', '.tmfile', '.onnx', '.pth', '.dnn', '.plan', '.pt', '.dat', '.bin'],
         #[], [/^ptrt/, /^ftrt/]);
@@ -756,7 +769,7 @@ typedb = {
         ],
     },
     'tf': {
-        'exts': ['.pb', '.meta', '.pbtxt', '.prototxt', '.txt', '.pt', '.json', '.index', '.ckpt', '.graphdef', '.pbmm'],
+        'exts': ['.pb', '.meta', '.pbtxt', '.index', '.ckpt', '.graphdef', '.pbmm'],
         # /.data-[0-9][0-9][0-9][0-9][0-9]-of-[0-9][0-9][0-9][0-9][0-9]$/, /^events.out.tfevents./, /^.*group\d+-shard\d+of\d+(\.bin)?$/], ['.zip']);
         'name': 'TensorFlow (TF)',
         'maintainer': 'Google',
@@ -766,7 +779,8 @@ typedb = {
             'https://github.com/tensorflow/tensorflow',
         ],
         'notes': [
-            'Serialization format: SavedModel (directory with .pb + variables)',
+            'Serialization format: protobuf (GraphDef, MetaGraphDef, SavedModel), binary or text; variables in a table (.index) with .data shards.',
+            'A SavedModel is a directory: saved_model.pb, variables/, assets/, fingerprint.pb.',
         ],
     },
     'tosa': {
@@ -801,7 +815,7 @@ typedb = {
         'exts': ['.tnnproto', '.tnnmodel'],
         'name': 'TNN',
         'maintainer': 'Tencent',
-        'purpose': 'ightweight, cross-platform deep learning inference engine.',
+        'purpose': 'Lightweight, cross-platform deep learning inference engine.',
         'links': [
             'https://tkestack.com/tnn',
             'https://github.com/Tencent/TNN',
@@ -810,18 +824,17 @@ typedb = {
             'Serialization format: .tnnproto + .tnnmodel.',
         ],
     },
-    # TODO: Torch separate from PyTorch?!
     'torch': {
         'exts': ['.t7', '.net'],
-        'name': 'Torch',
-        'maintainer': 'Meta / PyTorch community.',
-        'purpose': 'Deep learning framework for training and inference.',
+        'name': 'Torch7 (Lua)',
+        'maintainer': 'Torch7 authors (Collobert, Kavukcuoglu, Farabet); no longer developed.',
+        'purpose': 'Lua deep learning framework that preceded PyTorch.',
         'links': [
-            'https://pytorch.org',
-            'https://github.com/pytorch/pytorch',
+            'http://torch.ch',
+            'https://github.com/torch/torch7',
         ],
         'notes': [
-            'Serialization format: .pt / .pth (TorchScript or state_dict).',
+            'Serialization format: torch.save object stream, binary or ASCII, usually .t7. Not a PyTorch file.',
         ],
     },
     'transformers': {
@@ -865,15 +878,17 @@ typedb = {
     },
     'vnnmodel': {
         'exts': ['.vnnmodel'],
-        'name': 'VNN (Verifiable Neural Networks) Challenge/Standard',
-        'maintainer': 'Academic/open‑source community driving the VNN Challenge.',
-        'purpose': 'Standardized models/benchmarks for verifiable neural network research (robustness verification).',
+        'name': 'JOYY VNN',
+        'maintainer': 'JOYY (Guangzhou Joyy Information Technology)',
+        'purpose': 'On-device inference SDK for live streaming and short video effects.',
         'links': [
-            'https://vnnlib.cs.uiuc.edu/',
-            'https://github.com/sisl/VNN‑Benchmark‑Suite',
+            'https://gitee.com/flyaha/VNN',
+            'https://github.com/lutzroeder/netron/issues/1367',
         ],
         'notes': [
-            'Models typically in ONNX or framework formats with VNNLib property files describing verification tasks.',
+            'Serialization format: own length-prefixed records; networks with inline F16 weights and the kernels chosen per device.',
+            'Magic 2F 4E 00 00, then a module name and the string VNModelInfoArr.',
+            'Not related to VNN-LIB / VNN-COMP (verification of neural networks).',
         ],
     },
     'weka': {
@@ -890,7 +905,7 @@ typedb = {
         ],
     },
     'xgboost': {
-        'exts': ['.xgb', '.xgboost', '.json', '.model', '.bin', '.txt'],
+        'exts': ['.xgb', '.xgboost', '.ubj', '.json', '.model', '.bin', '.txt'],
         # [], [/^{L\x00\x00/, /^binf/, /^bs64/, /^\s*booster\[0\]:/]
         'name': 'XGBoost',
         'maintainer': 'DMLC / XGBoost contributors.',
@@ -900,7 +915,7 @@ typedb = {
             'https://github.com/dmlc/xgboost',
         ],
         'notes': [
-            'Serialization format: Binary model files (.json, .bin).',
+            'Serialization format: JSON, UBJSON (default since 2.1), the removed binary struct dump, or a text dump of the trees.',
         ],
     },
     'xmodel': {

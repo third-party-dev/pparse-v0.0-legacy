@@ -8,7 +8,7 @@ serialization"; that is contradicted by the sources and by the fingerprint check
 (The same list also has a missing comma after `Keras`, which concatenates two strings.)
 Not to be confused with Sentis `.sentis` files (FlatBuffers), see Identification.
 
-Status: identified   Updated: 2026-12-04
+Status: graph   Updated: 2026-12-22
 (identified = header fields of one public sample parse consistently; nothing beyond the first 4 KiB and last 4 KiB was read)
 Blocked: none
 Producer(s): Barracuda editor `NNModelImporter`/`ONNXModelImporter` via `ModelWriter` (Barracuda 0.2.x-3.0.x); ML-Agents `barracuda.py` converter (writes v16)        Extensions: .nn        Backlog: TASK-21
@@ -145,3 +145,16 @@ None (no schema files to ship).
 
 ## Test vectors
 - 3DBall.nn (v16): version 16, 1 input, 2 outputs, 0 memories, 34 layers, layer 0 = Load with constants; first-17-layers tensor tiling reaches 17960 elements; first tensors: kernel `[8,1,1,128]` offset 38 length 1024, bias offset 1062 length 128. Expected tensor count and coverage % not yet determined (needs full parse).
+
+## Implementation (2026-12-22)
+
+Code: `lazy/barracuda`, `view/barracuda.py`; CLI `pparse barracuda view`. Samples: the public ML-Agents `3DBall.nn`
+(v16, Apache-2.0, `tests/data/barracuda/`) and a writer that follows `ModelWriter.Save` (versions 16-20, F16 and F32).
+
+- E4 (v16 sample): header, 34 layers and the weights tile the file exactly (100 % coverage).
+- Source only, exercised with the synthetic writer (no real v18-v20 sample): weights-type int32, 16-byte padding
+  (a full 16 when already aligned), trailer and metadata map. Layout read from the raw 3.0.1 `ModelWriter.cs` / `ModelLoader.cs`.
+- String lengths count UTF-16 units; bytes are UTF-8.
+- Op and activation names come from the 3.0.1 `Model.cs` enums.
+
+Open: confirm v19/v20 on a Unity-produced file; the high-bit version tag (`raw_version` is kept when `value % 0xff` differs).

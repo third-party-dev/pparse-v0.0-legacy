@@ -426,6 +426,12 @@ class GgufParsingLayout(GgufParsingState):
             k: v for k, v in metadata.items() if k.startswith("general.") and not isinstance(v, (list, pparse.Node))
         }
         root["split"] = self._split(metadata, types)
+        # A scanner group of shards: every other shard is a whole GGUF of its own and is parsed under this root.
+        shards = {int(role[5:]): member for role, member in parser.members().items() if role.startswith("shard")}
+        if shards:
+            root["shards"] = {no: type(parser)(shards[no], parser.id()).new_result_root(parent=node) for no in sorted(shards)}
+            for child in root["shards"].values():
+                ctx.queue(child)
         ctx._next_state(GgufParsingComplete)
         return pparse.ASCEND
 

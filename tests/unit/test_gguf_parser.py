@@ -6,9 +6,11 @@ docs/formats/FORMAT-gguf.md. The generated lab samples (``tests/labs/gguf/sample
 
 from __future__ import annotations
 
+import argparse
 import io
 import json
 import os
+import shutil
 import struct
 import time
 from pathlib import Path
@@ -20,10 +22,12 @@ from pparse_fixtures import XML_DOC, bytes_extraction, file_extraction, om_bytes
 from test_xml_parsers import roundtrip
 
 import thirdparty.pparse.lib as pparse
-from thirdparty.pparse.lazy.gguf import MODULE, configure_pparser, probe
+from thirdparty.pparse.cli.pparse_gguf import register_pparse_gguf
+from thirdparty.pparse.lazy.gguf import MODULE, configure_pparser, probe, shard_sets
 from thirdparty.pparse.lazy.gguf import meta
 from thirdparty.pparse.lib.audit import audit
 from thirdparty.pparse.lib.identify import ProbeInput, Rank
+from thirdparty.pparse.scan import ScanConfig, Scanner
 from thirdparty.pparse.view.gguf import Gguf
 
 LABS = Path(__file__).resolve().parent.parent / "labs" / "gguf"
@@ -510,3 +514,54 @@ def test_real_quantized_and_split() -> None:
     assert {t.get_type() for t in q4.tensors()} == {"F32", "Q4_0", "Q8_0"}
     shards = [Gguf(tolerant=False).open_fpath(str(real(f"stories15M-q8_0-0000{n}-of-00003.gguf"))) for n in (1, 2, 3)]
     assert [len(s.tensor_names()) for s in shards] == [2, 7, 48] and shards[0].split()["tensors_count"] == 57
+
+
+# ----- shards and listings -----
+
+SPLIT = [f"split-{no:05d}-of-00003.gguf" for no in (1, 2, 3)]
+
+
+def _shards(folder: Path, names: Any) -> Path:
+    for name in names:
+        shutil.copy(SAMPLES / name, folder / name)
+    return folder
+
+
+def test_scan_groups_shards_and_parses_every_one(tmp_path: Path) -> None:
+    result = Scanner(ScanConfig()).scan(str(_shards(tmp_path, SPLIT)))
+    (group,) = result.groups.values()
+    assert group.claim.rank == Rank.STRUCTURE and group.claim.anchor.endswith(SPLIT[0]) and set(group.claim.members) == {"shard2", "shard3"}
+    root = group.extraction.results()["gguf"]
+    root.load()  # a scan only identifies GGUF files
+    assert sorted(root._value["shards"]) == [2, 3]
+    view = Gguf(extraction=group.extraction)
+    status = view.split_status()
+    assert (status["present"], status["missing"], status["tensor_count"], status["errors"]) == ([1, 2, 3], [], 5, [])
+
+
+def test_missing_and_misnamed_shards(tmp_path: Path) -> None:
+    folder = _shards(tmp_path, (SPLIT[0], SPLIT[2]))
+    (group,) = Scanner(ScanConfig()).scan(str(folder)).groups.values()
+    assert group.claim.rank == Rank.MAGIC
+    status = Gguf().open_fpath(str(folder / SPLIT[0])).split_status()
+    assert (status["present"], status["missing"]) == ([1, 3], [2])
+    shutil.copy(SAMPLES / SPLIT[2], folder / SPLIT[1])  # shard 3 under the name of shard 2
+    status = Gguf().open_fpath(str(folder / SPLIT[0])).split_status()
+    assert any("shard 2 says" in error for error in status["errors"])
+    (folder / SPLIT[0]).unlink()  # the first shard holds the metadata: no group without it
+    assert not Scanner(ScanConfig()).scan(str(folder)).groups
+    assert shard_sets(["a-00004-of-00003.gguf", "a-00000-of-00003.gguf", "b.gguf"]) == {}
+
+
+def test_cli_listings(capsys: Any) -> None:
+    cli = argparse.ArgumentParser()
+    cli.set_defaults(verbose=0, log_level=[], breakpoint=False)
+    register_pparse_gguf(cli.add_subparsers(required=True))
+    for words, expected in (
+        (["tensors", str(SAMPLES / "plain.gguf")], "F32"),
+        (["tensors", "--all-shards", str(SAMPLES / SPLIT[1])], "3: "),
+        (["kv", str(SAMPLES / "plain.gguf")], "general.architecture"),
+    ):
+        args = cli.parse_args(["gguf", *words])
+        args.func(args)
+        assert expected in capsys.readouterr().out

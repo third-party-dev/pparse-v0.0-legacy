@@ -289,7 +289,7 @@ def test_probe_leaves_json_alone(data: bytes) -> None:
 def test_probe_leaves_other_fixtures_alone() -> None:
     from test_load_order import CASES as OTHERS
 
-    others = {name: case for name, case in OTHERS.items() if not name.startswith("ubjson")}
+    others = {name: case for name, case in OTHERS.items() if not name.startswith(("ubjson", "xgboost-ubj"))}
     assert {"json", "bson", "msgpack"} <= set(others)
     for name, case in others.items():
         assert _probe(case.doc, "data.bin") is None, name

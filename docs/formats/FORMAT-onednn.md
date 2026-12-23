@@ -1,8 +1,9 @@
 # FORMAT: onednn
 
-Status: identified   Updated: 2026-12-04
-(identified = key set and layout seen on the first and last 4 KiB of one public sample and matched against two independent source readers; nothing else confirmed on bytes)
+Status: complete (graph + provenance; no tensor data exists)   Updated: 2026-12-18
+(Phase B ran over the 289 public benchdnn graph dumps, all parsed and cross-checked; see Inferences and Test vectors)
 Blocked: none (plain JSON; `lazy/json` exists, no pparse-cont needed)
+Parser: `lazy/onednn`, view `view/onednn.py`, CLI `pparse onednn view`
 Producer(s): oneDNN Graph API (`dnnl_graph_graph::serialize`, triggered by `ONEDNN_GRAPH_DUMP`), benchdnn graph test inputs        Extensions: .json (generic)        Backlog: TASK-55
 
 Resolution: "oneDNN" is a **library**, not a model format. The task text
@@ -81,29 +82,39 @@ public corpus above already covers it.
   discriminator. Key-name collisions with other JSON in `ident/extensions.py`
   (`onnx` also claims `.json`, extension list line 590) make extension alone
   useless.
-- Probe design: Rank.STRUCTURE on key set (Rank.EXTENSION `.json` as weak).
-  Weak signals: `"engine_kind"`, `"fpmath_mode"`, `"layout_type"`,
-  `"property_type"` substrings in first 4 KiB.
+- Probe design (implemented): Rank.STRUCTURE when the head, after optional BOM
+  and whitespace, matches `{ "version": "<d.d...>", "engine_kind": "cpu|gpu"` (289/289
+  dumps start this way) and `"fpmath_mode"` appears in the head. No extension
+  rank: `.json` alone is useless. Supersedes `lazy/json`. Version goes in `Match.reason`.
 
 ## File map
-not covered in breadth pass (a JSON document; "file map" will be the JSON
-tree: top-level object -> `graph[]` -> op -> `inputs[]`/`outputs[]`/`attrs`).
+One region: the whole file is a single JSON document (E4: the JSON parser
+consumes all 289 corpus files to EOF). No padding, no embedded files, no opaque
+bytes, so coverage is 100% and the view's `regions()` is empty. Tree:
+top-level object -> `graph[]` -> op -> `inputs[]`/`outputs[]`/`attrs`.
+Writer layout: indented by the writer, trailing newline after the final `}`.
 
 ## Structures
 Facts below are source-stated and consistent with the sample head; marked
 unconfirmed beyond that sample.
-- Top-level object keys (writer `graph.cpp` serialize; reader
+- Top-level object keys (writer `graph.cpp:215-240`; reader
   `deserialize.cpp` load): `version`, `engine_kind`, `fpmath_mode`,
   `fpmath_mode_apply_to_int`, `deterministic`, `input_ports` (array of tensor
-  ids), `output_ports`, `graph` (array of ops). (unconfirmed on bytes except
-  `version`, `engine_kind`, `fpmath_mode`, `graph`)
+  ids), `output_ports`, `graph` (array of ops). Confirmed on the corpus
+  (E3): `version`/`engine_kind`/`fpmath_mode`/`graph` in 289/289;
+  `input_ports`+`output_ports` in 129; `fpmath_mode_apply_to_int` in 84,
+  always the **string** `"true"`/`"false"` (writer writes strings). `deterministic`
+  never occurs in the corpus (writer-only, E5). Key order is not fixed: `version`,
+  `engine_kind` are always first (289/289); one dump has the ports before
+  `fpmath_mode`; `graph` is always last and starts at byte <= 674.
 - Op object (`op.hpp:591-610`; sample confirms keys): `id`, `name`, `kind`
-  (op kind string, e.g. `AvgPool`), `attrs` (map name -> `{type,value}`),
+  (op kind string, e.g. `AvgPool`), `attrs` (map name -> `{type,value}`; **optional**: missing
+  in 1 of 1358 corpus ops, `{}` when empty),
   `inputs[]`, `outputs[]` (logical tensors).
 - Logical tensor (`value.hpp:170-196`; sample confirms): `id`, `dtype`,
   `shape`, `stride`, `layout_type`, `property_type`. `shape == [-1]` means
   unknown (`value.hpp:181`; `onednn.js:41`).
-- Attr types (`attribute_value.hpp:203-222`): `bool` (value 0/1 in sample),
+- Attr types (`attribute_value.hpp:203-222`; corpus counts string 1043, s64[] 548, bool 521, s64 407, f32[] 237, f32 39; no other type): `bool` (value 0/1 in sample),
   `s64`, `f32`, `f32[]`, `s64[]`, `string`. Netron additionally tolerates
   numbers encoded as strings and `[..L]` style strings (`onednn.js:117-170`),
   so some producers write values as text. Unknown attr type -> Netron throws.
@@ -122,15 +133,30 @@ unconfirmed beyond that sample.
   `u8`, `s4`, `u4`, `s32`, `s64`, `boolean`, `undef`. No packed/quantized
   layout bytes exist since there is no data.
 - `property_type`: `constant`, `variable`, `host_scalar`, `undef`
-  (`deserialize.cpp:101-110`). `layout_type`: sample shows `strided`; other
-  values unconfirmed.
+  (`deserialize.cpp:101-110`). `layout_type` in the corpus: `strided` (3324), `undef`
+  (336), `any` (1). Corpus `property_type`: `undef`, `variable`, `constant`,
+  `host_scalar`. Corpus dtypes: f32 bf16 f16 s8 u8 s32 s64 boolean f8_e4m3
+  f8_e5m2 s4 u4 (no `undef` seen). The parser maps them to registry names
+  F32 BF16 F16 I8 U8 I32 I64 BOOL F8_E4M3 F8_E5M2; `s4`/`u4` map to `I4`/`U4`,
+  which the dtype registry (`pparse-dtypes`) does not have yet.
 
 ## Graph
 - Nodes: `graph[]` entries, op type = `kind` string; Netron's metadata lists
   149 names (`onednn-metadata.json`) with categories and named
   input/output slots; ordering of `inputs[]` is positional.
-- Edges: by numeric tensor `id`. Graph `input_ports`/`output_ports` (when
-  present) list tensor ids; absent in older dumps (sample "3.0.0" has none).
+- Edges: by numeric tensor `id`: producer = the op listing the id in `outputs`,
+  consumer = op listing it in `inputs`. Corpus check (E3): no tensor has two
+  producers and op ids are unique in 289/289. Free tensors (consumed, never
+  produced) are the graph inputs; produced and never consumed are the outputs.
+- `input_ports`/`output_ports` are **advisory**: they equal the derived free-tensor
+  sets in 125 of 129 dumps. Four dumps differ: two `sdpa/gqa ... training-backward`
+  dumps list duplicate and non-free ids, `sdpa-compressed-k-int8-gs32` lists ids
+  that are not free tensors, and `rmsnorm` omits a free input (id 2). The view
+  reports a mismatch as a graph error and never fails.
+- Repeated ids normally carry identical metadata, but one dump
+  (`int8_maxpool_add_mul_fusion`, id 4257) repeats an id with two different
+  shapes. Netron throws on this (`onednn.js:44-47`); pparse flags it as an
+  error and keeps the first record.
 - Subgraphs / control flow: none in the JSON. `ONEDNN_GRAPH_DUMP=subgraph`
   produces separate files per partition (doc page), each the same shape.
   Post-partition dumps (`graph-<id>-partitioning.json`) set extra attrs
@@ -170,23 +196,41 @@ are the schema (hand-written, derived from facts, no copied code).
   closes `outputs` -> op -> `graph` -> object (`}` `]` `}`). Counter-evidence
   checked: no `input_ports`/`output_ports`/`deterministic` keys in this
   3.0.0 file, which fits the older writer, and Netron does not require them.
-  Not read: the middle of the file, so op/id consistency is not verified.
+  The middle of the file was read in Phase B; see below.
+- Claim: all 289 public benchdnn dumps (`tests/benchdnn/inputs/graph`, Apache-2.0,
+  fetched 2026-12-18 into the scratchpad, 2.4 MB) are oneDNN Graph dumps, versions
+  0.6.0 and 3.0.0 to 3.15.0. Evidence **E3**: every one has the four required keys, the
+  op and logical tensor key tuples are identical in 1358/1358 ops (except
+  `attrs` absent once) and 3661/3661 tensors, tensor ids resolve with no
+  double producer, and the independent `json.load` result equals the pparse
+  JSON tree. Counter-evidence checked: `input_ports` disagreement (3 dumps) and one
+  id with two shapes, both recorded above.
+- Claim: the dump has no tensor data. Evidence E5 (writer saves only
+  id/dtype/shape/stride/layout/property) plus E3 (no value/data keys anywhere
+  in the corpus).
 
 ## Open questions / next session
-- Fingerprint a second sample with `input_ports` (3.1+), and a recent
-  (3.14) dump, to learn real key order and whether `graph` can start beyond
-  4 KiB; fetch one of Netron's issue-1006 zips (small) to confirm.
 - Which release introduced `input_ports`/`output_ports`,
-  `fpmath_mode_apply_to_int`, `deterministic` (git blame/release notes).
-- Full list of `layout_type` values and op kind names (from
-  `src/graph/interface/c_types_map.hpp`/`op_def.hpp`; not fetched) and the
-  `data_type2str` writer table (only reader tables checked).
-- Value of a parser: no tensor data, graph is of library-level fused ops;
-  suggest a Graph view only (decision-3) and treat `.json` identification as
-  structure-ranked. Decide with the owner whether to ship it at all.
-- Sibling formats with no task: none noted.
+  `fpmath_mode_apply_to_int`, `deterministic` (release notes / git blame).
+  Corpus: ports appear from "3.2.0" (absent up to 3.7.0 in other files, so
+  not tied to a version); `fpmath_mode_apply_to_int` from 3.0.0; `deterministic` has no sample.
+- `ONEDNN_GRAPH_DUMP=subgraph` / `-partitioning.json` dumps (extra
+  `partition_id`/`backend` attrs): no sample read; the parser treats them as ordinary
+  dumps. A GPU run of a recent library should be dumped to confirm `deterministic`.
+- Complete op `kind` list from `op_def.hpp` (corpus has 78 of Netron's 149 names).
+  The parser stores `kind` as a string, so it is unaffected.
+- The shared Graph view (`pparse-graph`) is still proposed; `OneDnn.graph()` follows
+  the Hailo shape (`nodes`, `edges`, `errors`, `inputs`, `outputs`) and should be
+  moved when that lands.
+- dtype registry lacks `I4`/`U4` (`pparse-dtypes`).
 
 ## Test vectors
-not covered in breadth pass.
+- `tests/labs/onednn/*.json` (4 corpus files, Apache-2.0, 0.9-8 KB): relu (1 op),
+  genindex (ports), rmsnorm (port mismatch), `int8_maxpool_add_mul_fusion` (id 4257 conflict).
+- Whole corpus (scratchpad, not committed): 289/289 probe STRUCTURE, 289/289
+  parse complete, 1358 ops, 2479 distinct tensor ids. Coverage 100%.
+- Unit tests: `tests/unit/test_onednn_parser.py` (probe, view, truncation,
+  hostile top level, audit, XML round trip) and the `onednn` case in `test_load_order.py`.
+- Oracle: `json.load` of each file (the file is JSON itself); no framework needed.
 
 Priority note: Phase A: status=identified schema=none netron=yes samples=public blockers=none family=none(plain JSON graph document, no weights) effort=S

@@ -1,0 +1,2 @@
+packed.*: tests/unit/fixtures_tnn.py model(2), loaded and written again by TNN's own ModelPacker (tests/labs/tnn). Counting-pattern
+data, no third-party weights.

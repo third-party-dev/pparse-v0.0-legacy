@@ -2,10 +2,9 @@
 
 Resolution: "tnn" is Tencent's TNN inference framework (https://github.com/Tencent/TNN), a sibling of ncnn (see `FORMAT-ncnn.md`). The model is a **companion pair**: `X.tnnproto` (graph, a *custom quoted-CSV text*, NOT protobuf text despite the name) plus `X.tnnmodel` (binary, per-layer weight resources, no offset table). `.tnnproto` alone gives the graph; `.tnnmodel` alone is unparseable without the layer types in the `.tnnproto` (the model file carries its own layer type string and name per resource, but the *layout of each resource* is per-layer-type code). Therefore **no pparse-cont: protobuf-text task applies** (TASK-18.2 is not needed). `tools/tnn2mem` additionally emits a C++ header embedding both files as `unsigned char[]` literals (`embedded:` C-array, not a container). `ident/extensions.py:778-790` (`.tnnproto`, `.tnnmodel`, maintainer Tencent) agrees with Netron's registration (`source/view.js:7311`); its purpose string has a typo ("ightweight").
 
-Status: identified   Updated: 2026-12-04
-(identified = fingerprint check on the public `squeezenet_v1.1.tnnproto` / `.tnnmodel` pair (v1 magic `0xFABC0002`) matched the text header, the layer/blob counts and the binary magic, layer-count and last-buffer geometry; everything else from sources only)
+Status: complete   Updated: 2026-12-22
 Blocked: none (no container, no encryption; pair needed together for tensors, `.tnnproto` alone gives the graph)
-Producer(s): TNN converters `convert2tnn` / `onnx2tnn` / `caffe2tnn` / `tf2tnn` / `tflite2tnn` (flags `-half`, `-int8`, `-optimize`, `-v`), C++ `ModelPacker`; repo last commit seen 2025-03-25, latest tag v0.3.0        Extensions: .tnnproto, .tnnmodel (related: `tnn2mem` C header)        Backlog: TASK-64
+Producer(s): TNN converters `convert2tnn` / `onnx2tnn` / `caffe2tnn` / `tf2tnn` / `tflite2tnn` (flags `-half`, `-int8`, `-optimize`, `-v`), C++ `ModelPacker`; repo last commit seen 2025-03-25, latest tag v0.3.0        Extensions: .tnnproto, .tnnmodel (related: `tnn2mem` C header)        Beads: yannt-4nf
 
 Priority note: Phase A: status=identified schema=none netron=yes samples=public blockers=none family=Companion-file sets effort=M
 
@@ -84,7 +83,7 @@ Not covered in breadth pass beyond the following (E3 on the sample unless "sourc
 
 | Offset | Length | Name | Type/Encoding | Evidence | Parsed? |
 | --- | --- | --- | --- | --- | --- |
-| 0 | 4 | magic | u32 LE `0xFABC0002` / `0xFABC0004` (optional in legacy) | seen | no |
+| 0 | 4 | magic | u32 LE `0xFABC0002` / `0xFABC0004` (optional in legacy) | seen | yes |
 | 4 | 4 | layer_cnt | i32, `& 0x1FFFFFFF` | seen (26) | no |
 | 8 | per resource | resource | layer header + per-type buffers | seen (first header) | no |
 | ... | optional | constant map | `u32 magic, i32 n, n x (string key, raw buffer)` (S1:462-471); written only if non-empty (S4:230-240) | source only | no |
@@ -141,19 +140,37 @@ None to ship. A table of layer type strings with param order and resource order 
 | File ends with a v1 f32 raw buffer of 1000 elements and nothing after it | tail 4096 B: record at EOF-4012 is `magic, 0, 4000` + 4000 B | E3 | consistent with `conv25` output_channel 1000; no constant map or trailer in this sample; the interior of the file was not walked (E3 only for the two ends) |
 | The `type` id inside `.tnnmodel` headers is not stable across producers | sample id 0 vs S6 `CONVOLUTION = 1` vs Netron identifier 6; loader overrides by string (S2:68-73) | E3 (source + one byte) | |
 
+## Implementation
+
+`lazy/tnn` reads either file on its own (`meta.py`: resource layouts, parameter names, type strings), `view/tnn.py` (`Tnn`) joins the
+pair by file stem or the `companion` argument, CLI `pparse tnn view PATH`. Lab: `tests/labs/tnn` (TNN's own loader and packer).
+
+Settled on 2026-12-22:
+- **Resource closure (E4)**: all 26 resources of the public `.tnnmodel` tile the file to its last byte: 52 tensors, 4,941,984 bytes of
+  data and 2,562 of structure. Repacked by TNN as version 2, the tensors and derived shapes are identical.
+- **Every layout of `InterpretResource`** in the source (`meta.RESOURCES`) is implemented. TNN loads the fixture holding 14 of
+  them, quantized forms included, and writes the graph back byte for byte. Not in the fixture: BiasAdd, Scale, ConstantOfShape,
+  DetectionPostProcess, HDRGuide, Scatter, Conv1D/3D and Deconvolution (source only); BlobScale is tested on a hand-written record.
+- **Parameters** (`meta.PARAMS`): order from `InterpretProto`; a missing trailing parameter takes a default, so old files that stop
+  early are normal. The view leaves missing ones out and puts surplus words in `extra`.
+- The loader strips every quote and newline and splits at commas; it ignores the layer count. The parser does the same, and the
+  view reports a count that differs.
+- An empty batch-norm bias means zeros. Dynamic-range layers store the scale only; quantized layers store zero point, then scale.
+- Files of version 1 have no shapes. The view derives convolution (OIHW) and inner-product shapes from the graph when they fit the
+  element count (`shape_source: graph`); others stay flat.
+- A layer type without a known layout ends the walk: the rest is one opaque region and `unsupported` says why.
+
 ## Open questions / next session
 
-- Walk the full sample pair (needs the interior 4.9 MB, downloaded within the 5 MB budget in Phase B) to confirm resource closure to EOF and per-layer shapes (E4).
-- Per-layer resource and param layouts for the remaining ~70 `*_interpreter.cc` files; which other layer types write resources (candidates: GroupNorm, HdrGuide, Embedding-like, LSTM variants). Netron throws on `Const`, `Scale` and any unlisted type (S8:568-570), so it is **not** complete: use S5 as the spec.
-- `layer_cnt & 0x1FFFFFFF`: what the top 3 bits flag (S2:45); not stated.
-- Whether `-int8` / dynamic-range files (new zero-point form) and v2 (`0xFABC0004`) files exist publicly: no sample fetched; how to force a v2 (`0xFABC0004`) output from the converter is unconfirmed (S7 docs mention `-v` as model version only; current `ModelPacker` writes v2 per S4:27-29, so a fresh `convert2tnn` run should give v2).
-- Where `SetVersion` data goes (S4:50) and whether text params can be strings/floats beyond ints.
-- 64-bit dtypes 5/6 in real buffers; BF16 handling in Netron (it lists bfloat16).
-- Possible siblings without tasks: ncnn (`FORMAT-ncnn.md`, TASK-50). Nothing else named.
-- Friction summary for decisions: (1) opaque regions: no offset table, so an unknown layer type loses all later bytes (the remainder must be one opaque tail); (2) dtype registry: F32 F16 I8 I32 BF16, maybe I64 U32 (+ separate zero-point/scale buffers); (3) graph: flat list, name-keyed edges, no subgraphs.
+- `layer_cnt` top 3 bits: masked by the loader, unexplained; reported as `count_flags`.
+- The `SetVersion` value of the packer is never written to a file in the current source.
+- Files whose resource header has no type string (the loader then uses the number): no sample; read as unsupported.
+- Deconvolution filters of version 1 stay flat: the order of input and output channels was not checked.
+- `tnn2mem` headers (both files as C arrays) are not decoded.
 
 ## Test vectors
 
-Per sample (E3 on the pair above; not a pparse test yet):
-- squeezenet_v1.1.tnnproto: 8060 bytes; 5 header lines + 65 layers (26 Convolution, 26 ReLU, 8 Concat, 4 Pooling, 1 Reshape); 67 blobs; 1 input `data` 1x3x224x224; 1 output `squeezenet0_flatten0_reshape0`.
-- squeezenet_v1.1.tnnmodel: 4944546 bytes; magic `0xFABC0002` at 0; layer_cnt 26 at 4; first buffer at 0x51: `02 00 BC FA 00000000 001B0000` (1728 f32 = 6912 B); last buffer at 4944546-4012 with length 4000; expected tensors: 26 filters + 26 biases (bias presence: has_bias=1 for the first and last conv; the other 24 not inspected); coverage expected 100% once the walk closes.
+- squeezenet_v1.1.tnnproto: 8,060 bytes; 65 layers (26 Convolution, 26 ReLU, 8 Concat, 4 Pooling, 1 Reshape), 72 edges, 67 blobs; input `data`
+  1x3x224x224; output `squeezenet0_flatten0_reshape0`.
+- squeezenet_v1.1.tnnmodel: 4,944,546 bytes; 26 filters and 26 biases; coverage 100 %.
+- `tests/data/tnn/packed.*`: 16 layers, 14 resources, 2 constants, written by TNN's packer; coverage 100 %.

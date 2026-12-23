@@ -3,6 +3,16 @@
 Resolution: "caffe" here means BVLC Caffe (the original, `caffe.proto`, package `caffe`), not Caffe2 (separate task / separate `caffe2` entry in `ident/extensions.py`). The artifacts are two serializations of the same protobuf message `caffe.NetParameter`: `.caffemodel` (binary protobuf, "binaryproto", weights plus the whole net definition) and `.prototxt` (protobuf text format, net definition without weights). Related Caffe protobuf artifacts: solver `.prototxt` (`SolverParameter`), `.solverstate` (`SolverState`), mean file `.binaryproto` (`BlobProto`). Sources: [S1] [S2] [S3].
 
 Status: identified   Updated: 2026-12-04
+2026-12-18 implementation: the official `caffe.proto` and BSD license are
+shipped (schema SHA-256 `ce91ef2dea9acc73d6bee6cd960604e47d2a3472339269b8709f0d2a2a0eda43`).
+The binary/text views project V0/V1/V2 layers, sequential in-place graph edges
+and float/double blobs. Both public OpenCV binary samples and their text
+companions parse; all five blob shapes and values match a separately generated
+`protoc` reader. Synthetic tests cover V0/V1 and legacy four-dimensional
+double blobs. A temporary HDF5 file with the upstream `Net::ToHDF5` layout
+(`/data/<layer>/<index>`) was generated with h5py and its dataset shape and
+bytes verified using the existing HDF5 view. V0/V1 producer samples and
+phase-specific graph filtering remain future coverage.
 (identified = fingerprint check on two tiny public `.caffemodel` samples matched; nothing else confirmed on bytes)
 Blocked: none for `.caffemodel` or `.prototxt`. The readers are `lazy/protobuf` and `lazy/protobuf_text`. The optional HDF5 weight variant is tracked under pparse-cont: HDF5.
 Producer(s): Caffe (BVLC, C++ `caffe train`, pycaffe `net.save`), forks and converters (OpenCV test-data generator, others unconfirmed)        Extensions: .caffemodel, .prototxt (also .pbtxt, .pt, .txt, .binaryproto, .solverstate, .caffemodel.h5)        Backlog: TASK-23

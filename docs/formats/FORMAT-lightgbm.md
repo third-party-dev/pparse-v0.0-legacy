@@ -9,7 +9,7 @@ embed the same text as a string. There is **no binary model file**: the
 only binary file is the *training-Dataset* cache `.bin`, which holds no model, see
 "Companion files"). Not a duplicate of another task (CatBoost, XGBoost are separate).
 
-Status: identified   Updated: 2026-12-04
+Status: graph   Updated: 2026-12-22
 Blocked: none (text parse needs no container; pickle path needs only existing `lazy/pickle`)
 Producer(s): LightGBM C++ core (`GBDT::SaveModelToString`), Python package `lightgbm`, CLI `lightgbm`, R package (same C API; unconfirmed)   Extensions: `.txt` (default `LightGBM_model.txt`), `.model` (conventional), `.pkl` (pickle of Booster/sklearn wrapper)   Backlog: TASK-43
 
@@ -125,3 +125,21 @@ Evidence level of structural claims above: sources only (E1 on one sample); codi
 
 ## Test vectors
 Not covered in breadth pass. Fingerprint facts for `simple_example.txt`: size 60392, sha256 as above, `max_feature_idx=27`, 20 trees listed in `tree_sizes`, `Tree=0` at offset 1264, `num_leaves=31` for tree 0.
+
+## Implementation (2026-12-22)
+
+Code: `lazy/lightgbm`, `view/lightgbm.py`, `view/forest.py`; CLI `pparse lightgbm view`. Oracle: lightgbm 4.7.0
+(`tests/labs/lightgbm/make_samples.py` -> `tests/data/lightgbm/`: regression, multiclass, categorical, linear).
+
+Confirmed on those four samples (E3 unless noted):
+- `tree_sizes` blocks tile exactly from `Tree=0`; `end of trees` follows the last block. Each block ends in two blank lines.
+- Child encoding: negative = leaf `~child`; root is split 0; children have larger indices than their parent.
+- Categorical split: `decision_type & 1`, `threshold` indexes `cat_boundaries` into 32-bit `cat_threshold` bitset words
+  (categories equal the framework's `dump_model`). Default-left and missing type also match the framework.
+- Linear trees add `is_linear=1`, `leaf_const`, `num_features`, `leaf_features`, `leaf_coeff` (kept as arrays; not evaluated).
+
+Coverage 100 % (every byte is a parsed line). Tensor records are the per-tree arrays; the file holds text, so `nbytes` is
+unknown. Graph view: one `DecisionTree` node per tree with a split/leaf `subgraph`.
+
+Not done: the pickled `Booster` / sklearn-wrapper variant (text inside a pickle string); Dataset `.bin` (not a model).
+The format has no end marker: a file cut after `end of parameters` reads as complete.

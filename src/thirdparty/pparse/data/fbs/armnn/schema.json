@@ -1,0 +1,7702 @@
+{
+  "objects": [
+    {
+      "name": "armnnSerializer.AbsLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ActivationDescriptor",
+      "fields": [
+        {
+          "name": "a",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "activationFunction",
+          "type": {
+            "base_type": "Byte",
+            "index": 0,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "b",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ActivationLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.AdditionLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.AnyLayer",
+      "fields": [
+        {
+          "name": "layer",
+          "type": {
+            "base_type": "Union",
+            "index": 7,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "layer_type",
+          "type": {
+            "base_type": "UType",
+            "index": 7,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ArgMinMaxDescriptor",
+      "fields": [
+        {
+          "name": "argMinMaxFunction",
+          "type": {
+            "base_type": "Byte",
+            "index": 1,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ArgMinMaxLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 5,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.BatchMatMulDescriptor",
+      "fields": [
+        {
+          "name": "adjointX",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "adjointY",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "dataLayoutX",
+          "type": {
+            "base_type": "Byte",
+            "index": 5,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12,
+          "default_integer": 1
+        },
+        {
+          "name": "dataLayoutY",
+          "type": {
+            "base_type": "Byte",
+            "index": 5,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14,
+          "default_integer": 1
+        },
+        {
+          "name": "transposeX",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "transposeY",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.BatchMatMulLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 7,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.BatchNormalizationDescriptor",
+      "fields": [
+        {
+          "name": "dataLayout",
+          "type": {
+            "base_type": "Byte",
+            "index": 5,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "eps",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.BatchNormalizationLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "beta",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 9,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "gamma",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14,
+          "optional": true
+        },
+        {
+          "name": "mean",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "variance",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.BatchToSpaceNdDescriptor",
+      "fields": [
+        {
+          "name": "blockShape",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "crops",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "dataLayout",
+          "type": {
+            "base_type": "Byte",
+            "index": 5,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.BatchToSpaceNdLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 11,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.BindableLayerBase",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "layerBindingId",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ByteData",
+      "fields": [
+        {
+          "name": "data",
+          "type": {
+            "base_type": "Vector",
+            "element": "Byte",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.CastLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ChannelShuffleDescriptor",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "numGroups",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ChannelShuffleLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 16,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ComparisonDescriptor",
+      "fields": [
+        {
+          "name": "operation",
+          "type": {
+            "base_type": "Byte",
+            "index": 3,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ComparisonLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 18,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ConcatLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 76,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.Connection",
+      "fields": [
+        {
+          "name": "outputSlotIndex",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 4
+        },
+        {
+          "name": "sourceLayerIndex",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          }
+        }
+      ],
+      "is_struct": true,
+      "minalign": 4,
+      "bytesize": 8,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ConstTensor",
+      "fields": [
+        {
+          "name": "data",
+          "type": {
+            "base_type": "Union",
+            "index": 4,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "data_type",
+          "type": {
+            "base_type": "UType",
+            "index": 4,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "info",
+          "type": {
+            "base_type": "Obj",
+            "index": 127,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ConstantLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "input",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.Convolution2dDescriptor",
+      "fields": [
+        {
+          "name": "biasEnabled",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20
+        },
+        {
+          "name": "dataLayout",
+          "type": {
+            "base_type": "Byte",
+            "index": 5,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 9,
+          "offset": 22,
+          "default_integer": 1
+        },
+        {
+          "name": "dilationX",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16,
+          "default_integer": 1
+        },
+        {
+          "name": "dilationY",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18,
+          "default_integer": 1
+        },
+        {
+          "name": "padBottom",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "padLeft",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "padRight",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "padTop",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "strideX",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "strideY",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.Convolution2dLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "biases",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 24,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "weights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.Convolution3dDescriptor",
+      "fields": [
+        {
+          "name": "biasEnabled",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 12,
+          "offset": 28
+        },
+        {
+          "name": "dataLayout",
+          "type": {
+            "base_type": "Byte",
+            "index": 5,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 13,
+          "offset": 30,
+          "default_integer": 2
+        },
+        {
+          "name": "dilationX",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 9,
+          "offset": 22,
+          "default_integer": 1
+        },
+        {
+          "name": "dilationY",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 10,
+          "offset": 24,
+          "default_integer": 1
+        },
+        {
+          "name": "dilationZ",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 11,
+          "offset": 26,
+          "default_integer": 1
+        },
+        {
+          "name": "padBack",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "padBottom",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "padFront",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "padLeft",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "padRight",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "padTop",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "strideX",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        },
+        {
+          "name": "strideY",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18
+        },
+        {
+          "name": "strideZ",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.Convolution3dLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 26,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.DepthToSpaceDescriptor",
+      "fields": [
+        {
+          "name": "blockSize",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "dataLayout",
+          "type": {
+            "base_type": "Byte",
+            "index": 5,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.DepthToSpaceLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 28,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.DepthwiseConvolution2dDescriptor",
+      "fields": [
+        {
+          "name": "biasEnabled",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20
+        },
+        {
+          "name": "dataLayout",
+          "type": {
+            "base_type": "Byte",
+            "index": 5,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 9,
+          "offset": 22,
+          "default_integer": 1
+        },
+        {
+          "name": "dilationX",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16,
+          "default_integer": 1
+        },
+        {
+          "name": "dilationY",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18,
+          "default_integer": 1
+        },
+        {
+          "name": "padBottom",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "padLeft",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "padRight",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "padTop",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "strideX",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "strideY",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.DepthwiseConvolution2dLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "biases",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 30,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "weights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.DequantizeLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.DetectionPostProcessDescriptor",
+      "fields": [
+        {
+          "name": "detectionsPerClass",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "maxClassesPerDetection",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "maxDetections",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "nmsIouThreshold",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "nmsScoreThreshold",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "numClasses",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "scaleH",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 10,
+          "offset": 24
+        },
+        {
+          "name": "scaleW",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 9,
+          "offset": 22
+        },
+        {
+          "name": "scaleX",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18
+        },
+        {
+          "name": "scaleY",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20
+        },
+        {
+          "name": "useRegularNms",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.DetectionPostProcessLayer",
+      "fields": [
+        {
+          "name": "anchors",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 33,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.DivisionLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ElementwiseBinaryDescriptor",
+      "fields": [
+        {
+          "name": "operation",
+          "type": {
+            "base_type": "Byte",
+            "index": 2,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ElementwiseBinaryLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 36,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ElementwiseUnaryDescriptor",
+      "fields": [
+        {
+          "name": "operation",
+          "type": {
+            "base_type": "Byte",
+            "index": 19,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ElementwiseUnaryLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 38,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.EqualLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.FeatureCompatibilityVersions",
+      "fields": [
+        {
+          "name": "bindingIdsScheme",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "constantTensorsAsInputs",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "weightsLayoutScheme",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.FillDescriptor",
+      "fields": [
+        {
+          "name": "value",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.FillLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 42,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.FloorLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.FullyConnectedDescriptor",
+      "fields": [
+        {
+          "name": "biasEnabled",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "constantWeights",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "default_integer": 1
+        },
+        {
+          "name": "transposeWeightsMatrix",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.FullyConnectedLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "biases",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 45,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "weights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.GatherDescriptor",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.GatherLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 47,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.GatherNdLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.GreaterLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.InputLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 13,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.InputSlot",
+      "fields": [
+        {
+          "name": "connection",
+          "type": {
+            "base_type": "Obj",
+            "index": 21,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "index",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "isOverridden",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "overriddenTensorInfo",
+          "type": {
+            "base_type": "Obj",
+            "index": 127,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.InstanceNormalizationDescriptor",
+      "fields": [
+        {
+          "name": "beta",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "dataLayout",
+          "type": {
+            "base_type": "Byte",
+            "index": 5,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "eps",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "gamma",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.InstanceNormalizationLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 53,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.IntData",
+      "fields": [
+        {
+          "name": "data",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.L2NormalizationDescriptor",
+      "fields": [
+        {
+          "name": "dataLayout",
+          "type": {
+            "base_type": "Byte",
+            "index": 5,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4,
+          "default_integer": 1
+        },
+        {
+          "name": "eps",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "default_real": 0.000000000001
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.L2NormalizationLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 56,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.LayerBase",
+      "fields": [
+        {
+          "name": "index",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "inputSlots",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 52,
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "layerName",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "layerType",
+          "type": {
+            "base_type": "UInt",
+            "index": 8,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "outputSlots",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 78,
+            "element_size": 4
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.LogSoftmaxDescriptor",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "default_integer": -1
+        },
+        {
+          "name": "beta",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "offset": 4,
+          "default_real": 1.0
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.LogSoftmaxLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 59,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.LogicalBinaryDescriptor",
+      "fields": [
+        {
+          "name": "operation",
+          "type": {
+            "base_type": "Byte",
+            "index": 9,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.LogicalBinaryLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 61,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.LongData",
+      "fields": [
+        {
+          "name": "data",
+          "type": {
+            "base_type": "Vector",
+            "element": "Long",
+            "element_size": 8
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.LstmDescriptor",
+      "fields": [
+        {
+          "name": "activationFunc",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "cifgEnabled",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "default_integer": 1
+        },
+        {
+          "name": "clippingThresCell",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "clippingThresProj",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "layerNormEnabled",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        },
+        {
+          "name": "peepholeEnabled",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "projectionEnabled",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.LstmInputParams",
+      "fields": [
+        {
+          "name": "cellBias",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18,
+          "optional": true
+        },
+        {
+          "name": "cellLayerNormWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 19,
+          "offset": 42,
+          "optional": true
+        },
+        {
+          "name": "cellToForgetWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 15,
+          "offset": 34,
+          "optional": true
+        },
+        {
+          "name": "cellToInputWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 11,
+          "offset": 26,
+          "optional": true
+        },
+        {
+          "name": "cellToOutputWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 16,
+          "offset": 36,
+          "optional": true
+        },
+        {
+          "name": "forgetGateBias",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16,
+          "optional": true
+        },
+        {
+          "name": "forgetLayerNormWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 18,
+          "offset": 40,
+          "optional": true
+        },
+        {
+          "name": "inputGateBias",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 12,
+          "offset": 28,
+          "optional": true
+        },
+        {
+          "name": "inputLayerNormWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 17,
+          "offset": 38,
+          "optional": true
+        },
+        {
+          "name": "inputToCellWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "inputToForgetWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "inputToInputWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 9,
+          "offset": 22,
+          "optional": true
+        },
+        {
+          "name": "inputToOutputWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "outputGateBias",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20,
+          "optional": true
+        },
+        {
+          "name": "outputLayerNormWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 20,
+          "offset": 44,
+          "optional": true
+        },
+        {
+          "name": "projectionBias",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 14,
+          "offset": 32,
+          "optional": true
+        },
+        {
+          "name": "projectionWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 13,
+          "offset": 30,
+          "optional": true
+        },
+        {
+          "name": "recurrentToCellWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        },
+        {
+          "name": "recurrentToForgetWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "recurrentToInputWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 10,
+          "offset": 24,
+          "optional": true
+        },
+        {
+          "name": "recurrentToOutputWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.LstmLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 64,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "inputParams",
+          "type": {
+            "base_type": "Obj",
+            "index": 65,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.MaximumLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.MeanDescriptor",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "keepDims",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.MeanLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 68,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.MergeLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.MergerLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 76,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.MinimumLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.MultiplicationLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.NormalizationDescriptor",
+      "fields": [
+        {
+          "name": "alpha",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "beta",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "dataLayout",
+          "type": {
+            "base_type": "Byte",
+            "index": 5,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16,
+          "default_integer": 1
+        },
+        {
+          "name": "k",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "normChannelType",
+          "type": {
+            "base_type": "Byte",
+            "index": 10,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "normMethodType",
+          "type": {
+            "base_type": "Byte",
+            "index": 11,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "normSize",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.NormalizationLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 74,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.OriginsDescriptor",
+      "fields": [
+        {
+          "name": "concatAxis",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "numDimensions",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "numViews",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "viewOrigins",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 134,
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.OutputLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 13,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.OutputSlot",
+      "fields": [
+        {
+          "name": "index",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "tensorInfo",
+          "type": {
+            "base_type": "Obj",
+            "index": 127,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.PadDescriptor",
+      "fields": [
+        {
+          "name": "padList",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "padValue",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "paddingMode",
+          "type": {
+            "base_type": "Byte",
+            "index": 14,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.PadLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 79,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.PermuteDescriptor",
+      "fields": [
+        {
+          "name": "dimMappings",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.PermuteLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 81,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.Pooling2dDescriptor",
+      "fields": [
+        {
+          "name": "dataLayout",
+          "type": {
+            "base_type": "Byte",
+            "index": 5,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 11,
+          "offset": 26
+        },
+        {
+          "name": "outputShapeRounding",
+          "type": {
+            "base_type": "Byte",
+            "index": 12,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 9,
+          "offset": 22
+        },
+        {
+          "name": "padBottom",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "padLeft",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "padRight",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "padTop",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "paddingMethod",
+          "type": {
+            "base_type": "Byte",
+            "index": 13,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 10,
+          "offset": 24
+        },
+        {
+          "name": "poolHeight",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        },
+        {
+          "name": "poolType",
+          "type": {
+            "base_type": "Byte",
+            "index": 15,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "poolWidth",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "strideX",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18
+        },
+        {
+          "name": "strideY",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.Pooling2dLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 83,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.Pooling3dDescriptor",
+      "fields": [
+        {
+          "name": "dataLayout",
+          "type": {
+            "base_type": "Byte",
+            "index": 5,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 15,
+          "offset": 34
+        },
+        {
+          "name": "outputShapeRounding",
+          "type": {
+            "base_type": "Byte",
+            "index": 12,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 13,
+          "offset": 30
+        },
+        {
+          "name": "padBack",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        },
+        {
+          "name": "padBottom",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "padFront",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "padLeft",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "padRight",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "padTop",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "paddingMethod",
+          "type": {
+            "base_type": "Byte",
+            "index": 13,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 14,
+          "offset": 32
+        },
+        {
+          "name": "poolDepth",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 9,
+          "offset": 22
+        },
+        {
+          "name": "poolHeight",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20
+        },
+        {
+          "name": "poolType",
+          "type": {
+            "base_type": "Byte",
+            "index": 15,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "poolWidth",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18
+        },
+        {
+          "name": "strideX",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 10,
+          "offset": 24
+        },
+        {
+          "name": "strideY",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 11,
+          "offset": 26
+        },
+        {
+          "name": "strideZ",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 12,
+          "offset": 28
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.Pooling3dLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 85,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.PreluLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.QLstmDescriptor",
+      "fields": [
+        {
+          "name": "cellClip",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "cellIntermediateScale",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20
+        },
+        {
+          "name": "cifgEnabled",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4,
+          "default_integer": 1
+        },
+        {
+          "name": "forgetIntermediateScale",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18
+        },
+        {
+          "name": "hiddenStateScale",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 11,
+          "offset": 26
+        },
+        {
+          "name": "hiddenStateZeroPoint",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 10,
+          "offset": 24
+        },
+        {
+          "name": "inputIntermediateScale",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        },
+        {
+          "name": "layerNormEnabled",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "outputIntermediateScale",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 9,
+          "offset": 22
+        },
+        {
+          "name": "peepholeEnabled",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "projectionClip",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "projectionEnabled",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.QLstmInputParams",
+      "fields": [
+        {
+          "name": "cellBias",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18,
+          "optional": true
+        },
+        {
+          "name": "cellLayerNormWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 19,
+          "offset": 42,
+          "optional": true
+        },
+        {
+          "name": "cellToForgetWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 15,
+          "offset": 34,
+          "optional": true
+        },
+        {
+          "name": "cellToInputWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 14,
+          "offset": 32,
+          "optional": true
+        },
+        {
+          "name": "cellToOutputWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 16,
+          "offset": 36,
+          "optional": true
+        },
+        {
+          "name": "forgetGateBias",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16,
+          "optional": true
+        },
+        {
+          "name": "forgetLayerNormWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 18,
+          "offset": 40,
+          "optional": true
+        },
+        {
+          "name": "inputGateBias",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 11,
+          "offset": 26,
+          "optional": true
+        },
+        {
+          "name": "inputLayerNormWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 17,
+          "offset": 38,
+          "optional": true
+        },
+        {
+          "name": "inputToCellWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "inputToForgetWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "inputToInputWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 9,
+          "offset": 22,
+          "optional": true
+        },
+        {
+          "name": "inputToOutputWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "outputGateBias",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20,
+          "optional": true
+        },
+        {
+          "name": "outputLayerNormWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 20,
+          "offset": 44,
+          "optional": true
+        },
+        {
+          "name": "projectionBias",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 13,
+          "offset": 30,
+          "optional": true
+        },
+        {
+          "name": "projectionWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 12,
+          "offset": 28,
+          "optional": true
+        },
+        {
+          "name": "recurrentToCellWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        },
+        {
+          "name": "recurrentToForgetWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "recurrentToInputWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 10,
+          "offset": 24,
+          "optional": true
+        },
+        {
+          "name": "recurrentToOutputWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.QLstmLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 88,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "inputParams",
+          "type": {
+            "base_type": "Obj",
+            "index": 89,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.QuantizeLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.QuantizedLstmInputParams",
+      "fields": [
+        {
+          "name": "cellBias",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 10,
+          "offset": 24,
+          "optional": true
+        },
+        {
+          "name": "forgetGateBias",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 9,
+          "offset": 22,
+          "optional": true
+        },
+        {
+          "name": "inputGateBias",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20,
+          "optional": true
+        },
+        {
+          "name": "inputToCellWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "inputToForgetWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "inputToInputWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "inputToOutputWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "outputGateBias",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 11,
+          "offset": 26,
+          "optional": true
+        },
+        {
+          "name": "recurrentToCellWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16,
+          "optional": true
+        },
+        {
+          "name": "recurrentToForgetWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14,
+          "optional": true
+        },
+        {
+          "name": "recurrentToInputWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        },
+        {
+          "name": "recurrentToOutputWeights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.QuantizedLstmLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "inputParams",
+          "type": {
+            "base_type": "Obj",
+            "index": 92,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.RankLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ReduceDescriptor",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "keepDims",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "reduceOperation",
+          "type": {
+            "base_type": "Byte",
+            "index": 16,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ReduceLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 95,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ReshapeDescriptor",
+      "fields": [
+        {
+          "name": "targetShape",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ReshapeLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 97,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ResizeBilinearDescriptor",
+      "fields": [
+        {
+          "name": "alignCorners",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "dataLayout",
+          "type": {
+            "base_type": "Byte",
+            "index": 5,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "halfPixelCenters",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "targetHeight",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "targetWidth",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ResizeBilinearLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 99,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ResizeDescriptor",
+      "fields": [
+        {
+          "name": "alignCorners",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "dataLayout",
+          "type": {
+            "base_type": "Byte",
+            "index": 5,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "halfPixelCenters",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "method",
+          "type": {
+            "base_type": "Byte",
+            "index": 17,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "targetHeight",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "targetWidth",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ResizeLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 101,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ReverseV2Layer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.RsqrtLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ScatterNdDescriptor",
+      "fields": [
+        {
+          "name": "m_Axis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "m_AxisEnabled",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "m_Function",
+          "type": {
+            "base_type": "Byte",
+            "index": 18,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "m_InputEnabled",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "default_integer": 1
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ScatterNdLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 105,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.SerializedGraph",
+      "fields": [
+        {
+          "name": "featureVersions",
+          "type": {
+            "base_type": "Obj",
+            "index": 41,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "inputIds",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "layers",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 4,
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "outputIds",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ShapeLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ShortData",
+      "fields": [
+        {
+          "name": "data",
+          "type": {
+            "base_type": "Vector",
+            "element": "Short",
+            "element_size": 2
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.SliceDescriptor",
+      "fields": [
+        {
+          "name": "begin",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "size",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.SliceLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 110,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.SoftmaxDescriptor",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "default_integer": -1
+        },
+        {
+          "name": "beta",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.SoftmaxLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 112,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.SpaceToBatchNdDescriptor",
+      "fields": [
+        {
+          "name": "blockShape",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "dataLayout",
+          "type": {
+            "base_type": "Byte",
+            "index": 5,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "padList",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.SpaceToBatchNdLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 114,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.SpaceToDepthDescriptor",
+      "fields": [
+        {
+          "name": "blockSize",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "dataLayout",
+          "type": {
+            "base_type": "Byte",
+            "index": 5,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.SpaceToDepthLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 116,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.SplitterLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 137,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.StackDescriptor",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "inputShape",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "numInputs",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.StackLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 119,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.StandInDescriptor",
+      "fields": [
+        {
+          "name": "numInputs",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "numOutputs",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.StandInLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 121,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.StridedSliceDescriptor",
+      "fields": [
+        {
+          "name": "begin",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "beginMask",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "dataLayout",
+          "type": {
+            "base_type": "Byte",
+            "index": 5,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20
+        },
+        {
+          "name": "ellipsisMask",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        },
+        {
+          "name": "end",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "endMask",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "newAxisMask",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18
+        },
+        {
+          "name": "shrinkAxisMask",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "stride",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.StridedSliceLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 123,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.SubtractionLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.SwitchLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.TensorInfo",
+      "fields": [
+        {
+          "name": "dataType",
+          "type": {
+            "base_type": "Byte",
+            "index": 6,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "dimensionSpecificity",
+          "type": {
+            "base_type": "Vector",
+            "element": "Bool",
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18,
+          "optional": true
+        },
+        {
+          "name": "dimensionality",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16,
+          "default_integer": 1
+        },
+        {
+          "name": "dimensions",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "isConstant",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20
+        },
+        {
+          "name": "quantizationDim",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "quantizationOffset",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "quantizationScale",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "default_real": 1.0
+        },
+        {
+          "name": "quantizationScales",
+          "type": {
+            "base_type": "Vector",
+            "element": "Float",
+            "element_size": 4
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.TileDescriptor",
+      "fields": [
+        {
+          "name": "m_Multiples",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.TileLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 128,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.TransposeConvolution2dDescriptor",
+      "fields": [
+        {
+          "name": "biasEnabled",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        },
+        {
+          "name": "dataLayout",
+          "type": {
+            "base_type": "Byte",
+            "index": 5,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18,
+          "default_integer": 1
+        },
+        {
+          "name": "padBottom",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "padLeft",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "padRight",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "padTop",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "strideX",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "strideY",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.TransposeConvolution2dLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "biases",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 130,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "weights",
+          "type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.TransposeDescriptor",
+      "fields": [
+        {
+          "name": "dimMappings",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.TransposeLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 132,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.UintVector",
+      "fields": [
+        {
+          "name": "data",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.UnidirectionalSequenceLstmDescriptor",
+      "fields": [
+        {
+          "name": "activationFunc",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "cifgEnabled",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "default_integer": 1
+        },
+        {
+          "name": "clippingThresCell",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "clippingThresProj",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "layerNormEnabled",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        },
+        {
+          "name": "peepholeEnabled",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "projectionEnabled",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "timeMajor",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.UnidirectionalSequenceLstmLayer",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "descriptor",
+          "type": {
+            "base_type": "Obj",
+            "index": 135,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "inputParams",
+          "type": {
+            "base_type": "Obj",
+            "index": 65,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ViewsDescriptor",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "hasAxis",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "origins",
+          "type": {
+            "base_type": "Obj",
+            "index": 76,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "viewSizes",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 134,
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ArmnnSchema.fbs"
+    }
+  ],
+  "enums": [
+    {
+      "name": "armnnSerializer.ActivationFunction",
+      "values": [
+        {
+          "name": "Sigmoid",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TanH",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Linear",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ReLu",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BoundedReLu",
+          "value": 4,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SoftReLu",
+          "value": 5,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LeakyReLu",
+          "value": 6,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Abs",
+          "value": 7,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Sqrt",
+          "value": 8,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Square",
+          "value": 9,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Elu",
+          "value": 10,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "HardSwish",
+          "value": 11,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Gelu",
+          "value": 12,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 0,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ArgMinMaxFunction",
+      "values": [
+        {
+          "name": "Min",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Max",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 1,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.BinaryOperation",
+      "values": [
+        {
+          "name": "Add",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Div",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Maximum",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Minimum",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Mul",
+          "value": 4,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Sub",
+          "value": 5,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SqDiff",
+          "value": 6,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Power",
+          "value": 7,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FloorDiv",
+          "value": 8,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 2,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ComparisonOperation",
+      "values": [
+        {
+          "name": "Equal",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Greater",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "GreaterOrEqual",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Less",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LessOrEqual",
+          "value": 4,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "NotEqual",
+          "value": 5,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 3,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ConstTensorData",
+      "values": [
+        {
+          "name": "NONE",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ByteData",
+          "value": 1,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 14,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ShortData",
+          "value": 2,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 109,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "IntData",
+          "value": 3,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 55,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LongData",
+          "value": 4,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 63,
+            "element_size": 1
+          }
+        }
+      ],
+      "is_union": true,
+      "underlying_type": {
+        "base_type": "UType",
+        "index": 4,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.DataLayout",
+      "values": [
+        {
+          "name": "NHWC",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "NCHW",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "NDHWC",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "NCDHW",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 5,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.DataType",
+      "values": [
+        {
+          "name": "Float16",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Float32",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "QuantisedAsymm8",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Signed32",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Boolean",
+          "value": 4,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "QuantisedSymm16",
+          "value": 5,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "QAsymmU8",
+          "value": 6,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "QSymmS16",
+          "value": 7,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "QAsymmS8",
+          "value": 8,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "QSymmS8",
+          "value": 9,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Signed64",
+          "value": 10,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 6,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.Layer",
+      "values": [
+        {
+          "name": "NONE",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ActivationLayer",
+          "value": 1,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 2,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "AdditionLayer",
+          "value": 2,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 3,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BatchToSpaceNdLayer",
+          "value": 3,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 12,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BatchNormalizationLayer",
+          "value": 4,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 10,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ConstantLayer",
+          "value": 5,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 23,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Convolution2dLayer",
+          "value": 6,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 25,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "DepthwiseConvolution2dLayer",
+          "value": 7,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 31,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FullyConnectedLayer",
+          "value": 8,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 46,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "InputLayer",
+          "value": 9,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 51,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MultiplicationLayer",
+          "value": 10,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 73,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "OutputLayer",
+          "value": 11,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 77,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "PermuteLayer",
+          "value": 12,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 82,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Pooling2dLayer",
+          "value": 13,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 84,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ReshapeLayer",
+          "value": 14,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 98,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SoftmaxLayer",
+          "value": 15,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 113,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SpaceToBatchNdLayer",
+          "value": 16,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 115,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "DivisionLayer",
+          "value": 17,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 35,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MinimumLayer",
+          "value": 18,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 72,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "EqualLayer",
+          "value": 19,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 40,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MaximumLayer",
+          "value": 20,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 67,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "NormalizationLayer",
+          "value": 21,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 75,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "PadLayer",
+          "value": 22,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 80,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "RsqrtLayer",
+          "value": 23,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 104,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FloorLayer",
+          "value": 24,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 44,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "GreaterLayer",
+          "value": 25,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 50,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ResizeBilinearLayer",
+          "value": 26,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 100,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SubtractionLayer",
+          "value": 27,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 125,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "StridedSliceLayer",
+          "value": 28,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 124,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "GatherLayer",
+          "value": 29,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 48,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MeanLayer",
+          "value": 30,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 69,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MergerLayer",
+          "value": 31,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 71,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "L2NormalizationLayer",
+          "value": 32,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 57,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SplitterLayer",
+          "value": 33,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 118,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "DetectionPostProcessLayer",
+          "value": 34,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 34,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LstmLayer",
+          "value": 35,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 66,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "QuantizedLstmLayer",
+          "value": 36,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 93,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "QuantizeLayer",
+          "value": 37,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 91,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "DequantizeLayer",
+          "value": 38,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 32,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MergeLayer",
+          "value": 39,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 70,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SwitchLayer",
+          "value": 40,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 126,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ConcatLayer",
+          "value": 41,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 20,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SpaceToDepthLayer",
+          "value": 42,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 117,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "PreluLayer",
+          "value": 43,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 87,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TransposeConvolution2dLayer",
+          "value": 44,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 131,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ResizeLayer",
+          "value": 45,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 102,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "StackLayer",
+          "value": 46,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 120,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "AbsLayer",
+          "value": 47,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 0,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ArgMinMaxLayer",
+          "value": 48,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 6,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SliceLayer",
+          "value": 49,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 111,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "DepthToSpaceLayer",
+          "value": 50,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 29,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "InstanceNormalizationLayer",
+          "value": 51,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 54,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LogSoftmaxLayer",
+          "value": 52,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 60,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ComparisonLayer",
+          "value": 53,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 19,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "StandInLayer",
+          "value": 54,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 122,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ElementwiseUnaryLayer",
+          "value": 55,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 39,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TransposeLayer",
+          "value": 56,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 133,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "QLstmLayer",
+          "value": 57,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 90,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FillLayer",
+          "value": 58,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 43,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "RankLayer",
+          "value": 59,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 94,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LogicalBinaryLayer",
+          "value": 60,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 62,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ReduceLayer",
+          "value": 61,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 96,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CastLayer",
+          "value": 62,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 15,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ShapeLayer",
+          "value": 63,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 108,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "UnidirectionalSequenceLstmLayer",
+          "value": 64,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 136,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ChannelShuffleLayer",
+          "value": 65,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 17,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Convolution3dLayer",
+          "value": 66,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 27,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Pooling3dLayer",
+          "value": 67,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 86,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "GatherNdLayer",
+          "value": 68,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 49,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BatchMatMulLayer",
+          "value": 69,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 8,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ElementwiseBinaryLayer",
+          "value": 70,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 37,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ReverseV2Layer",
+          "value": 71,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 103,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TileLayer",
+          "value": 72,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 129,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ScatterNdLayer",
+          "value": 73,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 106,
+            "element_size": 1
+          }
+        }
+      ],
+      "is_union": true,
+      "underlying_type": {
+        "base_type": "UType",
+        "index": 7,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.LayerType",
+      "values": [
+        {
+          "name": "Addition",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Input",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Multiplication",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Output",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Pooling2d",
+          "value": 4,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Reshape",
+          "value": 5,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Softmax",
+          "value": 6,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Convolution2d",
+          "value": 7,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "DepthwiseConvolution2d",
+          "value": 8,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Activation",
+          "value": 9,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Permute",
+          "value": 10,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FullyConnected",
+          "value": 11,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Constant",
+          "value": 12,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SpaceToBatchNd",
+          "value": 13,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BatchToSpaceNd",
+          "value": 14,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Division",
+          "value": 15,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Minimum",
+          "value": 16,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Equal",
+          "value": 17,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Maximum",
+          "value": 18,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Normalization",
+          "value": 19,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Pad",
+          "value": 20,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Rsqrt",
+          "value": 21,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Floor",
+          "value": 22,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BatchNormalization",
+          "value": 23,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Greater",
+          "value": 24,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ResizeBilinear",
+          "value": 25,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Subtraction",
+          "value": 26,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "StridedSlice",
+          "value": 27,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Gather",
+          "value": 28,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Mean",
+          "value": 29,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Merger",
+          "value": 30,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "L2Normalization",
+          "value": 31,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Splitter",
+          "value": 32,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "DetectionPostProcess",
+          "value": 33,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Lstm",
+          "value": 34,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Quantize",
+          "value": 35,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Dequantize",
+          "value": 36,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Merge",
+          "value": 37,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Switch",
+          "value": 38,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Concat",
+          "value": 39,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SpaceToDepth",
+          "value": 40,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Prelu",
+          "value": 41,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TransposeConvolution2d",
+          "value": 42,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Resize",
+          "value": 43,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Stack",
+          "value": 44,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "QuantizedLstm",
+          "value": 45,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Abs",
+          "value": 46,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ArgMinMax",
+          "value": 47,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Slice",
+          "value": 48,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "DepthToSpace",
+          "value": 49,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "InstanceNormalization",
+          "value": 50,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LogSoftmax",
+          "value": 51,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Comparison",
+          "value": 52,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "StandIn",
+          "value": 53,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ElementwiseUnary",
+          "value": 54,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Transpose",
+          "value": 55,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "QLstm",
+          "value": 56,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Fill",
+          "value": 57,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Rank",
+          "value": 58,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LogicalBinary",
+          "value": 59,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Reduce",
+          "value": 60,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Cast",
+          "value": 61,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Shape",
+          "value": 62,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "UnidirectionalSequenceLstm",
+          "value": 63,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ChannelShuffle",
+          "value": 64,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Convolution3d",
+          "value": 65,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Pooling3d",
+          "value": 66,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "GatherNd",
+          "value": 67,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BatchMatMul",
+          "value": 68,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ElementwiseBinary",
+          "value": 69,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ReverseV2",
+          "value": 70,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Tile",
+          "value": 71,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ScatterNd",
+          "value": 72,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "UInt",
+        "index": 8,
+        "element_size": 1
+      },
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.LogicalBinaryOperation",
+      "values": [
+        {
+          "name": "LogicalAnd",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LogicalOr",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 9,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.NormalizationAlgorithmChannel",
+      "values": [
+        {
+          "name": "Across",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Within",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 10,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.NormalizationAlgorithmMethod",
+      "values": [
+        {
+          "name": "LocalBrightness",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LocalContrast",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 11,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.OutputShapeRounding",
+      "values": [
+        {
+          "name": "Floor",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Ceiling",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 12,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.PaddingMethod",
+      "values": [
+        {
+          "name": "IgnoreValue",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Exclude",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 13,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.PaddingMode",
+      "values": [
+        {
+          "name": "Constant",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Reflect",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Symmetric",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 14,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.PoolingAlgorithm",
+      "values": [
+        {
+          "name": "Max",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Average",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "L2",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 15,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ReduceOperation",
+      "values": [
+        {
+          "name": "Sum",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Max",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Mean",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Min",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Prod",
+          "value": 4,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 16,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ResizeMethod",
+      "values": [
+        {
+          "name": "NearestNeighbor",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Bilinear",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 17,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.ScatterNdFunction",
+      "values": [
+        {
+          "name": "Update",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Add",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Sub",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Max",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Min",
+          "value": 4,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 18,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ArmnnSchema.fbs"
+    },
+    {
+      "name": "armnnSerializer.UnaryOperation",
+      "values": [
+        {
+          "name": "Abs",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Rsqrt",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Sqrt",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Exp",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Neg",
+          "value": 4,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LogicalNot",
+          "value": 5,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Log",
+          "value": 6,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Sin",
+          "value": 7,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Ceil",
+          "value": 8,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 19,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ArmnnSchema.fbs"
+    }
+  ],
+  "file_ident": "ARMN",
+  "file_ext": "armnn",
+  "root_table": {
+    "name": "armnnSerializer.SerializedGraph",
+    "fields": [
+      {
+        "name": "featureVersions",
+        "type": {
+          "base_type": "Obj",
+          "index": 41,
+          "element_size": 1
+        },
+        "id": 3,
+        "offset": 10,
+        "optional": true
+      },
+      {
+        "name": "inputIds",
+        "type": {
+          "base_type": "Vector",
+          "element": "Int",
+          "element_size": 4
+        },
+        "id": 1,
+        "offset": 6,
+        "optional": true
+      },
+      {
+        "name": "layers",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 4,
+          "element_size": 4
+        },
+        "offset": 4,
+        "optional": true
+      },
+      {
+        "name": "outputIds",
+        "type": {
+          "base_type": "Vector",
+          "element": "Int",
+          "element_size": 4
+        },
+        "id": 2,
+        "offset": 8,
+        "optional": true
+      }
+    ],
+    "minalign": 1,
+    "declaration_file": "//ArmnnSchema.fbs"
+  },
+  "services": [
+
+  ],
+  "fbs_files": [
+    {
+      "filename": "//ArmnnSchema.fbs",
+      "included_filenames": [
+
+      ]
+    }
+  ]
+}

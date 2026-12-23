@@ -1,16 +1,15 @@
 # FORMAT: vnnmodel
 
-Status: identified   Updated: 2026-12-04
-(identified = Netron's magic confirmed on the first/last 4 KiB of three public samples; no structure decoded)
-Blocked: needs toolchain JOYY VNN SDK (runtime binary-only, no converter and no format spec published); no container blocker
-Producer(s): JOYY Inc. (Guangzhou Joyy Information Technology Co., Ltd.) "VNN" SDK; all public models are tagged `[1.0.0]` in their file names        Extensions: `.vnnmodel` (+ optional companion `*_process_config.json` / `*_label.json`)        Backlog: TASK-69
+Status: complete (layout)   Updated: 2026-12-22
+(every byte of 15 public files is assigned; a few single numbers have no known purpose)
+Blocked: none
+Producer(s): JOYY Inc. (Guangzhou Joyy Information Technology Co., Ltd.) "VNN" SDK; all public models are tagged `[1.0.0]` in their file names        Extensions: `.vnnmodel` (+ optional companion `*_process_config.json` / `*_label.json`)        Beads: yannt-dfh
 
 **Identity resolution.** `.vnnmodel` is the model file of **JOYY's VNN SDK**, a
 lightweight on-device inference framework (Android, iOS, Windows, macOS, Linux) used for
 live streaming and short-video effects: face landmarks, segmentation, stylisation,
 gesture, pose and so on. It is **not**:
-- a "Verifiable Neural Networks" (VNN-COMP / VNNLIB) file. That is what TASK-69 and
-  `src/thirdparty/pparse/ident/extensions.py:844-855` claim, and it is **wrong**. VNN-COMP
+- a "Verifiable Neural Networks" (VNN-COMP / VNNLIB) file. The first ident entry and the issue text said so; both were wrong. VNN-COMP
   benchmarks ship plain ONNX models plus `.vnnlib` property files. No source uses a
   `.vnnmodel` extension for them;
 - VeriSilicon/Vivante ovxlib "vnn_*" generated code from Acuity (see
@@ -50,62 +49,105 @@ All are public in the Gitee mirror under `models/<dir>/` (MIT per repo `license.
 | `vnn_cartoon_data/stylize_cartoon[1.0.0].vnnmodel` | 056552e6e172cbdebc606ee0ec165f55a3fa9b2ddd948f0656ba45638c9567bd | 58,624 | smallest; Metal F16 kernels in tail |
 | `vnn_comic_data/stylize_comic[1.0.0].vnnmodel` | eaff416db624ed2f3ebe8e75df13301d3c52763a87010902ff8387a8f971ac42 | 142,402 | |
 | `vnn_face_mask_data/face_mask[1.0.0].vnnmodel` | c8c743e7e68bd8c1e767ecac234743b6cd3ae27fdb4c6877ac738f18a60f0168 | 206,368 | ARMv8 F32 kernels in tail |
-| `vnn_face278_data/face_mobile[1.0.0].vnnmodel` | - | 2,934,936 | the Netron #1367 sample; not fetched |
-| 20 more (24 in total), 0.25 to 11.7 MB | - | - | sizes from the Gitee tree API |
+| `vnn_face278_data/face_mobile[1.0.0].vnnmodel` | - | 2,934,936 | the Netron #1367 sample; nine networks |
+| 11 more fetched for Phase B (15 files, 36 networks in all) | - | up to 2.94 MB | named in the test vectors |
 
-Head-only copies (first 4 KiB) and tail copies (last 4 KiB) are in the scratchpad at
-`/tmp/claude-1000/s/807194241304/scratchpad/vnn_samples/`. They are not under PKG and must not be committed.
+None is committed; `PPARSE_VNN_SAMPLES` points the test at a directory of them (tests/labs/vnnmodel/README.md).
 Raw URL pattern: `https://gitee.com/flyaha/VNN/raw/master/models/<dir>/<name>%5B1.0.0%5D.vnnmodel`.
 Gitee ignores HTTP Range on the first request and sends the whole file, but honours suffix ranges (`bytes=-4096`).
 
 ## Schema and family
 - Schema: **none** (no spec, no converter, closed runtime).
 - Netron reader: **no** (magic-only rejection, `view.js:7948`).
-- Family: none of the §4 rows fits. `none(custom binary serializer: u64-length-prefixed strings + key/value records)`.
-  Closest existing parser to copy: none. Treat it like other hand-written undocumented binaries.
+- Family: own serializer, length-prefixed records without a table of contents; read front to back. Parser: `lazy/vnnmodel`, record cursor `lib/records.py`.
 
 ## Identification
 - Magic: `2F 4E 00 00` ("/N\0\0") at offset 0. Netron's regex also needs bytes 5..7 = 0 (`view.js:7948`). Confirmed on 3 of 3 samples (E3).
 - Cheap structural check (E2, observed on 3 samples): bytes 4..11 are a u64 LE length `n` (7 or 11 observed), followed by `n` ASCII bytes of a module name (`General`, `Face_Parser`). Next come small u32/u64 fields and the u64-length-prefixed string `VNModelInfoArr` (length 14), which is a strong second signal.
 - Distinguish from: the Netron regex alone is weak (`/N` plus zeros). Require the `.vnnmodel` extension or the `VNModelInfoArr` string within the first 64 bytes.
-- Probe design: Rank.MAGIC when magic plus `VNModelInfoArr` match. Rank.EXTENSION for `.vnnmodel` alone. Weak signals: kernel-name strings ending in `_Metal_*` / `_ARMv8_*` / `_M0` / `_M1`.
+- Probe: Rank.STRUCTURE when the magic, a module name, two u32s and the `VNModelInfoArr` string follow each other; Rank.EXTENSION for `.vnnmodel` alone.
 
 ## File map
-not covered in breadth pass (only head/tail observations, see Inferences).
+| Part | Type | Evidence | Parsed? |
+| --- | --- | --- | --- |
+| magic, module name, versions, network names | structure | names repeated behind the networks (E3) | yes |
+| networks, each a header and its layers with inline weights | structure + data | names and codes stored twice, weight counts (E3) | yes |
+| network names again | structure | equal to the first list (E3) | yes |
+| 8 targets per network, each a kernel per layer | structure | layer names repeated; the last one ends the file (E3) | yes |
+
+There is no padding, alignment or checksum. The "zero fill" at the end seen in the first pass is empty target slots.
 
 ## Structures
-not covered in breadth pass.
+Little-endian. `str` = u64 length + bytes; `strs` = u64 count + `str`s; `halves` = u64 count + IEEE half floats.
+
+```
+file      2F 4E 00 00, str module, u32 1, u32 1, str "VNModelInfoArr", strs network names, network..., strs network names, target...
+network   str "VNModelInfo", strs outputs,
+          str "NetExtraInfo", u32 version, u32 id, u32 part, u32 height, u32 width, u64 multiply-adds,
+          str "TimeInfo", 6 x u32 (year, month, day, hour, minute, second), str device, str description,
+          strs layer names, u64 n, n x u16 layer code, layer...
+layer     str type, u16 code, str name, strs inputs, u16 uses, fields of the type
+target    str name, strs layer names (the network's, or none), kernel...
+kernel    str summary, conversions, str kernel name, param, conversions
+conversions  strs input numbers, then for each: str kernel name, param
+param     str type ("" = none), then its u16s: InferenceParamActQuant 1, InferenceParamConv2DQuant 2, InferenceParamUpsampling2DQuant 1
+```
+
+| Type (code) | Fields |
+| --- | --- |
+| InputInfo (0) | u16 0 |
+| ActivationInfo (1) | u16 function (2 Relu, 3 Relu6, 4 LeakyRelu, 6 Sigmoid), half alpha, half beta, u16 1, halves (always empty) |
+| Conv2dInfo (2), ConvTranspose2dInfo (3) | 13 x u16: in, out, kernel w, h, pads left, top, right, bottom, stride w, h, dilation w, h, groups; u8 has bias; halves weights; halves bias |
+| AvgPool2dInfo (6) | 8 x u16: kernel w, h, pads as above, stride w, h; u8, u8 |
+| MaxPool2dInfo (7) | the same 8 x u16, dilation w, h; u8 |
+| Upsample2dInfo (10) | f32, f32 scales; u8; u16 |
+| ElementWiseOperatorInfo (11) | u16 operation (only 0) |
+| ConcatenateInfo (12) | u16 axis (only 1) |
+| TensorReshapeInfo (13) | u64 n, n x u16 (65535 = the rest) |
+| FullConnectionInfo (17) | u16 in, u16 out, u8 has bias, halves weights, halves bias |
+| PixelShuffleInfo (21) | f32 scale; 0.5 is a pixel *un*shuffle: each side halves, channels grow fourfold |
+
+Layer types with other codes exist by the gaps in the numbering but are in no sample; the parser stops there and keeps the rest opaque.
+
+Targets come in a fixed order of eight slots; seen in use: 0 `SSE2`, 2 `ARM-V7`, 3 `ARM-V8`, 5 Metal (named `gpu_metal` or not at
+all), 7 `ARM-V82`.
 
 ## Tensors
-not covered in breadth pass. dtype hints come only from kernel names: `F16` (Metal, image layout `C4HW4` / `C8HW8`) and `Float` (ARMv8, `CHW`) (E1).
+Inline in the layers, always half precision (F16). Conv weights are `[out, in / groups, h, w]`, transposed ones are given as
+`[in, out / groups, h, w]` (order inferred by analogy only), fully connected ones `[out, in]`. Names are `network/layer.weight`.
 
 ## Graph
-not covered in breadth pass. The tail holds a list of kernel/implementation names such as `Conv2D_K3x3_S1x1_D1x1_G1_ARMv8_CHW_Float_M1`, `Transform_Img_C8HW8_F16_To_Img_C4HW4_F16_Metal_Fallback` and `NonlinearActivation_Img_C4HW4_F16_Metal_M0`, each u64-length-prefixed (E2). This suggests a node list bound to backend-specific kernels, so each file targets one backend.
+A layer has one output that carries the layer's name; inputs are names of earlier layers. `uses` counts the consumers, 0 for an
+output. Shapes are not stored: the view derives them from the input size, and the multiply-adds they give equal the stored total. A
+transposed convolution's output is input x stride.
 
 ## Provenance metadata
-Strings near the head: the module name (`General`, `Face_Parser`), the record type names `VNModelInfo` / `NetExtraInfo`, and a short decimal string (`62`, `47`, `124`) whose meaning is unknown (E1). The `[1.0.0]` model version appears only in the file name.
+Module name, and per network a version, creation time, device (`cpu`, `cpu or gpu`), description and input size.
 
 ## Companion files and dependencies
-- `<name>[1.0.0]_process_config.json` (preprocessing; one family spells it `_proceess_config.json`), `<name>[1.0.0]_label.json`, `driving.kps.json`. These are plain JSON siblings in the same directory, named after the model by convention (Gitee tree listing).
-- No containers that need a `pparse-cont:` task.
+- `<name>[1.0.0]_process_config.json` (preprocessing; one family spells it `_proceess_config.json`), `<name>[1.0.0]_label.json`,
+  `driving.kps.json`: plain JSON beside the model, named after it by convention. Not linked by the parser.
 
 ## Schemas
 None.
 
 ## Inferences
-- I1: the magic is `2F 4E 00 00`, and bytes 4..11 are a u64 LE length of the following ASCII name. Evidence: 3/3 samples (`General` len 7 in two, `Face_Parser` len 11 in one) (E3). Counter-check: Netron's regex needs byte 4 = any and bytes 5..7 = 0, which agrees.
-- I2: strings are serialised as a u64 LE length plus the bytes, with no terminator. Evidence: `0e00..00 "VNModelInfoArr"`, `0b00..00 "VNModelInfo"`, `0c00..00 "NetExtraInfo"`, `26 00..00` + a 38-char kernel name (E2).
-- I3: the tail ends with a kernel-name table followed by zero fill. Evidence: last 4 KiB of 3/3 samples (E2). Whether the zeros are alignment padding is unknown: sizes 58,624 and 206,368 are multiples of 32, but 142,402 is not.
-- I4: there is no sign of compression or encryption in the first 4 KiB, which holds readable record names and small integers (E2).
+- Weights, E3: in all 1248 convolutions the count is in x out x kernel / groups, and the bias count is `out` or 0.
+- Graph, E3: layer names and codes are stored twice and agree; `uses` equals the real number of consumers in every layer.
+- Kernel is width first, E3: the kernels chosen for the 30 non-square ones are named the other way round (`Conv2d_K3x1` for a stored
+  1, 3), and one network with a 192 x 128 input reaches its stored multiply-add total only when kernel and sizes are paired this way.
+- Multiply-adds, E3: derived from shapes and equal to the stored number in all 22 networks that store
+  both a total and an input size (the other 14 store 0 for one of them).
+- Weight order, E1-E2: neighbouring values correlate most along the last axis (207 votes to 46), and bias size follows the per-output
+  weight norm when outputs come first (0.26 against -0.01; first in 400 of 526 layers).
+- Activation codes, E2: each code occurs with one kernel name (Leaky, ReLU, ReLU6, Sigmoid).
+- Order of the pads within a pair, E0: all samples pad symmetrically.
 
 ## Open questions / next session
-- Decode the record grammar after `VNModelInfoArr` (count fields: u32 or u64?), the `NetExtraInfo` payload (bytes `41 42 0f 00 ...` vs `47 42 0f 00 ...`, perhaps tags `AB`/`GB`?), and where the weight blobs sit.
-- Does one file hold several networks (`VNModelInfoArr` = array of model infos)? `face_mobile` vs `face_pc` suggests per-platform variants.
-- The original GitHub repo `joyycom/VNN` is 404: are there other mirrors, newer SDK versions or format changes?
-- The README credits ncnn / MNN / TNN / ppl.nn: is any of their serializers reused? Nothing seen so far resembles ncnn param or the MNN/TNN FlatBuffers.
-- `ident/extensions.py:844-855` should be corrected (name, maintainer, links). That is outside this breadth pass because PKG edits are not allowed.
+- `id` and `part`, the constant u16/u8 fields, the two version numbers of the file header.
+- Which of the two upsampling scales is the height: always equal in the samples.
+- The two numbers of `InferenceParamConv2DQuant` look like fraction bits of data and weights (E1).
 
 ## Test vectors
-not covered in breadth pass.
-
-Priority note: Phase A: status=identified schema=none netron=no samples=public blockers=toolchain:joyy-vnn-sdk(closed,no-spec) family=none(custom u64-length-prefixed KV binary) effort=L
+15 public files: 36 networks, 100 % of the bytes assigned, no graph errors. `stylize_cartoon`: 63 layers, 56 tensors, 338,690,048
+multiply-adds. `gesture`: 3 networks, 364 layers, 386 tensors. `clothes_segment`: 150 layers, 132 tensors, 1,463,046,144 multiply-adds.

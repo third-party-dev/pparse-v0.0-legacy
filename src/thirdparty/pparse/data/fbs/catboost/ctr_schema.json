@@ -1,0 +1,827 @@
+{
+  "objects": [
+    {
+      "name": "NCatBoostFbs.TCatFeature",
+      "fields": [
+        {
+          "name": "FeatureId",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "FlatIndex",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "default_integer": -1
+        },
+        {
+          "name": "Index",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4,
+          "default_integer": -1
+        },
+        {
+          "name": "UsedInModel",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "default_integer": 1
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "NCatBoostFbs.TCtrFeature",
+      "fields": [
+        {
+          "name": "Borders",
+          "type": {
+            "base_type": "Vector",
+            "element": "Float",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "Ctr",
+          "type": {
+            "base_type": "Obj",
+            "index": 9,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "NCatBoostFbs.TCtrValueTable",
+      "fields": [
+        {
+          "name": "CTRBlob",
+          "type": {
+            "base_type": "Vector",
+            "element": "UByte",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "CounterDenominator",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "IndexHashRaw",
+          "type": {
+            "base_type": "Vector",
+            "element": "UByte",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "ModelCtrBase",
+          "type": {
+            "base_type": "Obj",
+            "index": 10,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "TargetClassesCount",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "NCatBoostFbs.TEmbeddingFeature",
+      "fields": [
+        {
+          "name": "Dimension",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "FeatureId",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "FlatIndex",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "default_integer": -1
+        },
+        {
+          "name": "Index",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4,
+          "default_integer": -1
+        },
+        {
+          "name": "UsedInModel",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12,
+          "default_integer": 1
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "NCatBoostFbs.TEstimatedFeature",
+      "fields": [
+        {
+          "name": "Borders",
+          "type": {
+            "base_type": "Vector",
+            "element": "Float",
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "CalcerId",
+          "type": {
+            "base_type": "Obj",
+            "index": 8,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "LocalIndex",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "default_integer": -1
+        },
+        {
+          "name": "SourceFeatureIndex",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4,
+          "default_integer": -1
+        },
+        {
+          "name": "SourceFeatureType",
+          "type": {
+            "base_type": "Byte",
+            "index": 2,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "NCatBoostFbs.TFeatureCombination",
+      "fields": [
+        {
+          "name": "CatFeatures",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "FloatSplits",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 7,
+            "element_size": 8
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "OneHotSplits",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 12,
+            "element_size": 8
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "NCatBoostFbs.TFloatFeature",
+      "fields": [
+        {
+          "name": "Borders",
+          "type": {
+            "base_type": "Vector",
+            "element": "Float",
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "FeatureId",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        },
+        {
+          "name": "FlatIndex",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "default_integer": -1
+        },
+        {
+          "name": "HasNans",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "Index",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "default_integer": -1
+        },
+        {
+          "name": "NanValueTreatment",
+          "type": {
+            "base_type": "Byte",
+            "index": 1,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "NCatBoostFbs.TFloatSplit",
+      "fields": [
+        {
+          "name": "Border",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 4
+        },
+        {
+          "name": "Index",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          }
+        }
+      ],
+      "is_struct": true,
+      "minalign": 4,
+      "bytesize": 8,
+      "declaration_file": ""
+    },
+    {
+      "name": "NCatBoostFbs.TGuid",
+      "fields": [
+        {
+          "name": "dw0",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          }
+        },
+        {
+          "name": "dw1",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 4
+        },
+        {
+          "name": "dw2",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "dw3",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 12
+        }
+      ],
+      "is_struct": true,
+      "minalign": 4,
+      "bytesize": 16,
+      "declaration_file": ""
+    },
+    {
+      "name": "NCatBoostFbs.TModelCtr",
+      "fields": [
+        {
+          "name": "Base",
+          "type": {
+            "base_type": "Obj",
+            "index": 10,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "PriorDenom",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "default_real": 1.0
+        },
+        {
+          "name": "PriorNum",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "Scale",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14,
+          "default_real": 1.0
+        },
+        {
+          "name": "Shift",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "TargetBorderIdx",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "NCatBoostFbs.TModelCtrBase",
+      "fields": [
+        {
+          "name": "CtrType",
+          "type": {
+            "base_type": "Byte",
+            "index": 0,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "FeatureCombination",
+          "type": {
+            "base_type": "Obj",
+            "index": 5,
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "TargetBorderClassifierIdx",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "NCatBoostFbs.TOneHotFeature",
+      "fields": [
+        {
+          "name": "Index",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4,
+          "default_integer": -1
+        },
+        {
+          "name": "StringValues",
+          "type": {
+            "base_type": "Vector",
+            "element": "String",
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "Values",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "NCatBoostFbs.TOneHotSplit",
+      "fields": [
+        {
+          "name": "Index",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Value",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 4
+        }
+      ],
+      "is_struct": true,
+      "minalign": 4,
+      "bytesize": 8,
+      "declaration_file": ""
+    },
+    {
+      "name": "NCatBoostFbs.TTextFeature",
+      "fields": [
+        {
+          "name": "FeatureId",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "FlatIndex",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "default_integer": -1
+        },
+        {
+          "name": "Index",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4,
+          "default_integer": -1
+        },
+        {
+          "name": "UsedInModel",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "default_integer": 1
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    }
+  ],
+  "enums": [
+    {
+      "name": "NCatBoostFbs.ECtrType",
+      "values": [
+        {
+          "name": "Borders",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Buckets",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BinarizedTargetMeanValue",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FloatTargetMeanValue",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Counter",
+          "value": 4,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FeatureFreq",
+          "value": 5,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 0,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    },
+    {
+      "name": "NCatBoostFbs.ENanValueTreatment",
+      "values": [
+        {
+          "name": "AsIs",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "AsFalse",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "AsTrue",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 1,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    },
+    {
+      "name": "NCatBoostFbs.ESourceFeatureType",
+      "values": [
+        {
+          "name": "Text",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Embedding",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 2,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    }
+  ],
+  "file_ident": "",
+  "file_ext": "",
+  "root_table": {
+    "name": "NCatBoostFbs.TCtrValueTable",
+    "fields": [
+      {
+        "name": "CTRBlob",
+        "type": {
+          "base_type": "Vector",
+          "element": "UByte",
+          "element_size": 1
+        },
+        "id": 2,
+        "offset": 8,
+        "optional": true
+      },
+      {
+        "name": "CounterDenominator",
+        "type": {
+          "base_type": "Int",
+          "element_size": 1
+        },
+        "id": 3,
+        "offset": 10
+      },
+      {
+        "name": "IndexHashRaw",
+        "type": {
+          "base_type": "Vector",
+          "element": "UByte",
+          "element_size": 1
+        },
+        "id": 1,
+        "offset": 6,
+        "optional": true
+      },
+      {
+        "name": "ModelCtrBase",
+        "type": {
+          "base_type": "Obj",
+          "index": 10,
+          "element_size": 1
+        },
+        "offset": 4,
+        "optional": true
+      },
+      {
+        "name": "TargetClassesCount",
+        "type": {
+          "base_type": "Int",
+          "element_size": 1
+        },
+        "id": 4,
+        "offset": 12
+      }
+    ],
+    "minalign": 1,
+    "declaration_file": ""
+  },
+  "services": [
+
+  ]
+}

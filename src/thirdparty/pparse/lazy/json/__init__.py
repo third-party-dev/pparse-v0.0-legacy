@@ -16,6 +16,8 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
 
     class Parser(pparse.Parser):
         CONTEXT_CLASS = JsonContext
+        # Accept NaN, Infinity and -Infinity, which are not JSON but which some producers write.
+        allow_nan = bool(kwargs.get("allow_nan", False))
 
 
         # RULE: Parser knows extensions

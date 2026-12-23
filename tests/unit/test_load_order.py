@@ -32,7 +32,10 @@ from typing import Any, Callable, Dict, List, NamedTuple
 import pytest
 from fixtures_nnc import ennc, nnc3
 from fixtures_7z import sevenzip_bytes
+from fixtures_cuda_fatbin import sample as cuda_fatbin_sample
 from fixtures_elf import sample as elf_sample
+from fixtures_macho import thin as macho_image
+from fixtures_pe import image as pe_image
 from fixtures_java_serialization import HANDLES as JAVA_HANDLES
 from fixtures_ocdbt import ANCHOR as OCDBT_ANCHOR
 from fixtures_bson import Bin, doc as bson_doc
@@ -62,6 +65,8 @@ from fixtures_xir_hailo_nnef import HN, QUANT, dat, har, hef, xmodel
 from fixtures_xz import xz_bytes
 from thirdparty.pparse.lazy.protobuf import XMODEL_OPTIONS
 from fixtures_zarr import ZARR_V2
+from fixtures_batch import BATCH
+from test_onednn_parser import dump as onednn_dump
 from load_harness import DRIVERS, Trace, explain, nodes_of, run_case, snapshot, snapshot_digest
 from pparse_fixtures import (
     DATA_DIR,
@@ -185,6 +190,7 @@ SCRIPTS: Dict[str, Case] = {
 
 CASES: Dict[str, Case] = {
     **SCRIPTS,
+    **{name: Case("thirdparty.pparse.lazy." + m, k, f, d, o) for name, (m, k, f, d, o) in BATCH.items()},
     "protobuf-text": Case(LAZY + "protobuf_text", "protobuf_text", "graph.pbtxt", GRAPH),
     "tfrecord": Case(LAZY + "tfrecord", "tfrecord", "data.tfrecord", TFRECORD_OPAQUE),
     "mlir": Case(LAZY + "mlir", "mlir", "m.mlirbc", mlir_fixture("resource.v6.mlirbc")),
@@ -201,6 +207,9 @@ CASES: Dict[str, Case] = {
     "ocdbt": Case(LAZY + "tensorstore_ocdbt", "tensorstore_ocdbt", "manifest.ocdbt", OCDBT_ANCHOR),
     "zarr": Case(LAZY + "zarr", "zarr", ".zarray", ZARR_V2),
     "java-serialization": Case(LAZY + "java_serialization", "java_serialization", "data.ser", JAVA_HANDLES),
+    "cuda-fatbin": Case(LAZY + "cuda_fatbin", "cuda-fatbin", "cuda.fatbin", cuda_fatbin_sample()),
+    "pe": Case(LAZY + "pe", "pe", "mod.dll", pe_image()),
+    "macho": Case(LAZY + "macho", "macho", "mod.dylib", macho_image()),
     "elf": Case(LAZY + "elf", "elf", "d.elf", elf_sample()[0]),
     "json": Case(
         LAZY + "json", "json", "d.json", b'{"a": [1, 22, {"b": "text", "n": null}], "c": {"d": [true, 3.25e2]}}'
@@ -323,6 +332,7 @@ CASES: Dict[str, Case] = {
     "hailo-hef": Case(LAZY + "hailo", "hailo", "m.hef", hef()),
     "hailo-har": Case(LAZY + "hailo", "hailo", "m.har", har()),
     "hailo-hn": Case(LAZY + "hailo", "hailo", "m.hn", HN),
+    "onednn": Case(LAZY + "onednn", "onednn", "m.json", onednn_dump()),
     "nnef-graph": Case(LAZY + "nnef", "nnef", "graph.nnef", NNEF_GRAPH),
     "nnef-quant": Case(LAZY + "nnef", "nnef", "graph.quant", QUANT),
     "nnef-tensor": Case(LAZY + "nnef", "nnef", "m.dat", dat()),
@@ -391,8 +401,41 @@ RECURSION_SPECS: Dict[str, Dict[str, Any]] = {
 # skips nodes the two drivers differ on purpose for these cases, and the live driver is
 # checked on its own (here and in test_load_limits.py).
 HAS_REQUIRED_CHILDREN = {
+    "tf-graph",
+    "tf-text",
+    "tf-meta",
+    "tf-saved",
+    "tf-memmapped",
+    "xgboost-json",
+    "xgboost-ubj",
+    "mediapipe-graph",
+    "mediapipe-text",
+    "uff",
+    "cntk-v2",
+    "sklearn",
+    "megengine",
+    "dlc-archive",
+    "dlc-member",
+    "espdl-model",
+    "espdl-package",
+    "openvino",
+    "lasagne-p2",
+    "lasagne-p4",
+    "lasagne-joblib",
+    "transformers-config",
+    "transformers-bin-index",
+    "flax-state",
+    "flax-chunked",
+    "flax-metadata",
+    "coreml-network",
+    "coreml-program",
+    "coreml-manifest",
+    "qnn-net",
+    "espresso-net",
+    "catboost",
     "hailo-har",
     "hailo-hn",
+    "onednn",
     "mlnet-archive",
     "mlnet-model",
     "nnabla-nnp",
@@ -418,6 +461,9 @@ HAS_REQUIRED_CHILDREN = {
     "zarr",
     "java-serialization",
     "elf",
+    "macho",
+    "pe",
+    "cuda-fatbin",
     "keras-native",
     "hdf5-keras",
     "keras-index",
@@ -539,7 +585,7 @@ def _resumes_right(case: Case, cut: int, full: Any) -> bool:
         "script-nested-queues",
         "script-stacked-states",
     ]
-    + ["xmodel", "hailo-hef", "nnef-graph", "nnef-quant", "nnef-tensor", "flatbuffers", "gzip", "mlnet-model", "nnabla-nnb", "numpy-npy", "numpy-npz", "om", "onnx", "pickle", "safetensors", "sentencepiece", "tflite", "tosa", "xml", "xml-nested", "nnc-bare", "nnr"],
+    + ["xmodel", "hailo-hef", "onednn", "nnef-graph", "nnef-quant", "nnef-tensor", "flatbuffers", "gzip", "mlnet-model", "nnabla-nnb", "numpy-npy", "numpy-npz", "om", "onnx", "pickle", "safetensors", "sentencepiece", "tflite", "tosa", "xml", "xml-nested", "nnc-bare", "nnr", "cambricon-text", "cambricon-binary"],
 )
 def test_resume_at_every_byte_equals_an_uninterrupted_parse(name: str) -> None:
     """A pending ``NEXT`` or ``ASCEND`` survives a stop: tree, states and positions are the full parse's."""

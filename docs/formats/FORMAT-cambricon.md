@@ -1,10 +1,10 @@
 # FORMAT: cambricon
 
-Status: identified   Updated: 2026-12-04
-(identified = magic confirmed by a first/last 4 KiB fingerprint check on two public samples; nothing else confirmed on bytes)
-Blocked: needs toolchain Cambricon Neuware / CNRT (proprietary, no public spec); no container blocker
+Status: metadata (partial)   Updated: 2026-12-22
+(input/output shapes, function names, stored segments; the compiled code and everything inside it stay opaque)
+Blocked: needs toolchain Cambricon Neuware / CNRT (proprietary, no public spec) and more samples: one file per layout is known
 Producer(s): Cambricon offline-model generators (CNML/CNRT era: e.g. `genoff` from Cambricon Caffe/PyTorch, unconfirmed); version string `cambricon_offlineV1.01.001.170918.1e87ec5` seen in one sample
-Extensions: `.cambricon` (companion `.cambricon_twins`, unconfirmed)        Backlog: TASK-25
+Extensions: `.cambricon` (companion `.cambricon_twins`, unconfirmed)        Beads: yannt-fl8
 
 Scope resolution: "cambricon" here means the **CNRT offline model** file loaded with
 `cnrtLoadModel` / `cnrtLoadModelFromMem` (Cambricon MLU100/MLU2xx-era runtime). The
@@ -63,25 +63,58 @@ not freely available.
   - u32le @0x08 = 1; u32le @0x0C = 29 = length of the ASCII string at 0x10 (`deepsort_4cm_4batch.cambricon`). Length-prefix pattern repeats at the file end: u32le 7 + `subnet0` (see Inferences).
   - Variant A: `V` follows `cambricon_offline`; NUL-terminated ASCII then zeros.
 - Distinguish from: ELF (`\x7fELF`, differs only in byte 1-2 `ME` vs `EL`; probe must compare all 4 bytes); MagicMind `.magicmind` (magic at 0x10 per PoC page, unconfirmed); Huawei OM (`IMOD`/`PICO`, Netron `om.js:342`), Sophgo BModel (`\xEE\xAA\x55\xFF`) and CviModel (`CviModel`) (Netron `view.js:7909`, `view.js:7912`).
-- Probe design: Rank.MAGIC for either prefix; weak signal: `.cambricon` extension; `.cambricon` substring in the length-prefixed name at 0x10 (variant B).
+- Probe design: Rank.MAGIC for either prefix, Rank.STRUCTURE for layout B when the body tag is where 0x424 says; weak signal: `.cambricon` extension; `.cambricon` substring in the length-prefixed name at 0x10 (variant B).
 
 ## File map
-not covered in breadth pass (no source states a layout).
+Layout A, `cambricon_offlineV1...` (177,497 bytes):
+
+| Offset | Length | Name | Evidence | Parsed? |
+| --- | --- | --- | --- | --- |
+| 0 | 0x95 | version string, zero filled | signature | yes |
+| 0x95 | 76 | input and output | E3 | yes |
+| 0xE1 | 1112 | unknown numbers | - | opaque |
+| 0x539 | 544 | segment table | E4 | yes |
+| 0x759 | 76,160 | 31 data segments | E4 | bytes only |
+| 0x130D9 | 99,456 | 2 code segments | E4 | opaque |
+
+Layout B, `\x7fMEF` (5,799,340 bytes):
+
+| Offset | Length | Name | Evidence | Parsed? |
+| --- | --- | --- | --- | --- |
+| 0 | 16 + n | magic, two u32s, name | E3 | yes |
+| 0x2D | 1015 | leftover process memory with a few strings | - | opaque |
+| 0x424 | 16 | offset and size of the body | E4 | yes |
+| 0x434 | 20 | body header, function count | E3 | count only |
+| 0x448 | 8 | function size | E3 | yes |
+| 0x450 | 5,798,108 | compiled function | E3 | opaque |
+| 0x587D2C | 124 | inputs, outputs and name | E3 | yes |
+| 0x587DA8 | 4 | `CDHB` | E3 | yes |
 
 ## Structures
-not covered in breadth pass.
+Little-endian, unaligned in layout A.
+
+```
+A  0x95 u32 1, 2 x blob                 blob: u32 1, u32 n, c, h, w, u64 begin, u64 end   (device addresses)
+   ...  u64 count, count x (u64 address, u64 bytes)    data
+        u64 count, count x (u64 address, u64 bytes)    code
+        the segments in that order, without padding, to the end of the file
+B  7F 4D 45 46, u32 0x1E031414, u32 1, u32 length + name
+   0x424 u64 offset, u64 size of the body, which ends the file
+   body      "wfcs", 12 bytes, u32 functions, function..., "CDHB"
+   function  u64 size, that many bytes from "hdxf" to "ZLYF",
+             u32 count + inputs, u32 count + outputs, u32 length + name, zeros to a multiple of 4
+   tensor    u64 size (its own 8 included: 40 + 4 x rank), u32 0x14260609, u32 rank, u32 dims..., 6 x u32
+```
+
+The place of the table in layout A is not pointed at by anything known, so the parser looks for it: two lists whose addresses run on,
+each rounded up to 256, across both.
 
 ## Tensors
-not covered in breadth pass. From EasyDK only: per-function input/output shapes and
-data types exist in the file (queried via `cnrtGetInputDataShape` / `cnrtGetInputDataType`),
-location unknown. Op names `Sub`, `Equal`, `FloorDiv` appear as ASCII in the first 4 KiB of
-the variant-B sample (E1), so some graph/op metadata is stored in clear.
+Layout A keeps constants as separate segments, mostly half floats by their value distribution (E1), with no names, types or shapes.
+Layout B has them inside the compiled function. Neither yields tensors.
 
 ## Graph
-not covered in breadth pass. A model contains one or more named functions/subnets
-(`cnrtExtractFunction(..., function_name)`, EasyDK `model_loader.cpp:191`; strings `subnet0`,
-`subnet01` in the sample). Whether a full op graph or only compiled MLU instructions + I/O
-descriptors is stored is unknown.
+None is stored as such. Layout B names its functions and gives their input and output shapes; layout A has one unnamed function.
 
 ## Provenance metadata
 Variant A: version/date/hash string at offset 0 (sample). Variant B: model name string at
@@ -95,22 +128,22 @@ Variant A: version/date/hash string at offset 0 (sample). Variant B: model name 
 none.
 
 ## Inferences
-- Magic `\x7fMEF` at 0 (variant B) and `cambricon_offline` at 0 (variant A): match on both public samples, fingerprint check 2026-12-04 (E1 as layout, but signature confirmed; agrees with Netron).
-- Variant B: u32le @0x0C is the byte length of the ASCII name at 0x10 (29 = 29), and the file ends with u32le 7 + `subnet0` (7 bytes) + `CDHB`: length-prefixed strings without NUL (E3 within one sample, two instances; not checked on a second B sample).
-- Variant B head contains many 8-byte LE values of the form `0x00007f8f........` / `0x00007f90........` (e.g. @0x38, @0x40), resembling x86-64 user-space heap pointers: the writer appears to dump raw in-memory structs (E1). Consequence: such fields are non-deterministic and meaningless for parsing.
-- Variant B tail contains 4-char ASCII tags readable as `atiR`, `ZLYF`, `CDHB` (E1; possibly LE u32 section tags).
-- Counter-evidence checked: SR_face tail is a dense repetitive 16-bit pattern (`51 2A 79 17 51 ED 79 17`...), no tags or strings, so variant A has a different trailer.
+- A, blobs (E3): `end - begin` of input and output, 9,056,640 and 6,060,544, are stored again at 0x18D and 0x28D.
+- A, segment table (E4): 33 addresses run on without a gap at 256-byte rounding; the 33 sizes add up to exactly the bytes left.
+- B, body (E4): offset + size is the file size; tags at both ends.
+- B, function (E3): the stored size lands on `ZLYF`; the descriptions after it end exactly at the closing tag. The tensor sizes agree
+  with their ranks. One function, so the repetition of the record is assumed. The padding is seen once (7-byte name).
+- B, the function's inside (E1-E2, not coded): the same tensor records appear before `ZLYF`; sections seem to start with `u32 header
+  size, u32 number` (4 at 0x508, 7 at 0x704, 8 at 0x754, 9 to 14 near the end). Section 8 lists sizes 5,272,736 and 524,288, which
+  from 0x77C end at 0x587BDC, inside the zeros where section 9 follows.
+- B: values such as `0x00007f8f........` are heap pointers of the writer. They carry no information and differ from run to run.
 
 ## Open questions / next session
-- Does any public spec or open-source writer of the CNRT offline model exist (Cambricon Caffe/TensorFlow forks, `cnrt.h` with struct definitions)? Search Cambricon GitHub/gitee for `cnrtModel` serialization and `genoff` source.
-- Read the two forum posts (site timed out) for the `.cambricon_twins` format.
-- Variant B: scan for more length-prefixed strings and `XXXX` tags across the whole file to find a section table; check whether `ZLYF`/`CDHB`/`atiR` tags bound regions.
-- Variant A: determine endianness (head after 0x30 has ambiguous 16-bit/32-bit values).
-- `.cnmodel`, `.mlu`, `.model` extensions: no evidence found; confirm or drop.
-- MagicMind `.magicmind` (and Cambricon PyTorch/MagicMind serialized engines) deserve a separate task/FORMAT doc; the PoC page claims a protobuf payload after a 0x50-byte head.
-- Quantization: CNML-era models were commonly int8/int16 with fixed-point positions (folklore, no source read); check in Phase B.
+- A second file of either layout, with other shapes, to test the 1112 bytes before the segment table and the section headers of B.
+- A: which segment feeds which operation. The numbers 48, 530, 9, 3 at 0x505 look like one layer's parameters.
+- `.cambricon_twins` (text summary by `genoff`) unseen.
+- MagicMind `.magicmind` is another format and needs its own issue.
 
 ## Test vectors
-not covered in breadth pass.
-
-Priority note: Phase A: status=identified schema=none netron=no samples=public blockers=toolchain:cambricon-neuware-cnrt family=Partitioned proprietary container effort=L
+- A: 33 segments (31 data, 2 code), input 1x1x530x530, output 1x1x1590x1590, 43 % of the bytes known.
+- B: 1 function `subnet0`, input 4x128x64x3, output 4x128, 217 bytes known; the rest is one compiled function.

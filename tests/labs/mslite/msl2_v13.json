@@ -1,0 +1,5 @@
+{"version": "MindSpore Lite 1.3.0", "inputIndex": [0], "outputIndex": [2],
+ "nodes": [
+  {"name": "loop", "primitive": {"value_type": "LSTMGrad", "value": {}}, "inputIndex": [0], "outputIndex": [1]},
+  {"name": "mm", "primitive": {"value_type": "MatMulFusion", "value": {"transpose_a": true}}, "inputIndex": [1, 0], "outputIndex": [2]}],
+ "allTensors": [{"dataType": 43, "dims": [2, 2]}, {"dataType": 43, "dims": [2, 2]}, {"dataType": 43, "dims": [2, 2]}]}

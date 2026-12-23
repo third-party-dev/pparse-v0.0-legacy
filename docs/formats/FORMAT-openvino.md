@@ -1,6 +1,6 @@
 # FORMAT: openvino
 
-Status: identified   Updated: 2026-12-04
+Status: graph   Updated: 2026-12-22
 (identified = XML IR head/tail and `.bin` head confirmed on one public sample; everything else from sources only)
 Blocked: none for IR (`.xml` + `.bin`); compiled blobs are device/version-specific (see Distinct artifacts)
 Producer(s): `openvino.convert_model` + `openvino.save_model` / `ov::serialize` / `ov::pass::Serialize` (current), Model Optimizer `mo` (legacy, up to 2023.x), `optimum-cli export openvino` (Hugging Face), `ovc`; compiled blobs: `ov::CompiledModel::export_model`, the model cache (`CACHE_DIR`), `compile_tool`        Extensions: `.xml` + `.bin` (IR); `.blob` (compiled)        Backlog: TASK-56
@@ -165,3 +165,17 @@ None shipped. Candidate (not created): a YAML/JSON description of the IR XML ele
 
 ## Test vectors
 None yet (no local sample). Planned: tiny IR pair generated with `openvino.save_model` on a one-layer model (E3 oracle: the `openvino` Python API), HF `gte-small` pair as a larger real-world vector (expected: Const #1 `offset=0 size=46881792`, `.bin` size 132,852,896, `<net version="11">`).
+
+## Implementation (2026-12-22)
+
+Code: `lazy/openvino` (XML delegated to `lazy/xml`), `view/openvino.py`; CLI `pparse openvino view <model.xml>`
+(`.bin` found beside it). Oracle: openvino 2026.5.1 (`tests/labs/openvino/make_samples.py` -> `tests/data/openvino/`).
+
+- Constant extents and hashes match what the framework reads back (f32, f16, i4, u1, string).
+- `i4` packs the low nibble first; `u1` packs the high bit first (checked by evaluating `Convert` in the framework).
+- String constants: u32 count, (count+1) u32 cumulative end offsets, bytes (observed on the sample).
+- `If` bodies are nested `<layers>/<edges>` with `then_port_map`/`else_port_map`; constant offsets are global to the one `.bin`.
+- Public gte-small IR (363 KB XML) loads with no graph or extent errors (not committed; its `.bin` was not fetched).
+
+Not done: compiled `.blob` files (separate format); IR below v10 is reported at a lower probe rank and not checked;
+`TensorIterator`/`Loop` are handled by the same body walk but have no sample.

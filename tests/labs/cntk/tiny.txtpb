@@ -1,0 +1,18 @@
+version: 2
+data { key: "version" value { value_type: SizeT size_t_value: 3 } }
+data { key: "type" value { value_type: String string_value: "CompositeFunction" } }
+data { key: "uid" value { value_type: String string_value: "Composite1" } }
+data { key: "root" value { value_type: String string_value: "Times1" } }
+data { key: "inputs" value { value_type: Vector vector_value { value { value_type: Dictionary dictionary_value { data { key: "uid" value { value_type: String string_value: "X1" } }
+ data { key: "kind" value { value_type: SizeT size_t_value: 0 } }
+ data { key: "name" value { value_type: String string_value: "x1" } }
+   } } } } }
+data { key: "primitive_functions" value { value_type: Vector vector_value { value { value_type: Dictionary dictionary_value { data { key: "uid" value { value_type: String string_value: "Times1" } }
+ data { key: "op" value { value_type: SizeT size_t_value: 31 } }
+ data { key: "name" value { value_type: String string_value: "t" } }
+ data { key: "inputs" value { value_type: Vector vector_value { value { value_type: Dictionary dictionary_value { data { key: "uid" value { value_type: String string_value: "W1" } }
+ data { key: "kind" value { value_type: SizeT size_t_value: 2 } }
+ data { key: "name" value { value_type: String string_value: "w1" } }
+  data { key: "value" value { value_type: NDArrayView nd_array_view_value { data_type: Float shape { shape_dim: 2 shape_dim: 1 } float_values { value: "\000\000\240\100\000\000\300\100" } } } }
+ } } value { value_type: String string_value: "X1" } } } }
+ } } } } }

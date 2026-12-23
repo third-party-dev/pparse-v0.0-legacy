@@ -30,6 +30,7 @@ enum BinaryOpOperation : int {
     LOGICALXOR = 26,
     LEFTSHIFT = 27,
     RIGHTSHIFT = 28,
+    MUL_SILU = 29,
 }
 
 table BinaryOp {
@@ -167,6 +168,7 @@ table TopKV2 {
     T:DataType=DT_FLOAT;
     sorted:bool=false;
     largest:bool=true;
+    routeSigmoid:bool=false;
 }
 enum CropAndResizeMethod : byte{
     BILINEAR=0,

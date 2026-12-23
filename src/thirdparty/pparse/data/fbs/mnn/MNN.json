@@ -110,6 +110,16 @@
       "name": "MNN.AttentionParam",
       "fields": [
         {
+          "name": "has_token_indices",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        },
+        {
           "name": "kv_cache",
           "type": {
             "base_type": "Bool",
@@ -118,6 +128,58 @@
           },
           "offset": 4,
           "default_integer": 1
+        },
+        {
+          "name": "kv_shared_layer",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "kv_shared_layer_index",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "default_integer": -1
+        },
+        {
+          "name": "layer_index",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "default_integer": -1
+        },
+        {
+          "name": "mhq_quant",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 116,
+            "element_size": 4
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        },
+        {
+          "name": "output_c4",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
         }
       ],
       "minalign": 1,
@@ -149,7 +211,7 @@
           "name": "func",
           "type": {
             "base_type": "Obj",
-            "index": 50,
+            "index": 52,
             "element_size": 1
           },
           "id": 8,
@@ -180,7 +242,7 @@
           "name": "list",
           "type": {
             "base_type": "Obj",
-            "index": 46,
+            "index": 48,
             "element_size": 1
           },
           "id": 7,
@@ -570,7 +632,7 @@
           "name": "quanParameter",
           "type": {
             "base_type": "Obj",
-            "index": 35,
+            "index": 36,
             "element_size": 1
           },
           "id": 3,
@@ -581,7 +643,7 @@
           "name": "sparseParameter",
           "type": {
             "base_type": "Obj",
-            "index": 102,
+            "index": 107,
             "element_size": 1
           },
           "id": 5,
@@ -592,7 +654,7 @@
           "name": "symmetricQuan",
           "type": {
             "base_type": "Obj",
-            "index": 71,
+            "index": 73,
             "element_size": 1
           },
           "id": 4,
@@ -1081,7 +1143,7 @@
           "name": "inputQuantizedParam",
           "type": {
             "base_type": "Obj",
-            "index": 75,
+            "index": 77,
             "element_size": 1
           },
           "offset": 4,
@@ -1351,7 +1413,7 @@
           "name": "inputQuan0",
           "type": {
             "base_type": "Obj",
-            "index": 71,
+            "index": 73,
             "element_size": 1
           },
           "id": 1,
@@ -1362,7 +1424,7 @@
           "name": "inputQuan1",
           "type": {
             "base_type": "Obj",
-            "index": 71,
+            "index": 73,
             "element_size": 1
           },
           "id": 2,
@@ -1373,7 +1435,7 @@
           "name": "outputQuan",
           "type": {
             "base_type": "Obj",
-            "index": 71,
+            "index": 73,
             "element_size": 1
           },
           "id": 3,
@@ -1582,6 +1644,75 @@
             "element_size": 1
           },
           "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "MNN.FusedLinearParam",
+      "fields": [
+        {
+          "name": "act_silu_mul",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "convs",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 10,
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "has_ln",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "ln",
+          "type": {
+            "base_type": "Obj",
+            "index": 46,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "ln_fold",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "row_mul",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
         }
       ],
       "minalign": 1,
@@ -1825,6 +1956,17 @@
           "optional": true
         },
         {
+          "name": "alphaFp16",
+          "type": {
+            "base_type": "Vector",
+            "element": "UShort",
+            "element_size": 2
+          },
+          "id": 14,
+          "offset": 32,
+          "optional": true
+        },
+        {
           "name": "buffer",
           "type": {
             "base_type": "Vector",
@@ -1892,6 +2034,17 @@
           "offset": 16
         },
         {
+          "name": "scaleStorage",
+          "type": {
+            "base_type": "Byte",
+            "index": 26,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 15,
+          "offset": 34
+        },
+        {
           "name": "shapeInt32",
           "type": {
             "base_type": "Bool",
@@ -1941,7 +2094,7 @@
           "type": {
             "base_type": "Vector",
             "element": "Obj",
-            "index": 106,
+            "index": 111,
             "element_size": 4
           },
           "id": 2,
@@ -1953,7 +2106,7 @@
           "type": {
             "base_type": "Vector",
             "element": "Obj",
-            "index": 106,
+            "index": 111,
             "element_size": 4
           },
           "id": 3,
@@ -2094,8 +2247,73 @@
           "name": "wrap",
           "type": {
             "base_type": "Byte",
-            "index": 29,
+            "index": 31,
             "base_size": 1,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "MNN.IndexedLinearParam",
+      "fields": [
+        {
+          "name": "fusedActivation",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "default_integer": -1
+        },
+        {
+          "name": "inputMode",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "linears",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 10,
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "routeEps",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "routeScale",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14,
+          "default_real": 1.0
+        },
+        {
+          "name": "routeWeight",
+          "type": {
+            "base_type": "Int",
             "element_size": 1
           },
           "id": 3,
@@ -2149,7 +2367,7 @@
           "name": "quanParameter",
           "type": {
             "base_type": "Obj",
-            "index": 35,
+            "index": 36,
             "element_size": 1
           },
           "id": 7,
@@ -2644,6 +2862,38 @@
           "optional": true
         },
         {
+          "name": "gate_bias",
+          "type": {
+            "base_type": "Vector",
+            "element": "Float",
+            "element_size": 4
+          },
+          "id": 8,
+          "offset": 20,
+          "optional": true
+        },
+        {
+          "name": "gate_coef",
+          "type": {
+            "base_type": "Vector",
+            "element": "Float",
+            "element_size": 4
+          },
+          "id": 7,
+          "offset": 18,
+          "optional": true
+        },
+        {
+          "name": "gate_fold",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        },
+        {
           "name": "head_k_dim",
           "type": {
             "base_type": "Int",
@@ -2763,7 +3013,7 @@
           "type": {
             "base_type": "Vector",
             "element": "Obj",
-            "index": 87,
+            "index": 89,
             "element_size": 4
           },
           "id": 6,
@@ -2775,7 +3025,7 @@
           "type": {
             "base_type": "Vector",
             "element": "Obj",
-            "index": 110,
+            "index": 115,
             "element_size": 4
           },
           "id": 3,
@@ -2787,7 +3037,7 @@
           "type": {
             "base_type": "Vector",
             "element": "Obj",
-            "index": 87,
+            "index": 89,
             "element_size": 4
           },
           "id": 7,
@@ -3001,7 +3251,7 @@
           "type": {
             "base_type": "Vector",
             "element": "Obj",
-            "index": 110,
+            "index": 115,
             "element_size": 4
           },
           "id": 1,
@@ -3023,7 +3273,7 @@
           "type": {
             "base_type": "Vector",
             "element": "Obj",
-            "index": 55,
+            "index": 57,
             "element_size": 4
           },
           "id": 3,
@@ -3068,7 +3318,7 @@
           "type": {
             "base_type": "Vector",
             "element": "Obj",
-            "index": 107,
+            "index": 112,
             "element_size": 4
           },
           "id": 10,
@@ -3099,7 +3349,7 @@
           "name": "usage",
           "type": {
             "base_type": "Byte",
-            "index": 28,
+            "index": 30,
             "base_size": 1,
             "element_size": 1
           },
@@ -3880,7 +4130,7 @@
           "name": "input1QuantizedParam",
           "type": {
             "base_type": "Obj",
-            "index": 75,
+            "index": 77,
             "element_size": 1
           },
           "id": 1,
@@ -3891,7 +4141,7 @@
           "name": "input2QuantizedParam",
           "type": {
             "base_type": "Obj",
-            "index": 75,
+            "index": 77,
             "element_size": 1
           },
           "id": 2,
@@ -3902,7 +4152,7 @@
           "name": "outputQuantizedParam",
           "type": {
             "base_type": "Obj",
-            "index": 75,
+            "index": 77,
             "element_size": 1
           },
           "id": 3,
@@ -4126,7 +4376,7 @@
           "name": "outputQuantizedParam",
           "type": {
             "base_type": "Obj",
-            "index": 75,
+            "index": 77,
             "element_size": 1
           },
           "id": 4,
@@ -4290,7 +4540,7 @@
           "name": "inputQuantizedParam",
           "type": {
             "base_type": "Obj",
-            "index": 75,
+            "index": 77,
             "element_size": 1
           },
           "offset": 4,
@@ -4300,7 +4550,7 @@
           "name": "outputQuantizedParam",
           "type": {
             "base_type": "Obj",
-            "index": 75,
+            "index": 77,
             "element_size": 1
           },
           "id": 1,
@@ -4879,7 +5129,7 @@
           "name": "dst",
           "type": {
             "base_type": "Obj",
-            "index": 116,
+            "index": 121,
             "element_size": 1
           },
           "id": 1,
@@ -4910,7 +5160,7 @@
           "name": "src",
           "type": {
             "base_type": "Obj",
-            "index": 116,
+            "index": 121,
             "element_size": 1
           },
           "offset": 4,
@@ -4959,7 +5209,7 @@
           "name": "op",
           "type": {
             "base_type": "Obj",
-            "index": 55,
+            "index": 57,
             "element_size": 1
           },
           "offset": 4,
@@ -4992,7 +5242,7 @@
           "type": {
             "base_type": "Vector",
             "element": "Obj",
-            "index": 116,
+            "index": 121,
             "element_size": 4
           },
           "id": 4,
@@ -5130,6 +5380,90 @@
           },
           "id": 1,
           "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "MNN.RoPEParam",
+      "fields": [
+        {
+          "name": "head_dim",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "interleaved",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        },
+        {
+          "name": "k_norm",
+          "type": {
+            "base_type": "Obj",
+            "index": 46,
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14,
+          "optional": true
+        },
+        {
+          "name": "kv_num_head",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "norm_after",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18
+        },
+        {
+          "name": "num_head",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "q_norm",
+          "type": {
+            "base_type": "Obj",
+            "index": 46,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        },
+        {
+          "name": "rope_cut_head_dim",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
         }
       ],
       "minalign": 1,
@@ -5283,6 +5617,50 @@
       "declaration_file": ""
     },
     {
+      "name": "MNN.ShapeParam",
+      "fields": [
+        {
+          "name": "end",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "hasEnd",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "hasStart",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "start",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
       "name": "MNN.Size",
       "fields": [
         {
@@ -5380,6 +5758,73 @@
       "declaration_file": ""
     },
     {
+      "name": "MNN.SparseAttentionIndexerParam",
+      "fields": [
+        {
+          "name": "algorithm",
+          "type": {
+            "base_type": "Byte",
+            "index": 28,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "compress_ratio",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "default_integer": 4
+        },
+        {
+          "name": "epsilon",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12,
+          "default_real": 0.000001
+        },
+        {
+          "name": "kv_cache",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "default_integer": 1
+        },
+        {
+          "name": "token_budget",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "default_integer": 2048
+        },
+        {
+          "name": "window_size",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
       "name": "MNN.SparseCommon",
       "fields": [
         {
@@ -5398,7 +5843,7 @@
           "name": "method",
           "type": {
             "base_type": "Byte",
-            "index": 26,
+            "index": 27,
             "base_size": 1,
             "element_size": 1
           },
@@ -5565,7 +6010,7 @@
           "type": {
             "base_type": "Vector",
             "element": "Obj",
-            "index": 110,
+            "index": 115,
             "element_size": 4
           },
           "id": 5,
@@ -5597,7 +6042,7 @@
           "type": {
             "base_type": "Vector",
             "element": "Obj",
-            "index": 55,
+            "index": 57,
             "element_size": 4
           },
           "id": 4,
@@ -5772,7 +6217,7 @@
           "name": "quantInfo",
           "type": {
             "base_type": "Obj",
-            "index": 111,
+            "index": 116,
             "element_size": 1
           },
           "id": 4,
@@ -5784,7 +6229,7 @@
           "type": {
             "base_type": "Vector",
             "element": "Obj",
-            "index": 86,
+            "index": 88,
             "element_size": 4
           },
           "id": 3,
@@ -5877,7 +6322,7 @@
           "name": "biasQuantizedParam",
           "type": {
             "base_type": "Obj",
-            "index": 75,
+            "index": 77,
             "element_size": 1
           },
           "id": 9,
@@ -5918,7 +6363,7 @@
           "name": "filterQuantizedParam",
           "type": {
             "base_type": "Obj",
-            "index": 75,
+            "index": 77,
             "element_size": 1
           },
           "id": 11,
@@ -5929,7 +6374,7 @@
           "name": "inputQuantizedParam",
           "type": {
             "base_type": "Obj",
-            "index": 75,
+            "index": 77,
             "element_size": 1
           },
           "id": 12,
@@ -5978,7 +6423,7 @@
           "name": "outputQuantizedParam",
           "type": {
             "base_type": "Obj",
-            "index": 75,
+            "index": 77,
             "element_size": 1
           },
           "id": 14,
@@ -6034,6 +6479,16 @@
           "default_integer": 1
         },
         {
+          "name": "routeSigmoid",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
           "name": "sorted",
           "type": {
             "base_type": "Bool",
@@ -6080,7 +6535,7 @@
           "name": "opType",
           "type": {
             "base_type": "Int",
-            "index": 27,
+            "index": 29,
             "element_size": 1
           },
           "offset": 4
@@ -6134,7 +6589,7 @@
           "type": {
             "base_type": "Vector",
             "element": "Obj",
-            "index": 106,
+            "index": 111,
             "element_size": 4
           },
           "id": 2,
@@ -6157,7 +6612,7 @@
           "type": {
             "base_type": "Vector",
             "element": "Obj",
-            "index": 106,
+            "index": 111,
             "element_size": 4
           },
           "id": 4,
@@ -6447,6 +6902,14 @@
         {
           "name": "RIGHTSHIFT",
           "value": 28,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MUL_SILU",
+          "value": 29,
           "union_type": {
             "base_size": 1,
             "element_size": 1
@@ -7318,7 +7781,7 @@
           "value": 1,
           "union_type": {
             "base_type": "Obj",
-            "index": 67,
+            "index": 69,
             "element_size": 1
           }
         },
@@ -7471,7 +7934,7 @@
           "value": 18,
           "union_type": {
             "base_type": "Obj",
-            "index": 31,
+            "index": 32,
             "element_size": 1
           }
         },
@@ -7480,7 +7943,7 @@
           "value": 19,
           "union_type": {
             "base_type": "Obj",
-            "index": 32,
+            "index": 33,
             "element_size": 1
           }
         },
@@ -7489,7 +7952,7 @@
           "value": 20,
           "union_type": {
             "base_type": "Obj",
-            "index": 38,
+            "index": 40,
             "element_size": 1
           }
         },
@@ -7498,7 +7961,7 @@
           "value": 21,
           "union_type": {
             "base_type": "Obj",
-            "index": 39,
+            "index": 41,
             "element_size": 1
           }
         },
@@ -7507,7 +7970,7 @@
           "value": 22,
           "union_type": {
             "base_type": "Obj",
-            "index": 40,
+            "index": 42,
             "element_size": 1
           }
         },
@@ -7516,7 +7979,7 @@
           "value": 23,
           "union_type": {
             "base_type": "Obj",
-            "index": 41,
+            "index": 43,
             "element_size": 1
           }
         },
@@ -7525,7 +7988,7 @@
           "value": 24,
           "union_type": {
             "base_type": "Obj",
-            "index": 42,
+            "index": 44,
             "element_size": 1
           }
         },
@@ -7534,7 +7997,7 @@
           "value": 25,
           "union_type": {
             "base_type": "Obj",
-            "index": 48,
+            "index": 50,
             "element_size": 1
           }
         },
@@ -7543,7 +8006,7 @@
           "value": 26,
           "union_type": {
             "base_type": "Obj",
-            "index": 52,
+            "index": 54,
             "element_size": 1
           }
         },
@@ -7552,7 +8015,7 @@
           "value": 27,
           "union_type": {
             "base_type": "Obj",
-            "index": 53,
+            "index": 55,
             "element_size": 1
           }
         },
@@ -7561,7 +8024,7 @@
           "value": 28,
           "union_type": {
             "base_type": "Obj",
-            "index": 57,
+            "index": 59,
             "element_size": 1
           }
         },
@@ -7570,7 +8033,7 @@
           "value": 29,
           "union_type": {
             "base_type": "Obj",
-            "index": 59,
+            "index": 61,
             "element_size": 1
           }
         },
@@ -7579,7 +8042,7 @@
           "value": 30,
           "union_type": {
             "base_type": "Obj",
-            "index": 60,
+            "index": 62,
             "element_size": 1
           }
         },
@@ -7588,7 +8051,7 @@
           "value": 31,
           "union_type": {
             "base_type": "Obj",
-            "index": 61,
+            "index": 63,
             "element_size": 1
           }
         },
@@ -7597,7 +8060,7 @@
           "value": 32,
           "union_type": {
             "base_type": "Obj",
-            "index": 56,
+            "index": 58,
             "element_size": 1
           }
         },
@@ -7606,7 +8069,7 @@
           "value": 33,
           "union_type": {
             "base_type": "Obj",
-            "index": 63,
+            "index": 65,
             "element_size": 1
           }
         },
@@ -7615,7 +8078,7 @@
           "value": 34,
           "union_type": {
             "base_type": "Obj",
-            "index": 64,
+            "index": 66,
             "element_size": 1
           }
         },
@@ -7624,7 +8087,7 @@
           "value": 35,
           "union_type": {
             "base_type": "Obj",
-            "index": 68,
+            "index": 70,
             "element_size": 1
           }
         },
@@ -7633,7 +8096,7 @@
           "value": 36,
           "union_type": {
             "base_type": "Obj",
-            "index": 69,
+            "index": 71,
             "element_size": 1
           }
         },
@@ -7642,7 +8105,7 @@
           "value": 37,
           "union_type": {
             "base_type": "Obj",
-            "index": 70,
+            "index": 72,
             "element_size": 1
           }
         },
@@ -7651,7 +8114,7 @@
           "value": 38,
           "union_type": {
             "base_type": "Obj",
-            "index": 72,
+            "index": 74,
             "element_size": 1
           }
         },
@@ -7660,7 +8123,7 @@
           "value": 39,
           "union_type": {
             "base_type": "Obj",
-            "index": 73,
+            "index": 75,
             "element_size": 1
           }
         },
@@ -7669,7 +8132,7 @@
           "value": 40,
           "union_type": {
             "base_type": "Obj",
-            "index": 74,
+            "index": 76,
             "element_size": 1
           }
         },
@@ -7678,7 +8141,7 @@
           "value": 41,
           "union_type": {
             "base_type": "Obj",
-            "index": 76,
+            "index": 78,
             "element_size": 1
           }
         },
@@ -7687,7 +8150,7 @@
           "value": 42,
           "union_type": {
             "base_type": "Obj",
-            "index": 77,
+            "index": 79,
             "element_size": 1
           }
         },
@@ -7696,7 +8159,7 @@
           "value": 43,
           "union_type": {
             "base_type": "Obj",
-            "index": 78,
+            "index": 80,
             "element_size": 1
           }
         },
@@ -7705,7 +8168,7 @@
           "value": 44,
           "union_type": {
             "base_type": "Obj",
-            "index": 79,
+            "index": 81,
             "element_size": 1
           }
         },
@@ -7714,7 +8177,7 @@
           "value": 45,
           "union_type": {
             "base_type": "Obj",
-            "index": 65,
+            "index": 67,
             "element_size": 1
           }
         },
@@ -7723,7 +8186,7 @@
           "value": 46,
           "union_type": {
             "base_type": "Obj",
-            "index": 66,
+            "index": 68,
             "element_size": 1
           }
         },
@@ -7732,7 +8195,7 @@
           "value": 47,
           "union_type": {
             "base_type": "Obj",
-            "index": 82,
+            "index": 84,
             "element_size": 1
           }
         },
@@ -7741,7 +8204,7 @@
           "value": 48,
           "union_type": {
             "base_type": "Obj",
-            "index": 83,
+            "index": 85,
             "element_size": 1
           }
         },
@@ -7750,7 +8213,7 @@
           "value": 49,
           "union_type": {
             "base_type": "Obj",
-            "index": 84,
+            "index": 86,
             "element_size": 1
           }
         },
@@ -7759,7 +8222,7 @@
           "value": 50,
           "union_type": {
             "base_type": "Obj",
-            "index": 85,
+            "index": 87,
             "element_size": 1
           }
         },
@@ -7768,7 +8231,7 @@
           "value": 51,
           "union_type": {
             "base_type": "Obj",
-            "index": 88,
+            "index": 90,
             "element_size": 1
           }
         },
@@ -7777,7 +8240,7 @@
           "value": 52,
           "union_type": {
             "base_type": "Obj",
-            "index": 89,
+            "index": 91,
             "element_size": 1
           }
         },
@@ -7786,7 +8249,7 @@
           "value": 53,
           "union_type": {
             "base_type": "Obj",
-            "index": 90,
+            "index": 92,
             "element_size": 1
           }
         },
@@ -7795,7 +8258,7 @@
           "value": 54,
           "union_type": {
             "base_type": "Obj",
-            "index": 91,
+            "index": 93,
             "element_size": 1
           }
         },
@@ -7804,7 +8267,7 @@
           "value": 55,
           "union_type": {
             "base_type": "Obj",
-            "index": 92,
+            "index": 94,
             "element_size": 1
           }
         },
@@ -7813,7 +8276,7 @@
           "value": 56,
           "union_type": {
             "base_type": "Obj",
-            "index": 93,
+            "index": 95,
             "element_size": 1
           }
         },
@@ -7822,7 +8285,7 @@
           "value": 57,
           "union_type": {
             "base_type": "Obj",
-            "index": 95,
+            "index": 98,
             "element_size": 1
           }
         },
@@ -7831,7 +8294,7 @@
           "value": 58,
           "union_type": {
             "base_type": "Obj",
-            "index": 96,
+            "index": 99,
             "element_size": 1
           }
         },
@@ -7840,7 +8303,7 @@
           "value": 59,
           "union_type": {
             "base_type": "Obj",
-            "index": 97,
+            "index": 100,
             "element_size": 1
           }
         },
@@ -7849,7 +8312,7 @@
           "value": 60,
           "union_type": {
             "base_type": "Obj",
-            "index": 98,
+            "index": 102,
             "element_size": 1
           }
         },
@@ -7858,7 +8321,7 @@
           "value": 61,
           "union_type": {
             "base_type": "Obj",
-            "index": 99,
+            "index": 103,
             "element_size": 1
           }
         },
@@ -7867,7 +8330,7 @@
           "value": 62,
           "union_type": {
             "base_type": "Obj",
-            "index": 100,
+            "index": 104,
             "element_size": 1
           }
         },
@@ -7876,7 +8339,7 @@
           "value": 63,
           "union_type": {
             "base_type": "Obj",
-            "index": 101,
+            "index": 105,
             "element_size": 1
           }
         },
@@ -7885,7 +8348,7 @@
           "value": 64,
           "union_type": {
             "base_type": "Obj",
-            "index": 103,
+            "index": 108,
             "element_size": 1
           }
         },
@@ -7894,7 +8357,7 @@
           "value": 65,
           "union_type": {
             "base_type": "Obj",
-            "index": 105,
+            "index": 110,
             "element_size": 1
           }
         },
@@ -7903,7 +8366,7 @@
           "value": 66,
           "union_type": {
             "base_type": "Obj",
-            "index": 109,
+            "index": 114,
             "element_size": 1
           }
         },
@@ -7912,7 +8375,7 @@
           "value": 67,
           "union_type": {
             "base_type": "Obj",
-            "index": 112,
+            "index": 117,
             "element_size": 1
           }
         },
@@ -7921,7 +8384,7 @@
           "value": 68,
           "union_type": {
             "base_type": "Obj",
-            "index": 113,
+            "index": 118,
             "element_size": 1
           }
         },
@@ -7930,7 +8393,7 @@
           "value": 69,
           "union_type": {
             "base_type": "Obj",
-            "index": 114,
+            "index": 119,
             "element_size": 1
           }
         },
@@ -7939,7 +8402,7 @@
           "value": 70,
           "union_type": {
             "base_type": "Obj",
-            "index": 115,
+            "index": 120,
             "element_size": 1
           }
         },
@@ -7948,7 +8411,7 @@
           "value": 71,
           "union_type": {
             "base_type": "Obj",
-            "index": 49,
+            "index": 51,
             "element_size": 1
           }
         },
@@ -7957,7 +8420,7 @@
           "value": 72,
           "union_type": {
             "base_type": "Obj",
-            "index": 80,
+            "index": 82,
             "element_size": 1
           }
         },
@@ -7975,7 +8438,7 @@
           "value": 74,
           "union_type": {
             "base_type": "Obj",
-            "index": 71,
+            "index": 73,
             "element_size": 1
           }
         },
@@ -8002,7 +8465,7 @@
           "value": 77,
           "union_type": {
             "base_type": "Obj",
-            "index": 94,
+            "index": 96,
             "element_size": 1
           }
         },
@@ -8020,7 +8483,7 @@
           "value": 79,
           "union_type": {
             "base_type": "Obj",
-            "index": 62,
+            "index": 64,
             "element_size": 1
           }
         },
@@ -8056,7 +8519,7 @@
           "value": 83,
           "union_type": {
             "base_type": "Obj",
-            "index": 54,
+            "index": 56,
             "element_size": 1
           }
         },
@@ -8065,7 +8528,7 @@
           "value": 84,
           "union_type": {
             "base_type": "Obj",
-            "index": 58,
+            "index": 60,
             "element_size": 1
           }
         },
@@ -8074,7 +8537,7 @@
           "value": 85,
           "union_type": {
             "base_type": "Obj",
-            "index": 117,
+            "index": 122,
             "element_size": 1
           }
         },
@@ -8083,7 +8546,7 @@
           "value": 86,
           "union_type": {
             "base_type": "Obj",
-            "index": 36,
+            "index": 37,
             "element_size": 1
           }
         },
@@ -8092,7 +8555,7 @@
           "value": 87,
           "union_type": {
             "base_type": "Obj",
-            "index": 81,
+            "index": 83,
             "element_size": 1
           }
         },
@@ -8101,7 +8564,7 @@
           "value": 88,
           "union_type": {
             "base_type": "Obj",
-            "index": 44,
+            "index": 46,
             "element_size": 1
           }
         },
@@ -8110,7 +8573,7 @@
           "value": 89,
           "union_type": {
             "base_type": "Obj",
-            "index": 108,
+            "index": 113,
             "element_size": 1
           }
         },
@@ -8119,7 +8582,7 @@
           "value": 90,
           "union_type": {
             "base_type": "Obj",
-            "index": 43,
+            "index": 45,
             "element_size": 1
           }
         },
@@ -8128,7 +8591,7 @@
           "value": 91,
           "union_type": {
             "base_type": "Obj",
-            "index": 33,
+            "index": 34,
             "element_size": 1
           }
         },
@@ -8137,7 +8600,7 @@
           "value": 92,
           "union_type": {
             "base_type": "Obj",
-            "index": 47,
+            "index": 49,
             "element_size": 1
           }
         },
@@ -8146,7 +8609,7 @@
           "value": 93,
           "union_type": {
             "base_type": "Obj",
-            "index": 37,
+            "index": 38,
             "element_size": 1
           }
         },
@@ -8164,7 +8627,7 @@
           "value": 95,
           "union_type": {
             "base_type": "Obj",
-            "index": 34,
+            "index": 35,
             "element_size": 1
           }
         },
@@ -8200,7 +8663,7 @@
           "value": 99,
           "union_type": {
             "base_type": "Obj",
-            "index": 104,
+            "index": 109,
             "element_size": 1
           }
         },
@@ -8209,7 +8672,52 @@
           "value": 100,
           "union_type": {
             "base_type": "Obj",
-            "index": 45,
+            "index": 47,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ShapeParam",
+          "value": 101,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 101,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "RoPEParam",
+          "value": 102,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 97,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FusedLinearParam",
+          "value": 103,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 31,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "IndexedLinearParam",
+          "value": 104,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 39,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SparseAttentionIndexerParam",
+          "value": 105,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 106,
             "element_size": 1
           }
         }
@@ -9611,6 +10119,54 @@
           }
         },
         {
+          "name": "RoPE",
+          "value": 306,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FusedLinear",
+          "value": 307,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "GatedRMSNorm",
+          "value": 308,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "IndexedLinear",
+          "value": 309,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SparseAttentionIndexer",
+          "value": 310,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "HyperConnection",
+          "value": 401,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
           "name": "Extra",
           "value": 512,
           "union_type": {
@@ -10055,6 +10611,34 @@
       "declaration_file": ""
     },
     {
+      "name": "MNN.ScaleStorageType",
+      "values": [
+        {
+          "name": "FP32",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FP16",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 26,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    },
+    {
       "name": "MNN.SparseAlgo",
       "values": [
         {
@@ -10076,7 +10660,35 @@
       ],
       "underlying_type": {
         "base_type": "Byte",
-        "index": 26,
+        "index": 27,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    },
+    {
+      "name": "MNN.SparseAttentionAlgorithm",
+      "values": [
+        {
+          "name": "QSA",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SlidingWindow",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 28,
         "base_size": 1,
         "element_size": 1
       },
@@ -10368,7 +10980,7 @@
       ],
       "underlying_type": {
         "base_type": "Int",
-        "index": 27,
+        "index": 29,
         "element_size": 1
       },
       "declaration_file": ""
@@ -10403,7 +11015,7 @@
       ],
       "underlying_type": {
         "base_type": "Byte",
-        "index": 28,
+        "index": 30,
         "base_size": 1,
         "element_size": 1
       },
@@ -10439,7 +11051,7 @@
       ],
       "underlying_type": {
         "base_type": "Byte",
-        "index": 29,
+        "index": 31,
         "base_size": 1,
         "element_size": 1
       },
@@ -10476,7 +11088,7 @@
         "type": {
           "base_type": "Vector",
           "element": "Obj",
-          "index": 110,
+          "index": 115,
           "element_size": 4
         },
         "id": 1,
@@ -10498,7 +11110,7 @@
         "type": {
           "base_type": "Vector",
           "element": "Obj",
-          "index": 55,
+          "index": 57,
           "element_size": 4
         },
         "id": 3,
@@ -10543,7 +11155,7 @@
         "type": {
           "base_type": "Vector",
           "element": "Obj",
-          "index": 107,
+          "index": 112,
           "element_size": 4
         },
         "id": 10,
@@ -10574,7 +11186,7 @@
         "name": "usage",
         "type": {
           "base_type": "Byte",
-          "index": 28,
+          "index": 30,
           "base_size": 1,
           "element_size": 1
         },

@@ -1,0 +1,529 @@
+{
+  "objects": [
+    {
+      "name": "circle.AdamOptions",
+      "fields": [
+        {
+          "name": "beta_1",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "beta_2",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "epsilon",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "learning_rate",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "circle.CategoricalCrossentropyOptions",
+      "fields": [
+        {
+          "name": "from_logits",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "circle.MeanSquaredErrorOptions",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "circle.ModelTraining",
+      "fields": [
+        {
+          "name": "batch_size",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20
+        },
+        {
+          "name": "epochs",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18
+        },
+        {
+          "name": "loss_reduction_type",
+          "type": {
+            "base_type": "Byte",
+            "index": 2,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 9,
+          "offset": 22
+        },
+        {
+          "name": "lossfn",
+          "type": {
+            "base_type": "Byte",
+            "index": 0,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "lossfn_opt",
+          "type": {
+            "base_type": "Union",
+            "index": 1,
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16,
+          "optional": true
+        },
+        {
+          "name": "lossfn_opt_type",
+          "type": {
+            "base_type": "UType",
+            "index": 1,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "optimizer",
+          "type": {
+            "base_type": "Byte",
+            "index": 3,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "optimizer_opt",
+          "type": {
+            "base_type": "Union",
+            "index": 4,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "optimizer_opt_type",
+          "type": {
+            "base_type": "UType",
+            "index": 4,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "trainable_ops",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 10,
+          "offset": 24,
+          "optional": true
+        },
+        {
+          "name": "version",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "circle.SGDOptions",
+      "fields": [
+        {
+          "name": "learning_rate",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    },
+    {
+      "name": "circle.SparseCategoricalCrossentropyOptions",
+      "fields": [
+        {
+          "name": "from_logits",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": ""
+    }
+  ],
+  "enums": [
+    {
+      "name": "circle.LossFn",
+      "values": [
+        {
+          "name": "SPARSE_CATEGORICAL_CROSSENTROPY",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CATEGORICAL_CROSSENTROPY",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MEAN_SQUARED_ERROR",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 0,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    },
+    {
+      "name": "circle.LossFnOptions",
+      "values": [
+        {
+          "name": "NONE",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SparseCategoricalCrossentropyOptions",
+          "value": 1,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 5,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CategoricalCrossentropyOptions",
+          "value": 2,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MeanSquaredErrorOptions",
+          "value": 3,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 2,
+            "element_size": 1
+          }
+        }
+      ],
+      "is_union": true,
+      "underlying_type": {
+        "base_type": "UType",
+        "index": 1,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    },
+    {
+      "name": "circle.LossReductionType",
+      "values": [
+        {
+          "name": "SumOverBatchSize",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Sum",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 2,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    },
+    {
+      "name": "circle.Optimizer",
+      "values": [
+        {
+          "name": "SGD",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ADAM",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 3,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    },
+    {
+      "name": "circle.OptimizerOptions",
+      "values": [
+        {
+          "name": "NONE",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SGDOptions",
+          "value": 1,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 4,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "AdamOptions",
+          "value": 2,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 0,
+            "element_size": 1
+          }
+        }
+      ],
+      "is_union": true,
+      "underlying_type": {
+        "base_type": "UType",
+        "index": 4,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": ""
+    }
+  ],
+  "file_ident": "CTR0",
+  "file_ext": "circletr",
+  "root_table": {
+    "name": "circle.ModelTraining",
+    "fields": [
+      {
+        "name": "batch_size",
+        "type": {
+          "base_type": "Int",
+          "element_size": 1
+        },
+        "id": 8,
+        "offset": 20
+      },
+      {
+        "name": "epochs",
+        "type": {
+          "base_type": "Int",
+          "element_size": 1
+        },
+        "id": 7,
+        "offset": 18
+      },
+      {
+        "name": "loss_reduction_type",
+        "type": {
+          "base_type": "Byte",
+          "index": 2,
+          "base_size": 1,
+          "element_size": 1
+        },
+        "id": 9,
+        "offset": 22
+      },
+      {
+        "name": "lossfn",
+        "type": {
+          "base_type": "Byte",
+          "index": 0,
+          "base_size": 1,
+          "element_size": 1
+        },
+        "id": 4,
+        "offset": 12
+      },
+      {
+        "name": "lossfn_opt",
+        "type": {
+          "base_type": "Union",
+          "index": 1,
+          "element_size": 1
+        },
+        "id": 6,
+        "offset": 16,
+        "optional": true
+      },
+      {
+        "name": "lossfn_opt_type",
+        "type": {
+          "base_type": "UType",
+          "index": 1,
+          "base_size": 1,
+          "element_size": 1
+        },
+        "id": 5,
+        "offset": 14
+      },
+      {
+        "name": "optimizer",
+        "type": {
+          "base_type": "Byte",
+          "index": 3,
+          "base_size": 1,
+          "element_size": 1
+        },
+        "id": 1,
+        "offset": 6
+      },
+      {
+        "name": "optimizer_opt",
+        "type": {
+          "base_type": "Union",
+          "index": 4,
+          "element_size": 1
+        },
+        "id": 3,
+        "offset": 10,
+        "optional": true
+      },
+      {
+        "name": "optimizer_opt_type",
+        "type": {
+          "base_type": "UType",
+          "index": 4,
+          "base_size": 1,
+          "element_size": 1
+        },
+        "id": 2,
+        "offset": 8
+      },
+      {
+        "name": "trainable_ops",
+        "type": {
+          "base_type": "Vector",
+          "element": "Int",
+          "element_size": 4
+        },
+        "id": 10,
+        "offset": 24,
+        "optional": true
+      },
+      {
+        "name": "version",
+        "type": {
+          "base_type": "UInt",
+          "element_size": 1
+        },
+        "offset": 4
+      }
+    ],
+    "minalign": 1,
+    "declaration_file": ""
+  },
+  "services": [
+
+  ]
+}

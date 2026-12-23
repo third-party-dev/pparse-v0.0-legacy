@@ -1,0 +1,7232 @@
+{
+  "objects": [
+    {
+      "name": "mindspore.schema.Abs",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Activation",
+      "fields": [
+        {
+          "name": "alpha",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "default_real": 0.2
+        },
+        {
+          "name": "type",
+          "type": {
+            "base_type": "Byte",
+            "index": 1,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.ActivationGrad",
+      "fields": [
+        {
+          "name": "alpha",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "default_real": 0.2
+        },
+        {
+          "name": "type",
+          "type": {
+            "base_type": "Byte",
+            "index": 1,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Add",
+      "fields": [
+        {
+          "name": "activationType",
+          "type": {
+            "base_type": "Byte",
+            "index": 1,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.AddFold",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.AddGrad",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.AddN",
+      "fields": [
+        {
+          "name": "N",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.ApplyMomentum",
+      "fields": [
+        {
+          "name": "gradientScale",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "useLocking",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "useNesterov",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.ArgMax",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "axisType",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "keepDims",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "outMaxValue",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "topK",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "default_integer": 1
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.ArgMin",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "axisType",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "keepDims",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "outMaxValue",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "topK",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "default_integer": 1
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Asin",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Atan",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.BNGrad",
+      "fields": [
+        {
+          "name": "eps",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "momentum",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.BNGradInput",
+      "fields": [
+        {
+          "name": "eps",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "momentum",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.BatchNorm",
+      "fields": [
+        {
+          "name": "epsilon",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "offset": 4,
+          "default_real": 0.00001
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.BatchNormFold",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.BatchToSpace",
+      "fields": [
+        {
+          "name": "blockShape",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "crops",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.BatchToSpaceND",
+      "fields": [
+        {
+          "name": "blockShape",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "crops",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.BiasAdd",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.BiasGrad",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.BlackBox",
+      "fields": [
+        {
+          "name": "address",
+          "type": {
+            "base_type": "Vector",
+            "element": "UByte",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "id",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "size",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Broadcast",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.BroadcastTo",
+      "fields": [
+        {
+          "name": "dst_shape",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.CNode",
+      "fields": [
+        {
+          "name": "inputIndex",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "nodeType",
+          "type": {
+            "base_type": "Int",
+            "index": 5,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "default_integer": 2
+        },
+        {
+          "name": "outputIndex",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        },
+        {
+          "name": "primitive",
+          "type": {
+            "base_type": "Obj",
+            "index": 109,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "quantType",
+          "type": {
+            "base_type": "Int",
+            "index": 10,
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//model.fbs"
+    },
+    {
+      "name": "mindspore.schema.Cast",
+      "fields": [
+        {
+          "name": "dstT",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "srcT",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Ceil",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Clip",
+      "fields": [
+        {
+          "name": "max",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "min",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Concat",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "n",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Constant",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.ConstantOfShape",
+      "fields": [
+        {
+          "name": "value",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Conv2D",
+      "fields": [
+        {
+          "name": "activationType",
+          "type": {
+            "base_type": "Byte",
+            "index": 1,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 16,
+          "offset": 36
+        },
+        {
+          "name": "channelIn",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "channelOut",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "dilateH",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 14,
+          "offset": 32
+        },
+        {
+          "name": "dilateW",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 13,
+          "offset": 30
+        },
+        {
+          "name": "format",
+          "type": {
+            "base_type": "Int",
+            "index": 3,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "group",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "hasBias",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 15,
+          "offset": 34
+        },
+        {
+          "name": "kernelH",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "kernelW",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "padDown",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 10,
+          "offset": 24
+        },
+        {
+          "name": "padLeft",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 11,
+          "offset": 26
+        },
+        {
+          "name": "padMode",
+          "type": {
+            "base_type": "Byte",
+            "index": 6,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20
+        },
+        {
+          "name": "padRight",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 12,
+          "offset": 28
+        },
+        {
+          "name": "padUp",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 9,
+          "offset": 22
+        },
+        {
+          "name": "strideH",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18
+        },
+        {
+          "name": "strideW",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Conv2DGradFilter",
+      "fields": [
+        {
+          "name": "activationType",
+          "type": {
+            "base_type": "Byte",
+            "index": 1,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 16,
+          "offset": 36
+        },
+        {
+          "name": "channelIn",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "channelOut",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "dilateH",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 14,
+          "offset": 32
+        },
+        {
+          "name": "dilateW",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 13,
+          "offset": 30
+        },
+        {
+          "name": "format",
+          "type": {
+            "base_type": "Int",
+            "index": 3,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "group",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "hasBias",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 15,
+          "offset": 34
+        },
+        {
+          "name": "kernelH",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "kernelW",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "padDown",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 10,
+          "offset": 24
+        },
+        {
+          "name": "padLeft",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 11,
+          "offset": 26
+        },
+        {
+          "name": "padMode",
+          "type": {
+            "base_type": "Byte",
+            "index": 6,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20
+        },
+        {
+          "name": "padRight",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 12,
+          "offset": 28
+        },
+        {
+          "name": "padUp",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 9,
+          "offset": 22
+        },
+        {
+          "name": "strideH",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18
+        },
+        {
+          "name": "strideW",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Conv2DGradInput",
+      "fields": [
+        {
+          "name": "activationType",
+          "type": {
+            "base_type": "Byte",
+            "index": 1,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 16,
+          "offset": 36
+        },
+        {
+          "name": "channelIn",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "channelOut",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "dilateH",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 14,
+          "offset": 32
+        },
+        {
+          "name": "dilateW",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 13,
+          "offset": 30
+        },
+        {
+          "name": "format",
+          "type": {
+            "base_type": "Int",
+            "index": 3,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "group",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "hasBias",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 15,
+          "offset": 34
+        },
+        {
+          "name": "kernelH",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "kernelW",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "padDown",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 10,
+          "offset": 24
+        },
+        {
+          "name": "padLeft",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 11,
+          "offset": 26
+        },
+        {
+          "name": "padMode",
+          "type": {
+            "base_type": "Byte",
+            "index": 6,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20
+        },
+        {
+          "name": "padRight",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 12,
+          "offset": 28
+        },
+        {
+          "name": "padUp",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 9,
+          "offset": 22
+        },
+        {
+          "name": "strideH",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18
+        },
+        {
+          "name": "strideW",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Cos",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Crop",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Long",
+            "base_size": 8,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "offsets",
+          "type": {
+            "base_type": "Vector",
+            "element": "Long",
+            "element_size": 8
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Custom",
+      "fields": [
+        {
+          "name": "custom",
+          "type": {
+            "base_type": "Vector",
+            "element": "UByte",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.DeConv2D",
+      "fields": [
+        {
+          "name": "activationType",
+          "type": {
+            "base_type": "Byte",
+            "index": 1,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 16,
+          "offset": 36
+        },
+        {
+          "name": "channelIn",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "channelOut",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "dilateH",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 14,
+          "offset": 32
+        },
+        {
+          "name": "dilateW",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 13,
+          "offset": 30
+        },
+        {
+          "name": "format",
+          "type": {
+            "base_type": "Int",
+            "index": 3,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "group",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "hasBias",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 15,
+          "offset": 34
+        },
+        {
+          "name": "kernelH",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "kernelW",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "padDown",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 10,
+          "offset": 24
+        },
+        {
+          "name": "padLeft",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 11,
+          "offset": 26
+        },
+        {
+          "name": "padMode",
+          "type": {
+            "base_type": "Byte",
+            "index": 6,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20
+        },
+        {
+          "name": "padRight",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 12,
+          "offset": 28
+        },
+        {
+          "name": "padUp",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 9,
+          "offset": 22
+        },
+        {
+          "name": "strideH",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18
+        },
+        {
+          "name": "strideW",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.DeDepthwiseConv2D",
+      "fields": [
+        {
+          "name": "activationType",
+          "type": {
+            "base_type": "Byte",
+            "index": 1,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 15,
+          "offset": 34
+        },
+        {
+          "name": "channelIn",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "channelMultiplier",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "dilateH",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 13,
+          "offset": 30
+        },
+        {
+          "name": "dilateW",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 12,
+          "offset": 28
+        },
+        {
+          "name": "format",
+          "type": {
+            "base_type": "Int",
+            "index": 3,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "hasBias",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 14,
+          "offset": 32
+        },
+        {
+          "name": "kernelH",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "kernelW",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "padDown",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 9,
+          "offset": 22
+        },
+        {
+          "name": "padLeft",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 10,
+          "offset": 24
+        },
+        {
+          "name": "padMode",
+          "type": {
+            "base_type": "Byte",
+            "index": 6,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18
+        },
+        {
+          "name": "padRight",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 11,
+          "offset": 26
+        },
+        {
+          "name": "padUp",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20
+        },
+        {
+          "name": "strideH",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        },
+        {
+          "name": "strideW",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Depend",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.DepthToSpace",
+      "fields": [
+        {
+          "name": "blockSize",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "format",
+          "type": {
+            "base_type": "Int",
+            "index": 3,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.DepthwiseConv2D",
+      "fields": [
+        {
+          "name": "activationType",
+          "type": {
+            "base_type": "Byte",
+            "index": 1,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 15,
+          "offset": 34
+        },
+        {
+          "name": "channelIn",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "channelMultiplier",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "dilateH",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 13,
+          "offset": 30
+        },
+        {
+          "name": "dilateW",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 12,
+          "offset": 28
+        },
+        {
+          "name": "format",
+          "type": {
+            "base_type": "Int",
+            "index": 3,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "hasBias",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 14,
+          "offset": 32
+        },
+        {
+          "name": "kernelH",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "kernelW",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "padDown",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 9,
+          "offset": 22
+        },
+        {
+          "name": "padLeft",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 10,
+          "offset": 24
+        },
+        {
+          "name": "padMode",
+          "type": {
+            "base_type": "Byte",
+            "index": 6,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18
+        },
+        {
+          "name": "padRight",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 11,
+          "offset": 26
+        },
+        {
+          "name": "padUp",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20
+        },
+        {
+          "name": "strideH",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        },
+        {
+          "name": "strideW",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.DetectionPostProcess",
+      "fields": [
+        {
+          "name": "DetectionsPerClass",
+          "type": {
+            "base_type": "Long",
+            "base_size": 8,
+            "element_size": 1
+          },
+          "id": 9,
+          "offset": 22
+        },
+        {
+          "name": "MaxClassesPerDetection",
+          "type": {
+            "base_type": "Long",
+            "base_size": 8,
+            "element_size": 1
+          },
+          "id": 10,
+          "offset": 24
+        },
+        {
+          "name": "MaxDetections",
+          "type": {
+            "base_type": "Long",
+            "base_size": 8,
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20
+        },
+        {
+          "name": "NmsIouThreshold",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        },
+        {
+          "name": "NmsScoreThreshold",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18
+        },
+        {
+          "name": "NumClasses",
+          "type": {
+            "base_type": "Long",
+            "base_size": 8,
+            "element_size": 1
+          },
+          "id": 11,
+          "offset": 26
+        },
+        {
+          "name": "OutQuantized",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 13,
+          "offset": 30
+        },
+        {
+          "name": "UseRegularNms",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 12,
+          "offset": 28
+        },
+        {
+          "name": "format",
+          "type": {
+            "base_type": "Int",
+            "index": 3,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "hScale",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "inputSize",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "wScale",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "xScale",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "yScale",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Div",
+      "fields": [
+        {
+          "name": "activationType",
+          "type": {
+            "base_type": "Byte",
+            "index": 1,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.DivGrad",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Dropout",
+      "fields": [
+        {
+          "name": "ratio",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "offset": 4,
+          "default_real": 0.5
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Eltwise",
+      "fields": [
+        {
+          "name": "mode",
+          "type": {
+            "base_type": "Byte",
+            "index": 2,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Elu",
+      "fields": [
+        {
+          "name": "alpha",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "offset": 4,
+          "default_real": 1.0
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.EmbeddingLookup",
+      "fields": [
+        {
+          "name": "maxNorm",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.EmbeddingLookupSparse",
+      "fields": [
+        {
+          "name": "maxNortm",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "spIds",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "spWeights",
+          "type": {
+            "base_type": "Vector",
+            "element": "Float",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Equal",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Exp",
+      "fields": [
+        {
+          "name": "base",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "offset": 4,
+          "default_real": -1.0
+        },
+        {
+          "name": "scale",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "default_real": 1.0
+        },
+        {
+          "name": "shift",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.ExpandDims",
+      "fields": [
+        {
+          "name": "dim",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.FakeQuantWithMinMax",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.FakeQuantWithMinMaxPerChannel",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.FakeQuantWithMinMaxVars",
+      "fields": [
+        {
+          "name": "narrowRange",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "numBits",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Fill",
+      "fields": [
+        {
+          "name": "dims",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Flatten",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.FlattenGrad",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Floor",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.FloorDiv",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.FloorMod",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.FullConnection",
+      "fields": [
+        {
+          "name": "activationType",
+          "type": {
+            "base_type": "Byte",
+            "index": 1,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "hasBias",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "useAxis",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.FusedBatchNorm",
+      "fields": [
+        {
+          "name": "epsilon",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "offset": 4,
+          "default_real": 0.00001
+        },
+        {
+          "name": "momentum",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "default_real": 0.9
+        },
+        {
+          "name": "spatial",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "default_integer": 1
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Gather",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "batchDims",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.GatherNd",
+      "fields": [
+        {
+          "name": "batchDims",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Greater",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.GreaterEqual",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.HashtableLookup",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.L2Norm",
+      "fields": [
+        {
+          "name": "activationType",
+          "type": {
+            "base_type": "Byte",
+            "index": 1,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "epsilon",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.LeakyReLU",
+      "fields": [
+        {
+          "name": "negativeSlope",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Less",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.LessEqual",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.LocalResponseNormalization",
+      "fields": [
+        {
+          "name": "alpha",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "beta",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "bias",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "depth_radius",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Log",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.LogGrad",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.LogicalAnd",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.LogicalNot",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.LogicalOr",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.LogicalXor",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Lrn",
+      "fields": [
+        {
+          "name": "alpha",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "offset": 4,
+          "default_real": 0.0001
+        },
+        {
+          "name": "beta",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "default_real": 0.75
+        },
+        {
+          "name": "bias",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8,
+          "default_real": 1.0
+        },
+        {
+          "name": "size",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.LshProjection",
+      "fields": [
+        {
+          "name": "type",
+          "type": {
+            "base_type": "Byte",
+            "index": 4,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Lstm",
+      "fields": [
+        {
+          "name": "bidirection",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.MakeTuple",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.MatMul",
+      "fields": [
+        {
+          "name": "broadcast",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "transposeA",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "transposeB",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.MatrixDiag",
+      "fields": [
+        {
+          "name": "k",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "numCols",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "numRows",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "paddingValue",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Maximum",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Mean",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "keepDims",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.MetaGraph",
+      "fields": [
+        {
+          "name": "allTensors",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 150,
+            "element_size": 4
+          },
+          "id": 7,
+          "offset": 18,
+          "optional": true
+        },
+        {
+          "name": "fmkType",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "inputIndex",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "mempoolSize",
+          "type": {
+            "base_type": "UInt",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "name",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "nodes",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 23,
+            "element_size": 4
+          },
+          "id": 6,
+          "offset": 16,
+          "optional": true
+        },
+        {
+          "name": "outputIndex",
+          "type": {
+            "base_type": "Vector",
+            "element": "UInt",
+            "element_size": 4
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        },
+        {
+          "name": "version",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//model.fbs"
+    },
+    {
+      "name": "mindspore.schema.Min",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Minimum",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Mul",
+      "fields": [
+        {
+          "name": "activationType",
+          "type": {
+            "base_type": "Byte",
+            "index": 1,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.MulFold",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.MulGrad",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Nchw2Nhwc",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Neg",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.NegGrad",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.NetOutput",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Nhwc2Nchw",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.NotEqual",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.OneHot",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.OnnxInt8Dequantize",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.OnnxInt8Quantize",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.PReLU",
+      "fields": [
+        {
+          "name": "channelShared",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "slope",
+          "type": {
+            "base_type": "Vector",
+            "element": "Float",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Pad",
+      "fields": [
+        {
+          "name": "constantValue",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "paddingMode",
+          "type": {
+            "base_type": "Byte",
+            "index": 7,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "paddings",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Permute",
+      "fields": [
+        {
+          "name": "order",
+          "type": {
+            "base_type": "Vector",
+            "element": "Long",
+            "element_size": 8
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Pooling",
+      "fields": [
+        {
+          "name": "activationType",
+          "type": {
+            "base_type": "Byte",
+            "index": 1,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 13,
+          "offset": 30
+        },
+        {
+          "name": "avgMode",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 14,
+          "offset": 32
+        },
+        {
+          "name": "format",
+          "type": {
+            "base_type": "Int",
+            "index": 3,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "global",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "padDown",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 9,
+          "offset": 22
+        },
+        {
+          "name": "padLeft",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 10,
+          "offset": 24
+        },
+        {
+          "name": "padMode",
+          "type": {
+            "base_type": "Byte",
+            "index": 6,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18
+        },
+        {
+          "name": "padRight",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 11,
+          "offset": 26
+        },
+        {
+          "name": "padUp",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20
+        },
+        {
+          "name": "poolingMode",
+          "type": {
+            "base_type": "Byte",
+            "index": 8,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "roundMode",
+          "type": {
+            "base_type": "Byte",
+            "index": 14,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 12,
+          "offset": 28
+        },
+        {
+          "name": "strideH",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        },
+        {
+          "name": "strideW",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "windowH",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "windowW",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.PoolingGrad",
+      "fields": [
+        {
+          "name": "format",
+          "type": {
+            "base_type": "Int",
+            "index": 3,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "global",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "padDown",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 9,
+          "offset": 22
+        },
+        {
+          "name": "padLeft",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 10,
+          "offset": 24
+        },
+        {
+          "name": "padMode",
+          "type": {
+            "base_type": "Byte",
+            "index": 6,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18
+        },
+        {
+          "name": "padRight",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 11,
+          "offset": 26
+        },
+        {
+          "name": "padUp",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20
+        },
+        {
+          "name": "poolingMode",
+          "type": {
+            "base_type": "Byte",
+            "index": 8,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "roundMode",
+          "type": {
+            "base_type": "Byte",
+            "index": 14,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 12,
+          "offset": 28
+        },
+        {
+          "name": "strideH",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        },
+        {
+          "name": "strideW",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "windowH",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "windowW",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Power",
+      "fields": [
+        {
+          "name": "power",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "scale",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "shift",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.PowerGrad",
+      "fields": [
+        {
+          "name": "power",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "scale",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "shift",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Primitive",
+      "fields": [
+        {
+          "name": "value",
+          "type": {
+            "base_type": "Union",
+            "index": 9,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "value_type",
+          "type": {
+            "base_type": "UType",
+            "index": 9,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//model.fbs"
+    },
+    {
+      "name": "mindspore.schema.PriorBox",
+      "fields": [
+        {
+          "name": "aspect_ratios",
+          "type": {
+            "base_type": "Vector",
+            "element": "Float",
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "clip",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 8,
+          "offset": 20,
+          "default_integer": 1
+        },
+        {
+          "name": "flip",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 9,
+          "offset": 22,
+          "default_integer": 1
+        },
+        {
+          "name": "image_size_h",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "image_size_w",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "max_sizes",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "min_sizes",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "offset",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 10,
+          "offset": 24
+        },
+        {
+          "name": "step_h",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18
+        },
+        {
+          "name": "step_w",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        },
+        {
+          "name": "variances",
+          "type": {
+            "base_type": "Vector",
+            "element": "Float",
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Proposal",
+      "fields": [
+        {
+          "name": "base_size",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "feat_stride",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "min_size",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "nms_thresh",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 7,
+          "offset": 18
+        },
+        {
+          "name": "post_nms_topn",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        },
+        {
+          "name": "pre_nms_topn",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "ratio",
+          "type": {
+            "base_type": "Vector",
+            "element": "Float",
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        },
+        {
+          "name": "scale",
+          "type": {
+            "base_type": "Vector",
+            "element": "Float",
+            "element_size": 4
+          },
+          "id": 4,
+          "offset": 12,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.QuantDTypeCast",
+      "fields": [
+        {
+          "name": "dstT",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "srcT",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.QuantParam",
+      "fields": [
+        {
+          "name": "inited",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16
+        },
+        {
+          "name": "max",
+          "type": {
+            "base_type": "Double",
+            "base_size": 8,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "min",
+          "type": {
+            "base_type": "Double",
+            "base_size": 8,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "narrowRange",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12,
+          "default_integer": 1
+        },
+        {
+          "name": "numBits",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14,
+          "default_integer": 8
+        },
+        {
+          "name": "scale",
+          "type": {
+            "base_type": "Double",
+            "base_size": 8,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "zeroPoint",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//model.fbs"
+    },
+    {
+      "name": "mindspore.schema.ROIPooling",
+      "fields": [
+        {
+          "name": "pooledH",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "pooledW",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "scale",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Range",
+      "fields": [
+        {
+          "name": "dType",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "delta",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "limit",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "start",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Rank",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.RealDiv",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Reduce",
+      "fields": [
+        {
+          "name": "axes",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "coeff",
+          "type": {
+            "base_type": "Float",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12,
+          "default_real": 1.0
+        },
+        {
+          "name": "keepDims",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "mode",
+          "type": {
+            "base_type": "Byte",
+            "index": 11,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "reduceToEnd",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Reshape",
+      "fields": [
+        {
+          "name": "format",
+          "type": {
+            "base_type": "Int",
+            "index": 3,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "shape",
+          "type": {
+            "base_type": "Vector",
+            "element": "Long",
+            "element_size": 8
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Resize",
+      "fields": [
+        {
+          "name": "alignCorners",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "format",
+          "type": {
+            "base_type": "Int",
+            "index": 3,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "method",
+          "type": {
+            "base_type": "Byte",
+            "index": 13,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "newHeight",
+          "type": {
+            "base_type": "Long",
+            "base_size": 8,
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "newWidth",
+          "type": {
+            "base_type": "Long",
+            "base_size": 8,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "preserveAspectRatio",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Return",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Reverse",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.ReverseSequence",
+      "fields": [
+        {
+          "name": "batchAxis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "seqAxis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Round",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Rsqrt",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Scale",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Scatter",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.ScatterND",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Select",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Shape",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Sin",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.SkipGram",
+      "fields": [
+        {
+          "name": "includeAllGrams",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "maxSkipSize",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "ngramSize",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Slice",
+      "fields": [
+        {
+          "name": "axes",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "begin",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "format",
+          "type": {
+            "base_type": "Int",
+            "index": 3,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "size",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 3,
+          "offset": 10,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.SoftMax",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.SoftmaxCrossEntropy",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.SpaceToBatch",
+      "fields": [
+        {
+          "name": "blockShape",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "paddings",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.SpaceToBatchND",
+      "fields": [
+        {
+          "name": "blockShape",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "paddings",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.SpaceToDepth",
+      "fields": [
+        {
+          "name": "blockSize",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "format",
+          "type": {
+            "base_type": "Int",
+            "index": 3,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.SparseToDense",
+      "fields": [
+        {
+          "name": "validateIndices",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Split",
+      "fields": [
+        {
+          "name": "numberSplit",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "sizeSplits",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "splitDim",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Sqrt",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Square",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.SquaredDifference",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Squeeze",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Stack",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "isScale",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "n",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.StridedSlice",
+      "fields": [
+        {
+          "name": "begin",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 5,
+          "offset": 14,
+          "optional": true
+        },
+        {
+          "name": "beginMask",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "ellipsisMask",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 2,
+          "offset": 8
+        },
+        {
+          "name": "end",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 6,
+          "offset": 16,
+          "optional": true
+        },
+        {
+          "name": "endMask",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "isScale",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 8,
+          "offset": 20,
+          "optional": true
+        },
+        {
+          "name": "newAxisMask",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "shrinkAxisMask",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        },
+        {
+          "name": "stride",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 7,
+          "offset": 18,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Sub",
+      "fields": [
+        {
+          "name": "activationType",
+          "type": {
+            "base_type": "Byte",
+            "index": 1,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.SubGrad",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Tan",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Tensor",
+      "fields": [
+        {
+          "name": "data",
+          "type": {
+            "base_type": "Vector",
+            "element": "UByte",
+            "element_size": 1
+          },
+          "id": 6,
+          "offset": 16,
+          "optional": true
+        },
+        {
+          "name": "dataType",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "dims",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 2,
+          "offset": 8,
+          "optional": true
+        },
+        {
+          "name": "format",
+          "type": {
+            "base_type": "Int",
+            "index": 3,
+            "element_size": 1
+          },
+          "id": 3,
+          "offset": 10
+        },
+        {
+          "name": "nodeType",
+          "type": {
+            "base_type": "Int",
+            "index": 5,
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "offset",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 5,
+          "offset": 14
+        },
+        {
+          "name": "quantParams",
+          "type": {
+            "base_type": "Vector",
+            "element": "Obj",
+            "index": 113,
+            "element_size": 4
+          },
+          "id": 7,
+          "offset": 18,
+          "optional": true
+        },
+        {
+          "name": "refCount",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 4,
+          "offset": 12
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//model.fbs"
+    },
+    {
+      "name": "mindspore.schema.TfReduce",
+      "fields": [
+        {
+          "name": "type",
+          "type": {
+            "base_type": "Byte",
+            "index": 12,
+            "base_size": 1,
+            "element_size": 1
+          },
+          "offset": 4,
+          "default_integer": 7
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Tile",
+      "fields": [
+        {
+          "name": "dims",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        },
+        {
+          "name": "multiples",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.ToFormat",
+      "fields": [
+        {
+          "name": "dstT",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "srcT",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.TopK",
+      "fields": [
+        {
+          "name": "k",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        },
+        {
+          "name": "sorted",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6,
+          "default_integer": 1
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Transpose",
+      "fields": [
+        {
+          "name": "conjugate",
+          "type": {
+            "base_type": "Bool",
+            "base_size": 1,
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "perm",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.TupleGetItem",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Unique",
+      "fields": [
+        {
+          "name": "outType",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Unsqueeze",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Vector",
+            "element": "Int",
+            "element_size": 4
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Unstack",
+      "fields": [
+        {
+          "name": "axis",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "id": 1,
+          "offset": 6
+        },
+        {
+          "name": "num",
+          "type": {
+            "base_type": "Int",
+            "element_size": 1
+          },
+          "offset": 4
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Upsample",
+      "fields": [
+        {
+          "name": "mode",
+          "type": {
+            "base_type": "String",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        },
+        {
+          "name": "scales",
+          "type": {
+            "base_type": "Vector",
+            "element": "Float",
+            "element_size": 4
+          },
+          "id": 1,
+          "offset": 6,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Where",
+      "fields": [
+        {
+          "name": "condition",
+          "type": {
+            "base_type": "Vector",
+            "element": "Bool",
+            "element_size": 1
+          },
+          "offset": 4,
+          "optional": true
+        }
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.ZerosLike",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.make_tuple",
+      "fields": [
+
+      ],
+      "minalign": 1,
+      "declaration_file": "//ops.fbs"
+    }
+  ],
+  "enums": [
+    {
+      "name": "mindspore.schema.ActivationGradType",
+      "values": [
+        {
+          "name": "NO_ACTIVATION",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "RELU",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SIGMOID",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "RELU6",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ELU",
+          "value": 4,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LEAKY_RELU",
+          "value": 5,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ABS",
+          "value": 6,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "RELU1",
+          "value": 7,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SOFTSIGN",
+          "value": 8,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SOFTPLUS",
+          "value": 9,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TANH",
+          "value": 10,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SELU",
+          "value": 11,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "HSWISH",
+          "value": 12,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "HSIGMOID",
+          "value": 13,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "THRESHOLDRELU",
+          "value": 14,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LINEAR",
+          "value": 15,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "UNKNOW",
+          "value": 16,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 0,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.ActivationType",
+      "values": [
+        {
+          "name": "NO_ACTIVATION",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "RELU",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SIGMOID",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "RELU6",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ELU",
+          "value": 4,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LEAKY_RELU",
+          "value": 5,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ABS",
+          "value": 6,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "RELU1",
+          "value": 7,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SOFTSIGN",
+          "value": 8,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SOFTPLUS",
+          "value": 9,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TANH",
+          "value": 10,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SELU",
+          "value": 11,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "HSWISH",
+          "value": 12,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "HSIGMOID",
+          "value": 13,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "THRESHOLDRELU",
+          "value": 14,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LINEAR",
+          "value": 15,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "UNKNOW",
+          "value": 16,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 1,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.EltwiseMode",
+      "values": [
+        {
+          "name": "PROD",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SUM",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MAXIMUM",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "UNKNOW",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 2,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.Format",
+      "values": [
+        {
+          "name": "NCHW",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "NHWC",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "NHWC4",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "HWKC",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "HWCK",
+          "value": 4,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "KCHW",
+          "value": 5,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CKHW",
+          "value": 6,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "KHWC",
+          "value": 7,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CHWK",
+          "value": 8,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "HW",
+          "value": 9,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "HW4",
+          "value": 10,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "NC",
+          "value": 11,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "NC4",
+          "value": 12,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "NC4HW4",
+          "value": 100,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "NUM_OF_FORMAT",
+          "value": 101,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Int",
+        "index": 3,
+        "element_size": 1
+      },
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.LshProjectionType",
+      "values": [
+        {
+          "name": "UNKNOWN",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SPARSE",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "DENSE",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 4,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.NodeType",
+      "values": [
+        {
+          "name": "ValueNode",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Parameter",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CNode",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Int",
+        "index": 5,
+        "element_size": 1
+      },
+      "declaration_file": "//model.fbs"
+    },
+    {
+      "name": "mindspore.schema.PadMode",
+      "values": [
+        {
+          "name": "NOTSET",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SAME_UPPER",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "VALID",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CAFFE",
+          "value": 4,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SAME_LOWER",
+          "value": 5,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 6,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.PaddingMode",
+      "values": [
+        {
+          "name": "CONSTANT",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "REFLECT",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SYMMETRIC",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MODE_RESERVED",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 7,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.PoolMode",
+      "values": [
+        {
+          "name": "MAX_POOLING",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MEAN_POOLING",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 8,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.PrimitiveType",
+      "values": [
+        {
+          "name": "NONE",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Concat",
+          "value": 1,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 27,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SoftMax",
+          "value": 2,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 134,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Activation",
+          "value": 3,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Conv2D",
+          "value": 4,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 30,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FusedBatchNorm",
+          "value": 5,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 62,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BatchNorm",
+          "value": 6,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 14,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BiasAdd",
+          "value": 7,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 18,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Pooling",
+          "value": 8,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 105,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ROIPooling",
+          "value": 9,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 114,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "DepthwiseConv2D",
+          "value": 10,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 40,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "DeDepthwiseConv2D",
+          "value": 11,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 37,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Resize",
+          "value": 12,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 120,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "DetectionPostProcess",
+          "value": 13,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 41,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FullConnection",
+          "value": 14,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 61,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Mean",
+          "value": 15,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 86,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "DeConv2D",
+          "value": 16,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 36,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Scale",
+          "value": 17,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 126,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Reshape",
+          "value": 18,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 119,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Eltwise",
+          "value": 19,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 45,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "NetOutput",
+          "value": 20,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 96,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Add",
+          "value": 21,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 3,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Sub",
+          "value": 22,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 147,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MatMul",
+          "value": 23,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 83,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "StridedSlice",
+          "value": 24,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 146,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Power",
+          "value": 25,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 107,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Slice",
+          "value": 26,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 133,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Stack",
+          "value": 27,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 145,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Mul",
+          "value": 28,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 90,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "RealDiv",
+          "value": 29,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 117,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Pad",
+          "value": 30,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 103,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Maximum",
+          "value": 31,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 85,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Minimum",
+          "value": 32,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 89,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "PReLU",
+          "value": 33,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 102,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LeakyReLU",
+          "value": 34,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 69,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ArgMax",
+          "value": 35,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 8,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ArgMin",
+          "value": 36,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 9,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Exp",
+          "value": 37,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 50,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Crop",
+          "value": 38,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 34,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Range",
+          "value": 39,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 115,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Rsqrt",
+          "value": 40,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 125,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ExpandDims",
+          "value": 41,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 51,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Tile",
+          "value": 42,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 152,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Cast",
+          "value": 43,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 24,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Shape",
+          "value": 44,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 130,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Nchw2Nhwc",
+          "value": 45,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 93,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Nhwc2Nchw",
+          "value": 46,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 97,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "QuantDTypeCast",
+          "value": 47,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 112,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Split",
+          "value": 48,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 140,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Permute",
+          "value": 49,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 104,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FakeQuantWithMinMaxVars",
+          "value": 50,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 54,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Equal",
+          "value": 51,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 49,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Less",
+          "value": 52,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 70,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Greater",
+          "value": 53,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 65,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "NotEqual",
+          "value": 54,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 98,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LessEqual",
+          "value": 55,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 71,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "GreaterEqual",
+          "value": 56,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 66,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Min",
+          "value": 57,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 88,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Floor",
+          "value": 58,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 58,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Abs",
+          "value": 59,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 0,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Neg",
+          "value": 60,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 94,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Cos",
+          "value": 61,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 33,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Sin",
+          "value": 62,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 131,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Sqrt",
+          "value": 63,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 141,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Square",
+          "value": 64,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 142,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Constant",
+          "value": 65,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 28,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Log",
+          "value": 66,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 73,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Tan",
+          "value": 67,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 149,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Atan",
+          "value": 68,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 11,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Asin",
+          "value": 69,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 10,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Clip",
+          "value": 70,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 26,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Transpose",
+          "value": 71,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 155,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Squeeze",
+          "value": 72,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 144,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Unsqueeze",
+          "value": 73,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 158,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Upsample",
+          "value": 74,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 160,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Dropout",
+          "value": 75,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 44,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Broadcast",
+          "value": 76,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 21,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BroadcastTo",
+          "value": 77,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 22,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Lrn",
+          "value": 78,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 79,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ZerosLike",
+          "value": 79,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 162,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TopK",
+          "value": 80,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 154,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SpaceToDepth",
+          "value": 81,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 138,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SpaceToBatch",
+          "value": 82,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 136,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SparseToDense",
+          "value": 83,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 139,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ReverseSequence",
+          "value": 84,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 123,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Rank",
+          "value": 85,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 116,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Gather",
+          "value": 86,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 63,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "GatherNd",
+          "value": 87,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 64,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Fill",
+          "value": 88,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 55,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Elu",
+          "value": 89,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 46,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "DepthToSpace",
+          "value": 90,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 39,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BatchToSpace",
+          "value": 91,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 16,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "AddN",
+          "value": 92,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 6,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Ceil",
+          "value": 93,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 25,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "EmbeddingLookup",
+          "value": 94,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 47,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "EmbeddingLookupSparse",
+          "value": 95,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 48,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FloorDiv",
+          "value": 96,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 59,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FloorMod",
+          "value": 97,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 60,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "L2Norm",
+          "value": 98,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 68,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LocalResponseNormalization",
+          "value": 99,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 72,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MatrixDiag",
+          "value": 100,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 84,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Reduce",
+          "value": 101,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 118,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Reverse",
+          "value": 102,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 122,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Round",
+          "value": 103,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 124,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Select",
+          "value": 104,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 129,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Scatter",
+          "value": 105,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 127,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ScatterND",
+          "value": 106,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 128,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ConstantOfShape",
+          "value": 107,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 29,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Unique",
+          "value": 108,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 157,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Unstack",
+          "value": 109,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 159,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LogicalAnd",
+          "value": 110,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 75,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LogicalOr",
+          "value": 111,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 77,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LogicalXor",
+          "value": 112,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 78,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LogicalNot",
+          "value": 113,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 76,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "OnnxInt8Quantize",
+          "value": 114,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 101,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "OnnxInt8Dequantize",
+          "value": 115,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 100,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FakeQuantWithMinMax",
+          "value": 116,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 52,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FakeQuantWithMinMaxPerChannel",
+          "value": 117,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 53,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BatchNormFold",
+          "value": 118,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 15,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MulFold",
+          "value": 119,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 91,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "AddFold",
+          "value": 120,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 4,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SquaredDifference",
+          "value": 121,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 143,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Flatten",
+          "value": 122,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 56,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "FlattenGrad",
+          "value": 123,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 57,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "TupleGetItem",
+          "value": 124,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 156,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Div",
+          "value": 125,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 42,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Where",
+          "value": 126,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 161,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "OneHot",
+          "value": 127,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 99,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Lstm",
+          "value": 128,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 81,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Conv2DGradFilter",
+          "value": 129,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 31,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Conv2DGradInput",
+          "value": 130,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 32,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "PoolingGrad",
+          "value": 131,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 106,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BNGrad",
+          "value": 132,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 12,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BNGradInput",
+          "value": 133,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 13,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ApplyMomentum",
+          "value": 134,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 7,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BiasGrad",
+          "value": 135,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 19,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SoftmaxCrossEntropy",
+          "value": 136,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 135,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "AddGrad",
+          "value": 137,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 5,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SubGrad",
+          "value": 138,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 148,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MulGrad",
+          "value": 139,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 92,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "DivGrad",
+          "value": 140,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 43,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "PowerGrad",
+          "value": 141,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 108,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ActivationGrad",
+          "value": 142,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 2,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "PriorBox",
+          "value": 143,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 110,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SpaceToBatchND",
+          "value": 144,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 137,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Depend",
+          "value": 145,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 38,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Return",
+          "value": 146,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 121,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "MakeTuple",
+          "value": 147,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 82,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ToFormat",
+          "value": 148,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 153,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Proposal",
+          "value": 149,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 111,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "Custom",
+          "value": 150,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 35,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BlackBox",
+          "value": 151,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 20,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "NegGrad",
+          "value": 152,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 95,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LogGrad",
+          "value": 153,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 74,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BatchToSpaceND",
+          "value": 154,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 17,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "LshProjection",
+          "value": 155,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 80,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "HashtableLookup",
+          "value": 156,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 67,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "SkipGram",
+          "value": 157,
+          "union_type": {
+            "base_type": "Obj",
+            "index": 132,
+            "element_size": 1
+          }
+        }
+      ],
+      "is_union": true,
+      "underlying_type": {
+        "base_type": "UType",
+        "index": 9,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//model.fbs"
+    },
+    {
+      "name": "mindspore.schema.QuantType",
+      "values": [
+        {
+          "name": "QUANT_NONE",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "AwareTraining",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "WeightQuant",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "PostTraining",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Int",
+        "index": 10,
+        "element_size": 1
+      },
+      "declaration_file": "//model.fbs"
+    },
+    {
+      "name": "mindspore.schema.ReduceMode",
+      "values": [
+        {
+          "name": "ReduceMean",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ReduceMax",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ReduceMin",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ReduceProd",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ReduceSum",
+          "value": 4,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ReduceSumSquare",
+          "value": 5,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "ReduceASum",
+          "value": 6,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 11,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.ReduceType",
+      "values": [
+        {
+          "name": "REDUCE_MAX",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "REDUCE_MEAN",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "REDUCE_ALL",
+          "value": 2,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "REDUCE_ANY",
+          "value": 3,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "REDUCE_LOG_SUM_EXP",
+          "value": 4,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "REDUCE_PROD",
+          "value": 5,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "REDUCE_SUM",
+          "value": 6,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "UNKNOW",
+          "value": 7,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 12,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.ResizeMethod",
+      "values": [
+        {
+          "name": "UNKNOW",
+          "value": -1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "BILINEAR",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "NEAREST_NEIGHBOR",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 13,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ops.fbs"
+    },
+    {
+      "name": "mindspore.schema.RoundMode",
+      "values": [
+        {
+          "name": "FLOOR",
+          "value": 0,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        },
+        {
+          "name": "CEIL",
+          "value": 1,
+          "union_type": {
+            "base_size": 1,
+            "element_size": 1
+          }
+        }
+      ],
+      "underlying_type": {
+        "base_type": "Byte",
+        "index": 14,
+        "base_size": 1,
+        "element_size": 1
+      },
+      "declaration_file": "//ops.fbs"
+    }
+  ],
+  "file_ident": "",
+  "file_ext": "",
+  "root_table": {
+    "name": "mindspore.schema.MetaGraph",
+    "fields": [
+      {
+        "name": "allTensors",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 150,
+          "element_size": 4
+        },
+        "id": 7,
+        "offset": 18,
+        "optional": true
+      },
+      {
+        "name": "fmkType",
+        "type": {
+          "base_type": "Int",
+          "element_size": 1
+        },
+        "id": 2,
+        "offset": 8
+      },
+      {
+        "name": "inputIndex",
+        "type": {
+          "base_type": "Vector",
+          "element": "UInt",
+          "element_size": 4
+        },
+        "id": 3,
+        "offset": 10,
+        "optional": true
+      },
+      {
+        "name": "mempoolSize",
+        "type": {
+          "base_type": "UInt",
+          "element_size": 1
+        },
+        "id": 5,
+        "offset": 14
+      },
+      {
+        "name": "name",
+        "type": {
+          "base_type": "String",
+          "element_size": 1
+        },
+        "offset": 4,
+        "optional": true
+      },
+      {
+        "name": "nodes",
+        "type": {
+          "base_type": "Vector",
+          "element": "Obj",
+          "index": 23,
+          "element_size": 4
+        },
+        "id": 6,
+        "offset": 16,
+        "optional": true
+      },
+      {
+        "name": "outputIndex",
+        "type": {
+          "base_type": "Vector",
+          "element": "UInt",
+          "element_size": 4
+        },
+        "id": 4,
+        "offset": 12,
+        "optional": true
+      },
+      {
+        "name": "version",
+        "type": {
+          "base_type": "String",
+          "element_size": 1
+        },
+        "id": 1,
+        "offset": 6,
+        "optional": true
+      }
+    ],
+    "minalign": 1,
+    "declaration_file": "//model.fbs"
+  },
+  "services": [
+
+  ],
+  "fbs_files": [
+    {
+      "filename": "//model.fbs",
+      "included_filenames": [
+        "//ops.fbs"
+      ]
+    },
+    {
+      "filename": "//ops.fbs",
+      "included_filenames": [
+
+      ]
+    }
+  ]
+}

@@ -86,17 +86,17 @@ def test_zip_entry_provenance_rebuilds_bytes(compression: int, recipe: str) -> N
     assert prov.crc32 == zlib.crc32(payload)
 
 
-def test_safetensors_header_is_a_slice(tmp_path: Path) -> None:
+def test_safetensors_header_is_a_bounded_node(tmp_path: Path) -> None:
     path = tmp_path / "m.safetensors"
     path.write_bytes(safetensors_bytes({"t": (2, 3)}))
     extraction = file_extraction(path)
     root = parse_with("thirdparty.pparse.lazy.safetensors", extraction, "safetensors")
 
-    (header_ex,) = extraction.children()
-    assert header_ex.name() == "header.json"
-    prov = header_ex.provenance()
-    assert isinstance(prov, pparse.Slice) and prov.offset == 8
-    assert header_ex.results()["json"] is root._value["header"]
+    # The header is read by the safetensors parser itself (Beads yannt-nln), not by a child JSON extraction.
+    assert extraction.children() == []
+    header = root._value["header"]
+    assert header.is_complete()
+    assert (header.tell(), header.length()) == (8, root._value["header_length"])
     assert sorted(root._value["tensors"]) == ["t"]
 
 
@@ -106,16 +106,14 @@ def test_safetensors_index_shards_are_files(safetensors_index_dir: Path) -> None
     root = parse_with("thirdparty.pparse.lazy.safetensors.index", extraction, "safetensors_index")
 
     children = extraction.children()
-    names = [Path(c.name()).name for c in children]
-    # index.json slice + each shard exactly once (even though weight_map names shard 1 twice).
-    assert names == ["index.json", "model-00001.safetensors", "model-00002.safetensors"]
-    for shard in children[1:]:
+    # Each shard exactly once (even though weight_map names shard 1 twice).
+    assert [Path(c.name()).name for c in children] == ["model-00001.safetensors", "model-00002.safetensors"]
+    for shard in children:
         prov = shard.provenance()
         assert isinstance(prov, pparse.File) and prov.parent() is extraction
         assert Path(prov.path).parent == safetensors_index_dir
         assert isinstance(shard.data(), pparse.FileData)
-        # Each shard's own JSON header is its child.
-        assert [c.name() for c in shard.children()] == ["header.json"]
+        assert shard.children() == []
     assert sorted(root._value["tensors"]) == ["a", "b", "c"]
 
 

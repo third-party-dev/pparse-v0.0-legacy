@@ -39,14 +39,19 @@ where = ["src"]
 namespaces = true
 
 [tool.setuptools.package-data]
-"thirdparty.pparse.data" = ["fbs/rknn/*.fbs", "fbs/rknn/*.json", "fbs/rknn/*.bfbs"]
+"thirdparty.pparse.data" = ["fbs/rknn/*.fbs", "fbs/rknn/*.json", "fbs/rknn/*.bfbs", "fbs/executorch/*.fbs", "fbs/executorch/*.json", "fbs/executorch/LICENSE.txt", "fbs/armnn/*.fbs", "fbs/armnn/*.json", "fbs/armnn/LICENSE.txt"]
 "thirdparty_pparse" = [
     "data/proto/*.pb",
     "data/proto/*.proto",
     "data/proto/*.proto3",
     "data/proto/paddle/*",
     "data/proto/sentencepiece/*",
+    "data/proto/coreml/*",
+    "data/proto/LICENSE-coreml.txt",
     "data/proto/LICENSE-bigdl.txt",
+    "data/proto/LICENSE-caffe2.txt",
+    "data/proto/LICENSE-cntk.txt",
+    "data/proto/LICENSE-caffe.txt",
     "data/proto/LICENSE-hailort.txt",
     "data/proto/LICENSE-xmodel.txt",
     "data/fbs/tflite/*.fbs",
@@ -56,7 +61,29 @@ namespaces = true
     "data/fbs/ennc/LICENSE.txt",
     "data/fbs/mnn/*.fbs",
     "data/fbs/mnn/*.json",
+    "data/fbs/executorch/*.fbs",
+    "data/fbs/executorch/*.json",
+    "data/fbs/executorch/LICENSE.txt",
+    "data/fbs/armnn/*.fbs",
+    "data/fbs/armnn/*.json",
+    "data/fbs/armnn/LICENSE.txt",
     "data/fbs/tosa/*",
+    "data/fbs/catboost/*",
+    "data/fbs/kann/*",
+    "data/fbs/circle/*",
+    "data/fbs/mslite/*",
+    "data/fbs/mslite/*/*",
+    "data/proto/mediapipe/*",
+    "data/proto/mediapipe/mediapipe/framework/*",
+    "data/proto/mediapipe/mediapipe/tasks/metadata/*",
+    "data/proto/mediapipe/mediapipe/tasks/cc/vision/face_geometry/proto/*",
+    "data/proto/tf/*",
+    "data/proto/tf/tensorflow/core/framework/*",
+    "data/proto/tf/tensorflow/core/protobuf/*",
+    "data/proto/tf/tensorflow/core/util/*",
+    "data/fbs/espdl/*",
+    "data/fbs/dlc/*",
+    "data/fbs/megengine/*",
     "data/*.xsd",
 ]
 
@@ -145,6 +172,43 @@ zstd = "thirdparty.pparse.codecs.zstd:ZstdCodec"
 nnr-deepcabac = "thirdparty.pparse.codecs.deepcabac:DeepCabacCodec"
 
 [project.entry-points."pparse_command"]
+torch7 = "thirdparty.pparse.cli.pparse_torch7:register_pparse_torch7"
+ncnn = "thirdparty.pparse.cli.pparse_ncnn:register_pparse_ncnn"
+uff = "thirdparty.pparse.cli.pparse_uff:register_pparse_uff"
+cntk = "thirdparty.pparse.cli.pparse_cntk:register_pparse_cntk"
+sklearn = "thirdparty.pparse.cli.pparse_sklearn:register_pparse_sklearn"
+megengine = "thirdparty.pparse.cli.pparse_megengine:register_pparse_megengine"
+tengine = "thirdparty.pparse.cli.pparse_tengine:register_pparse_tengine"
+kmodel = "thirdparty.pparse.cli.pparse_kmodel:register_pparse_kmodel"
+mindir = "thirdparty.pparse.cli.pparse_mindir:register_pparse_mindir"
+dlc = "thirdparty.pparse.cli.pparse_dlc:register_pparse_dlc"
+circle = "thirdparty.pparse.cli.pparse_circle:register_pparse_circle"
+mslite = "thirdparty.pparse.cli.pparse_mslite:register_pparse_mslite"
+mediapipe = "thirdparty.pparse.cli.pparse_mediapipe:register_pparse_mediapipe"
+xgboost = "thirdparty.pparse.cli.pparse_xgboost:register_pparse_xgboost"
+tnn = "thirdparty.pparse.cli.pparse_tnn:register_pparse_tnn"
+tf = "thirdparty.pparse.cli.pparse_tf:register_pparse_tf"
+vnnmodel = "thirdparty.pparse.cli.pparse_vnnmodel:register_pparse_vnnmodel"
+cambricon = "thirdparty.pparse.cli.pparse_cambricon:register_pparse_cambricon"
+espdl = "thirdparty.pparse.cli.pparse_espdl:register_pparse_espdl"
+kann = "thirdparty.pparse.cli.pparse_kann:register_pparse_kann"
+dot = "thirdparty.pparse.cli.pparse_dot:register_pparse_dot"
+lasagne = "thirdparty.pparse.cli.pparse_lasagne:register_pparse_lasagne"
+transformers = "thirdparty.pparse.cli.pparse_transformers:register_pparse_transformers"
+flax = "thirdparty.pparse.cli.pparse_flax:register_pparse_flax"
+coreml = "thirdparty.pparse.cli.pparse_coreml:register_pparse_coreml"
+qnn = "thirdparty.pparse.cli.pparse_qnn:register_pparse_qnn"
+openvino = "thirdparty.pparse.cli.pparse_openvino:register_pparse_openvino"
+barracuda = "thirdparty.pparse.cli.pparse_barracuda:register_pparse_barracuda"
+espresso = "thirdparty.pparse.cli.pparse_espresso:register_pparse_espresso"
+catboost = "thirdparty.pparse.cli.pparse_catboost:register_pparse_catboost"
+lightgbm = "thirdparty.pparse.cli.pparse_lightgbm:register_pparse_lightgbm"
+
+caffe2 = "thirdparty.pparse.cli.pparse_caffe2:register_pparse_caffe2"
+caffe = "thirdparty.pparse.cli.pparse_caffe:register_pparse_caffe"
+acuity = "thirdparty.pparse.cli.pparse_acuity:register_pparse_acuity"
+armnn = "thirdparty.pparse.cli.pparse_armnn:register_pparse_armnn"
+executorch = "thirdparty.pparse.cli.pparse_executorch:register_pparse_executorch"
 
 # Register flatbuffers as a pparse subcommand
 flatbuffers = "thirdparty.pparse.cli.pparse_flatbuffers:register_pparse_flatbuffers"
@@ -159,6 +223,8 @@ json = "thirdparty.pparse.cli.pparse_json:register_pparse_json"
 mnn = "thirdparty.pparse.cli.pparse_mnn:register_pparse_mnn"
 
 elf = "thirdparty.pparse.cli.pparse_elf:register_pparse_elf"
+macho = "thirdparty.pparse.cli.pparse_macho:register_pparse_macho"
+pe = "thirdparty.pparse.cli.pparse_pe:register_pparse_pe"
 
 # Register hdf5 as a pparse subcommand
 hdf5 = "thirdparty.pparse.cli.pparse_hdf5:register_pparse_hdf5"
@@ -181,6 +247,7 @@ ubjson = "thirdparty.pparse.cli.pparse_ubjson:register_pparse_ubjson"
 # Register om as a pparse subcommand
 om = "thirdparty.pparse.cli.pparse_om:register_pparse_om"
 tensorrt = "thirdparty.pparse.cli.pparse_tensorrt:register_pparse_tensorrt"
+cuda-fatbin = "thirdparty.pparse.cli.pparse_cuda_fatbin:register_pparse_cuda_fatbin"
 
 # Register onnx as a pparse subcommand
 onnx = "thirdparty.pparse.cli.pparse_onnx:register_pparse_onnx"
@@ -219,6 +286,7 @@ bigdl = "thirdparty.pparse.cli.pparse_bigdl:register_pparse_bigdl"
 
 xmodel = "thirdparty.pparse.cli.pparse_xmodel:register_pparse_xmodel"
 hailo = "thirdparty.pparse.cli.pparse_hailo:register_pparse_hailo"
+onednn = "thirdparty.pparse.cli.pparse_onednn:register_pparse_onednn"
 nnef = "thirdparty.pparse.cli.pparse_nnef:register_pparse_nnef"
 sentencepiece = "thirdparty.pparse.cli.pparse_sentencepiece:register_pparse_sentencepiece"
 

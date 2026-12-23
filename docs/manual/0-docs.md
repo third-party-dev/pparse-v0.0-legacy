@@ -127,6 +127,25 @@ the file. `symbol_reader("__tvm_dev_mblob")` returns a bounded reader for the TV
 names opaque payloads where their bounds are known. `decoded_coverage()` reports the corresponding byte totals.
 See [FORMAT-elf.md](../formats/FORMAT-elf.md) for supported structures and examples.
 
+## Mach-O
+
+Use `pparse macho view --print PATH` to inspect native macOS images.
+The `MachO` view maps sections and uses the classic symbol table and dyld
+exports to find bounded native data ranges. `symbol_reader(name, length)`
+accepts the on-disk linker name and an optional verified object length.
+Universal images expose their architectures through `architectures()`
+and open each thin image through `slice(index)`.
+[Mach-O format reference](../formats/FORMAT-macho.md)
+
+## Portable Executable (PE)
+
+Use `pparse pe view --print PATH` to inspect PE32 and PE32+ Windows images.
+The `Pe` view opens raw sections and file-backed RVAs. For a named or
+ordinal export, `export_reader(symbol, length)` opens a bounded byte range.
+When length is omitted, the range ends at the end of the file-backed
+mapping. Use a format-proven length to read an individual exported object.
+[PE format reference](../formats/FORMAT-pe.md)
+
 ## TensorRT Plans
 
 Use `pparse tensorrt view --print PATH` for raw and Ultralytics-wrapped
@@ -137,7 +156,17 @@ verified embedded PE images as child extractions. See the
 [TensorRT format reference](../formats/FORMAT-tensorrt.md).
 
 Use `pparse tensorrt payload --print PATH` to inspect supported modern
-`NGNE` tensor metadata, indexed weight storage and embedded CUDA bundles.
+`NGNE` tensor metadata, indexed weight storage and embedded CUDA bundles in
+`NGNE` and the `NAEL` DLL.
+
+## CUDA Fatbinaries
+
+Use `pparse cuda-fatbin view --print PATH` to inspect a standalone bundle.
+The scanner traverses bounded bundles in ELF `.nv_fatbin` sections. The
+`CudaFatbin` view reports entry metadata and stored ranges. Verified raw
+CUBIN and PTX images are child extractions, and compressed bytes remain
+available through bounded readers. See the
+[CUDA fatbinary format reference](../formats/FORMAT-cuda-fatbin.md).
 
 ## HDF5 Format
 
@@ -424,3 +453,6 @@ graph edges and can open the manifest's named NPZ weights.
 Use `pparse nnef view PATH` for flat NNEF 1.0 graphs, tensor files and
 `graph.quant`. The NNEF view also accepts a model directory or tar/tar.gz
 archive and relates variables to their companion tensors and quantization.
+Use `pparse onednn view PATH` for oneDNN Graph API dumps (`ONEDNN_GRAPH_DUMP`, JSON).
+The file has no weights; the view exposes logical tensors, ops and derived edges,
+and reports `input_ports`/`output_ports` or repeated tensor ids that disagree.

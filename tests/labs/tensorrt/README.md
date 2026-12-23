@@ -37,7 +37,8 @@ section as `NAME.NGNE` in a scratch directory and pass
 `--payload-dir /path/to/scratch` to `replay.py`. The plan-relative
 section offsets and lengths are in `vectors.json`. Add `plan_offset`
 to get the source file position. The lab checks the section fingerprints
-in `payload-vectors.json` before loading any payload.
+in `payload-vectors.json` before loading any payload. The replay checks
+entry counts and stored coverage in every extracted NGNE fatbinary.
 
 `match_weights.py DECODER.onnx DECODER.NGNE DECODER.THGW` reproduces the
 public MobileSAM comparison with the lab-only `onnx` package. Use

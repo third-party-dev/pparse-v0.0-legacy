@@ -1,0 +1,4 @@
+gemm_c.espdl, gemm_p4.espdl: github.com/espressif/esp-dl, MIT (LICENSE), master on 2026-12-22,
+    test_apps/esp-dl/models/{c,esp32p4}/Gemm/linear_ishap_1_16_kshap_16_16_relu_s8.espdl
+pdl2.espdl, pdl3.espdl: the two files above packed by esp-dl's fbs_loader/pack_espdl_models.py
+    (tests/labs/espdl/make_samples.py).

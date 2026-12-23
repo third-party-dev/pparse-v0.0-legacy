@@ -1,6 +1,6 @@
 # FORMAT: transformers
 
-Status: identified   Updated: 2026-12-04
+Status: tensors   Updated: 2026-12-22
 (identified = identification of the JSON artifacts and of the shard index confirmed on public samples' first/last 4 KiB plus two local `config.json` files; everything else from sources only)
 Blocked: none for the JSON artifacts; weights live in companion files owned by other tasks (safetensors TASK-79, pytorch TASK-80); `tokenizer.model` is sentencepiece (TASK-60). `tf_model.h5` needs pparse-cont: HDF5 (TASK-18.1); `flax_model.msgpack` needs pparse-cont: msgpack (TASK-18.4, see FORMAT-flax.md)
 Producer(s): Hugging Face `transformers` (`PreTrainedModel.save_pretrained`, `PretrainedConfig.save_pretrained`, tokenizer/processor `save_pretrained`; v4.18 to v4.57 read, v5 `main` = `5.27.0.dev0` checked), `huggingface_hub` (`split_torch_state_dict_into_shards`), `tokenizers` (writes `tokenizer.json`)        Extensions: `.json` (only; ident registers nothing else)        Backlog: TASK-66
@@ -167,3 +167,20 @@ Status identified because of the E3 line for the config files and the index/shar
 Sample 1 (public `tiny-random-bert-sharded`): `config.json` 677 B: 22 keys (counted with `len(json.load(...))`), `model_type: "bert"`, `architectures: ["BertModel"]`. Index 7828 B: top-level keys `dtype`, `metadata`, `weight_map`; `metadata.total_size = 355812`; shard 1 `model-00001-of-00005.safetensors` 4224 B, header length 120, one tensor. Coverage figures not computed (breadth pass).
 
 Priority note: Phase A: status=identified schema=none netron=yes samples=public blockers=none family=Companion-file sets (`.xml`+`.bin`, `.json`+`.safetensors`) effort=S. Not a distinct file format: a directory convention plus JSON config/tokenizer files and a shard-index JSON. Phase B should first decide the scanner-claim scope and fix the `.bin` index misclaim, then check the sample's other shards.
+
+## Implementation (2026-12-22)
+
+Code: `lazy/transformers` (JSON delegation), `view/transformers.py`; CLI `pparse transformers view <model-dir>`.
+
+- Kinds by keys: config, generation_config, tokenizer, tokenizer_config, `.bin` / `tf_model` shard index.
+  Safetensors indexes stay with `safetensors.index`, msgpack indexes with `flax`.
+- Model directory: config and tokenizer metadata (including `auto_map` custom code references, never executed);
+  weights follow the `from_pretrained` order; tensors come from the safetensors, PyTorch and Flax views.
+- `validate()` reports shard/index disagreements and `metadata.total_size` mismatches.
+- Public `hf-internal-testing/tiny-random-bert-sharded` (local only): 88/88 safetensors tensors resolve.
+- The `safetensors.index` misclaim of `pytorch_model.bin.index.json` noted on the ticket does not reproduce
+  (shard names must end `.safetensors`); a regression test covers it.
+
+Open: the same repo's `.bin` shards fail in the PyTorch parser ("Expected ReduceCall in pickle, found dict"), so
+those routes list with errors (torch ticket). `tf_model.h5` shards are routed but not read. No directory-level scanner
+claim yet (decision for the user: a claim would take the weight files away from their own parsers).

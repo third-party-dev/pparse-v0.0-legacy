@@ -1,6 +1,6 @@
 # FORMAT: mindir
 
-Status: researched   Updated: 2026-12-09
+Status: graph   Updated: 2026-12-22
 (researched = from sources only, nothing confirmed on bytes; no sample was read)
 Blocked: none for plain files (encrypted MindIR variants exist in MindSpore but were not researched, see Open questions)
 Producer(s): MindSpore `mindspore.export(..., file_format="MINDIR")` (older: `export` / `save_mindir`), MindSpore Lite `converter_lite --saveType MINDIR`        Extensions: `.mindir`        Backlog: TASK-92
@@ -102,3 +102,19 @@ Not shipped in this pass. Proposed: `data/proto/mindir/mind_ir.proto` (master, 6
 
 ## Test vectors
 None (no sample).
+
+## Implementation (2026-12-22)
+
+Code: `data/proto/mind_ir.{proto,pb}` (MindSpore master), probe and `MINDIR_OPTIONS` in `lazy/protobuf`,
+`view/mindir.py`; CLI `pparse mindir view`. The `.proto` has no license header (repository is Apache-2.0).
+
+Confirmed on two public Netron models (mnist: MindSpore 2.2.10; mobilenetv2: 1.1.0), not committed
+(`MINDIR_SAMPLE_DIR`):
+- First bytes `0a 05 "0.1.x" 12 09 "MindSpore"`; this is the probe (ONNX has an integer field 1).
+- No unknown fields; all 270 tensors are inline `raw_data` with `elements x width` bytes.
+- **Attributes are on the nodes**, not only in `primitives`. Tuples and lists repeat `ints`/`strings` while `type`
+  names the element type; node output shapes are an unnamed `tensors` attribute with `ref_attr_name: "shape:..."`.
+- Op types are written `REF::<Name>:<n>` in some exports.
+
+External data is read only from a relative path below the model's directory (synthetic fixture only: no public
+sample uses it). Not done: encrypted MindIR (not identified), packed layouts for `compression_type`/`QINT4X2`.

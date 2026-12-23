@@ -1,6 +1,6 @@
 # FORMAT: kann
 
-Status: identified   Updated: 2026-12-04
+Status: graph   Updated: 2026-12-22
 (identified = magic confirmed on two samples' first/last 4 KiB; structures from sources only)
 Blocked: none (FlatBuffers parser exists in `lazy/flatbuffers`; schema is an official `.fbs`, needs a license check before shipping)
 Producer(s): Kalray KaNN toolchain (the "KaNN" SDK in AccessCore Embedded / ACE; generator is a Python wheel). Exact command that emits `.kgraph` not found in the sources read.   Extensions: `.kgraph` (real samples), `.kann`, `.bin` (Netron registration only)        Backlog: TASK-40
@@ -146,3 +146,19 @@ Out of scope for TASK-40 per the Resolution; recorded only for completeness. Sou
 Not covered in breadth pass (no full decode). Head check data only: squeezenet-v1-fp16: root=8, identifier `KaNN`, size 226384; mobilenet-v2-fp16: root=12, identifier `KaNN`, size 617408.
 
 Priority note: Phase A: status=identified schema=official netron=yes samples=public blockers=none family=FlatBuffers effort=S
+
+## Implementation (2026-12-22)
+
+Code: `data/fbs/kann/` (official `kann.fbs`, Apache-2.0, unchanged, plus rendered `schema.json`), probe and
+`KANN_OPTIONS` in `lazy/flatbuffers`, `view/kann.py` (+ `view/fbs.py` helpers); CLI `pparse kann view`.
+Oracle: `flatc --json` decoding (`tests/labs/kann/make_samples.py`), which also builds `tests/data/kann/tiny.kgraph`.
+
+- Three zoo graphs (squeezenet-v1, mobilenet-v2, resnet50-v1.5 quantized) decode; node names/types and param
+  names/types/shapes match `flatc` (run with `KANN_SAMPLE_DIR`). Samples not committed.
+- **Finding:** those files have no weights. Every `Param` has `name`, `type`, `shape` and no `value`, so
+  "weights inline as Data vectors" above is only what the schema allows. The view reads `value`, `scale` and
+  `zero_point` when present (checked on the synthetic fixture only).
+- **Finding:** `Graph.inputs/outputs` are empty in the zoo files; the view takes unproduced arcs as inputs.
+- `ident/extensions.py` entry replaced (it described an unrelated project).
+
+Coverage: the schema describes the whole buffer; no byte-level coverage number is computed.

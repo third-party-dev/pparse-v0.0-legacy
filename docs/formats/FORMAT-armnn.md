@@ -3,6 +3,15 @@
 Status: researched   Updated: 2026-12-04
 (researched = from sources only, nothing confirmed on bytes)
 Blocked: none
+2026-12-18: Recovered the official MIT schema (SHA-256
+`235cb8ee4beb6374a0cd1753220a8ca7853a4f5a85ec75558101deaced717906`)
+and generated its reflection schema with flatc 23.5.26. A flatc-generated
+ARMN fixture confirms a `ConstantLayer`, `IntData` constant, output slot,
+boolean dimension specificity and `Connection` struct; pparse now reads the
+inline struct and projects the connection and tensor bytes. The view reports
+layer/slot references and feature versions. The fixture is synthetic: no Arm
+NN serializer-produced model was available. JSON-form graphs, nested inline
+structs, and broader layer/dtype variants remain unverified.
 Producer(s): Arm NN `armnnSerializer` (`ISerializer`); `ArmnnConverter` tool (older trees)        Extensions: .armnn (binary), .json (flatc text form)        Backlog: TASK-20
 
 Resolution: "armnn" is the Arm NN serialized network, a FlatBuffers file

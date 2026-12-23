@@ -3,6 +3,32 @@
 Status: identified   Updated: 2026-12-04
 (identified = Phase A breadth pass from sources plus a first/last-4-KiB fingerprint check of two public samples; nothing else confirmed on bytes)
 Blocked: none at the container level. The binary schema is available, and `lazy/protobuf_text` reads `.pbtxt` and `.prototxt`.
+2026-12-18: The previously downloaded scratchpad and upstream schema are no
+longer local, and the execution environment cannot resolve external hosts.
+The independently published [Caffe2 schema index](https://protodoc.io/snuspl/nimble/caffe2)
+corroborates the NetDef/OperatorDef/Argument field layout recorded below. A
+bounded schema reconstructed from those field facts is suitable for the NetDef
+path; unknown fields must remain visible. Full upstream schema pinning and a
+fresh zoo fixture still require obtaining the upstream files.
+
+Update: the upstream PyTorch v2.3.0 schema and BSD license were obtained and
+shipped; its SHA-256 matches the recorded `702f9a7c...b8c628`. The complete
+public SqueezeNet predict/init pair was downloaded to scratch storage and
+matches the hashes below. The view parsed 66 predict operators, 53 init
+operators and 52 `GivenTensorFill` tensors with no graph errors. Each tensor's
+values matched a `protoc`-generated Python reader of the official schema.
+
+Implementation progress: `view/caffe2.py` reads binary NetDef using the
+official `caffe2_netdef.proto` descriptor, or protobuf text through the
+schema-free text reader. It joins conventional predict/init siblings, exposes
+supported `GivenTensor*` fill values, and produces ordered graph edges that
+handle in-place writes. The scanner recognizes and groups the conventional
+binary pair. Unrecognized binary fields are exposed as opaque regions.
+`tests/unit/test_caffe2_view.py` checks a small hand-encoded pair, protobuf
+text, scanner grouping, audit and XML; an additional `protoc --encode` NetDef
+was parsed successfully, followed by the public zoo pair described above.
+Nested graph attributes, additional naming conventions, other init operations
+and quantized variants remain to be verified.
 Producer(s): Caffe2 (Facebook/Meta, merged into PyTorch), `caffe2.python.caffe_translator`, `caffe2.python.onnx` backend/`caffe2.python.predictor`, Detectron/Detectron2 `export` tools, `torch.onnx` (caffe2 export mode, historical)   Extensions: `.pb`, `.pbtxt`, `.prototxt`   Backlog: TASK-24
 
 Resolution of the task name: "caffe2" is a family of protobuf messages from one

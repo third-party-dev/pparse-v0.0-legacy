@@ -10,6 +10,7 @@ from thirdparty.pparse.lazy.protobuf.state import (
     ProtobufParsingTag,
     require_payload,
 )
+from thirdparty.pparse.lib.identify import ParserInfo
 
 BINARY = "thirdparty.pparse.lazy.nnabla.binary"
 ROOT_TYPE = ".nnabla.NNablaProtoBuf"
@@ -74,3 +75,16 @@ def configure_binary():
             )
 
     return Parser
+
+
+def probe(sample):
+    """Never claims a file by itself: ``lazy.nnabla`` identifies the data and opens this parser over it."""
+    return None
+
+
+INFO = ParserInfo(BINARY, probe=probe, label="NNabla protobuf")
+
+
+def register(registry):
+    registry.register_parser(BINARY, configure_binary, INFO)
+    registry.register_type(NnablaBinaryContext)

@@ -6,13 +6,14 @@
 
 from __future__ import annotations
 
+import os
 import struct
 from typing import Any, Dict, List, Optional
 
 import numpy
 
 import thirdparty.pparse.lib as pparse
-from thirdparty.pparse.lazy.gguf import meta
+from thirdparty.pparse.lazy.gguf import meta, shard_sets
 from thirdparty.pparse.lib.derive import SourceWindow, source_window
 from thirdparty.pparse.view.base import View
 
@@ -118,6 +119,49 @@ class Gguf(View):
 
     def split(self) -> Optional[Dict[str, Any]]:
         return self._value().get("split")
+
+    # --- split models ---
+    def shards(self) -> Dict[int, Gguf]:
+        """Every shard present, by number: the members of a scanner group, or the files beside this one."""
+        split = self.split() or {}
+        own = (split.get("no") or 0) + 1
+        found = {own: self}
+        nodes = self._value().get("shards")
+        if nodes is not None:
+            for no, node in nodes.items():
+                found[no] = type(self)(extraction=node.ctx().parser().source())
+            return dict(sorted(found.items()))
+        path = str(self._extraction.name()) if self._extraction is not None else ""
+        folder, name = os.path.split(path)
+        if split.get("count") and os.path.isfile(path):
+            sets = shard_sets(os.listdir(folder or "."))
+            for names in sets.values():
+                if name in names.values():
+                    for no, other in names.items():
+                        if other != name:
+                            found[no] = type(self)().open_fpath(os.path.join(folder, other))
+        return dict(sorted(found.items()))
+
+    def split_status(self) -> Optional[Dict[str, Any]]:
+        """Which shards are there and whether their tensors add up; ``None`` for a model in one file."""
+        split = self.split()
+        if split is None:
+            return None
+        shards = self.shards()
+        count = split.get("count") or 0
+        total = sum(len(shard._value().get("tensors", [])) for shard in shards.values())
+        errors = []
+        for no, shard in shards.items():
+            stated = shard._value().get("split") or {}
+            if stated.get("no") != no - 1 or stated.get("count") != count:
+                errors.append(f"shard {no} says it is {stated.get('no')} of {stated.get('count')} (counted from 0)")
+        missing = [no for no in range(1, min(count, 99999) + 1) if no not in shards]
+        if not missing and total != split.get("tensors_count"):
+            errors.append(f"{total} tensors in all shards, {split.get('tensors_count')} expected")
+        return dict(
+            count=count, present=list(shards), missing=missing, tensor_count=total,
+            expected_tensors=split.get("tensors_count"), errors=errors,
+        )
 
     # --- arrays ---
     def _resolve(self, value: Any) -> Any:

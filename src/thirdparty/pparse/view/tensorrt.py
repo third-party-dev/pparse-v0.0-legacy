@@ -28,4 +28,4 @@ class TensorRT(View):
 class TensorRTPayload(TensorRT):
     """Opt-in inspection of modern NGNE tensor metadata and CUDA bundles."""
 
-    PARSER_OPTIONS = {"inspect_payload": True}
+    PARSER_OPTIONS = {"inspect_payload": True, "inspect_nael": True}

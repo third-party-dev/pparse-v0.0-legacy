@@ -9,6 +9,7 @@ from typing import Any, Callable, Dict
 
 import pytest
 
+from fixtures_batch import BATCH
 import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.lib.audit import audit
 from thirdparty.pparse.lib.registry import build_registry
@@ -275,6 +276,23 @@ FIXTURES: Dict[str, Callable[[Path], Any]] = {
     "protobuf-text": _protobuf_text,
     "mlir": _mlir,
 }
+
+
+def _batch_fixture(case: Any) -> Callable[[Path], Any]:
+    def build(tmp_path: Path) -> Any:
+        from pparse_fixtures import bytes_extraction, parse_with
+
+        module, key, name, doc, options = case
+        extraction = bytes_extraction(doc, name)
+        parse_with("thirdparty.pparse.lazy." + module, extraction, key, **options)
+        return extraction
+
+    return build
+
+
+# lazy/pickle keeps object dictionary keys (here Theano shared variables) as nodes, which rule R1 rejects.
+# That is the pickle parser's representation, not these formats'; see the Beads issue "audit: object dict keys".
+FIXTURES.update({name: _batch_fixture(case) for name, case in BATCH.items() if not name.startswith("lasagne")})
 
 
 @pytest.mark.parametrize("name", sorted(FIXTURES))

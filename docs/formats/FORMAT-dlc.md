@@ -1,6 +1,6 @@
 # FORMAT: dlc
 
-Status: identified   Updated: 2026-12-04
+Status: graph   Updated: 2026-12-22
 (identified = magic/container confirmed on one sample's first/last 4 KiB; structures from sources only)
 Blocked: none (container is ZIP/ZIP64, already parsed by `lazy/zip`); schema is reverse-engineered only
 Producer(s): Qualcomm SNPE / QAIRT converters (`snpe-onnx-to-dlc`, `snpe-tflite-to-dlc`, `snpe-tensorflow-to-dlc`, `snpe-pytorch-to-dlc`, `qairt-converter`), post-processors (`snpe-dlc-quant`, `snpe-dlc-quantize`, `qairt-quantizer`, `snpe-dlc-graph-prepare`)        Extensions: .dlc (archive); `model`, `model.params` (bare members)        Backlog: TASK-32
@@ -136,3 +136,23 @@ None shipped yet. Candidate: Netron `tools/dlc.fbs` (MIT) -> `data/fbs/dlc.fbs` 
 not covered in breadth pass
 
 Priority note: Phase A: status=identified schema=unofficial netron=yes samples=public blockers=none family=FlatBuffers effort=M
+
+## Implementation (2026-12-22)
+
+Code: `lazy/dlc` (ZIP handoff, or one member; NR64 nested buffer), `view/dlc.py`, `data/fbs/dlc/` (Netron
+`dlc.fbs`, MIT, unchanged); CLI `pparse dlc view`.
+
+Checked on five public Netron samples (not committed; `DLC_SAMPLE_DIR`): dmonitoring_model_q (v3), yolov8n_op11_v1
+(v3), sample and yolov8n_op11_v2 (v4), yolov8n (v4 NR64). All parse; all 1,209 parameter tensors have
+`nbytes == ceil(elements x bits / 8)` (E3).
+
+- **NR64:** the nested `NETP` (`ModelParameters64.params`) lists every tensor name with empty `bytes`, graph
+  tensors then node attribute tensors, and `buffers[]` follows that order (131 + 223 = 354 on yolov8n). pparse uses
+  the file's order, not Netron's locale sort.
+- The nested buffer has no member header. Member headers seen: `D5 0A 03 00` and `D5 0A 04 00`, so v3 members can
+  carry the header too (correcting "v3 = bare FlatBuffers").
+- `ident/extensions.py` still calls `.dlc` DeepLabCut; not changed here.
+
+Fixtures in `tests/data/dlc` are built by `flatc` from the same RE schema, so they test the reader, not the schema.
+Not done: DLC v2 (opaque), quantization fields (`TensorInfo*`, `unk*`), HTP cache records (no sample), tensor
+aliasing. No coverage number.

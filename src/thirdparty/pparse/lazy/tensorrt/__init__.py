@@ -13,9 +13,10 @@ MODULE = "thirdparty.pparse.lazy.tensorrt"
 
 
 @pparse.parser_factory(MODULE)
-def configure_pparser(inspect_payload=False, **kwargs):
+def configure_pparser(inspect_payload=False, inspect_nael=False, **kwargs):
     class Parser(pparse.Parser):
         inspect_ngne = inspect_payload
+        inspect_pe_cuda = inspect_nael
         CONTEXT_CLASS = TensorRTContext
 
         def __init__(self, source, id="tensorrt"):

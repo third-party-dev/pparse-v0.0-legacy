@@ -1,0 +1,1 @@
+{"name": "G \"quoted\"", "directed": true, "nodes": ["-1.5", "a", "b", "c", "d", "e", "f", "g", "h", "html", "i", "j", "k", "node with spaces"], "edges": [["a", "b"], ["b", "c"], ["c", "k"], ["d", "e"], ["f", "h"], ["g", "h"], ["h", "i"], ["h", "j"], ["node with spaces", "-1.5"]], "subgraphs": ["cluster_0", "s"]}

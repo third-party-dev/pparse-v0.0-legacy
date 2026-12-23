@@ -7,6 +7,7 @@ from __future__ import annotations
 from typing import Any, Optional
 
 import thirdparty.pparse.lib as pparse
+from thirdparty.pparse.lazy.cuda_fatbin.container import discover_section
 from thirdparty.pparse.lazy.elf import meta
 from thirdparty.pparse.lazy.elf.node import ElfContext
 from thirdparty.pparse.lib.memory import admit
@@ -459,6 +460,9 @@ class ElfParsingSections(ElfParsingState):
                 options["alignment"] = 8 if item["sh_addralign"] == 8 else 4
             elif item["sh_type"] == meta.SHT_PROGBITS and item["name"] == ".comment":
                 kind, state = "comment", ElfParsingComment
+            elif item["sh_type"] == meta.SHT_PROGBITS and item["name"] == ".nv_fatbin":
+                discover_section(ctx.parser().source(), lambda at, n: _read(ctx, at, n, "ELF CUDA section"),
+                                 address, size)
             elif item["sh_type"] == meta.SHT_STRTAB:
                 kind = "strtab"
         except Bad as error:

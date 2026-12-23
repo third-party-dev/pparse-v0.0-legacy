@@ -118,7 +118,9 @@ enum Version {
 
   // IR VERSION 12 published on August 26, 2025
   // Added FLOAT8E8M0.
-  IR_VERSION = 0x000000000000000C;
+  IR_VERSION_2025_08_26 = 0x000000000000000C;
+  IR_VERSION_2025_11_06 = 0x000000000000000D;
+  IR_VERSION = 0x000000000000000E;
 }
 
 // Attributes
@@ -647,6 +649,10 @@ message TensorProto {
     // E8M0 type used as the scale for microscaling (MX) formats:
     // https://www.opencompute.org/documents/ocp-microscaling-formats-mx-v1-0-spec-final-pdf
     FLOAT8E8M0 = 24;
+    UINT2 = 25;
+    INT2 = 26;
+    FLOAT6E2M3 = 27;
+    FLOAT6E3M2 = 28;
 
     // Future extensions go here.
   }
@@ -861,6 +867,12 @@ message TypeProto {
     TensorShapeProto shape = 2;
   }
 
+  message Opaque {
+    string domain = 1;
+    string name = 2;
+    reserved 3;
+    reserved "parameters";
+  }
 
   oneof value {
     // The type of a tensor.
@@ -883,6 +895,7 @@ message TypeProto {
 
     // Type of the sparse tensor
     SparseTensor sparse_tensor_type = 8;
+    Opaque opaque_type = 7;
 
   }
 

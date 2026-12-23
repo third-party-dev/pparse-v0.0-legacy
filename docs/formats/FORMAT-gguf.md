@@ -1,6 +1,6 @@
 # FORMAT: gguf
 
-Status: complete (layout)   Updated: 2026-12-14
+Status: complete (layout)   Updated: 2026-12-22
 (every byte of 7 real and 8 generated samples tiled by header, KV, tensor-info, padding and tensor regions with no gap
 or trailing byte; GGUF stores no graph. The pparse parser implements this, see "pparse parser".)
 Blocked: none
@@ -207,9 +207,12 @@ revision of this document are closed except as noted below.
 - Limits: `MAX_STRING` 1 GiB, `MAX_ARRAY` 2^30, key/name read bound 65535, `MAX_DIMS` 4 (`meta.py`); scalar arrays up to
   64 KiB are read inline. Impossible values (bad magic/version, count or length past the extraction, unknown value or
   array element type, `n_dims` > 4) raise `UnsupportedFormatException` and keep the tree built so far.
-- Deviations from the plan of record (also in the Beads notes): minimum v1 tensor info is 20 bytes, not 16 (probe only); the shard
-  `claim` (phase 4b) is not implemented (the scanner semantics for a group whose anchor is itself a GGUF were unclear;
-  `split` is parsed and exposed by the view); no `pparse gguf tensors|kv` subcommands (only the generated `view`).
+- Deviations from the plan of record (also in the Beads notes): minimum v1 tensor info is 20 bytes, not 16 (probe only).
+- Split models: the scanner groups `<base>-0000N-of-0000M.gguf` on shard 1 (`STRUCTURE` for a full set, `MAGIC` with holes; no
+  group without shard 1). The other shards are parsed under the root as `shards: {number: Node}`, so none is hidden by the claim.
+  `Gguf.shards()` gives a view per shard (group members or files beside the opened one); `Gguf.split_status()` lists missing
+  shards and compares the tensor count with `split.tensors.count` (57 of 57 on the real stories15M-q8_0 set).
+- CLI: `pparse gguf view|tensors|kv PATH`; `tensors --all-shards` covers a split model.
 - Tensor data and big-array blob nodes are positioned with `data.open(abs_offset)`; `Range.seek` clamps to the end of a
   truncated file and would mis-position them on resume.
 - Counts: `tensor_count` / `metadata_count` above 2^32 raise `UnsupportedFormatException`. No node or list is sized from a

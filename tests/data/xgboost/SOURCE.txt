@@ -1,0 +1,2 @@
+Written by tests/labs/xgboost/make_samples.py with XGBoost 1.7.6 and 3.5.0 from random numbers. *.oracle.json holds
+XGBoost's own dump, leaf indices and margins for the first 12 rows. No third-party data.

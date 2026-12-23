@@ -189,6 +189,22 @@ class JsonParsingConstant(JsonParsingState):
         raise UnsupportedFormatException("Not a valid JSON constant.")
 
 
+class JsonParsingNonFinite(JsonParsingState):
+    """``NaN``, ``Infinity`` or ``-Infinity``; only entered with the ``allow_nan`` option."""
+
+
+    def parse_data(self, node: pparse.Node) -> int:
+        ctx = node.ctx()
+        first = ctx.peek_exact(1, "JSON constant")
+        word = {b"N": b"NaN", b"I": b"Infinity"}.get(bytes(first), b"-Infinity")
+        if bytes(ctx.peek_exact(len(word), "JSON constant")) != word:
+            raise UnsupportedFormatException("Not a valid JSON constant.")
+        ctx.parser().apply_node_value(node, float(word))
+        ctx.skip(len(word))
+        ctx._next_state(JsonParsingMeta)
+        return pparse.AGAIN
+
+
 class JsonParsingMeta(JsonParsingState):
     WHITESPACE_BYTES = b"\x09\x0a\x0d\x20"
     CONSTANT_BYTES = b"\x66\x6e\x74"
@@ -224,6 +240,11 @@ class JsonParsingMeta(JsonParsingState):
             ctx.mark_field_start()
             log.debug("  Entering JsonParsingConstant")
             ctx._next_state(JsonParsingConstant)
+            return pparse.AGAIN
+
+        if parser.allow_nan and (data[:1] in b"NI" or (data[:1] == b"-" and ctx.peek(2)[1:] == b"I")):
+            ctx.mark_field_start()
+            ctx._next_state(JsonParsingNonFinite)
             return pparse.AGAIN
 
         if data[:1] in JsonParsingMeta.NUMBER_BYTES:

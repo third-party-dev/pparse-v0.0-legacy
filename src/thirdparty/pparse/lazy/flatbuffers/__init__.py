@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import struct
 from typing import Any, Optional, Type
 
 log = logging.getLogger(__name__)
@@ -188,12 +189,15 @@ def configure_pparser(**kwargs: Any) -> Type[pparse.Parser]:
             return ctx.peek_int("u16")
 
 
-        def read_string(self, ctx: pparse.NodeContext) -> str:
+        def read_string(self, ctx: pparse.NodeContext) -> str | bytes:
             # Length prefix and body are read together, so a short read moves nothing.
             length = ctx.peek_int("u32")
             data = ctx.read_exact(4 + length, "flatbuffers string")[4:]
             log.debug(f"read_string(): len {length} data {data[:16]}")
-            return data.decode('utf-8')
+            try:
+                return data.decode('utf-8')
+            except UnicodeDecodeError:
+                return data  # Some producers put binary data (e.g. a pickle) in a string field.
 
 
         def read_scalar(self, ctx: pparse.NodeContext, base_type: str) -> Any:
@@ -238,6 +242,58 @@ TOSA_OPTIONS = {
     "pkg_namespace": "thirdparty.pparse.data",
     "relative_path": "fbs/tosa/schema.json",
 }
+
+EXECUTORCH_OPTIONS = {
+    "ext_list": [".pte"],
+    "pkg_namespace": "thirdparty.pparse.data",
+    "relative_path": "fbs/executorch/schema.json",
+}
+
+ARMNN_OPTIONS = {
+    "ext_list": [".armnn"],
+    "pkg_namespace": "thirdparty.pparse.data",
+    "relative_path": "fbs/armnn/schema.json",
+}
+
+
+KANN_OPTIONS = {
+    "ext_list": [".kgraph", ".kann"],
+    "pkg_namespace": "thirdparty.pparse.data",
+    "relative_path": "fbs/kann/schema.json",
+}
+
+
+CIRCLE_OPTIONS = {
+    "ext_list": [".circle"],
+    "pkg_namespace": "thirdparty.pparse.data",
+    "relative_path": "fbs/circle/schema.json",
+}
+
+
+def root_framing(head: bytes, size: Optional[int]) -> Optional[bool]:
+    """Whether the root table and its vtable fit: ``None`` when ``head`` ends before they can be checked."""
+    limit = len(head) if size is None else size
+    if len(head) < 8:
+        return None
+    root = int.from_bytes(head[:4], "little")
+    if root < 4 or root % 4 or (size is not None and root + 4 > size):
+        return False
+    if root + 4 > len(head):
+        return None
+    vtable = root - int.from_bytes(head[root : root + 4], "little", signed=True)
+    if vtable < 4 or vtable == root or (size is not None and vtable + 4 > size):
+        return False
+    if vtable + 4 > len(head):
+        return None
+    vsize, tsize = struct.unpack_from("<HH", head, vtable)
+    if vsize < 4 or vsize % 2 or tsize < 4:
+        return False
+    if size is not None and (vtable + vsize > size or root + tsize > size):
+        return False
+    if vtable + vsize > min(limit, len(head)):
+        return None
+    slots = struct.unpack_from(f"<{vsize // 2 - 2}H", head, vtable + 4)
+    return all(slot == 0 or 4 <= slot < tsize for slot in slots)
 
 
 TFLITE_SUFFIXES = (".tflite", ".lite", ".tfl")
@@ -329,6 +385,20 @@ def probe(sample: ProbeInput) -> Optional[Match]:
         version = tflite_version(sample.head)
         reason = "file identifier TFL3" + (f", Model.version {version}" if version is not None else "")
         return Match(Rank.STRUCTURE, reason, "TFLite model", TFLITE_OPTIONS)
+    if sample.head[4:8] == b"CIR0":
+        if root_framing(sample.head, sample.size):
+            version = tflite_version(sample.head)
+            reason = "file identifier CIR0" + (f", Model.version {version}" if version is not None else "")
+            return Match(Rank.STRUCTURE, reason, "Circle model", CIRCLE_OPTIONS)
+        return Match(Rank.MAGIC, "file identifier CIR0", "Circle model", CIRCLE_OPTIONS)
+    if sample.head[4:8] == b"KaNN":
+        root = int.from_bytes(sample.head[:4], "little")
+        if root >= 8 and (sample.size is None or root < sample.size):
+            return Match(Rank.STRUCTURE, "file identifier KaNN", "KaNN graph", KANN_OPTIONS)
+    if sample.head[4:8] == b"ET12":
+        return Match(Rank.MAGIC, "file identifier ET12", "ExecuTorch program", EXECUTORCH_OPTIONS)
+    if sample.head[4:8] == b"ARMN":
+        return Match(Rank.MAGIC, "file identifier ARMN", "Arm NN graph", ARMNN_OPTIONS)
     if sample.head[4:8] == b"TOSA":
         version = tosa_version(sample.head)
         if version is not None:

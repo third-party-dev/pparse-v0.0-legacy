@@ -1,6 +1,6 @@
 # FORMAT: dot
 
-Status: researched   Updated: 2026-12-04
+Status: graph   Updated: 2026-12-22
 (researched = from sources only, nothing confirmed on bytes)
 Blocked: none
 Producer(s): Graphviz (`dot -Tdot` / `-Tcanon`, any tool that writes DOT text), plus graph-export helpers of ML frameworks (ONNX `net_drawer.py`, PyTorch `torch.fx` `FxGraphDrawer`)        Extensions: .dot (also .gv in the wild, not in ident)        Backlog: TASK-33
@@ -110,3 +110,17 @@ none.
 Sample `reftests.allocator-ALLOCATOR.-------.nll.0.regioncx.all.dot`: 116 bytes, 1 digraph named `RegionInferenceContext`, 2 node statements (`r0`, `r1`), 0 edges, 100% parseable by a DOT grammar. Not an AI sample.
 
 Priority note: Phase A: status=researched schema=none netron=yes samples=local blockers=none family=none(text graph description language) effort=S -- not a distinct model format: generic Graphviz text graph language with no tensors; at most a low-priority Graph-only text parser plus `.gv`/content probe.
+
+## Implementation (2026-12-22)
+
+Code: `lazy/dot` (tokenizer + one statement part per state step, resumable), `view/dot.py`; CLI `pparse dot view`.
+Oracle: Graphviz `dot -Tjson0`, ONNX `net_drawer.py` (v1.16.0; removed from later onnx) and torch 2.16 `FxGraphDrawer`
+(`tests/labs/dot/make_samples.py` -> `tests/data/dot/`).
+
+- Node, edge, subgraph names and counts match Graphviz: strict graphs, chains, ports, subgraphs as edge ends,
+  default attributes, joined and continued strings, HTML labels, comments, undirected graphs.
+- ONNX drawings: octagon value nodes are folded into edges. torch.fx: op codes, targets, graph inputs/outputs and
+  parameter dtype/shape from labels. Other DOT files give nodes and edges with no op type.
+- Only the first graph of a file is read; the rest is an opaque region.
+
+Not done: `charset=latin1` (text is read as UTF-8); label escapes such as `\n` are kept as written.

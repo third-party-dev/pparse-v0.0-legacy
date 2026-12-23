@@ -1,6 +1,6 @@
 # FORMAT: flax
 
-Status: identified   Updated: 2026-12-04
+Status: tensors   Updated: 2026-12-22
 (identified = identification confirmed on one sample's first 4 KiB (HTTP Range read, 8 KiB total fetched); structures from sources only)
 Blocked: none for msgpack state-dicts (see FORMAT-msgpack.md). Orbax/TensorStore directory checkpoints need [OCDBT](FORMAT-tensorstore-ocdbt.md) (`yannt-5bv.5`) for key-value access and Zarr (`yannt-5bv.16`) for array reconstruction.
 Producer(s): `flax.serialization.to_bytes` / `msgpack_serialize` (Flax 0.12.12 at repo head), `flax.training.checkpoints.save_checkpoint` (legacy), Hugging Face `transformers` `FlaxPreTrainedModel.save_pretrained` (v4.x), Orbax (`orbax-checkpoint`)        Extensions: `.msgpack` (also extensionless `checkpoint_<step>`)        Backlog: TASK-36
@@ -142,3 +142,18 @@ none (nothing shipped).
 Sample 1 (partial, first 4 KiB only): root map of 3 entries; first tensor `embeddings/word_embeddings/embedding` float32 [30522, 128], ext header at offset 40, data at offset 66, length 15,627,264. Tensor count, coverage % and last-byte location not measured (file not downloaded; total size 17,545,101 B per HF API).
 
 Priority note: Phase A: status=identified schema=none netron=yes samples=public blockers=container:msgpack family=none(msgpack tagged-value stream) effort=M
+
+## Implementation (2026-12-22)
+
+Code: `lazy/flax`, `view/flax.py`; CLI `pparse flax view <state.msgpack | index.json | orbax-dir>`.
+Oracle: flax 0.12.12 / orbax-checkpoint (`tests/labs/flax/make_samples.py` -> `tests/data/flax/`).
+
+- ext 1/3 ndarray and numpy scalar, ext 2 complex, chunked arrays joined into one tensor; only the triple header is
+  read, payloads stay on disk. Shape x item size is checked against the stored byte count.
+- Sharded `flax_model.msgpack.index.json`: tensors come from the sibling shards (tested with a hand-written index,
+  no real sharded export).
+- Orbax: `_METADATA` PyTree keys matched to the arrays of the OCDBT/Zarr store (`view/zarr`), shapes cross-checked.
+- Shared fix: `view/zarr_array.py` now accepts `"dtype": "bfloat16"` in Zarr v2 metadata, which Orbax writes.
+
+Not covered: `use_zarr3=True` checkpoints (the Zarr reader handles v3, no Flax test), multi-host checkpoints,
+legacy non-OCDBT Orbax layouts.

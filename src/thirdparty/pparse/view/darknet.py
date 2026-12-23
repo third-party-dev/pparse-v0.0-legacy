@@ -9,6 +9,7 @@ import numpy
 import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.lazy.darknet import meta
 from thirdparty.pparse.lib.derive import source_window
+from thirdparty.pparse.view import fbs
 from thirdparty.pparse.view.base import View
 
 
@@ -115,8 +116,33 @@ class Darknet(View):
 
     def graph(self) -> Dict[str, Any]:
         sections = self.cfg_sections()
-        specs = meta.plan_layout(sections, self._value()["header"]["transpose"])
-        return meta.graph(sections, specs)
+        if not sections:
+            return dict(inputs=[], nodes=[], edges=[], outputs=[], errors=["no cfg: a weights file alone has no layers"])
+        specs, errors = meta.partial_layout(sections, self._value()["header"]["transpose"])
+        return dict(meta.graph(sections, specs), errors=errors)
+
+    def regions(self) -> List[Dict[str, Any]]:
+        """Header, every tensor, then bytes the cfg does not explain."""
+        value, size = self._value(), self.size()
+        if size is None or "data_start" not in value:
+            return []
+        found = [dict(kind="structure", name="header", offset=0, length=value["data_start"], evidence="version triple and seen counter")]
+        at = value["data_start"]
+        for name in self.tensor_names():
+            tensor = self.tensor(name)
+            length = min(tensor.nbytes, size - at)
+            if length > 0:
+                found.append(dict(kind="data", name=name, offset=at, length=length, evidence="cfg layer order"))
+            at += tensor.nbytes
+        if at < size:
+            name = "payload without a cfg" if value.get("cfg") is None else "after the laid out layers"
+            found.append(dict(kind="opaque", name=name, offset=at, length=size - at, evidence="no layout"))
+        elif at > size:
+            found.append(dict(kind="missing", name="cut weights", offset=size, length=at - size, evidence="cfg layer order"))
+        return found
+
+    def coverage(self) -> Dict[str, Any]:
+        return fbs.coverage([region for region in self.regions() if region["kind"] != "missing"])
 
 
 class DarknetCfg(View):
@@ -138,4 +164,6 @@ class DarknetCfg(View):
         return meta.HEADER_BYTES + seen_size + 4 * meta.total_floats(self.layout(transpose))
 
     def graph(self) -> Dict[str, Any]:
-        return meta.graph(self.sections(), self.layout())
+        sections = self.sections()
+        specs, errors = meta.partial_layout(sections)
+        return dict(meta.graph(sections, specs), errors=errors)
