@@ -401,6 +401,8 @@ RECURSION_SPECS: Dict[str, Dict[str, Any]] = {
 # skips nodes the two drivers differ on purpose for these cases, and the live driver is
 # checked on its own (here and in test_load_limits.py).
 HAS_REQUIRED_CHILDREN = {
+    "imgdnn",
+    "imgdnn-params",
     "tf-graph",
     "tf-text",
     "tf-meta",

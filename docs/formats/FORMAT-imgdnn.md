@@ -1,7 +1,7 @@
 # FORMAT: imgdnn
 
-Status: identified (magic only)   Updated: 2026-12-23
-(no sample was read; pparse recognises the magic and keeps the file as one opaque region: `lazy/imgdnn`, view `Imgdnn`)
+Status: graph (static)   Updated: 2026-12-23
+(header layout from the vendor library code; no vendor sample read; bodies parsed as NNVM JSON / TVM parameters, unverified)
 Blocked: no public layout; the vendor toolchain (Imagination Neural Compute SDK) is distributed through a developer portal (access terms not checked)
 Producer(s): Imagination Technologies Neural Compute SDK (IMGDNN API, compiler for the PowerVR Series3NX/NNA neural network accelerator)        Extensions: `.dnn`, `params`, `.json` (Netron's registration; the `.json` and `params` entries look like they belong to a Paddle-Lite-style companion layout, unverified)        Backlog: TASK-100
 
@@ -106,15 +106,28 @@ Disassembled `imgdnnCreateNetworkFromIR` in `libimgdnn.so` (aarch64 binutils 2.4
   aarch64 emulation is allowed, confirm it with `imgdnnCreateNetworkFromIR` as an oracle; then parse the
   body after the header with pparse's JSON and `lazy/tvm` parsers as child extractions.
 
-## Implementation (2026-12-23, yannt-1pb)
-- `lazy/imgdnn`: probe Rank.MAGIC on `IMGDNN` at 0 (label "IMGDNN (undocumented)"); no extension rule (`.dnn` is
-  shared). The parser checks the magic and steps over the file; the value keeps only `data_offset`.
-- `view/imgdnn.py` (`Imgdnn`): `metadata()` (size), `regions()` = one opaque `imgdnn_data` region over the whole
-  file (computed from the extraction size, so a resumed cut file is mapped right), `coverage()` = 0.
-- Tests: `tests/unit/test_imgdnn_parser.py` (synthetic bytes), batch fixture `imgdnn` (load order, audit, XML resume).
-- Worth keeping? It only stops `.dnn` files with this magic from being mislabelled; drop the commit if an
-  identify-only parser is not wanted before a layout is known.
-- 2026-12-23: one more web search found no public sample; the layout came from the SDK (above).
+## Implementation (2026-12-23, yannt-1pb; static, not checked by the vendor library)
+- `lazy/imgdnn`: probe Rank.STRUCTURE on the full 13-byte header (reason names the version and the body kind),
+  Rank.MAGIC when only the 6-byte magic matches; no extension rule (`.dnn`, `.json`, `params` are shared).
+  States: `Header` (a cut file waits while the bytes so far can still form a header; a byte that breaks the
+  pattern makes it `header: invalid` and the file one opaque region), then `Body`: a body starting with `{`
+  (after whitespace) goes to `lazy/json` as child extraction `arch.json`, one starting with the TVM parameter
+  magic to `lazy/tvm` as `params` (required child); anything else stays opaque (`body: unknown`).
+- `view/imgdnn.py` (`Imgdnn`): `metadata()`, `version()`, `kind()`, `child()`, `document()`, `graph()` (lenient
+  NNVM reader `nnvm_graph`: nodes with op names and attributes, edges from `inputs`, `arg_nodes`, `heads`,
+  checked against `node_row_ptr` when present; bad references go to `errors`), `tensors()` (TVM tensors; their
+  offsets are relative to the nested parameter stream, add 13 for the file offset), `regions()` (header
+  `known`, body `embedded:json` / `embedded:tvm`, else `opaque`), `coverage()`, `problems()` (invalid header,
+  version other than 1.7, unknown body, cut body).
+- Lab: `tests/labs/imgdnn/generate.py` writes the **synthetic** pair `tests/data/imgdnn/tiny.json` (header + a
+  hand-written NNVM JSON: data + p0 -> elemwise_add) and `tiny.params` (header + `tests/data/tvm/legacy.params`).
+  The NNVM JSON shape (op names, `attrs` keys) is written from NNVM's schema, not from an Imagination file (E0
+  for anything beyond the header).
+- Tests: `tests/unit/test_imgdnn_parser.py`; batch fixtures `imgdnn` and `imgdnn-params` (load order, audit,
+  XML resume); both are in `HAS_REQUIRED_CHILDREN`.
+- No CLI command yet (`pparse view` through the registry works).
+- Verification on aarch64 with the vendor library is the child task of yannt-1pb (no privileged emulation on
+  the x86 host, user decision 2026-12-23).
 
 ## Open questions / next session
 - Find any sample (Imagination developer portal downloads, Paddle-Lite demos for the Imagination NNA, forum posts) and run the first/last 4 KiB fingerprint check (§2).
