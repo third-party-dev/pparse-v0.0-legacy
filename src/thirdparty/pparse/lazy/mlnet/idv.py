@@ -6,8 +6,11 @@ import struct
 import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.lib.derive import source_window
 
+from .idv_codecs import decode, inflate
 from .meta import HEADER_SIZE, IDV_FMT, IDV_MAGIC, IDV_TAIL, MAX_RECORDS, MAX_TEXT, Fields, region, source_reader
 from .state import Complete, MlnetState
+
+METADATA_LIMIT = 1 << 20  # uncompressed bytes of one metadata item decoded while parsing
 
 SCALARS = {
     "Boolean": "BOOL",
@@ -86,17 +89,8 @@ class IdvHeader(MlnetState):
             columns=[],
             next_offset=toc,
             regions=[region(reserved, "reserved IDV header", 52, HEADER_SIZE - 52, "fixed 256-byte header")],
+            spans=[],
         )
-        if toc > HEADER_SIZE:
-            value["regions"].append(
-                region(
-                    "opaque",
-                    "IDV data and metadata",
-                    HEADER_SIZE,
-                    toc - HEADER_SIZE,
-                    "before the column table of contents",
-                )
-            )
         ctx.skip(HEADER_SIZE)
         ctx._next_state(IdvColumn)
         return pparse.AGAIN
@@ -123,6 +117,18 @@ class IdvColumn(MlnetState):
                         "column table remainder or unsupported version",
                     )
                 )
+            end = HEADER_SIZE
+            for start, stop in sorted(pair for pair in value["spans"] if pair[0] != pair[1]):
+                if start > end:
+                    value["regions"].append(
+                        region("opaque", "unclassified IDV data", end, start - end, "outside the lookup tables, metadata and blocks")
+                    )
+                end = max(end, stop)
+            if header["toc"] > end:
+                value["regions"].append(
+                    region("opaque", "unclassified IDV data", end, header["toc"] - end, "outside the lookup tables, metadata and blocks")
+                )
+            del value["spans"]
             if size is not None and size > tail + 8:
                 value["regions"].append(
                     region("opaque", "trailing bytes", tail + 8, size - tail - 8, "past the IDV tail")
@@ -145,6 +151,8 @@ class IdvColumn(MlnetState):
         lookup, metadata = fields.unpack("qq")
         if not rows_per_block or any(pos and not HEADER_SIZE <= pos <= tail for pos in (lookup, metadata)):
             raise pparse.UnsupportedFormatException("invalid IDV column lookup or metadata offset")
+        blocks, lookup_span = lookup_table(node, header, lookup, rows_per_block)
+        meta, meta_spans, issues = metadata_toc(node, header, metadata) if metadata else ({}, [], [])
         if param_size and layout.get("opaque_parameters"):
             value["regions"].append(
                 region(
@@ -163,7 +171,58 @@ class IdvColumn(MlnetState):
                 "rows_per_block": rows_per_block,
                 "lookup_offset": lookup,
                 "metadata_offset": metadata,
+                "blocks": blocks,
+                **({"metadata": meta} if metadata else {}),
+                **({"issues": issues} if issues else {}),
             }
         )
+        value["spans"].extend([lookup_span, *([b[0], b[0] + b[1]] for b in blocks), *meta_spans])
         value["next_offset"] = fields.tell() - base
         return pparse.AGAIN
+
+
+def lookup_table(node, header, offset, rows_per_block):
+    """The column's block list ``[offset, length, uncompressed length]`` (16-byte lookup entries)."""
+    count = -(-header["rows"] // rows_per_block)
+    if count > MAX_RECORDS or offset + 16 * count > header["toc"]:
+        raise pparse.UnsupportedFormatException("IDV lookup table exceeds the data area")
+    fields = Fields(source_reader(node, offset, 16 * count))
+    blocks = []
+    for _ in range(count):
+        start, length, uncompressed = fields.unpack("qii")
+        if start < HEADER_SIZE or length < 0 or uncompressed < 0 or start + length > header["toc"]:
+            raise pparse.UnsupportedFormatException("IDV block lies outside the data area")
+        blocks.append([start, length, uncompressed])
+    return blocks, [offset, offset + 16 * count]
+
+
+def metadata_toc(node, header, offset):
+    """Metadata kinds and their decoded values (one item each), the spans they cover, and decoding problems."""
+    _, base, _ = source_window(node.ctx().parser().source())
+    fields = Fields(source_reader(node, offset, header["toc"] - offset))
+    count = fields.leb()
+    if not 0 < count <= MAX_RECORDS:
+        raise pparse.UnsupportedFormatException("invalid IDV metadata entry count")
+    values, spans, issues = {}, [], []
+    for _ in range(count):
+        kind = fields.text()
+        layout, _, _ = codec(fields)
+        (compression,) = fields.unpack("B")
+        (start,) = fields.unpack("q")
+        length = fields.leb()
+        if start < HEADER_SIZE or start + length > header["toc"]:
+            raise pparse.UnsupportedFormatException("IDV metadata block lies outside the data area")
+        spans.append([start, start + length])
+        try:
+            raw = Fields(source_reader(node, start, length)).take(length)
+            data = inflate(raw, compression, None, METADATA_LIMIT)  # metadata entries carry no inflated length
+            items, used = decode(layout, data, 1)
+            if used != len(data):
+                raise pparse.UnsupportedFormatException(f"{len(data) - used} bytes left after the value")
+            values[kind] = items[0]
+        except pparse.UnsupportedFormatException as error:
+            values[kind] = None
+            issues.append(f"metadata {kind}: {error}")
+    spans.append([offset, fields.tell() - base])
+    return values, spans, issues
+

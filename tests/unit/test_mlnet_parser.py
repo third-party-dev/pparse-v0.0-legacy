@@ -219,3 +219,101 @@ def test_mlnet_fasttree_single_record():
     parsed = view(model_key("FastTreeRegressionExec", body, version=0x10005), "Model.key")
     assert parsed.tensor("Model.key:tree_0/leaf_values").as_array() == [1.0, 2.0]
     assert parsed.root_node().value["body"].value["attributes"]["feature_count"] == 1
+
+
+# ----- IDV lookup tables, metadata and blocks (yannt-b2m) -----
+
+
+def test_idv_blocks_decode_by_codec():
+    from fixtures_mlnet import rich_idv
+
+    model = view(rich_idv(), "data.idv")
+    (path,) = model.schemas()
+    value = model.streams()[path].value
+    assert value["coverage"]["mapped"] == value["coverage"]["total"]
+    assert [r for r in value["regions"] if r["kind"] == "opaque"] == []
+    rows = {name: model.idv_values(path, name) for name in ("score", "label", "flag", "old", "features", "ragged", "key", "when")}
+    assert rows["score"] == [1.5, -2.0, 0.25, 4.0, 8.0]  # two blocks of 3 and 2 rows
+    assert rows["label"] == ["caf\u00e9", None, "", "\U0001f600x", "z"]  # boundaries count UTF-16 units
+    assert rows["flag"] == [True, False, True, True, False]
+    assert rows["old"] == [True, None, False, True, None]
+    assert rows["features"][:2] == [[1.0, 2.0, 3.0], {"length": 3, "indices": [1], "values": [9.0]}]
+    assert rows["features"][3] == {"length": 3, "indices": [], "values": []}
+    assert rows["ragged"] == [[1], [2, 3], [], {"length": 4, "indices": [3], "values": [7]}, [5, 6, 7]]
+    assert rows["key"] == [0, 1, 9, 3, 10]
+    assert rows["when"][1] == {"ticks": 2, "offset_minutes": 60}
+    columns = {column["name"]: column for column in model.schemas()[path]}
+    assert columns["score"]["metadata"] == {"IsNormalized": True}
+    assert columns["features"]["metadata"] == {"SlotNames": ["a", "b", "c"], "CategoricalSlotRanges": [0, 2]}
+    assert len(columns["score"]["blocks"]) == 2 and columns["score"]["blocks"][1][2] == 8
+    assert audit(model._extraction).ok
+
+
+def test_idv_bad_metadata_is_reported_and_bad_blocks_raise_on_request():
+    from fixtures_mlnet import codec, idv_file
+
+    raw = idv_file([dict(name="x", codec=codec("Single"), rows_per_block=2, compression=0, blocks=[struct.pack("<2f", 1, 2)],
+                         metadata=[("SlotNames", codec("TextSpan"), b"\x05\0\0\0", 0)])], rows=2)  # fmt: skip
+    model = view(raw, "data.idv")
+    (path,) = model.schemas()
+    (column,) = model.schemas()[path]
+    assert column["metadata"] == {"SlotNames": None} and "TextSpan" in column["issues"][0]
+    assert model.idv_values(path, "x") == [1.0, 2.0]
+    short = idv_file([dict(name="x", codec=codec("Single"), rows_per_block=3, compression=0, blocks=[struct.pack("<2f", 1, 2)])], rows=3)
+    model = view(short, "data.idv")
+    with pytest.raises(pparse.UnsupportedFormatException, match="runs past its block"):
+        model.idv_values(next(iter(model.schemas())), "x")
+
+
+def test_idv_block_outside_the_data_area_is_refused():
+    from fixtures_mlnet import codec, idv_file
+
+    raw = bytearray(idv_file([dict(name="x", codec=codec("Single"), rows_per_block=1, compression=0, blocks=[b"\0" * 4])], rows=1))
+    struct.pack_into("<q", raw, 260, 1 << 40)  # the lookup entry's block offset
+    with pytest.raises(pparse.UnsupportedFormatException, match="outside the data area"):
+        view(bytes(raw), "data.idv")
+
+
+def test_idv_members_of_an_archive_by_extension():
+    from fixtures_mlnet import rich_idv
+
+    model = view(archive(extra={"DataLoaderModel/Transform_000/DefaultMap.idv": rich_idv()}), "model.zip")
+    assert "DataLoaderModel/Transform_000/DefaultMap.idv" in model.schemas()
+
+
+@pytest.mark.skipif("PPARSE_MLNET_ORACLE" not in os.environ, reason="public ML.NET oracle samples unavailable")
+def test_idv_microsoft_samples():
+    """``datatypes.idv`` (ML.NET test data, v1.1.1.5, rows written by BinarySaver) and termlookup.zip's term map."""
+    directory = Path(os.environ["PPARSE_MLNET_ORACLE"])
+    sample = directory / "datatypes.idv"
+    if sample.exists():
+        model = Mlnet(tolerant=False).open_fpath(str(sample))
+        (path,) = model.schemas()
+        assert model.streams()[path].value["coverage"] == {"total": 809, "mapped": 809}
+        assert model.idv_values(path, "bl") == [False, True, None, False, None]
+        assert model.idv_values(path, "i8")[0] == 2**63 - 1
+        assert model.idv_values(path, "tx") == ["foo", "xyz", None, "", None]
+    sample = directory / "termlookup.zip"
+    if sample.exists():
+        model = Mlnet(tolerant=False).open_fpath(str(sample))
+        path = "DataLoaderModel/Transform_000/DefaultMap.idv"
+        assert model.idv_values(path, "Term") == ["Bad", "Fair", "Good", "Excellent", "Perfect"]
+        assert model.idv_values(path, "Value") == [0.0, 1.0, 2.0, 3.0, 4.0]
+
+
+def test_idv_bounded_resume():
+    from fixtures_mlnet import rich_idv
+    from load_harness import growing_extraction
+
+    raw = rich_idv()
+    expected = view(raw, "data.idv").schemas()
+    for cut in range(1, len(raw), 5):
+        buf, extraction = growing_extraction(raw, cut, "cut.idv")
+        factory = pparse.default_registry().parser(Mlnet.PARSER_MODULE)
+        root = factory()(extraction).new_result_root()
+        with pytest.raises(pparse.EndOfDataException):
+            root.load()
+        buf.seek(0, io.SEEK_END)
+        buf.write(raw[cut:])
+        root.load()
+        assert Mlnet(extraction=extraction).schemas() == {"cut.idv": next(iter(expected.values()))}

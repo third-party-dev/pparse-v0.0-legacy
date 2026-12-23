@@ -143,8 +143,46 @@ a column table of contents, and the tail signature. The column TOC stores
 length-prefixed UTF-8 names and codec descriptors, compression, rows per
 block, lookup offsets and metadata TOC offsets. The reader exposes common
 scalar types, vector dimensions and `Key2` cardinality. Unknown codec
-parameters remain bounded opaque ranges. The verified schema samples have
-zero rows. Row blocks and metadata payloads are mapped as opaque.
+parameters remain bounded opaque ranges.
+
+Since yannt-b2m the data area is mapped too (`IdvFileFormat.md`, `Codecs.cs`,
+`CodecFactory.cs` and `BinarySaver.cs` at e33e0ef):
+
+- **Lookup table:** `ceil(rows / rows_per_block)` entries of i64 block offset,
+  i32 stored length and i32 uncompressed length. Each column keeps them as
+  `blocks`.
+- **Metadata TOC:** LEB128 count, then per item the kind, a codec descriptor,
+  the compression byte, an i64 offset and a LEB128 length. It has no
+  uncompressed length, so the reader inflates up to 1 MiB. Items are decoded
+  while parsing into the column's `metadata`, for example `SlotNames`,
+  `KeyValues`, `IsNormalized` and `CategoricalSlotRanges`. A bad item becomes
+  `None`, with a message in the column's `issues`.
+- **Blocks:** compression 0 (none), 1 (raw DEFLATE) or 2 (zlib). Row blocks
+  are not decoded while parsing. `Mlnet.idv_values(path, column)` inflates
+  and decodes one column on request.
+- **Codecs:**
+  - Packed little-endian values: integers, `Single`/`Double`, and
+    `TimeSpan`/`DateTime` as i64 ticks. `Key2` uses its inner codec.
+    `DataViewRowId` is two u64.
+  - `Boolean`: one bit per value. `DvBool`: 2 bits per value, NA is 2.
+  - `DateTimeOffset`/`DvDateTimeZone`: all i16 minute offsets, then all i64
+    ticks.
+  - `TextSpan`: count, end boundaries in **UTF-16 units** (high bit marks a
+    missing value), then one UTF-8 string.
+  - `VBuffer`: vector count, the fixed length or 0 followed by the lengths,
+    active counts (-1 dense), the index count, the indices, then every
+    active value in one inner-codec stream.
+  - The old `Key` codec is not decoded.
+- **Coverage:** holes left between the header and the TOC stay
+  `unclassified IDV data` (opaque).
+
+Evidence: E4/E5. `datatypes.idv` (ML.NET test data, v1.1.1.5, 5 rows of
+every primitive codec, NA sentinels) and termlookup's `DefaultMap.idv`
+(5-row term map) decode completely, with every block's used bytes equal to
+its uncompressed length. Their files, and the metadata-bearing
+`TrainSchema` members of Iris, SDCA, FastTree, FastTreeTweedie and
+TaxiFare, are 100% mapped. Archive members whose names end in `.idv` are
+now parsed as IDV.
 
 ## Embedded files and dependencies
 
@@ -169,6 +207,9 @@ archive, with recognized component members counted as mapped.
 | SDCAModel.zip | 3,583 B, `847f9654ae174bd071487a9f99f846d123daa2dd9998da60dd2ecdee8353b62b` | Nested chains, 15 training schema columns, linear F32 weights `[11]` and scalar bias | 2,697 / 3,583 (75.27%) |
 | FastTreeModel.zip | 78,254 B, `8286f7f531f6fb0658120467d4aafe00baedffaa6df003f2e9d5cc1d75ca9060` | 100 regression trees and a 106,128-byte component model block | 77,368 / 78,254 (98.87%) |
 
+| datatypes.idv (optional) | 809 B, `a2563d3fbf35ef732bb935b2841762b828ca808806d2354f8361547b7b2e4106` | 9 columns x 5 rows, DvBool/SByte/.../TextSpan, decoded with `idv_values` | 809 / 809 |
+| termlookup.zip (optional) | 38,180 B (ML.NET backcompat) | `DefaultMap.idv`: Term `Bad..Perfect`, Value `0..4` | not measured |
+
 The independent oracle compares the Iris biases and weights, SDCA weights,
 and all 100 FastTree leaf arrays by SHA-256. The first FastTree leaf array
 has 20 F64 values and hash
@@ -178,9 +219,10 @@ has 20 F64 values and hash
 
 - `yannt-fwm` tracks additional component decoders for normalizers, additional tree families,
   and image or ONNX transformer-specific column metadata.
-- `yannt-b2m` tracks IDV lookup and metadata indexes and nonempty data blocks.
-  The current schema reader exposes the indexes and preserves those
-  regions.
+- IDV (yannt-b2m): v1.1.1.3 slot-name TOC fields and the old `Key` codec
+  parameters are not read. No producer sample with compression 0 or 2, or
+  with a `DataViewRowId`/`DateTimeOffset`/sparse `VBuffer` column, was found.
+  Those are tested only on fixtures written from `Codecs.cs`.
 - The environment lacks the .NET SDK and access to the Docker daemon.
   Direct ML.NET re-export and runtime value comparison remain unverified.
   The three Microsoft-produced models were checked against the published

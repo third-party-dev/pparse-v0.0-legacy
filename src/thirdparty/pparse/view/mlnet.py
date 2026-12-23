@@ -79,6 +79,35 @@ class Mlnet(View):
             path: child.value["columns"] for path, child in self.streams().items() if child.value.get("format") == "idv"
         }
 
+    def idv_values(self, path, column, limit=1 << 28):
+        """Decode one IDV column of stream ``path`` (``schemas()`` keys) from its blocks: one value per row.
+
+        Blocks are read and inflated only here; ``limit`` caps one block's uncompressed bytes."""
+        from thirdparty.pparse.lazy.mlnet.idv_codecs import decode, inflate
+        from thirdparty.pparse.lib.derive import source_window
+
+        node = self.streams()[path]
+        value = node.value
+        if value.get("format") != "idv":
+            raise ValueError(f"{path} is not an IDV stream")
+        entry = next((item for item in value["columns"] if item["name"] == column), None)
+        if entry is None:
+            raise KeyError(column)
+        data, base, _ = source_window(node.ctx().parser().source())
+        rows, per_block = value["header"]["rows"], entry["rows_per_block"]
+        out = []
+        for index, (offset, length, uncompressed) in enumerate(entry["blocks"]):
+            raw = bytes(data.open(base + offset).peek(length))
+            if len(raw) != length:
+                raise pparse.EndOfDataException("short IDV block", offset=base + offset, needed=length, available=len(raw))
+            block = inflate(raw, entry["compression"], uncompressed, limit)
+            items = min(per_block, rows - index * per_block)
+            values, used = decode(entry, block, items)
+            if used != len(block):
+                raise pparse.UnsupportedFormatException(f"{len(block) - used} bytes left in IDV block {index} of {column}")
+            out.extend(values)
+        return out
+
     def tensors(self):
         tensors = {}
         for path, child in self.streams().items():

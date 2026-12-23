@@ -8,6 +8,8 @@ The samples originate in the Microsoft ML.NET sample repository.
 | `Iris.zip` | [IrisClassificationModel.zip](https://github.com/dotnet/machinelearning-samples/blob/master/samples/csharp/getting-started/MulticlassClassification_Iris/IrisClassification/MLModels/IrisClassificationModel.zip) |
 | `SDCA.zip` | [SDCAModel.zip](https://github.com/dotnet/machinelearning-samples/blob/master/samples/csharp/getting-started/Regression_BikeSharingDemand/BikeSharingDemand/MLModels/SDCAModel.zip) |
 | `FastTreeModel.zip` | [FastTreeModel.zip](https://github.com/dotnet/machinelearning-samples/blob/master/samples/csharp/getting-started/Regression_BikeSharingDemand/BikeSharingDemand/MLModels/FastTreeModel.zip) |
+| `datatypes.idv` (optional) | [ML.NET e33e0ef test/data/datatypes.idv](https://github.com/dotnet/machinelearning/blob/e33e0efa061695b15a7380a964040ed74efebb4d/test/data/datatypes.idv), 809 B, SHA-256 `a2563d3fbf35ef732bb935b2841762b828ca808806d2354f8361547b7b2e4106` |
+| `termlookup.zip` (optional) | [ML.NET e33e0ef test/data/backcompat/termlookup.zip](https://github.com/dotnet/machinelearning/blob/e33e0efa061695b15a7380a964040ed74efebb4d/test/data/backcompat/termlookup.zip), 38,180 B |
 
 From the pparse package directory run the oracle and the format test.
 The independent oracle requires only Python's standard library.

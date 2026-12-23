@@ -99,7 +99,13 @@ class ArchiveEntry(MlnetState):
         child = source.children()[entry["data_child"]]
         name = path.rsplit("/", 1)[-1]
         encoding = (
-            "model" if name == "Model.key" else "idv" if name in SCHEMAS else "embedded" if name in EMBEDDED else None
+            "model"
+            if name == "Model.key"
+            else "idv"
+            if name in SCHEMAS or name.lower().endswith(".idv")  # side streams such as a term map's DefaultMap.idv
+            else "embedded"
+            if name in EMBEDDED
+            else None
         )
         member = {"path": path, "zip_name": entry["fname"], "child": entry["data_child"]}
         kind = "opaque"
