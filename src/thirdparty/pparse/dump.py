@@ -5,6 +5,7 @@ import sys
 import json
 from typing import Any, Optional
 
+from thirdparty.pparse.lib.plain import key_label
 from thirdparty.pparse.steps import Steps
 from thirdparty.pparse.steps import drive as _drive
 from thirdparty.pparse.utils import ListType
@@ -366,8 +367,7 @@ class Dumper:
         if depth > self.max_depth:
             return
 
-        for idx in range(len(obj)):
-            entry = obj[idx]
+        for idx, entry in enumerate(obj):  # a set has no index
             entry_attrs = [f'idx="{idx}"']
             steps = self._dispatch("entry", entry, ' '.join(entry_attrs), depth=depth, step=step)
             if steps is not None:
@@ -380,7 +380,8 @@ class Dumper:
 
         for key in obj:
             entry = obj[key]
-            entry_attrs = [f'key="{key}"']
+            # An object as a key is named by its type: its full text can be larger than memory.
+            entry_attrs = [f'key="{key if isinstance(key, (str, bytes, int, float, type(None))) else key_label(key)}"']
             steps = self._dispatch("entry", entry, ' '.join(entry_attrs), depth=depth, step=step)
             if steps is not None:
                 yield steps

@@ -203,3 +203,50 @@ def test_pytorch_tensors_and_nn_calls(pt_path: Any) -> None:
     obj_streams = parse_pickle(pickle.dumps([Obj()], protocol=2))
     calls = list(iter_new_calls(obj_streams._value))
     assert [c.function for c in calls] == ["Obj"]
+
+
+def _shared_objects(levels: int) -> bytes:
+    """A pickle of ``levels`` objects, each used twice by the next (also as a dict key); last a tuple state."""
+    out = b"\x80\x02cm\nC\n)\x81"
+    for _ in range(levels):
+        # memo 2 = previous; GLOBAL m.C, (), NEWOBJ; state {previous: previous}
+        out += b"q\x020" + b"cm\nC\n)\x81" + b"}h\x02h\x02s" + b"b"
+    return out + b"q\x020" + b"cm\nC\n)\x81" + b"h\x02h\x02\x86" + b"b."
+
+
+def test_shared_objects_as_keys_stay_bounded() -> None:
+    """Their full text doubles at every level: 200 levels must not be expanded by repr, audit or messages."""
+    from thirdparty.pparse.lib.audit import audit
+
+    extraction = bytes_extraction(_shared_objects(200), "shared.pkl")
+    root = parse_with("thirdparty.pparse.lazy.pickle", extraction, "pkl")
+    assert len(repr(root.value[0])) < 2000
+    report = audit(extraction)
+    assert report.ok, str(report)[:2000]
+    assert report.nodes > 200
+
+
+def test_object_keys_survive_xml() -> None:
+    from thirdparty.pparse.lib import load_xml, save_xml_string
+
+    extraction = bytes_extraction(_shared_objects(3), "keys.pkl")
+    parse_with("thirdparty.pparse.lazy.pickle", extraction, "pkl")
+    for _ in range(2):  # as parsed, then as reloaded
+        top_obj = extraction.results()["pkl"].value[0].value[0]
+        key, again = top_obj.state
+        assert key is again and isinstance(key, NewNode)
+        ((inner, value),) = key.state.items()
+        assert inner is value and isinstance(inner, NewNode)
+        extraction = load_xml(save_xml_string(extraction).encode())
+
+
+def test_dump_of_object_keys_and_tuple_state(capsys: Any) -> None:
+    parse_pickle(_shared_objects(2)).dump()
+    assert "<state>" in capsys.readouterr().out
+    parse_pickle(_shared_objects(200)).dump()  # its 202 objects in full once, not 2**200 times
+    out = capsys.readouterr().out
+    assert out.count("<args") == 202 and 'printed_above="y"' in out
+    parse_pickle(b"\x80\x02(K\x01K\x02\x91.".replace(b"\x80\x02", b"\x80\x04")).dump()  # frozenset({1, 2})
+    assert 'idx="1"' in capsys.readouterr().out
+    parse_pickle(b"\x80\x02cm\nC\n)\x81q\x020}h\x02K\x01s.").dump()  # {object: 1}
+    assert 'key="<NewNode>"' in capsys.readouterr().out

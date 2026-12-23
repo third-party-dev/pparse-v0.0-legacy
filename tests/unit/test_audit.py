@@ -290,9 +290,7 @@ def _batch_fixture(case: Any) -> Callable[[Path], Any]:
     return build
 
 
-# lazy/pickle keeps object dictionary keys (here Theano shared variables) as nodes, which rule R1 rejects.
-# That is the pickle parser's representation, not these formats'; see the Beads issue "audit: object dict keys".
-FIXTURES.update({name: _batch_fixture(case) for name, case in BATCH.items() if not name.startswith("lasagne")})
+FIXTURES.update({name: _batch_fixture(case) for name, case in BATCH.items()})
 
 
 @pytest.mark.parametrize("name", sorted(FIXTURES))

@@ -11,7 +11,7 @@ import pytest
 
 import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.lib import constants
-from thirdparty.pparse.lib.plain import check_options, iter_violations, register_plain_type
+from thirdparty.pparse.lib.plain import check_options, iter_violations, key_label, register_plain_type, short_repr
 from thirdparty.pparse.utils import ListType, TypedBytes, TypedTuple
 
 from pparse_fixtures import bytes_extraction, parse_with
@@ -132,9 +132,31 @@ def test_iter_violations() -> None:
     found = sorted(path for path, _ in iter_violations(bad, "v"))
     assert len(found) == 4
 
+    # A node may be a key (pickle has dicts keyed by objects); it is walked, and options still refuse it.
+    nodes.clear()
+    keyed = {root: 1, (root, 2): root}
+    assert list(iter_violations(keyed, on_node=lambda n, p: nodes.append(n))) == []
+    assert nodes == [root, root, root]
+    assert len(list(iter_violations({root: 1}, allow_nodes=False))) == 1
+
     cyclic: list = []
     cyclic.append(cyclic)
     assert list(iter_violations(cyclic)) == []
+
+
+def test_labels_never_print_a_whole_object() -> None:
+    class Loud:
+        def __repr__(self) -> str:
+            raise AssertionError("repr of an object in a label")
+
+    assert key_label("a") == "'a'" and key_label((1, 2)) == "(1, 2)" and key_label(Loud()) == "<Loud>"
+    assert len(key_label("x" * 10_000)) < 100 and len(key_label(1 << 5000)) < 100
+    assert "<Loud>" in key_label((Loud(), 1)) and "<Loud>" in short_repr({"a": [Loud()]})
+    assert "<Loud>" in next(iter_violations({Loud(): 1}, "v"))[0]
+    shared: list = [0]
+    for _ in range(200):
+        shared = [shared, shared]  # its repr has 2**200 parts
+    assert len(short_repr(shared)) < 200
 
 
 def test_check_options_is_stricter() -> None:

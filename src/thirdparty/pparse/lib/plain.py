@@ -7,7 +7,8 @@ Node values and declared context/state fields may only contain:
   ``frozenset``, ``collections.OrderedDict``
 - named annotated subclasses registered with ``register_plain_type`` (e.g.
   ``thirdparty.pparse.utils.TypedBytes``)
-- ``Node`` instances and ``UNLOADED_VALUE`` (tree values only)
+- ``Node`` instances and ``UNLOADED_VALUE`` (tree values only); a ``Node`` may also be a dict key, compared
+  by identity (pickle has dicts keyed by objects)
 - ``io.BytesIO`` buffers (tree values only)
 
 Anything else must be modelled as a ``Node`` (sub)class.  Parser options are
@@ -71,6 +72,40 @@ def _is_unloaded(value: Any) -> bool:
     return value is UNLOADED_VALUE
 
 
+def key_label(key: Any, limit: int = 80) -> str:
+    """A short, bounded text for a dict key or other value in a path or message.
+
+    Only scalars are shown. Everything else is named by its type: the ``repr`` of an object that shares
+    sub-objects repeats each of them at every use, and can need gigabytes for a file of a few megabytes.
+    """
+    if type(key) is tuple:
+        inner = ", ".join(key_label(part, 20) if type(part) is not tuple else "(...)" for part in key[:4])
+        return f"({inner}{', ...' if len(key) > 4 else ''})"
+    if type(key) not in SCALAR_TYPES:
+        return f"<{type(key).__name__}>"
+    text = repr(key[:limit] if isinstance(key, (str, bytes)) else key)
+    return text if len(text) <= limit + 3 else text[:limit] + "..."
+
+
+def short_repr(value: Any, depth: int = 2) -> str:
+    """A bounded ``repr`` for a plain value that may hold nodes: nested nodes are named, long parts are cut."""
+    if type(value) not in CONTAINER_TYPES:
+        return key_label(value)
+    if depth <= 0 and value:
+        return f"<{type(value).__name__} of {len(value)}>"
+    parts = []
+    for i, item in enumerate(value.items() if isinstance(value, dict) else value):
+        if i == 8:
+            parts.append(f"... {len(value) - i} more")
+            break
+        if isinstance(value, dict):
+            parts.append(f"{key_label(item[0])}: {short_repr(item[1], depth - 1)}")
+        else:
+            parts.append(short_repr(item, depth - 1))
+    left, right = {list: "[]", tuple: "()"}.get(type(value), "{}")
+    return left + ", ".join(parts) + right
+
+
 def iter_violations(
     value: Any,
     path: str = "",
@@ -128,11 +163,15 @@ def iter_violations(
 
         if isinstance(v, dict):
             for k, item in v.items():
-                if type(k) not in SCALAR_TYPES and type(k) is not tuple:
-                    yield (f"{p}<key {k!r}>", k)
-                elif type(k) is tuple:
-                    stack.append((f"{p}<key {k!r}>", k))
-                stack.append((f"{p}[{k!r}]", item))
+                label = key_label(k)
+                if type(k) is tuple:
+                    stack.append((f"{p}<key {label}>", k))
+                elif type(k) not in SCALAR_TYPES:
+                    if not (allow_nodes and _is_node(k)):
+                        yield (f"{p}<key {label}>", k)
+                    elif on_node is not None:
+                        on_node(k, f"{p}<key {label}>")
+                stack.append((f"{p}[{label}]", item))
         elif isinstance(v, (list, tuple, set, frozenset)):
             for i, item in enumerate(v):
                 stack.append((f"{p}[{i}]", item))

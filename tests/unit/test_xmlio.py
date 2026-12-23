@@ -238,7 +238,7 @@ def test_allow_append_verifies_prefix(tmp_path: Path) -> None:
     with pytest.raises(pparse.XmlVerifyError):
         pparse.load_xml(doc.encode())
     pparse.load_xml(doc.encode(), allow_append=True)
-    (tmp_path / "data.bin").write_bytes(b"X" + blob[1:] + b"more")
+    (tmp_path / "data.bin").write_bytes(bytes([blob[0] ^ 1]) + blob[1:] + b"more")
     with pytest.raises(pparse.XmlVerifyError):
         pparse.load_xml(doc.encode(), allow_append=True)
 

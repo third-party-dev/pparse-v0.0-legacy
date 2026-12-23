@@ -194,7 +194,7 @@ checks them; see `thirdparty.pparse.lib.audit.audit`):
   - `list`, `tuple`, `dict`, `set`, `frozenset`, `OrderedDict`
   - registered annotated types (`utils.TypedBytes`, `utils.TypedTuple`)
   - `io.BytesIO`
-  - `Node`
+  - `Node`, also as a dictionary key (compared by identity)
 
   Any other object must be modelled as a `Node` subclass (see the pickle
   `ReduceNode` family). Shared and cyclic containers are preserved.

@@ -24,6 +24,7 @@ log = logging.getLogger(__name__)
 import io
 import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.lazy.pickle.meta import PklOp
+from thirdparty.pparse.lib.plain import short_repr
 from thirdparty.pparse.dump import Dumper, _print_cb
 
 
@@ -207,7 +208,7 @@ class PersistentNode(PickleNode):
 
 
     def __repr__(self) -> str:
-        return f"PERSID_CALL(\n  arg={self.arg}\n)"
+        return f"PERSID_CALL(\n  arg={short_repr(self.arg)}\n)"
 
 
     def pparse_repr(self, depth: int = 0, step: str = " ") -> str:
@@ -358,8 +359,8 @@ class CallNode(PickleNode):
             f"{self._repr_name}(\n"
             f"  mod={self.module},\n"
             f"  func={self.function},\n"
-            f"  arg={self.arg}\n"
-            f"  state={self.state}\n"
+            f"  arg={short_repr(self.arg)}\n"
+            f"  state={short_repr(self.state)}\n"
             ")"
         )
 
@@ -462,10 +463,15 @@ class PickleDumper(Dumper):
                 [Iterable, self._dump_iter_wrapper],
             ]
         super().__init__(dumpers=self.dumpers, cb=cb, dst=dst)
+        self._printed: set[int] = set()  # ids of the call nodes printed so far (the tree keeps them alive)
 
 
     def _dump_call(self, tag: str, obj: CallNode, depth: int, step: int, empty_dict_closed: bool) -> Any:
-        """Steps (a generator, see ``Dumper``) that print a call node."""
+        """Steps (a generator, see ``Dumper``) that print a call node.
+
+        An object used in several places is printed in full once and named after that: objects that share
+        each other would otherwise be printed once per path to them, which can be more text than fits on a disk.
+        """
         spacer = self._spacer(depth)
         attrs = ' '.join(
             [
@@ -473,6 +479,10 @@ class PickleDumper(Dumper):
                 f'func="{obj.function}"',
             ]
         )
+        if id(obj) in self._printed:
+            self.cb(self.dst, f'{spacer}<{tag} {attrs} printed_above="y" />')
+            return
+        self._printed.add(id(obj))
         self.cb(self.dst, f'{spacer}<{tag} {attrs}>')
 
         if obj.arg is None or len(obj.arg) == 0:
@@ -484,6 +494,12 @@ class PickleDumper(Dumper):
 
         if obj.state is None:
             self.cb(self.dst, f'{self._spacer(depth + step)}<state is_empty="y" />')
+        elif not isinstance(obj.state, dict):  # __getstate__ may return anything, e.g. a tuple
+            self.cb(self.dst, f'{self._spacer(depth + step)}<state>')
+            steps = self._dispatch("entry", obj.state, '', depth=depth + (step * 2), step=step)
+            if steps is not None:
+                yield steps
+            self.cb(self.dst, f'{self._spacer(depth + step)}</state>')
         else:
             self.cb(self.dst, f'{self._spacer(depth + step)}<state key_count="{len(obj.state)}">')
             yield self._dump_dict(obj.state, depth + (step * 2))

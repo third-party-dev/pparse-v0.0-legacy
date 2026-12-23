@@ -65,7 +65,7 @@ from .exceptions import EndOfDataException
 from .extraction import BytesExtraction, Extraction
 from .node import UNLOADED_VALUE, Node
 from .node_context import InitSnapshot, NodeContext, state_is_resumable, state_xml_fields, state_xml_restore
-from .plain import annotated_types
+from .plain import annotated_types, key_label
 from .provenance import Derived, File, Provenance, Root, Slice, Spliced
 from .reader import Cursor, Range, Reader
 from .registry import RegistryError, TypeRegistry, default_registry
@@ -1155,7 +1155,7 @@ class XmlWriter:
         self.em.start(tag, attrs)
         if isinstance(value, dict):
             for k, v in value.items():
-                self._path.append(f"[{_safe_repr(k)}]")
+                self._path.append(f"[{key_label(k)}]")
                 if type(k) is str and _xml_legal(k):
                     step = self._write_value("entry", v, [("name", k)])
                     if step is not None:

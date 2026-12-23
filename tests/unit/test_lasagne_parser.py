@@ -7,6 +7,7 @@ from fixtures_batch import DATA
 from format_checks import check_probe, check_truncation
 
 from thirdparty.pparse.lazy.lasagne import probe
+from thirdparty.pparse.lib.audit import audit
 from thirdparty.pparse.view.lasagne import Lasagne
 
 LAB = DATA / "lasagne"
@@ -55,3 +56,6 @@ def test_public_model():
     assert all(len(view.tensor_data(t)) == t["nbytes"] for t in tensors)
     graph = view.graph()
     assert graph["errors"] == [] and len(graph["nodes"]) == 9 and len(graph["edges"]) == 8
+    # Thousands of dicts here are keyed by objects that share each other; printing one key once took 50 GB.
+    report = audit(view._extraction)
+    assert report.ok, str(report)[:2000]
