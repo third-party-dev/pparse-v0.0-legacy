@@ -456,6 +456,13 @@ VIEWS: Dict[str, FormatCommands] = {
                 "paddle program",
                 hints=("  obj.blocks()", "  obj.vars()", "  obj.ops()", "  obj.persistable()", "  obj.graph()"),
             ),
+            ViewCommand(
+                "lite",
+                "inspect a Paddle Lite optimized model (.nb)",
+                "thirdparty.pparse.view.paddle_lite:PaddleLite",
+                "paddle lite",
+                hints=("  obj.header()", "  obj.records()", "  obj.tensors()", "  obj.graph()", "  obj.metadata()", "  obj.coverage()"),
+            ),
         ),
     ),
     "ocdbt": FormatCommands(

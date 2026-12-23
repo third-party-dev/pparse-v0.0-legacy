@@ -40,6 +40,7 @@ OPTIONS: Dict[str, Dict[str, Any]] = {
     "thirdparty.pparse.lazy.barracuda": {},
     "thirdparty.pparse.lazy.espresso": {},
     "thirdparty.pparse.lazy.catboost": {},
+    "thirdparty.pparse.lazy.paddle_lite": {},
     "thirdparty.pparse.lazy.lightgbm": {},
     "thirdparty.pparse.lazy.json": {},
     "thirdparty.pparse.lazy.acuity": {},

@@ -1,8 +1,8 @@
 # FORMAT: paddle (Baidu PaddlePaddle)
 
-Status: implemented (P1-P4)   Updated: 2026-12-15
-(Layouts confirmed on bytes, end to end, for P1, P2, P3, P4 and P5 meta_version 2. pparse implements P1-P4 (parsers `paddle.tensors`, `paddle`, protobuf/pickle options, views `PaddleModel`/`PaddleTensors`/`PaddleProgram`/`PaddleStateDict`/`PaddlePirProgram`, CLI `pparse paddle`). P5 (`.nb`) is yannt-l10.1.)
-Blocked: none. Open but not blocking: the legacy Paddle Lite naive buffer (`__model__.nb`/`param.nb`, deprecated), P5 meta_version 1 (no sample), and P2 LoD records (no sample with `lod_level > 0`).
+Status: implemented (P1-P5)   Updated: 2026-12-23
+(Layouts confirmed on bytes, end to end, for P1, P2, P3, P4 and P5 meta_version 2. pparse implements P1-P4 (parsers `paddle.tensors`, `paddle`, protobuf/pickle options, views `PaddleModel`/`PaddleTensors`/`PaddleProgram`/`PaddleStateDict`/`PaddlePirProgram`, CLI `pparse paddle`). P5 (`.nb`, yannt-l10.1): parser `paddle_lite`, view `PaddleLite`, CLI `pparse paddle lite`.)
+Blocked: none. Open but not blocking: the legacy Paddle Lite naive buffer (`__model__.nb`/`param.nb`, deprecated; kept opaque), P5 meta_version 1 (no real sample; read from a generated one), and P2 LoD records (no sample with `lod_level > 0`).
 Producer(s): PaddlePaddle 1.8 to 3.2 (`paddle.static.save_inference_model`, `paddle.jit.save`, `paddle.save`, `paddle.static.save`); Paddle Lite `opt` 2.9.1
 Extensions: `.pdmodel`, `.pdiparams`, `.pdiparams.info`, `.pdparams`, `.pdopt`, `.json` (PIR), `__model__`, `__params__`, `model`, `params`, per-variable files (no extension), `.pbtxt`, `.nb`   Beads: yannt-l10
 
@@ -157,7 +157,9 @@ The other samples: `paddle_example.pdmodel` has blocks[0] at 0 (4+88969), versio
 | 102370 | 4 | max_tensor_size (= 2048000) | u32 | E1 |
 | 102374 | per param `4 + total_size` | `u32 total_size`, then `total_size` bytes = `u32 fb_offset` (= 4) + FlatBuffers `ParamDesc` (`total_size - 4` B) | | E4: 52 records end exactly at EOF; E5: each `ParamDesc` decodes |
 
-**P5 meta_version 1** (source only): after the topology, one FlatBuffers `CombinedParamsDesc` (`model_parser.cc` 518-523). There is no sample.
+The params header is written in two calls (`flatbuffers/io.cc` `ParamSerializer::WriteHeader` then `ForwardWrite`): `u16 version` (must be 0), `u16 meta_size` and `meta_size` reserved bytes, then `u16 header_size` and `header_size` bytes whose first 6 are `u16 count, u32 max_tensor_size`. A record is `u32 total_size, u32 fb_offset`, then `fb_offset - 4` skipped bytes, then `total_size - fb_offset` bytes of `ParamDesc` (`ParamDeserializer::ForwardRead`); the writer always uses `fb_offset = 4` (E5 source; E4 on squeezenet: all 52 records). pparse accepts any `fb_offset` in `[4, total_size - 8]` and maps the skipped bytes as part of the record.
+
+**P5 meta_version 1** (source; `PADDLE_LITE_MODEL_VERSION1` set at `opt` time): after the topology, one FlatBuffers `CombinedParamsDesc` written with `buffer.size()` bytes and nothing after it (`model_parser.cc` 518-523). No field gives its length, so pparse finds it by walking the buffer's objects (`view/fbs.extents`): the end of the last object, rounded up to the 4-byte alignment the builder pads to when those bytes are zero (E3 on the generated `tiny_v1.nb`: the last object is a 5-byte string, then 3 zero bytes to EOF). A walk that runs past the available bytes is treated as a cut file (resumable); bytes after the buffer are an opaque region. There is no real sample.
 
 ## Structures
 
@@ -252,7 +254,7 @@ Shipped for P1/P2/P4 (P5 `.fbs` is still to do under yannt-l10.1):
 - `data/proto/paddle/framework.proto`: Paddle v3.4.0 `framework.proto`, byte-identical to upstream (Apache-2.0 header kept).
 - `data/proto/paddle/op_compatible_map.patch`: a local addition that restores `optional OpCompatibleMap op_compatible_map = 3;` and the `OpCompatibleMap`/`CompatibleInfo` messages from v1.8.5, and changes `reserved 2, 3;` to `reserved 2;`. With it, field 3 of 1.8 files decodes instead of becoming an unknown field.
 - `data/proto/paddle_framework.pb`: built by `data/proto/build-paddle.sh` (copy the upstream file, apply the patch, `protoc --include_imports --descriptor_set_out=...`).
-- To ship with yannt-l10.1: `data/fbs/paddle_lite/{framework,param}.fbs` + the rendered JSON + `build.sh` (rknn pattern), Paddle-Lite commit `8c07d68f`.
+- `data/fbs/paddle_lite/{framework,param}.fbs`: Paddle-Lite develop `8c07d68f8508` `lite/model_parser/flatbuffers/`, unchanged (the files carry no header; the repository is Apache-2.0, `LICENSE.txt` beside them). `build.sh` renders `framework.json` (root `ProgramDesc`) and, because `param.fbs` declares two root types, one copy per root: `ParamDesc.json` and `CombinedParamsDesc.json`.
 - The generic protobuf parser gained signed/zigzag varints, fixed-width and packed fields, enum names and surrogateescape strings for this schema; `PbImport` indexes enums.
 
 ## Inferences
@@ -276,7 +278,9 @@ Shipped for P1/P2/P4 (P5 `.fbs` is still to do under yannt-l10.1):
 - Phase B is done for P1, P2, P3, P4 and P5 v2. Last tried: oracle walks on 24 public + 16 generated samples. Everything in Inferences holds.
 - P2 with `lod_level > 0`: generate a 2.6 sample with a LoD tensor saved via `save_combine` to confirm the 8-byte offsets. Until then the parser reads `byte_size` and keeps the offsets as an opaque range when `byte_size % 8 != 0`.
 - `SELECTED_ROWS`/`STRINGS`/`VOCAB` variables in `save_combine` streams: different payloads. They are not in the samples, so the parser should stop with an "unsupported record" error that keeps the earlier records.
-- P5 meta_version 1: no sample (Lite `opt` with `--optimize_out_type=protobuf`? unclear). The legacy naive buffer is undecoded (needs Paddle-Lite `naive_buffer/` sources). It stays EXTENSION + opaque.
+- Done 2026-12-23 (yannt-l10.1): P5 meta_version 1 and 2 parsed (`lazy/paddle_lite`, view `PaddleLite`: header, records, tensors with data on demand, program graph through `PaddleProgram.graph`, metadata, regions, coverage). squeezenet1.1.nb: 52 FP32 params, 41 ops, coverage 100%, 0 unresolved names; the 52 persistables of the program equal the records in order, dtype and shape.
+- P5 meta_version 1: only a generated sample (`PADDLE_LITE_MODEL_VERSION1=1 opt ...` would make a real one; no Lite toolchain here). The legacy naive buffer is undecoded (needs Paddle-Lite `naive_buffer/` sources): a `.nb` name gives Rank.EXTENSION and one opaque region; without the name it is refused.
+- Lite `VarType_.Type` has no BF16/complex/FP8 values (framework.fbs stops at INT8 = 21); `SIZE_T` is read as U64.
 - `.pbtxt` text ProgramDesc (`assign.pbtxt`, `fluid.pbtxt`): check with `lazy/protobuf_text` and the shipped schema.
 - Pickle protocol 5 out-of-band buffers: not produced by `paddle.save` 3.2.0 (default 4); there is no sample.
 - `UnpackBigParamInfor@@` (> 4 GiB params with protocol 2/3): source only.
@@ -300,4 +304,8 @@ Shipped for P1/P2/P4 (P5 `.fbs` is still to do under yannt-l10.1):
 | `labs/paddle/samples/sd/tiny_p{2,4}.pdparams` | protocol 2 / 4, `numpy._core.multiarray` | 7 arrays (fc1.weight ... fc2.bias) | - | 100% (pickle) |
 | `inference.pdmodel` (public) | blocks[0] 0..834098, version 834098, op_version_map 834102..EOF | 256 persistable dense tensors | 167 ops, 13 types, 522 vars | 100% |
 | `inference.pdiparams` (public) | record 0 FP32 [24] data 24..120; record 255 at 2142686, data ..EOF | 256 | - | 100% |
-| `squeezenet1.1.nb` (public) | meta 2, `v2.9.1`, topo 26..102362, params header 102362, 52 records to EOF | 52 named FP32 params | 41 ops | 100% |
+| `squeezenet1.1.nb` (public, sha256 80cc4894e9ba..., 5,051,638 B; `PPARSE_PADDLE_SAMPLES=DIR` runs `test_squeezenet`) | meta 2, `v2.9.1`, topo 26..102362, params header 102362 (12 B), 52 records to EOF; first data at 102458 (256 B) | 52 named FP32 params, sorted | 41 ops, program 2.1.3 | 100% (measured: 109,654 structure + 4,941,984 data) |
+| `tests/data/paddle_lite/tiny_v2.nb` (generated by `tests/labs/paddle_lite/generate.sh`, sha256 9e0d01d9...) | meta 2, `v2.99.0`, topo 1472, records at 1510/1622/1770 with fb_offset 4/8/12 | fc.b F32 [2], fc.w F32 [4,2], q.scale I8 [3] | feed, fc, fetch | 100% |
+| `tests/data/paddle_lite/tiny_v1.nb` (sha256 daaddf2a...) | meta 1, CombinedParamsDesc 1498..1810 (walked extent 1807 + 3 pad) | same 3 params | same | 100% |
+| `lite_naive_model_opt.nb/{__model__,param}.nb` (public) | legacy naive buffer | - | - | 0% (one opaque region) |
+| `ckpt_precompile_20.nb` (public, VPMN) | OpenVX NBG | not claimed by paddle_lite | - | - |

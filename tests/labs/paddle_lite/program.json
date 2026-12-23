@@ -1,0 +1,27 @@
+{
+  "blocks": [{
+    "idx": 0,
+    "parent_idx": -1,
+    "vars": [
+      {"name": "feed", "type": {"type": "FEED_MINIBATCH"}, "persistable": true},
+      {"name": "fetch", "type": {"type": "FETCH_LIST"}, "persistable": true},
+      {"name": "x", "type": {"type": "DENSE_TENSOR", "dense_tensor": {"tensor": {"data_type": "FP32", "dims": [1, 4]}}}},
+      {"name": "fc.w", "type": {"type": "DENSE_TENSOR", "dense_tensor": {"tensor": {"data_type": "FP32", "dims": [4, 2]}}}, "persistable": true},
+      {"name": "fc.b", "type": {"type": "DENSE_TENSOR", "dense_tensor": {"tensor": {"data_type": "FP32", "dims": [2]}}}, "persistable": true},
+      {"name": "q.scale", "type": {"type": "DENSE_TENSOR", "dense_tensor": {"tensor": {"data_type": "INT8", "dims": [3]}}}, "persistable": true},
+      {"name": "y", "type": {"type": "DENSE_TENSOR", "dense_tensor": {"tensor": {"data_type": "FP32", "dims": [1, 2]}}}}
+    ],
+    "ops": [
+      {"type": "feed", "inputs": [{"parameter": "X", "arguments": ["feed"]}], "outputs": [{"parameter": "Out", "arguments": ["x"]}],
+       "attrs": [{"name": "col", "type": "INT", "i": 0}]},
+      {"type": "fc", "inputs": [{"parameter": "Input", "arguments": ["x"]}, {"parameter": "W", "arguments": ["fc.w"]}, {"parameter": "Bias", "arguments": ["fc.b"]}],
+       "outputs": [{"parameter": "Out", "arguments": ["y"]}],
+       "attrs": [{"name": "in_num_col_dims", "type": "INT", "i": 1}, {"name": "activation_type", "type": "STRING", "s": "relu"},
+                 {"name": "alpha", "type": "FLOAT"}, {"name": "padding_weights", "type": "BOOLEAN", "b": true}, {"name": "shape", "type": "LONGS", "longs": [1, 2]}]},
+      {"type": "fetch", "inputs": [{"parameter": "X", "arguments": ["y"]}], "outputs": [{"parameter": "Out", "arguments": ["fetch"]}],
+       "attrs": [{"name": "col", "type": "INT", "i": 0}]}
+    ]
+  }],
+  "version": {"version": 2001003},
+  "op_version_map": {"pair": [{"op_name": "fc", "op_version": {"version": 1}}]}
+}

@@ -1,0 +1,1 @@
+{"name": "q.scale", "variable_type": "DenseTensorDesc", "variable": {"dim": [3], "data_type": "INT8", "data": [1, -2, 3]}}

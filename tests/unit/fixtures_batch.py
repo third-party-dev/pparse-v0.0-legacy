@@ -27,6 +27,8 @@ def _add(name: str, module: str, key: str, fname: str, doc: bytes, **options: An
 
 _add("lightgbm", "lightgbm", "lightgbm", "model.txt", (DATA / "lightgbm" / "categorical.txt").read_bytes())
 _add("catboost", "catboost", "catboost", "model.cbm", (DATA / "catboost" / "categorical.cbm").read_bytes())
+_add("paddle-lite", "paddle_lite", "paddle_lite", "model.nb", (DATA / "paddle_lite" / "tiny_v2.nb").read_bytes())
+_add("paddle-lite-v1", "paddle_lite", "paddle_lite", "model.nb", (DATA / "paddle_lite" / "tiny_v1.nb").read_bytes())
 _add("espresso-net", "espresso", "espresso", "model.espresso.net", espresso_net(), kind="net")
 _add("espresso-weights", "espresso", "espresso", "model.espresso.weights", espresso_weights(), kind="weights")
 _add("barracuda", "barracuda", "barracuda", "model.nn", barracuda_model())

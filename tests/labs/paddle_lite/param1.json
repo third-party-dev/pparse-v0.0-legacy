@@ -1,0 +1,1 @@
+{"name": "fc.w", "variable_type": "DenseTensorDesc", "variable": {"dim": [4, 2], "data_type": "FP32", "data": [0, 0, 0, 0, 0, 0, 0, 62, 0, 0, -128, 62, 0, 0, -64, 62, 0, 0, 0, 63, 0, 0, 32, 63, 0, 0, 64, 63, 0, 0, 96, 63]}}
