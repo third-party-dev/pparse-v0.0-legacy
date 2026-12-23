@@ -1,0 +1,20 @@
+[package]
+name = "pparse-host"
+version = "0.1.0"
+edition = "2024"
+
+[features]
+default = ["wasm-wasmi"]
+# WASM plugins on wasmi (about +0.9 MiB).
+wasm-wasmi = ["pparse-platform/wasm-wasmi"]
+
+[[bin]]
+name = "pparse"
+path = "src/main.rs"
+
+[dependencies]
+pparse-cbor = { path = "../pparse-cbor", features = ["diag"] }
+pparse-core = { path = "../pparse-core" }
+pparse-msg = { path = "../pparse-msg" }
+pparse-platform = { path = "../pparse-platform" }
+pparse-xml = { path = "../pparse-xml" }

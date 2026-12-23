@@ -1,0 +1,22 @@
+[package]
+name = "pparse-platform"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+pparse-core = { path = "../pparse-core" }
+pparse-cbor = { path = "../pparse-cbor" }
+pparse-msg = { path = "../pparse-msg" }
+pparse-digest = { path = "../pparse-digest" }
+
+[dependencies.wasmi]
+version = "=2.0.6"
+optional = true
+default-features = false
+features = ["std", "validate"]
+
+[features]
+# WASM plugins on wasmi, configured to the pparse profile (spec/wasm-profile.md).
+wasm-wasmi = ["dep:wasmi"]
+
+[dev-dependencies]

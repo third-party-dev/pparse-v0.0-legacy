@@ -1,0 +1,45 @@
+[workspace]
+resolver = "3"
+members = [
+    "pparse-cbor",
+    "pparse-msg",
+    "pparse-digest",
+    "pparse-core",
+    "pparse-platform",
+    "pparse-host",
+    "pparse-sdk",
+    "pparse-bfbs",
+    "pparse-xml",
+    "codecs/deflate",
+    "plugins/json",
+    "plugins/safetensors",
+    "plugins/deflate",
+    "plugins/gzip",
+    "plugins/tar",
+    "plugins/zip",
+    "plugins/pickle",
+    "plugins/pytorch",
+    "plugins/safetensors_index",
+    "plugins/flatbuffers",
+    "plugins/example",
+    "plugins/conformance",
+]
+# Test tools build in their own containers with their own lockfiles.
+exclude = ["tools"]
+
+[profile.release]
+panic = "abort"
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+strip = true
+
+# wasmi's module translation recurses; unoptimized frames are large. Also much faster tests.
+[profile.dev.package.wasmi]
+opt-level = 3
+
+# The deflate decoder is bit-at-a-time; unoptimized it is too slow for the 100 MB tests.
+[profile.dev.package.pparse-deflate]
+opt-level = 3
+[profile.dev.package.pparse-plugin-deflate]
+opt-level = 3

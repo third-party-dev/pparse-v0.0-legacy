@@ -1,0 +1,61 @@
+// A reduced form of the TensorFlow Lite metadata schema (tflite_support metadata_schema.fbs, Apache 2.0):
+// the model-level fields and the tensor metadata names, with the upstream field order (so ids match).
+// The upstream file carries about 40 more tables (content properties, normalization, ...); they are not
+// needed to walk the metadata a model embeds in its TFLITE_METADATA buffer. File identifier "M001".
+
+namespace tflite;
+
+enum AssociatedFileType : byte {
+  UNKNOWN = 0,
+  DESCRIPTIONS = 1,
+  TENSOR_AXIS_LABELS = 2,
+  TENSOR_VALUE_LABELS = 3,
+  TENSOR_AXIS_SCORE_CALIBRATION = 4,
+  VOCABULARY = 5,
+  SCANN_INDEX_FILE = 6,
+}
+
+table AssociatedFile {
+  name:string;
+  description:string;
+  type:AssociatedFileType;
+  locale:string;
+  version:string;
+}
+
+table TensorMetadata {
+  name:string;
+  description:string;
+  dimension_names:[string];
+  content:string;  // upstream: a Content table; reduced here to its presence
+  process_units:[string];  // upstream: [ProcessUnit]
+  stats:string;  // upstream: Stats
+  associated_files:[AssociatedFile];
+}
+
+table SubGraphMetadata {
+  name:string;
+  description:string;
+  input_tensor_metadata:[TensorMetadata];
+  output_tensor_metadata:[TensorMetadata];
+  associated_files:[AssociatedFile];
+  input_process_units:[string];  // upstream: [ProcessUnit]
+  output_process_units:[string];  // upstream: [ProcessUnit]
+  input_tensor_groups:[string];  // upstream: [TensorGroup]
+  output_tensor_groups:[string];  // upstream: [TensorGroup]
+  custom_metadata:[string];  // upstream: [CustomMetadata]
+}
+
+table ModelMetadata {
+  name:string;
+  description:string;
+  version:string;
+  subgraph_metadata:[SubGraphMetadata];
+  author:string;
+  license:string;
+  associated_files:[AssociatedFile];
+  min_parser_version:string;
+}
+
+root_type ModelMetadata;
+file_identifier "M001";
