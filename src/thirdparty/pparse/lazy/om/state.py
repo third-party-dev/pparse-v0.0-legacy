@@ -142,11 +142,10 @@ class OmParsingPartitionTable(OmParsingState):
             raise ctx.not_enough(need if room is None else 4 + count * 12, len(raw), "om partition table")
         width, entries, evidence = choose_table(raw, count, room)
         if width is None and room is not None:
-            # a cut file: accept a width whose partitions are contiguous, and say the file ends early
+            # a cut file: accept a width whose partitions are contiguous. The view says the file ends early (kept out
+            # of the value, which must not change when the rest of the file arrives and the parse resumes)
             width, entries, evidence = choose_table(raw, count, None)
-            if width is not None and evidence.startswith("E4"):
-                root["problems"].append("the partitions run past the end of the file: it is cut short")
-            else:
+            if width is None or not evidence.startswith("E4"):
                 width = None
         if width is None:
             if len(raw) < need:

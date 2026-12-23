@@ -266,6 +266,11 @@ class Om(View):
 
     def problems(self) -> List[str]:
         found = list(self._root().get("problems", []))
+        window = SourceWindow(self._extraction)
+        size = window.remaining(window.start)
+        ends = [node.value["offset"] + node.value["size"] for node in self._root().get("partitions", [])]
+        if size is not None and ends and max(ends) > size:
+            found.append("the partitions run past the end of the file: it is cut short")
         for node in self._root().get("partitions", []):
             found += node.value.get("problems", [])
         return found + self._tensor_table()[1]

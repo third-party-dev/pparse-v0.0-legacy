@@ -209,6 +209,13 @@ def test_headsize_past_256_is_skipped():
     assert {"kind": "opaque", "offset": 256, "length": 16} == {k: r[k] for r in view.regions() if r["offset"] == 256 for k in ("kind", "offset", "length")}
 
 
+def test_a_cut_file_is_reported_by_the_view():
+    raw = om_file()
+    view = load(raw[:-3], tolerant=True)
+    assert any("cut short" in p for p in view.problems())
+    assert not any("cut short" in p for p in load(raw).problems())
+
+
 def test_choose_table_prefers_the_width_that_tiles():
     raw = om_file(width=4)
     start = 256
