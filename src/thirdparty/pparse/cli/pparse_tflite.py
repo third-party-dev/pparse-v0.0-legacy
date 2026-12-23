@@ -54,7 +54,7 @@ def tflite_summary(args: Any) -> None:
     cov = obj.coverage()
     print(f"  file map ({cov['total']} bytes, {cov['fraction']:.1%} understood): {cov['by_kind']}")
     for r in obj.file_map():
-        if r["kind"] != "data" and r["name"] != "flatbuffers tables":
+        if r["kind"] not in ("data", "structure") and not (r["kind"] == "padding" and r["length"] < 16):  # skip alignment
             print(f"    {r['offset']:>12} +{r['length']:<10} {r['kind']:<9} {r['name']}")
 
 

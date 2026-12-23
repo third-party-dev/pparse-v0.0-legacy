@@ -21,6 +21,7 @@ from test_scan import probe_all
 import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.lazy.flatbuffers import tflite_version
 from thirdparty.pparse.lazy.flatbuffers.meta import FlatbuffersSchema
+from thirdparty.pparse.lazy.flatbuffers.state import FlatbuffersParsingBlob
 from thirdparty.pparse.lib import Rank
 from thirdparty.pparse.view.tflite import TENSOR_TYPES, TFLite, _Schema
 
@@ -205,11 +206,15 @@ def test_a_hole_between_known_regions_is_padding_or_opaque() -> None:
     for gap, kind in ((bytes(16), "padding"), (b"\x01\x02\x03", "opaque")):
         v = view(with_appended_zip(base + gap, ZIP_MEMBERS))
         holes = [r for r in v.file_map() if r["kind"] in ("padding", "opaque")]
-        assert [(r["kind"], r["offset"], r["length"]) for r in holes] == [(kind, len(base), len(gap))]
+        # Inside the flatbuffer, the holes are alignment between objects (zero fill); the gap after it is named.
+        assert all(r["kind"] == "padding" and r["fill"] == 0 for r in holes if r["offset"] < len(base))
+        assert [(r["kind"], r["offset"], r["length"]) for r in holes if r["offset"] >= len(base)] == [(kind, len(base), len(gap))]
         assert v.appended_zip()["offset"] == len(base) + len(gap)
-    # A flatbuffer has no end marker: bytes after it with nothing named after them stay in "structure".
+    # A flatbuffer has no end marker, but every object's extent is known: bytes after the last one are a hole.
     plain = tiny_tflite(external=False, appended_zip=False)
-    assert view(plain + bytes(32)).file_map()[-1]["kind"] == "structure"
+    assert view(plain + bytes(32)).file_map()[-1] == {
+        "kind": "padding", "name": "padding", "offset": len(plain), "length": 32, "fill": 0, "evidence": "E3"
+    }
 
 
 def test_no_zip_and_a_lookalike_eocd_are_not_reported() -> None:
@@ -367,3 +372,77 @@ def test_inline_offsets_of_a_nested_model() -> None:
     plain = TFLite().from_bytesio(io.BytesIO(data), "m.tflite")
     assert nested.tensor("w").data_ref() == plain.tensor("w").data_ref()
     assert nested.file_map() == plain.file_map()
+
+
+# ----- per-object extents (yannt-t9l) -----
+
+
+def _extents_of(v: TFLite) -> list[dict]:
+    from thirdparty.pparse.lazy.flatbuffers.state import extents
+
+    return extents(v.root_node())
+
+
+def test_object_extents_tile_the_flatbuffer_with_only_alignment_between() -> None:
+    data = tiny_tflite(external=False, appended_zip=False)
+    found = _extents_of(view(data))
+    kinds = {e["kind"] for e in found}
+    assert kinds == {"root offset", "vtable", "table", "string", "vector"}
+    assert found[0] == {"kind": "root offset", "offset": 0, "length": 4}
+    end = 0
+    for extent in found:
+        assert extent["offset"] >= end, extent  # no two objects share a byte
+        hole = data[end : extent["offset"]]
+        assert not hole.strip(b"\0") or (end, hole) == (4, b"TFL3"), (end, hole)
+        end = extent["offset"] + extent["length"]
+    assert end == len(data)
+
+
+def test_strings_include_their_terminator_and_tables_end_at_their_last_field() -> None:
+    data = tiny_tflite(external=False, appended_zip=False)
+    for extent in _extents_of(view(data)):
+        start, length = extent["offset"], extent["length"]
+        if extent["kind"] == "string":
+            assert struct.unpack_from("<I", data, start)[0] == length - 5 and data[start + length - 1] == 0
+        if extent["kind"] == "table":
+            vtable = start - struct.unpack_from("<i", data, start)[0]
+            assert 4 <= length <= struct.unpack_from("<H", data, vtable + 2)[0]
+
+
+def test_large_byte_vectors_stay_unloaded_and_keep_their_extent() -> None:
+    class Deferring(TFLite):
+        def parser_options(self, fname: str) -> dict:
+            return dict(super().parser_options(fname), defer_bytes=4)
+
+    data = tiny_tflite(external=False, appended_zip=False)
+    deferring = Deferring().from_bytesio(io.BytesIO(data), fname="m.tflite")
+    found = _extents_of(deferring)
+    assert found == _extents_of(view(data))
+    assert any(isinstance(n.ctx().state(), FlatbuffersParsingBlob) for n in _all_nodes(deferring.root_node()))
+
+
+def _all_nodes(root: pparse.Node) -> list:
+    out, pending = [], [root]
+    while pending:
+        node = pending.pop()
+        out.append(node)
+        value = node._value
+        children = value.values() if isinstance(value, dict) else value if isinstance(value, list) else (value,)
+        pending.extend(child for child in children if isinstance(child, pparse.Node))
+    return out
+
+
+def test_extents_survive_save_and_restore() -> None:
+    v = view(tiny_tflite(external=False, appended_zip=False))
+    expected = _extents_of(v)
+    restored = pparse.load_xml(pparse.save_xml_string(v._extraction, fidelity="resume").encode())
+    from thirdparty.pparse.lazy.flatbuffers.state import extents
+
+    assert extents(restored.results()[v.RESULT_KEY]) == expected
+
+
+def test_file_map_names_alignment_between_objects_as_padding(tiny: TFLite) -> None:
+    regions = tiny.file_map()
+    inner = [r for r in regions if r["kind"] == "padding" and r["offset"] < 1000]
+    assert inner and all(r["length"] < 16 and r["fill"] == 0 for r in inner)
+    assert {r["name"] for r in regions if r["kind"] == "structure"} == {"root offset + file identifier", "flatbuffers objects"}

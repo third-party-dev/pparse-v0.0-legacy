@@ -32,6 +32,25 @@ SCALAR_VECTOR_FORMATS = {
 }
 
 
+def _extent(ctx: pparse.NodeContext, kind: str, offset: int, length: int) -> None:
+    """Remember the byte range of the object this node reads (absolute offsets; see ``extents``)."""
+    ctx._extent = [kind, offset, length]
+
+
+def _field_width(parser: pparse.Parser, field: dict) -> int:
+    """Bytes a field takes inside its table: a scalar, an inline struct, or a 4-byte reference."""
+    base = field['type']['base_type'].lower()
+    if base == 'utype':
+        return 1
+    if base in parser.SCALAR_CODES:
+        return struct.calcsize('<' + parser.SCALAR_CODES[base])
+    if base == 'obj':
+        desc = parser.schema.objects_by_index[field['type']['index']]
+        if desc.get('is_struct'):
+            return desc['bytesize']
+    return 4
+
+
 def _follow_offset(ctx: pparse.NodeContext) -> None:
     offset = ctx.peek_int("u32")
     if offset < 4:
@@ -59,6 +78,7 @@ class FlatbuffersParsingVectorOfTables(FlatbuffersParsingState):
         # so a short read leaves the state re-runnable.
         elem_count = parser.peek_u32(ctx)
         ctx.peek_exact(4 + elem_count * 4, "flatbuffers vector of tables")
+        _extent(ctx, "vector", node.tell(), 4 + elem_count * 4)
         parser.read_u32(ctx)
 
         node._value = []
@@ -98,6 +118,7 @@ class FlatbuffersParsingVectorOfStructs(FlatbuffersParsingState):
             and kind.get('element', '').lower() in ('ubyte', 'byte')
             and kind.get('fixed_length') == size
         ):
+            _extent(ctx, "vector", node.tell(), 4 + parser.peek_u32(ctx) * size)
             return self._blob(node, parser.peek_u32(ctx) * size)
         layout = []
         for field in desc.get('fields', []):
@@ -108,7 +129,9 @@ class FlatbuffersParsingVectorOfStructs(FlatbuffersParsingState):
             layout.append((field.get('id', 0), field['name'], offset, '<' + code))
         layout.sort()
         count = parser.peek_u32(ctx)
+        start = node.tell()
         data = ctx.read_exact(4 + count * size, "flatbuffers vector of structs")[4:]
+        _extent(ctx, "vector", start, 4 + count * size)
         node._value = [
             OrderedDict((name, struct.unpack_from(fmt, data, at * size + offset)[0]) for _i, name, offset, fmt in layout)
             for at in range(count)
@@ -178,6 +201,7 @@ class FlatbuffersParsingVectorOfScalars(FlatbuffersParsingState):
         if element in ('ubyte', 'byte') and elem_size * elem_count > parser.defer_bytes:
             # Large blob: leave it unloaded. The node restarts in FlatbuffersParsingBlob (at the
             # data start, exactly nbytes long), so loading it later reads only its own range.
+            _extent(ctx, "vector", node.tell(), 4 + elem_size * elem_count)
             parser.read_u32(ctx)
             ctx._next_state(FlatbuffersParsingBlob)
             blob = ctx.state()
@@ -188,7 +212,9 @@ class FlatbuffersParsingVectorOfScalars(FlatbuffersParsingState):
             return pparse.ASCEND
 
         # Hostile input: the elements must fit; the count and the elements are read together or not at all.
+        start = node.tell()
         data = ctx.read_exact(4 + elem_size * elem_count, f"flatbuffers vector of {element}")[4:]
+        _extent(ctx, "vector", start, 4 + elem_size * elem_count)
 
         if element == 'ubyte':
             # ! TODO: This should be a special case for dumping.
@@ -209,7 +235,10 @@ class FlatbuffersParsingString(FlatbuffersParsingState):
         ctx = node.ctx()
         parser = ctx.parser()
 
+        start = node.tell()
+        length = ctx.peek_int("u32")
         node._value = parser.read_string(ctx)
+        _extent(ctx, "string", start, 4 + length + 1)  # the terminating NUL is part of the string
         ctx._next_state(FlatBuffersParsingComplete)
         return pparse.ASCEND
 
@@ -226,6 +255,7 @@ class FlatbuffersParsingVectorOfStrings(FlatbuffersParsingState):
         # Generate nodes for each string and append to descendants in Post
         elem_count = parser.peek_u32(ctx)
         ctx.peek_exact(4 + elem_count * 4, "flatbuffers vector of strings")
+        _extent(ctx, "vector", node.tell(), 4 + elem_count * 4)
         parser.read_u32(ctx)
 
         node._value = []
@@ -345,6 +375,8 @@ class FlatbuffersParsingTable(FlatbuffersParsingState):
         # We store all fields here, and only schema defined ones in node._value
         ctx._fields = OrderedDict()
         fields_by_name = OrderedDict()
+        inline = []
+        end, exact = 4, True  # the table's bytes end after its last present field; the vtable's size may be padded
         # Note: By design, for better or worse, we redo the whole loop if anything goes wrong and retry.
         for field_idx in ctx._field_offsets:
             # Go to start of table (for load order independence).
@@ -359,18 +391,26 @@ class FlatbuffersParsingTable(FlatbuffersParsingState):
             ctx.skip(field_offset)
 
             if len(field_descs) <= field_idx:
+                exact = False  # its width is unknown: fall back to the vtable's size
                 # Field not in schema. We'll generate node and forget for now.
                 # TODO: Consider generating a name and decoding as a number of value types for discovery?
                 ctx._fields[field_idx] = parser.new_node(node, state=FlatbuffersParsingTableField)
                 continue
 
             log.debug(f"{ctx.type_desc()['name']}.{field_descs[field_idx]['name']} field at {ctx.tell():x}")
+            end = max(end, field_offset + _field_width(parser, field_descs[field_idx]))
 
             if parser.is_simple(field_descs[field_idx]):
                 ctx._fields[field_idx] = parser.new_node(
                     node, state=FlatbuffersParsingTableField, _type_desc=field_descs[field_idx]
                 )
                 fields_by_name[field_descs[field_idx]['name']] = parser.peek_simple(ctx._fields[field_idx].ctx())
+                if field_descs[field_idx]['type']['base_type'].lower() == 'string':
+                    at = ctx.tell()
+                    target = at + parser.peek_u32(ctx)
+                    ctx.seek(target)
+                    inline.append(["string", target, 4 + ctx.peek_int("u32") + 1])
+                    ctx.seek(at)
                 continue
 
             if field_descs[field_idx]['type']['base_type'].lower() == 'utype':
@@ -424,6 +464,8 @@ class FlatbuffersParsingTable(FlatbuffersParsingState):
             fields_by_name[field_descs[field_idx]['name']] = ctx._fields[field_idx]
 
         node._value = fields_by_name
+        _extent(ctx, "table", node.tell(), min(end, ctx._table_size) if exact else ctx._table_size)
+        ctx._inline_extents = inline
 
         # Not until the loop is done do we try to submit descendants.
 
@@ -457,6 +499,7 @@ class FlatbuffersParsingStruct(FlatbuffersParsingState):
             child = parser.new_node(node, state=FlatbuffersParsingTableField, _type_desc=field)
             values[field['name']] = parser.peek_simple(child.ctx())
         node._value = values
+        _extent(ctx, "struct", node.tell(), desc['bytesize'])
         ctx._next_state(FlatBuffersParsingComplete)
         return pparse.ASCEND
 
@@ -490,6 +533,7 @@ class FlatbuffersParsingVTable(FlatbuffersParsingState):
         ctx._field_offsets = OrderedDict()
         for i in range(ctx._field_count):
             ctx._field_offsets[i] = parser.read_u16(ctx)
+        ctx._vtable_extent = ["vtable", node.tell() - ctx._vtable_offset, ctx._vtable_size]
 
         ctx._next_state(FlatbuffersParsingTable)
         return pparse.AGAIN
@@ -527,3 +571,32 @@ class FlatbuffersParsingRootTableOffset(FlatbuffersParsingState):
         # raise pparse.EndOfNodeException("end of node in FlatbuffersParsingRootTableOffset")
         # parser.current = ctx.node().value
         # parser.current.ctx()._next_state(FlatbuffersParsingVTable)
+
+
+def extents(root: pparse.Node, load: bool = True) -> list[dict]:
+    """The byte range of every FlatBuffers object under ``root``, sorted by offset, shared vtables once.
+
+    Each entry is ``{"kind", "offset", "length"}`` with kind ``root offset``, ``vtable``, ``table``, ``struct``,
+    ``string`` or ``vector``; scalars and structs stored inline in a table are inside the table's range. Nodes are
+    loaded as needed (``load``), except large byte vectors that wait unloaded: their range was recorded when they
+    were found. Runs from a loop.
+    """
+    found: dict[tuple[str, int], int] = {}
+    pending = [root]
+    while pending:
+        node = pending.pop()
+        ctx = node.ctx()
+        deferred = ctx is not None and isinstance(ctx.state(), FlatbuffersParsingBlob)
+        if node._value is pparse.UNLOADED_VALUE and (deferred or not load):
+            value = None
+        else:
+            value = node.value
+        for extent in (getattr(ctx, "_vtable_extent", None), getattr(ctx, "_extent", None), *(getattr(ctx, "_inline_extents", None) or ())):
+            if extent:
+                kind, offset, length = extent
+                found[(kind, offset)] = max(found.get((kind, offset), 0), length)
+        if isinstance(value, dict) and "root_abs_off" in value and "root_table" in value:  # the root: a u32 offset
+            found[("root offset", node.tell())] = 4
+        children = value.values() if isinstance(value, dict) else value if isinstance(value, list) else (value,)
+        pending.extend(child for child in children if isinstance(child, pparse.Node))
+    return [{"kind": kind, "offset": offset, "length": length} for (kind, offset), length in sorted(found.items(), key=lambda item: (item[0][1], item[0][0]))]

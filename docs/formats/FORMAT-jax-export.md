@@ -126,8 +126,9 @@ Use the JAX 0.12.1 schema under `data/fbs/jax_export/` and reflection JSON rende
 
 - Locate producer samples before format version 13 and map their version history.
 - Custom pytree aux data and XLA sharding protobuf fields remain opaque.
-- Independently measuring every FlatBuffers object and alignment span requires
-  the shared per-object extent work (yannt-t9l).
+- Independently measuring every FlatBuffers object and alignment span: the walker
+  now records them (yannt-t9l, `lazy/flatbuffers/state.py` `extents()`); this view does
+  not use them yet.
 
 ## Test vectors
 

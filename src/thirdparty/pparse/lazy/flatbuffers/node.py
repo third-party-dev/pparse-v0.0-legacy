@@ -27,6 +27,10 @@ class NodeContext(pparse.NodeContext):
         "_utype_desc",
         "_enum",
         "_enum_desc",
+        # Byte ranges of the object this node reads, as [kind, offset, length] (see ``extents``):
+        "_extent",
+        "_vtable_extent",
+        "_inline_extents",  # strings a table reads into its own value
     )
     # Fields holding schema descriptors (kept by reference; stored as schema refs).
     SCHEMA_FIELDS = ("_type_desc", "_utype_desc", "_enum", "_enum_desc")
@@ -39,6 +43,9 @@ class NodeContext(pparse.NodeContext):
         self._abs_off: Optional[int] = None
 
         self._fields_created: bool = False
+        self._extent: Any = None
+        self._vtable_extent: Any = None
+        self._inline_extents: Any = None
 
 
     def type_desc(self) -> Any:

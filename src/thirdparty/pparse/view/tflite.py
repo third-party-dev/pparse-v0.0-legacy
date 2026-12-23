@@ -21,6 +21,7 @@ import numpy
 
 import thirdparty.pparse.lib as pparse
 from thirdparty.pparse.lazy.flatbuffers import CONVERSION_METADATA_OPTIONS, TFLITE_METADATA_OPTIONS
+from thirdparty.pparse.lazy.flatbuffers.state import extents as fb_extents
 from thirdparty.pparse.view import fbs
 from thirdparty.pparse.view.base import View
 
@@ -829,10 +830,10 @@ class TFLite(View):
     def file_map(self) -> list[dict]:
         """Regions in file order, every byte named (interim shape, ``pparse-regions``).
 
-        ``kind``: ``structure`` (flatbuffers vtables, tables, strings, schema-driven), ``data`` (inline
-        tensor buffers), ``external`` (``Buffer.offset/size``), ``embedded`` (appended zip), ``padding``
-        (uniform fill), ``opaque`` (anything else). Alignment padding between flatbuffers objects is
-        inside ``structure``: per-object extents are not tracked.
+        ``kind``: ``structure`` (flatbuffers vtables, tables, strings and vectors, from each object's own extent),
+        ``data`` (inline tensor buffers), ``external`` (``Buffer.offset/size``), ``embedded`` (appended zip),
+        ``padding`` (uniform fill, e.g. alignment between objects), ``opaque`` (anything else). Loads the whole
+        tree except large deferred byte vectors.
         """
         win = self._source()
         end = win.end()
@@ -858,14 +859,7 @@ class TFLite(View):
             {"kind": "structure", "name": "root offset + file identifier", "offset": 0, "length": 8, "evidence": "E3"}
         ]
         pieces = sorted(d for d in data if d[0] + d[1] <= fb_end)
-        cursor = 8
-        for off, length, name in pieces:
-            if off > cursor:
-                regions.append({"kind": "structure", "name": "flatbuffers tables", "offset": cursor, "length": off - cursor, "evidence": "E2"})
-            regions.append({"kind": "data", "name": name, "offset": off, "length": length, "evidence": "E3"})
-            cursor = max(cursor, off + length)
-        if fb_end > cursor:
-            regions.append({"kind": "structure", "name": "flatbuffers tables", "offset": cursor, "length": fb_end - cursor, "evidence": "E2"})
+        regions.extend(self._flatbuffer_regions(8, fb_end, pieces))
         tail = sorted(outside + ([(zip_info["offset"], zip_info["length"], "appended zip")] if zip_info else []))
         cursor = fb_end
         for off, length, name in tail:
@@ -879,6 +873,58 @@ class TFLite(View):
             cursor = max(cursor, off + length)
         if cursor < size:
             regions.append(self._gap(cursor, size - cursor))
+        return regions
+
+
+    def _flatbuffer_regions(self, start: int, end: int, pieces: list[tuple[int, int, str]]) -> list[dict]:
+        """``[start, end)`` as buffer data, merged runs of flatbuffers objects, and the holes between them."""
+        try:
+            base = self._source().start  # extents are offsets in the data; the map is relative to the model
+            objects = [(e["offset"] - base, e["offset"] - base + e["length"]) for e in fb_extents(self.root_node()) if e["kind"] != "root offset"]
+        except (pparse.UnsupportedFormatException, pparse.EndOfDataException, ValueError):
+            objects = None
+        if objects is None:  # the tree cannot be walked: the bytes between buffers stay one structure lump each
+            regions, cursor = [], start
+            for off, length, name in pieces:
+                if off > cursor:
+                    regions.append({"kind": "structure", "name": "flatbuffers tables", "offset": cursor, "length": off - cursor, "evidence": "E2"})
+                regions.append({"kind": "data", "name": name, "offset": off, "length": length, "evidence": "E3"})
+                cursor = max(cursor, off + length)
+            if end > cursor:
+                regions.append({"kind": "structure", "name": "flatbuffers tables", "offset": cursor, "length": end - cursor, "evidence": "E2"})
+            return regions
+        events: dict[int, list[int]] = {start: [0, 0], end: [0, 0]}
+        for a, b in objects:
+            a, b = max(a, start), min(b, end)
+            if a < b:
+                events.setdefault(a, [0, 0])[0] += 1
+                events.setdefault(b, [0, 0])[0] -= 1
+        names = {}
+        for off, length, name in pieces:
+            events.setdefault(off, [0, 0])[1] += 1
+            events.setdefault(off + length, [0, 0])[1] -= 1
+            names[off] = name
+        segments: list[list] = []  # [kind, name, offset, end]; data wins over the vector that holds it
+        in_objects = in_data = 0
+        name = None
+        points = sorted(events)
+        for p, q in zip(points, points[1:]):
+            in_objects += events[p][0]
+            in_data += events[p][1]
+            name = names.get(p, name)
+            if q <= start or p >= end:
+                continue
+            kind, label = ("data", name) if in_data else ("structure", "flatbuffers objects") if in_objects else ("gap", None)
+            if segments and segments[-1][:2] == [kind, label] and segments[-1][3] == p:
+                segments[-1][3] = q
+            else:
+                segments.append([kind, label, p, q])
+        regions = []
+        for kind, label, p, q in segments:
+            if kind == "gap":
+                regions.append(self._gap(p, q - p))
+            else:
+                regions.append({"kind": kind, "name": label, "offset": p, "length": q - p, "evidence": "E3"})
         return regions
 
 
