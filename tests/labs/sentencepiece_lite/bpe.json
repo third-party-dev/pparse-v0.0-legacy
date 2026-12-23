@@ -1,0 +1,14 @@
+{
+  "pieces": ["<unk>", "<s>", "</s>", "<pad>", "\u2581t", "he", "\u2581the", "a", "e", "h", "t", "\u2581"],
+  "int_scores": [0, 0, 0, 0, -1, -2, -3, -4, -5, -6, -7, -8],
+  "types": ["UNKNOWN", "CONTROL", "CONTROL", "CONTROL", "NORMAL", "NORMAL", "NORMAL", "NORMAL", "NORMAL", "NORMAL", "NORMAL", "NORMAL"],
+  "unk_id": 0,
+  "unk_surface": " \u2047 ",
+  "model_type": "BPE",
+  "normalizer_spec": {"name": "identity", "add_dummy_prefix": false},
+  "pieces_trie_blob": [9, 0, 0, 0, 8, 0, 0, 0],
+  "has_direct_mappings": true,
+  "bos_id": 1,
+  "eos_id": 2,
+  "pad_id": 3
+}

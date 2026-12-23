@@ -744,6 +744,12 @@ VIEWS: Dict[str, FormatCommands] = {
                 "thirdparty.pparse.view.sentencepiece:SentencePiece",
                 "sentencepiece",
             ),
+            ViewCommand(
+                "lite",
+                "parse a SentencePiece Lite .spm.fb model",
+                "thirdparty.pparse.view.sentencepiece_lite:SentencePieceLite",
+                "SentencePiece Lite",
+            ),
         ),
     ),
     "bigdl": FormatCommands(

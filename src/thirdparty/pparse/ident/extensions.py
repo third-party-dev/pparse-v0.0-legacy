@@ -707,7 +707,7 @@ typedb = {
         ],
     },
     'sentencepiece': {
-        'exts': ['.model'],
+        'exts': ['.model', '.spm.fb'],
         'name': 'SentencePiece',
         'maintainer': 'Google.',
         'purpose': 'Tokenization library for text preprocessing in NLP.',
@@ -718,6 +718,7 @@ typedb = {
         'notes': [
             'Serialization format: .model is a protobuf (sentencepiece.ModelProto, no magic); .vocab is a derived text file (piece<TAB>score), not binary.',
             'Parsed by lazy/protobuf with data/proto/sentencepiece_model.pb (docs/formats/FORMAT-sentencepiece.md).',
+            '.spm.fb (SentencePiece Lite, spm_to_fb) is a FlatBuffer without a file identifier: lazy/flatbuffers with data/fbs/sentencepiece_lite, view/sentencepiece_lite.py.',
         ],
     },
     'sklearn': {

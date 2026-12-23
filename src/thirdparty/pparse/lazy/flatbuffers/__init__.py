@@ -286,6 +286,50 @@ CIRCLE_OPTIONS = {
     "relative_path": "fbs/circle/schema.json",
 }
 
+# SentencePiece Lite (``spm_to_fb``): ``builder.Finish(offset)`` without a file identifier (FORMAT-sentencepiece.md).
+SENTENCEPIECE_LITE_OPTIONS = {
+    "ext_list": [".fb"],
+    "pkg_namespace": "thirdparty.pparse.data",
+    "relative_path": "fbs/sentencepiece_lite/schema.json",
+}
+SENTENCEPIECE_LITE_SUFFIX = ".spm.fb"
+SENTENCEPIECE_LITE_FIELDS = 16  # ModelProto fields in lite/sentencepiece_lite.fbs
+
+
+def sentencepiece_lite_shape(sample: ProbeInput) -> Optional[bool]:
+    """Whether ``pieces``, ``types`` and ``scores`` or ``int_scores`` are vectors of one length (``ToFlatbuffer``
+    always writes them; the Lite runtime requires equal lengths). ``None`` when the bytes needed cannot be read."""
+    framing = root_framing(sample.head, sample.size)
+    if not framing:
+        return framing
+
+    def read(at: int, n: int) -> Optional[bytes]:
+        data = sample.head[at : at + n] if at + n <= len(sample.head) else sample.read_at(at, n) if sample.read_at else b""
+        return data if len(data) == n else None
+
+    root = int.from_bytes(sample.head[:4], "little")
+    vtable = root - int.from_bytes(sample.head[root : root + 4], "little", signed=True)
+    vsize = struct.unpack_from("<H", sample.head, vtable)[0]
+    if vsize > 4 + 2 * SENTENCEPIECE_LITE_FIELDS:
+        return False
+    slots = struct.unpack_from(f"<{vsize // 2 - 2}H", sample.head, vtable + 4)
+
+    def length(field: int) -> Optional[int]:
+        """Element count of the vector in ``field``; 0 when absent, ``None`` when unreadable."""
+        if field >= len(slots) or not slots[field]:
+            return 0
+        at = root + slots[field]
+        offset = read(at, 4)
+        if offset is None:
+            return None
+        count = read(at + int.from_bytes(offset, "little"), 4)
+        return None if count is None else int.from_bytes(count, "little")
+
+    pieces, scores, int_scores, types = (length(field) for field in range(4))
+    if None in (pieces, scores, int_scores, types):
+        return None
+    return bool(pieces) and types == pieces and pieces in (scores, int_scores)
+
 
 def root_framing(head: bytes, size: Optional[int]) -> Optional[bool]:
     """Whether the root table and its vtable fit: ``None`` when ``head`` ends before they can be checked."""
@@ -435,6 +479,13 @@ def probe(sample: ProbeInput) -> Optional[Match]:
         # ``.lite`` is also used by other formats: the name alone only counts for ``.tflite``.
         if sample.suffix == ".tflite":
             return Match(Rank.EXTENSION, "extension .tflite", "TFLite model", TFLITE_OPTIONS)
+    if sample.name.lower().endswith(SENTENCEPIECE_LITE_SUFFIX):
+        shape = sentencepiece_lite_shape(sample)
+        if shape:
+            reason = "name .spm.fb + pieces/types/scores vectors of one length"
+            return Match(Rank.STRUCTURE, reason, "SentencePiece Lite model", SENTENCEPIECE_LITE_OPTIONS)
+        if shape is None and root_framing(sample.head, sample.size) is not False:
+            return Match(Rank.MAGIC, "name .spm.fb + plausible root table", "SentencePiece Lite model", SENTENCEPIECE_LITE_OPTIONS)
     if sample.suffix == ".mnn" and len(sample.head) >= 8:
         root = int.from_bytes(sample.head[:4], "little")
         if sample.size is None or 8 <= root < sample.size:
