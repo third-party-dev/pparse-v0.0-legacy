@@ -224,9 +224,12 @@ def safetensors_bytes(tensors: Dict[str, Tuple[int, ...]], metadata: Optional[Di
 
 
 def om_bytes() -> bytes:
-    """A minimal OM file: one ModelDef partition holding protobuf ``{name: 'm', version: 5}``."""
+    """A minimal OM file: header, a u64 partition table, one ModelDef partition holding ``{name: 'm', version: 5}``."""
     pb = b"\x0a\x01m" + b"\x10\x05"
-    return bytes(0x100) + struct.pack("<Q", 1) + struct.pack("<QQQ", 0, 8 + 24, 0x80 + len(pb)) + bytes(0x80) + pb
+    header = bytearray(0x100)
+    header[0:12] = b"IMOD" + struct.pack("<II", 0x100, 0x20000000)  # magic, headsize, version
+    header[0x54] = ord("m")  # name
+    return bytes(header) + struct.pack("<Q", 1) + struct.pack("<QQQ", 0, 0, len(pb)) + pb
 
 
 FLATBUFFERS_SCHEMA: Dict[str, Any] = {

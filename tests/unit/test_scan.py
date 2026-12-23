@@ -89,7 +89,7 @@ def probe_all(name: str, data: bytes) -> Dict[str, Rank]:
         ("d.json", b' {"a": 1}', {"json": Rank.MAGIC}),
         ("d.xml", XML_DOC, {"xml": Rank.MAGIC}),
         ("p.pkl", pickle.dumps([1], protocol=2), {"pickle": Rank.MAGIC}),
-        ("x.om", om_bytes(), {"om": Rank.EXTENSION}),
+        ("x.om", om_bytes(), {"om": Rank.STRUCTURE}),
         ("g.gguf", b"GGUF" + bytes(20), {"gguf": Rank.MAGIC}),
         ("t.tflite", bytes(4) + b"TFL3" + bytes(16), {"flatbuffers": Rank.STRUCTURE}),
         # msgpack {"a": [1, 2]}: the walk consumes the file, with or without the name.

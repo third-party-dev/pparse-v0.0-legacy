@@ -256,6 +256,17 @@ exact bytes, including BF16, FP8 and packed types, and
 standalone view's `coverage()` reports known, padding, opaque and total bytes.
 See [the Safetensors format reference](../formats/FORMAT-safetensors.md).
 
+## Huawei OM
+
+`thirdparty.pparse.lazy.om` reads Ascend offline models (`IMOD`): the 256-byte
+header, the partition table (u32 or u64 words, chosen by which one tiles the
+file), the `ge.proto.ModelDef` graph and the task list as nested protobuf, TBE
+kernels as ELF child extractions, and the device and input/output records.
+`view.om.Om` gives tensors (Const weights), the graph with control edges,
+metadata (ATC version, command line, SoC) and a file map. DaVinci SVP files
+(`PICO`) are identified and give their op graph. See
+[the OM format reference](../formats/FORMAT-om.md).
+
 ## PyTorch Zip Format
 
 PyTorch Zip Format has a `data.pkl` file that is the index of all the tensor data. The pickle also contains python execution instruction for loading the tensor data into memory. The tensor location is determined by the pickle data, but is often stored in the `data/` folder of the pytorch zip file. Also, the `data.pkl` can be multiple pickle streams (delimited by the `STOP` instruction).

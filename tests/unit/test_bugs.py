@@ -133,7 +133,7 @@ def test_b12_om_parses_nested_protobuf_with_resource_options() -> None:
 
     with quiet():
         om = Om().from_bytesio(io.BytesIO(om_bytes()))
-    partition = om.root_node()._value["partition_table"]._value[0]
+    partition = om.root_node()._value["partitions"][0]
     model_def = partition._value["protobuf"]
     assert model_def.value == {"name": "m", "version": 5}
 

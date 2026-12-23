@@ -125,7 +125,7 @@ def test_om_nested_protobuf_is_a_slice() -> None:
     (pb_ex,) = om._extraction.children()
     prov = pb_ex.provenance()
     assert isinstance(prov, pparse.Slice)
-    assert (prov.offset, prov.length) == (0x100 + 32 + 0x80, 5)
+    assert (prov.offset, prov.length) == (0x100 + 8 + 24, 5)  # header, u64 table of one entry
     assert all_bytes(pb_ex) == b"\x0a\x01m\x10\x05"
 
 
