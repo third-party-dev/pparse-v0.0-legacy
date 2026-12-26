@@ -454,3 +454,13 @@ def test_a_cut_compressed_member_is_partial(tmp_path: Path) -> None:
     assert v.file("t")["status"] == "partial"
     with pytest.raises(ValueError):
         v.read("t")
+
+
+def test_symbols_that_write_nothing_behind_the_end() -> None:
+    """The zeros behind the end of the data decode to "the last match again" for ever, and there is no last match."""
+    data = bytes.fromhex(
+        "09d9e214c88000001815d1e8a291e74d45e91dcffa6c46b26bd3ca207d152c34b3c22a5a8a50b59d9db59b8bcb39a742d06a8205a868"
+        "27a2a622c44439ce364db0a220a67679d6bcc3e8306c6c6722e1786ce54ce13fb9bf107bb77f9d5e757cfc77ce9f3a3e7e15f4fbd7e7ca"
+    )
+    with pytest.raises(pparse.UnsupportedFormatException, match="packed data ends"):
+        rar3.Rar3Decoder([(len(data), 260)], 1 << 21).decompress(data)

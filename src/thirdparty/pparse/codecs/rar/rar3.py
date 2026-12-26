@@ -481,6 +481,8 @@ class Rar3Decoder:
             self._pos, self._bitbuf, self._bitcnt = pos, bitbuf, bitcnt
             again = self._special(symbol, used, complete)
             pos, bitbuf, bitcnt = self._pos, self._bitbuf, self._bitcnt
+            if complete and pos * 8 - bitcnt > len(data) * 8:  # zeros behind the end: not every symbol writes something
+                break
             if again is None:  # not enough packed bytes yet for this item: it was put back
                 break
             progressed = True
