@@ -5,18 +5,23 @@ from the local headers are the first entries of the whole)."""
 
 import io
 import os
+import sys
 import tempfile
 import unittest
 import zipfile
 import zlib
 
-from tests.test_truncation import PLUGINS, registry
+from tests.test_truncation import FIXTURES, PLUGINS, registry
 from thirdparty.pparse import cbor
 from thirdparty.pparse.driver import Config, Driver
+from thirdparty.pparse.msg import Budget
 from thirdparty.pparse.scanner import ScanPolicy
 from thirdparty.pparse.sources import SourceSet
 from thirdparty.pparse.store import Store
 from tests.test_loaders import TARGET
+
+sys.path.insert(0, os.path.join(FIXTURES, "generators"))
+import zip_methods  # noqa: E402
 
 
 class Unseekable(io.RawIOBase):
@@ -42,7 +47,7 @@ def make(files, comment=b"", unseekable=False, prefix=b""):
     return prefix + raw
 
 
-def parse(data, before=0):
+def parse(data, before=0, config=Config()):
     reg = registry()
     plugins, failed = reg.plugin_set()
     assert not failed, failed
@@ -53,7 +58,7 @@ def parse(data, before=0):
         with open(path, "wb") as f:
             f.write(bytes(before) + data + bytes(before))
         sid = sources.add_file(store, path)
-        driver = Driver(store, plugins, sources, ScanPolicy(), Config())
+        driver = Driver(store, plugins, sources, ScanPolicy(), config)
         root, _ = scanner.open(driver, scanner.match_for("zip"), cbor.Span(sid, before, len(data)), lambda _: None)
         entries = []
         for c in store.children(root):
@@ -111,6 +116,41 @@ class Zip(unittest.TestCase):
             self.assertEqual(got, names[: len(got)], cut)
             self.assertGreaterEqual(len(got), last, cut)
             last = len(got)
+
+    def test_methods(self):
+        """bzip2, LZMA with and without a mark at the end, zstd and xz."""
+        for data in (b"", b"x", os.urandom(3000), b"the same words again " * 5000, zip_methods.TEXT):
+            files = zip_methods.files(data)
+            for how in ({}, {"descriptors": True}, {"descriptors": True, "directory": False}, {"directory": False}):
+                store, root, entries = parse(zip_methods.archive(files, **how))
+                with self.subTest(size=len(data), **how):
+                    self.assertEqual([f["name"] for f, _, _ in entries], [f[0] for f in files])
+                    for f, span, err in entries:
+                        self.assertEqual((f.get("crc_ok", True), span.length, err), (True, len(data), False), f["name"])
+
+    def test_methods_with_damage(self):
+        whole = zip_methods.archive(zip_methods.files(zip_methods.TEXT))
+        for name, method, flags, data in zip_methods.files(zip_methods.TEXT):
+            packed = zip_methods.pack(method, data, flags)
+            at = whole.index(name.encode() + packed) + len(name)
+            for i in range(0, len(packed), 3):
+                bad = bytearray(whole)
+                bad[at + i] ^= 0x55
+                _, _, entries = parse(bytes(bad))
+                self.assertEqual(len(entries), len(zip_methods.METHODS))
+                for f, _, err in entries:
+                    if f["name"] != name:
+                        self.assertEqual((f.get("crc_ok", True), err), (True, False))
+
+    def test_small_steps_find_the_directory(self):
+        """The end of the archive is read in several windows if a step takes only few bytes."""
+        data = make(FILES, comment=b"c" * 5000)
+        whole = parse(data)
+        self.assertFalse(whole[0].errors(whole[1]))
+        for size in (1000, 4096, 65000):
+            store, root, entries = parse(data, config=Config(budget=Budget(256, size, 4096)))
+            self.assertFalse(store.errors(root), size)
+            self.assertEqual(entries, whole[2], size)
 
     def test_an_archive_that_is_a_part_of_a_file(self):
         data = make(FILES)

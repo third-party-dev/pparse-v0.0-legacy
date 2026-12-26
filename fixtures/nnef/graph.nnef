@@ -1,0 +1,7 @@
+# fixture
+version 1.0;
+graph demo(x) -> (y) {
+    x = external<scalar>(shape = [2]);
+    w = variable<scalar>(shape = [2], label='weights/w');
+    y = add(x, w);
+}

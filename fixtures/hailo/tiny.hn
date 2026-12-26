@@ -1,0 +1,6 @@
+{
+  "name": "demo",
+  "net_params": {"version": "1.0"},
+  "layers": {"x": {"type": "input_layer", "input": [], "output": ["y"]},
+             "y": {"type": "output_layer", "input": ["x"], "output": []}}
+}

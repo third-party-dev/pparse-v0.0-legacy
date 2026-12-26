@@ -1,0 +1,16 @@
+version: 1
+descriptor_core_version: 1
+descriptors { id: "tensorflow_extension" version: 1 }
+graphs {
+  id: "main"
+  nodes { id: "x" operation: "Input" fields { key: "dtype" value { dtype: DT_FLOAT32 } } }
+  nodes {
+    id: "w" operation: "Const"
+    fields { key: "dtype" value { dtype: DT_FLOAT32 } }
+    fields { key: "shape" value { i_list { val: 2 } } }
+    fields { key: "values" value { ref: "weights_w" } }
+  }
+  nodes { id: "y" operation: "Binary" inputs: "x" inputs: "w" fields { key: "operation" value { s: "add" } } }
+  nodes { id: "out" operation: "MarkOutput" inputs: "y" }
+}
+referenced_data { key: "weights_w" value { blob: "\000\000\200?\000\000\000@" } }

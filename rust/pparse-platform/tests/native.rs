@@ -121,6 +121,7 @@ fn c_plugin_loads_and_finishes_a_node() {
         replies: vec![],
         ends: vec![],
         budget: pparse_msg::Budget { substeps: 1000, ops: 1000, bytes: 1 << 20 },
+        inputs: Vec::new(),
     }
     .encode(&mut input);
     let out = ctx.step(&input).unwrap();

@@ -74,6 +74,8 @@ fn ask(outputs: Vec<Reply>) -> (Option<bool>, Scripted) {
         load_policy: LoadPolicy::Full,
         companions: vec![],
         drivers: vec![],
+        parts: None,
+        tree: None,
     };
     let mut plugins = plugin.clone();
     let mut none = |_: &Entry| None;

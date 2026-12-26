@@ -358,8 +358,9 @@ impl<'a> Schema<'a> {
         }
         Ok(None)
     }
+    /// The identifier of the files. flatc writes an empty one for a schema that has none.
     pub fn file_ident(&self) -> Result<Option<&'a str>, Error> {
-        self.root.string(2)
+        Ok(self.root.string(2)?.filter(|s| !s.is_empty()))
     }
     pub fn file_ext(&self) -> Result<Option<&'a str>, Error> {
         self.root.string(3)

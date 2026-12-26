@@ -668,6 +668,30 @@ fn rule_11_windows_over_the_byte_budget_fail_the_node() {
     failed_with(&d, root, "limit");
 }
 
+#[test]
+fn rule_11a_a_step_given_the_same_that_adds_nothing_fails() {
+    // Asks for the same bytes again and again, adding nothing: stopped at its third step, the second time it is given the
+    // same, with nothing of that step committed.
+    let mock = Mock::default();
+    mock.parser("p", |_| out(Value::Null, vec![], vec![Request::Bytes { id: 1, ranges: vec![Extent { source: 1, offset: 0, length: 8 }] }], Status::Wait));
+    let (mut d, root) = start_with(&mock, Unlimited, Config::default(), "p", &Value::Null, &Value::Null, &[0; 10]);
+    assert_eq!(d.load(root).unwrap(), RunState::Failed);
+    failed_with(&d, root, "limit");
+    assert_eq!(mock.calls().len(), 3);
+
+    // Given the same each time but adding a node each time: that is progress, and it ends when the plugin does.
+    let mock = Mock::default();
+    let mut n = 0;
+    mock.parser("q", move |_| {
+        n += 1;
+        let status = if n == 5 { Status::Done(0) } else { Status::Again };
+        out(Value::Null, vec![add(0, NodeTarget::SelfNode, "x", i(n))], vec![], status)
+    });
+    let (mut d, root) = start_with(&mock, Unlimited, Config::default(), "q", &Value::Null, &Value::Null, &[0; 10]);
+    assert_eq!(d.load(root).unwrap(), RunState::Done);
+    assert_eq!(mock.calls().len(), 5);
+}
+
 /// A plugin that adds `n` leaves `substeps` at a time.
 fn generator(mock: &Mock, n: i128) {
     mock.parser("gen", move |inp| {
@@ -1393,4 +1417,53 @@ fn load_all_considers_every_node_a_fixed_number_of_times() {
         assert_eq!(mock.visits().len(), 2001);
         assert!(asked.get() <= 2 * 2000, "asked {} times", asked.get());
     }
+}
+
+// ---------- rule 23 (part 2, here for its mock) ----------
+
+#[test]
+fn rule_23_a_span_past_a_final_end_is_marked_truncated() {
+    // The file has 10 bytes: a node over 0+10 is fine, one over 4+100 crosses the end, and so does a child requested
+    // over 8+10 (marked when it is made, before it loads).
+    let mock = Mock::default();
+    mock.parser("p", |_| {
+        let span = |offset, length| Some(Extent { source: 1, offset, length });
+        out(
+            Value::Null,
+            vec![
+                Op::Add { local: 0, parent: NodeTarget::SelfNode, kind: "in", span: span(0, 10), value: Value::Null },
+                Op::Add { local: 1, parent: NodeTarget::SelfNode, kind: "far", span: span(4, 100), value: Value::Null },
+            ],
+            vec![Request::Child {
+                id: 1,
+                parser: "c",
+                fixed: msg::FixedSource::Empty,
+                init_state: Value::Null,
+                span: Extent { source: 1, offset: 8, length: 10 },
+                required: false,
+                want_value: false,
+                kind: None,
+            }],
+            Status::Done(10),
+        )
+    });
+    mock.parser("c", |_| done(Value::Null));
+    let (mut d, root) = start_with(&mock, MaxDepth(0), Config::default(), "p", &Value::Null, &Value::Null, &[0; 10]);
+    assert_eq!(d.load(root).unwrap(), RunState::Done);
+    let mut kids: Vec<(String, bool, Option<Extent>)> = d
+        .store
+        .children(root)
+        .unwrap()
+        .map(|c| {
+            let v = d.store.node(c).unwrap();
+            (v.kind.to_string(), v.truncated, v.span)
+        })
+        .collect();
+    kids.sort();
+    assert_eq!(
+        kids.iter().map(|(k, t, _)| (k.as_str(), *t)).collect::<Vec<_>>(),
+        vec![("far", true), ("in", false), ("node", true)]
+    );
+    assert_eq!(kids[0].2, Some(Extent { source: 1, offset: 4, length: 100 }), "the requested extent is kept");
+    assert!(!d.store.node(root).unwrap().truncated);
 }

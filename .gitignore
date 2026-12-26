@@ -6,3 +6,7 @@ outputs/
 
 tmp-plugins/
 tests/data/models
+
+# What `just menuconfig` chose.
+/.config
+/.config.old

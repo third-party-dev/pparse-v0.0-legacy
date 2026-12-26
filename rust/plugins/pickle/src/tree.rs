@@ -42,7 +42,7 @@ impl It {
     fn child(&self, i: usize) -> Option<u32> {
         match self {
             It::List(c, _) | It::Tuple(c, _) | It::Set(c, _) | It::Frozen(c, _) => c.get(i).copied(),
-            It::Call(a, b) | It::Build(a, b) => [*a, *b].get(i).copied(),
+            It::Call(a, b) | It::Build(a, b) | It::Items(a, b) => [*a, *b].get(i).copied(),
             It::NewObj(a, b, k) => [*a, *b, *k].get(i).copied().filter(|x| i < 2 || *x != 0),
             It::Persid(a) => (i == 0).then_some(*a),
             _ => None,
@@ -62,6 +62,7 @@ impl It {
             It::Call(..) => of(2, 2, Some("call")),
             It::NewObj(_, _, k) => of(2 + (*k != 0) as usize, 2 + (*k != 0) as u64, Some("newobj")),
             It::Build(..) => of(2, 2, Some("build")),
+            It::Items(..) => of(2, 2, Some("items")),
             It::Persid(_) => of(1, 1, Some("persid")),
             _ => None,
         }
@@ -77,15 +78,16 @@ fn about(kind: Option<&'static str>, elided: u64) -> PV {
 /// The value of an item that is not a container, its node kind and its span.
 fn leaf(pool: &mut Pool, it: &It, source: u64) -> (&'static str, PV, Option<Span>) {
     let plain = |k, v| (k, v, None);
+    let place = |b: &[u8], offset: u64| (offset != 0).then_some(Span { source, offset, length: b.len() as u64 });
     match it {
         It::None => plain("none", PV::Null),
         It::Bool(b) => plain("bool", PV::Bool(*b)),
         It::Int(n) => plain("int", PV::Int(*n)),
         It::Big(b) => plain("int", PV::map(vec![("little_endian_twos_complement", pool.bytes(b))])),
         It::Float(b) => plain("float", PV::Float64(*b)),
-        It::Str(b) => plain("string", pool.text(b)),
-        It::Bytes(b) => plain("bytes", pool.bytes(b)),
-        It::ByteArray(b) => plain("bytearray", pool.bytes(b)),
+        It::Str(b, at) => ("string", pool.text(b), place(b, *at)),
+        It::Bytes(b, at) => ("bytes", pool.bytes(b), place(b, *at)),
+        It::ByteArray(b, at) => ("bytearray", pool.bytes(b), place(b, *at)),
         It::Long(k, length, offset) => {
             let kind = ["string", "bytes", "int"][(*k).min(2) as usize];
             if *offset == 0 {
@@ -102,15 +104,16 @@ fn leaf(pool: &mut Pool, it: &It, source: u64) -> (&'static str, PV, Option<Span
     }
 }
 
-/// A dict key as the value of its member: a scalar as itself, a tuple as a list, anything else by type.
-fn key(pool: &mut Pool, st: &St, item: u32, source: u64, depth: usize) -> PV {
+/// A dict key as the value of its member: a scalar as itself, a tuple as a list, anything else by type and by which of the
+/// dict's keys it is (`at`), so that two objects are not one key.
+fn key(pool: &mut Pool, st: &St, item: u32, at: usize, source: u64, depth: usize) -> PV {
     let it = &st.items[item as usize];
     match it {
         It::Tuple(c, t) if depth < KEY_DEPTH && *t as usize <= KEY_ITEMS && c.len() as u64 == *t => {
-            PV::List(c.iter().map(|x| key(pool, st, *x, source, depth + 1)).collect())
+            PV::List(c.iter().map(|x| key(pool, st, *x, at, source, depth + 1)).collect())
         }
         _ => match it.container() {
-            Some((.., kind)) => PV::map(vec![("type", PV::Str(kind.unwrap_or("list")))]),
+            Some((.., kind)) => PV::map(vec![("type", PV::Str(kind.unwrap_or("list"))), ("key", PV::int(at as u64))]),
             None => leaf(pool, it, source).1,
         },
     }
@@ -162,7 +165,7 @@ pub fn send(cx: &mut Cx, st: &mut St, source: u64, max: usize) -> bool {
             },
             At::Item(x) => match &st.items[x as usize] {
                 It::Dict(c, _) => {
-                    let value = key(cx.pool, st, c[i].0, source, 0);
+                    let value = key(cx.pool, st, c[i].0, i, source, 0);
                     cx.ops.push(POp::Add { local, parent, kind: "member", span: None, value });
                     emit.frames.push(Frame { at: At::Member(x, i as u32), ordinal, next: 0 });
                     names.push(NodeTarget::Local(local));

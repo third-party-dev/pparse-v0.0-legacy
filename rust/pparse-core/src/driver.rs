@@ -54,6 +54,14 @@ pub trait Plugins {
     fn bundle_file(&self, _profile: &str) -> Option<Vec<u8>> {
         None
     }
+    /// How many inputs a codec takes at most (`inputs` of its manifest).
+    fn inputs(&self, _codec: &str) -> u64 {
+        1
+    }
+    /// The names of what a parser can be given beside its file (`takes` of its manifest).
+    fn takes(&self, _parser: &str) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 /// Source bytes for `["span", s]` fixed state. Platform sources implement this.
@@ -133,6 +141,8 @@ pub struct Config {
     /// Output of a derived source kept in memory behind the read offset (a read further behind
     /// resumes from a checkpoint).
     pub derived_keep: usize,
+    /// How many derived sources can be made from one another (host-semantics rule 53).
+    pub derived_depth: usize,
 }
 
 impl Default for Config {
@@ -144,6 +154,7 @@ impl Default for Config {
             reuse_contexts: true,
             max_fixed_bytes: 1 << 24,
             derived_keep: 1 << 24,
+            derived_depth: 16,
         }
     }
 }
@@ -247,7 +258,16 @@ struct Run {
     open: Vec<NodeRef>,
     /// The node was started again after its live state was lost.
     restarted: bool,
+    /// The digest of the last step's input, to see a step that gets nowhere (rule 11a), and how many steps in a row
+    /// were given the same and added nothing.
+    last: Option<[u8; 32]>,
+    idle: u64,
 }
+
+/// Rule 11a: how many steps in a row may be given the same and add nothing, with the state in the store (where the
+/// next would be the same again) and with a live state (which may change where the host does not see it).
+const STUCK_STORED: u64 = 1;
+const STUCK_LIVE: u64 = 100_000;
 
 #[derive(Clone, Copy)]
 struct Link {
@@ -352,7 +372,7 @@ enum PReq<'o> {
     Plain(&'o Request<'o>),
     Child { req: &'o Request<'o>, version: String, fixed: FixedPlan },
     /// The parser is unknown: the request is answered with an error, no node is made.
-    UnknownParser { id: u64 },
+    UnknownParser { req: &'o Request<'o> },
 }
 
 struct Plan<'o> {
@@ -396,6 +416,8 @@ pub struct Driver<P: Plugins, S: Sources, L: Policy> {
     config: Config,
     runs: BTreeMap<u64, Run>,
     contexts: BTreeMap<CtxKey, Slot>,
+    /// Derived sources whose codec has the state, the least recently used first.
+    codec_sessions: Vec<u64>,
     serial: u64,
     links: BTreeMap<u64, Link>,
     value_waiters: BTreeMap<u64, Vec<(NodeRef, u64)>>,
@@ -409,6 +431,16 @@ pub struct Driver<P: Plugins, S: Sources, L: Policy> {
     pending_loads: Vec<NodeRef>,
     ready: VecDeque<NodeRef>,
     derived: BTreeMap<u64, derive::DerivedRun>,
+    /// Sources that are the bytes of others one after the other.
+    joined: BTreeMap<u64, derive::Joined>,
+    /// Sources that are one value over and over: the value.
+    filled: BTreeMap<u64, Vec<u8>>,
+    /// The derived sources by where their first input is.
+    derived_from: BTreeMap<(u64, u64, u64), Vec<u64>>,
+    /// What the user gave beside the file, by name ([`Driver::give`]).
+    given: BTreeMap<String, Vec<Extent>>,
+    /// The SHA-256 of ranges that were asked for ([`Resolver::digest`]), by source, offset and length.
+    digests: BTreeMap<(u64, u64, u64), Digest>,
 }
 
 fn refs_in(v: &Value, out: &mut Vec<NodeRef>) {
@@ -471,6 +503,7 @@ impl<P: Plugins, S: Sources, L: Policy> Driver<P, S, L> {
             config,
             runs: BTreeMap::new(),
             contexts: BTreeMap::new(),
+            codec_sessions: Vec::new(),
             serial: 0,
             links: BTreeMap::new(),
             value_waiters: BTreeMap::new(),
@@ -480,6 +513,11 @@ impl<P: Plugins, S: Sources, L: Policy> Driver<P, S, L> {
             pending_loads: Vec::new(),
             ready: VecDeque::new(),
             derived: BTreeMap::new(),
+            joined: BTreeMap::new(),
+            filled: BTreeMap::new(),
+            derived_from: BTreeMap::new(),
+            digests: BTreeMap::new(),
+            given: BTreeMap::new(),
         }
     }
 
@@ -498,6 +536,35 @@ impl<P: Plugins, S: Sources, L: Policy> Driver<P, S, L> {
 
     pub fn policy_mut(&mut self) -> &mut L {
         &mut self.policy
+    }
+
+    /// The store, the plugins and the sources back, for a caller that goes on with another store (a scan of many files).
+    pub fn into_parts(self) -> (Store, P, S) {
+        (self.store, self.plugins, self.sources)
+    }
+
+    /// Give parsers something beside their file, such as the updates before the one that is read (`earlier`). A parser whose
+    /// manifest `takes` the name, and that has no fixed state of its own, gets it as its fixed state: a map with a list of spans
+    /// for each name. So it is in the store which files a parse used. To be called before anything is opened.
+    pub fn give(&mut self, name: &str, spans: Vec<Extent>) {
+        self.given.insert(name.into(), spans);
+    }
+
+    /// The encoded fixed state of a parser that has none of its own: null, or what it takes of what was given.
+    pub(crate) fn given(&self, parser: &str) -> Vec<u8> {
+        let span = |e: &Extent| Value::Span { source: e.source, offset: e.offset, length: e.length };
+        let takes = if self.given.is_empty() { Vec::new() } else { self.plugins.takes(parser) };
+        let mut pairs = Vec::new();
+        for (name, spans) in self.given.iter().filter(|(n, _)| takes.contains(n)) {
+            pairs.push((Value::Text(name.as_str()), Value::List(spans.iter().map(span).collect())));
+        }
+        enc(&if pairs.is_empty() { Value::Null } else { Value::Map(pairs) })
+    }
+
+    /// Whether a parser has been opened that takes what was given under this name.
+    pub fn was_taken(&self, name: &str) -> bool {
+        let has = |v: &Value| matches!(v, Value::Map(m) if m.iter().any(|(k, _)| *k == Value::Text(name)));
+        self.store.fixed_states().any(|(_, v)| has(&v)) && self.given.contains_key(name)
     }
 
     /// Create a root node as a thunk: it loads when `load` is called on it.
@@ -823,6 +890,17 @@ impl<P: Plugins, S: Sources, L: Policy> Driver<P, S, L> {
         }
     }
 
+    /// Rule 23: the span reaches past the final end of its source.
+    fn past_end(&self, span: Option<Extent>) -> bool {
+        span.is_some_and(|e| matches!(self.store.source(e.source).map(|s| s.end), Ok(EndState::Final(n)) if e.offset.saturating_add(e.length) > n))
+    }
+
+    fn mark_past_end(&mut self, node: NodeRef, span: Option<Extent>) {
+        if self.past_end(span) {
+            let _ = self.store.set_truncated(node, true);
+        }
+    }
+
     /// Mark a node, and the nodes its run has open, as cut by the end of the source or not.
     fn mark_truncated(&mut self, node: NodeRef, on: bool) {
         if self.store.node(node).is_ok_and(|v| v.truncated == on) {
@@ -862,6 +940,7 @@ impl<P: Plugins, S: Sources, L: Policy> Driver<P, S, L> {
             inbox: &[],
             ends: Vec::from([msg::SourceEnd { source: span.source, end }]),
             budget: self.config.budget,
+            inputs: Vec::new(),
         };
         let (bytes, _) = self.call(&key, &parts, Some(serial)).ok()?;
         let out = msg::Output::decode(&bytes, &self.config.limits).ok()?;
@@ -1011,7 +1090,9 @@ impl<P: Plugins, S: Sources, L: Policy> Driver<P, S, L> {
             inbox: &inbox,
             ends,
             budget,
+            inputs: Vec::new(),
         };
+        let seen = sha256(&[parts.encode(false).as_slice(), init_enc.as_deref().unwrap_or(&[])].concat());
         let key: CtxKey = (parser.id.clone(), parser.version.clone(), parser.fixed);
         let (out_bytes, serial) = match self.call(&key, &parts, live) {
             Ok(o) => o,
@@ -1023,6 +1104,14 @@ impl<P: Plugins, S: Sources, L: Policy> Driver<P, S, L> {
         self.runs.entry(node.id).or_default().session = if out.live { Session::Live(serial) } else { Session::Stored };
         if out.live && (out.state != Value::Null || matches!(out.status, Status::Done(_) | Status::Failed(_))) {
             return Err(internal("live output with a state or an end"));
+        }
+        // Rule 11a: given what the step before was given, after a step that added nothing (no operation, no child).
+        let added = !out.ops.is_empty() || out.requests.iter().any(|r| matches!(r, Request::Child { .. }));
+        let run = self.runs.entry(node.id).or_default();
+        run.idle = if !added && run.last == Some(seen) { run.idle + 1 } else { 0 };
+        run.last = Some(seen);
+        if run.idle >= if live.is_none() { STUCK_STORED } else { STUCK_LIVE } {
+            return Err(invalid(ErrorCode::Limit, "the parser is given the same again and gets nowhere"));
         }
 
         let delivered: BTreeSet<u64> = inbox.iter().map(|i| i.id()).collect();
@@ -1149,7 +1238,10 @@ impl<P: Plugins, S: Sources, L: Policy> Driver<P, S, L> {
                 Ok(FixedPlan::Ready(Fixed { digest: ctx.parser.fixed, value: None }))
             }
             msg::FixedSource::Inherit => Err(invalid(ErrorCode::Scope, "inherit is only for the same parser")),
-            msg::FixedSource::Empty => Ok(FixedPlan::Ready(Fixed { digest: null_digest(), value: None })),
+            msg::FixedSource::Empty => {
+                let e = self.given(child_parser);
+                Ok(FixedPlan::Ready(Fixed { digest: sha256(&e), value: (e[..] != [0xf6]).then_some(e) }))
+            }
             msg::FixedSource::Value(v) => {
                 self.check_refs(ctx, v)?;
                 from_value(v)
@@ -1315,11 +1407,11 @@ impl<P: Plugins, S: Sources, L: Policy> Driver<P, S, L> {
         let mut requests = Vec::new();
         for req in &out.requests {
             match req {
-                Request::Child { id, parser, fixed, init_state, span, .. } => {
+                Request::Child { parser, fixed, init_state, span, .. } => {
                     self.check_refs(ctx, init_state)?;
                     self.store.source(span.source).map_err(|_| internal("span names an unknown source"))?;
                     match self.plugins.version(parser) {
-                        None => requests.push(PReq::UnknownParser { id: *id }),
+                        None => requests.push(PReq::UnknownParser { req }),
                         Some(version) => {
                             let fixed = self.resolve_fixed(ctx, fixed, parser)?;
                             requests.push(PReq::Child { req, version, fixed });
@@ -1347,7 +1439,7 @@ impl<P: Plugins, S: Sources, L: Policy> Driver<P, S, L> {
                 }
                 Request::ChildAt { .. } => requests.push(PReq::Plain(req)),
                 Request::Derived { source, .. } => {
-                    if !self.derived.contains_key(source) {
+                    if ![self.derived.contains_key(source), self.joined.contains_key(source), self.filled.contains_key(source)].contains(&true) {
                         return Err(internal("derived names a source that is not derived"));
                     }
                     requests.push(PReq::Plain(req));
@@ -1425,6 +1517,7 @@ impl<P: Plugins, S: Sources, L: Policy> Driver<P, S, L> {
                 POp::Add { local, parent, kind, span, value } => {
                     let p = resolve(&locals, *parent);
                     let r = self.store.node_add(Some(p), kind, *span, &own, value).map_err(s)?;
+                    self.mark_past_end(r, *span);
                     locals.insert(*local, r);
                 }
                 POp::Set { node, path, value } => {
@@ -1436,6 +1529,7 @@ impl<P: Plugins, S: Sources, L: Policy> Driver<P, S, L> {
                     let digest = self.put_fixed(fixed)?;
                     let id = ParserIdentity { id: parser, version, fixed: digest };
                     let r = self.store.thunk_add_kind(Some(p), &id, init, *span, *required, *kind).map_err(s)?;
+                    self.mark_past_end(r, Some(*span));
                     locals.insert(*local, r);
                 }
                 POp::Missing { local, parent, parser, span, kind } => {
@@ -1443,6 +1537,7 @@ impl<P: Plugins, S: Sources, L: Policy> Driver<P, S, L> {
                     let r = self.store.node_add(Some(p), kind.unwrap_or("node"), Some(*span), &own, &NULL).map_err(s)?;
                     self.store.error_add(r, ErrorCode::Unsupported.name(), &alloc::format!("no plugin for the parser {parser}")).map_err(s)?;
                     self.store.set_failed(r, true).map_err(s)?;
+                    self.mark_past_end(r, Some(*span));
                     locals.insert(*local, r);
                 }
                 POp::Overlay { kind, target, by, detail } => {
@@ -1468,7 +1563,8 @@ impl<P: Plugins, S: Sources, L: Policy> Driver<P, S, L> {
                     let span = self.store.node(r).map_err(s)?.span;
                     self.store.set_span(r, span.map(|e| Extent { length: *length, ..e })).map_err(s)?;
                     self.store.set_loaded(r, true).map_err(s)?;
-                    self.store.set_truncated(r, false).map_err(s)?;
+                    let past = self.past_end(self.store.node(r).map_err(s)?.span);
+                    self.store.set_truncated(r, past).map_err(s)?;
                     let open = &mut self.runs.entry(node.id).or_default().open;
                     if let Some(i) = open.iter().rposition(|o| *o == r) {
                         open.remove(i);
@@ -1484,7 +1580,14 @@ impl<P: Plugins, S: Sources, L: Policy> Driver<P, S, L> {
         let mut early = Vec::new();
         for preq in &plan.requests {
             match preq {
-                PReq::UnknownParser { id } => early.push((*id, OwnedReply::Error(ErrorCode::Unsupported, String::from("unknown parser")))),
+                PReq::UnknownParser { req } => {
+                    let Request::Child { id, parser, .. } = req else { continue };
+                    // Recorded, or the node would not be seen to have its answer. What the parser makes of the answer
+                    // need not say that a plugin is missing, so the node does.
+                    self.record_request(node, req)?;
+                    self.store.error_add(node, ErrorCode::Unsupported.name(), &alloc::format!("no plugin for the parser {parser}")).map_err(s)?;
+                    early.push((*id, OwnedReply::Error(ErrorCode::Unsupported, String::from("unknown parser"))));
+                }
                 PReq::Plain(req) => {
                     self.record_request(node, req)?;
                     self.serve(node, req);
@@ -1495,6 +1598,7 @@ impl<P: Plugins, S: Sources, L: Policy> Driver<P, S, L> {
                     let digest = self.put_fixed(fixed)?;
                     let identity = ParserIdentity { id: parser, version, fixed: digest };
                     let child = self.store.thunk_add_kind(Some(node), &identity, init_state, *span, *required, *kind).map_err(s)?;
+                    self.mark_past_end(child, Some(*span));
                     self.links.insert(child.id, Link { parent: node, request: *id, want_value: *want_value });
                     children.push(child);
                 }
@@ -1551,6 +1655,15 @@ impl<P: Plugins, S: Sources, L: Policy> Driver<P, S, L> {
         if self.derived.contains_key(&range.source) {
             return self.derived_available(range);
         }
+        if self.joined.contains_key(&range.source) {
+            let mut have = 0;
+            self.each_piece(range, |driver, piece| {
+                let n = driver.available(piece);
+                have += n;
+                n == piece.length
+            });
+            return have;
+        }
         match self.store.source(range.source).map(|s| s.end) {
             Ok(EndState::Final(n) | EndState::Pending(n)) => n.saturating_sub(range.offset).min(range.length),
             Ok(EndState::Unknown) => self.read_range(range).len() as u64,
@@ -1582,9 +1695,13 @@ impl<P: Plugins, S: Sources, L: Policy> Driver<P, S, L> {
                 self.deposit(node, *id, reply);
             }
             Request::Derive { id, codec, params, inputs } => {
-                let reply = match self.derive_create(node, codec, params, inputs) {
-                    Ok(source) => OwnedReply::Source(source),
-                    Err(m) => OwnedReply::Error(ErrorCode::Unsupported, m),
+                let reply = if inputs.iter().any(|i| self.derived_depth(i.source) >= self.config.derived_depth) {
+                    OwnedReply::Error(ErrorCode::Limit, String::from("derived sources nest too deep"))
+                } else {
+                    match self.derive_create(codec, params, inputs) {
+                        Ok(source) => OwnedReply::Source(source),
+                        Err(m) => OwnedReply::Error(ErrorCode::Unsupported, m),
+                    }
                 };
                 self.deposit(node, *id, reply);
             }
@@ -1794,6 +1911,7 @@ struct InputParts<'a> {
     inbox: &'a [Inbound],
     ends: Vec<msg::SourceEnd>,
     budget: msg::Budget,
+    inputs: Vec<Extent>,
 }
 
 impl InputParts<'_> {
@@ -1847,6 +1965,7 @@ impl InputParts<'_> {
             replies,
             ends: self.ends.clone(),
             budget: self.budget,
+            inputs: self.inputs.clone(),
         };
         let mut out = Vec::new();
         input.encode(&mut out);

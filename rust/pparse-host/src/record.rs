@@ -5,11 +5,11 @@
 //! state, and `["step", input, output]` with both messages as byte strings, the input naming its
 //! fixed state by digest. The host also writes `["context"]` where a new plugin context starts, so
 //! a replay can start fresh contexts at the same places. Replay feeds the recorded inputs to a
-//! plugin and compares every output byte for byte.
+//! plugin and compares every output byte for byte. A plugin that keeps the state of its nodes is asked for it after each step.
 
-use pparse_cbor::{Decoder, Limits, encode_value, write_bytes, write_head, write_text};
+use pparse_cbor::{Decoder, Limits, Value, encode_value, write_bytes, write_head, write_text};
 use pparse_core::{Context, Plugins, Scanner, Trap};
-use pparse_msg::{Fixed, Input};
+use pparse_msg::{Fixed, Input, Output};
 use pparse_platform::{read_frame, write_frame};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -59,6 +59,14 @@ impl<P: Plugins> Plugins for RecordingPlugins<P> {
 
     fn scanner(&self) -> Option<Rc<Scanner>> {
         self.inner.scanner()
+    }
+
+    fn inputs(&self, codec: &str) -> u64 {
+        self.inner.inputs(codec)
+    }
+
+    fn takes(&self, parser: &str) -> Vec<String> {
+        self.inner.takes(parser)
     }
 
     fn bundle_file(&self, profile: &str) -> Option<Vec<u8>> {
@@ -131,13 +139,31 @@ pub struct ReplayReport {
     pub problems: Vec<String>,
 }
 
+/// A plugin that keeps the state of a node is asked for it, so that it can be compared with a recording of one that does not.
+fn with_state(ctx: &mut dyn Context, input: &[u8], got: Vec<u8>, want: &[u8]) -> Result<Vec<u8>, Trap> {
+    let limits = &Limits::DEFAULT;
+    let (Ok(mut out), Ok(recorded), Ok(input)) = (Output::decode(&got, limits), Output::decode(want, limits), Input::decode(input, limits)) else { return Ok(got) };
+    let saved;
+    if out.live && !recorded.live {
+        let mut ask = Vec::new();
+        Input { live: true, save: true, state: Value::Null, windows: Vec::new(), replies: Vec::new(), ..input }.encode(&mut ask);
+        saved = ctx.step(&ask)?;
+        let Ok(saved) = Output::decode(&saved, limits) else { return Ok(got) };
+        (out.live, out.state) = (false, saved.state);
+    }
+    let mut full = Vec::new();
+    out.encode(&mut full);
+    Ok(full)
+}
+
 /// Replay a recording against `plugin`'s contexts.
 pub fn replay(file: &Path, plugin: &str, plugins: &mut dyn Plugins) -> Result<ReplayReport, String> {
     let mut r = std::io::BufReader::new(File::open(file).map_err(|e| format!("{}: {e}", file.display()))?);
     let mut report = ReplayReport::default();
     let mut fixed: BTreeMap<Vec<u8>, Vec<u8>> = BTreeMap::new();
-    let mut ctx: Option<Box<dyn Context>> = None;
-    let mut fresh = true;
+    // The host has one context for each fixed state, and goes back to it.
+    let mut contexts: BTreeMap<Vec<u8>, Box<dyn Context>> = BTreeMap::new();
+    let mut restart = false;
     let mut frame_no = 0usize;
     while let Some(frame) = read_frame(&mut r) {
         frame_no += 1;
@@ -146,8 +172,7 @@ pub fn replay(file: &Path, plugin: &str, plugins: &mut dyn Plugins) -> Result<Re
         let name = d.text().map_err(|_| format!("frame {frame_no}: no name"))?;
         match (name, n) {
             ("context", 1) => {
-                ctx = None;
-                fresh = true;
+                restart = true;
             }
             ("fixed", 3) => {
                 let digest = d.bytes().map_err(|_| format!("frame {frame_no}: bad digest"))?.to_vec();
@@ -156,24 +181,23 @@ pub fn replay(file: &Path, plugin: &str, plugins: &mut dyn Plugins) -> Result<Re
             ("step", 3) => {
                 let input = d.bytes().map_err(|_| format!("frame {frame_no}: bad input"))?;
                 let want = d.bytes().map_err(|_| format!("frame {frame_no}: bad output"))?;
-                if ctx.is_none() {
-                    ctx = Some(plugins.context(plugin).ok_or_else(|| format!("no context for plugin {plugin}"))?);
-                    report.contexts += 1;
-                    fresh = true;
-                }
+                let parsed = Input::decode(input, &Limits::DEFAULT).map_err(|_| format!("frame {frame_no}: input does not decode"))?;
+                let Fixed::Digest(digest) = &parsed.fixed else { return Err(format!("frame {frame_no}: recorded input is not by digest")) };
+                let key = digest.to_vec();
                 let mut sent = input.to_vec();
-                if fresh {
+                if restart || !contexts.contains_key(&key) {
+                    restart = false;
+                    contexts.insert(key.clone(), plugins.context(plugin).ok_or_else(|| format!("no context for plugin {plugin}"))?);
+                    report.contexts += 1;
                     // A fresh context is given the fixed state in full.
-                    let parsed = Input::decode(input, &Limits::DEFAULT).map_err(|_| format!("frame {frame_no}: input does not decode"))?;
-                    let Fixed::Digest(digest) = &parsed.fixed else { return Err(format!("frame {frame_no}: recorded input is not by digest")) };
                     let enc = fixed.get(*digest).ok_or_else(|| format!("frame {frame_no}: fixed state was never recorded"))?;
                     let value = pparse_cbor::decode_value(enc, &Limits::DEFAULT).map_err(|_| format!("frame {frame_no}: fixed state does not decode"))?;
                     sent.clear();
                     Input { fixed: Fixed::Full { digest, value }, ..parsed }.encode(&mut sent);
-                    fresh = false;
                 }
                 report.steps += 1;
-                match ctx.as_mut().expect("context").step(&sent) {
+                let ctx = contexts.get_mut(&key).expect("context");
+                match ctx.step(&sent).and_then(|got| if got == want { Ok(got) } else { with_state(ctx.as_mut(), input, got, want) }) {
                     Ok(got) if got == want => {}
                     Ok(_) => report.problems.push(format!("step {}: the output differs from the recording", report.steps)),
                     Err(Trap) => report.problems.push(format!("step {}: the plugin trapped", report.steps)),

@@ -124,7 +124,7 @@ impl ReadAt for Counting {
 
 #[test]
 fn prefetch_coalesces_near_ranges_and_serves_reads_from_memory() {
-    let d = data(200_000);
+    let d = data(400_000);
     let reads = Rc::new(Cell::new(0));
     let mut store = Store::new();
     let mut set = SourceSet::new();
@@ -138,12 +138,46 @@ fn prefetch_coalesces_near_ranges_and_serves_reads_from_memory() {
     assert_eq!(set.read_up_to(ext(id, 105, 20)), d[105..125], "inside the merged range, across the gap");
     assert_eq!(set.read_up_to(ext(id, 100_000, 10)), d[100_000..100_010]);
     assert_eq!(reads.get(), before, "served from the prefetched data");
-    // Outside what was prefetched is read directly.
-    assert_eq!(set.read_up_to(ext(id, 50_000, 4)), d[50_000..50_004]);
+    // Outside what was prefetched, and the blocks it was read in, is read directly.
+    assert_eq!(set.read_up_to(ext(id, 180_000, 4)), d[180_000..180_004]);
     assert_eq!(reads.get(), before + 1);
     // A new prefetch replaces the old one.
     set.prefetch(&[ext(id, 0, 4)]);
     assert_eq!(set.read_up_to(ext(id, 0, 4)), d[..4]);
+}
+
+/// Offsets and lengths come from files, so any of them can be asked for (the Python twin: tests/test_sources.py).
+#[test]
+fn reads_that_no_file_can_have_give_what_is_there() {
+    let path = tmp("far.bin");
+    let d = data(100);
+    fs::write(&path, &d).unwrap();
+    let mut store = Store::new();
+    let mut set = SourceSet::new();
+    let ids = [
+        set.add_bytes(&mut store, "mem://far", d.clone()).unwrap(),
+        set.add_file(&mut store, &path).unwrap(),
+        set.add_mmap(&mut store, &path).unwrap(),
+        set.add_growing_file(&mut store, &path).unwrap(),
+    ];
+    const TOP: u64 = 1 << 63;
+    for id in ids {
+        for _ in 0..2 {
+            for offset in [100, 101, TOP - 1, TOP, TOP + 1, u64::MAX - 1, u64::MAX] {
+                for length in [1, 8, 1 << 20, TOP, u64::MAX] {
+                    assert!(set.read_up_to(ext(id, offset, length)).is_empty(), "{offset} {length}");
+                    assert_eq!(set.read(ext(id, offset, length)), None, "{offset} {length}");
+                }
+            }
+            for length in [90, 1 << 20, 1 << 40, TOP, u64::MAX] {
+                assert_eq!(set.read_up_to(ext(id, 10, length)), d[10..], "{length}");
+                assert_eq!(set.read(ext(id, 10, length)).is_some(), length == 90, "{length}");
+            }
+            // Once more with something read ahead.
+            set.prefetch(&[ext(id, 0, 20), ext(id, u64::MAX, 20), ext(id, TOP, TOP)]);
+        }
+    }
+    fs::remove_file(path).unwrap();
 }
 
 // ---------- a growing file under the driver ----------

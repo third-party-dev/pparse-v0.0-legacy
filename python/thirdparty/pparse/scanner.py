@@ -9,6 +9,7 @@ what is left, with the fixed state and load policy to open it with.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Callable, List, Optional, Tuple
 
@@ -44,6 +45,55 @@ class FixedChoice:
 
 
 @dataclass(frozen=True)
+class Companion:
+    """A field of a node's value that names a companion file."""
+
+    field: str
+    anchor: Optional[str] = None  # when its ``*`` (the stem of the file's own name) goes before the field: ``<stem>*``
+
+    def file(self, own: bytes, field: str) -> Optional[bytes]:
+        """The name the field stands for, in a file called ``own``; None if that name does not fit."""
+        if self.anchor is None:
+            return field.encode("utf-8")
+        before, star, after = (s.encode("utf-8") for s in self.anchor.partition("*"))
+        if not star or len(own) < len(before) + len(after) or not own.startswith(before) or not own.endswith(after):
+            return None
+        return own[len(before) : len(own) - len(after)] + field.encode("utf-8")
+
+
+@dataclass(frozen=True)
+class Parts:
+    """Files with numbered names that are one thing (spec/unipath.md, "Files in numbered parts")."""
+
+    pattern: "re.Pattern"
+    form: bytes
+    number: str
+    first: int
+    count: str
+
+    @classmethod
+    def of(cls, p: msg.Parts) -> Optional["Parts"]:
+        m = re.fullmatch(r"([^#]*)(#{1,9})([^#]+)(#{1,9})([^#]*)", p.name)
+        if m is None:
+            return None
+        a, n, b, k, c = m.groups()
+        a, b, c = (s.encode("utf-8") for s in (a, b, c))
+        pattern = re.compile(b"(.*)%s([0-9]{%d})%s([0-9]{%d})%s" % (re.escape(a), len(n), re.escape(b), len(k), re.escape(c)), re.S)
+        form = b"%%s%s%%0%dd%s%%0%dd%s" % (a.replace(b"%", b"%%"), len(n), b.replace(b"%", b"%%"), len(k), c.replace(b"%", b"%%"))
+        return cls(pattern, form, p.number, p.first, p.count)
+
+    def split(self, name: bytes) -> Optional[Tuple[bytes, int, int]]:
+        """The beginning of a file name, the number of the part from 1, and how many there are."""
+        m = self.pattern.fullmatch(name)
+        if m is None or not 1 <= int(m[2]) <= int(m[3]):
+            return None
+        return m[1], int(m[2]), int(m[3])
+
+    def name(self, base: bytes, number: int, count: int) -> bytes:
+        return self.form % (base, number, count)
+
+
+@dataclass(frozen=True)
 class Entry:
     name: str  # the plugin id, or the profile name
     plugin: str
@@ -53,13 +103,16 @@ class Entry:
     rank: str
     supersedes: tuple
     load_policy: object
-    companions: tuple = ()  # the fields of a node's value that name a companion file
+    companions: tuple = ()  # of Companion
     drivers: tuple = ()  # the unipath drivers of the plugin ("ns+tar"), in the plugin's own entry
+    parts: Optional[Parts] = None  # how the files of something in numbered parts are called
+    tree: Optional[str] = None  # the kind of the nodes that lead to more names in another file
 
     @classmethod
     def of(cls, name: str, plugin: str, fixed: FixedChoice, i: msg.Identification, drivers=()) -> "Entry":
-        companions = tuple(role for c in i.claims for role, _ in c.members)
-        return cls(name, plugin, fixed, tuple(i.extensions), tuple((o, bytes(b)) for o, b in i.magic), i.rank, tuple(i.supersedes), i.load_policy, companions, tuple(drivers))
+        companions = tuple(Companion(role, c.anchor if pattern.startswith("<stem>") else None) for c in i.claims for role, pattern in c.members)
+        parts = next(filter(None, (Parts.of(c.parts) for c in i.claims if c.parts is not None)), None)
+        return cls(name, plugin, fixed, tuple(i.extensions), tuple((o, bytes(b)) for o, b in i.magic), i.rank, tuple(i.supersedes), i.load_policy, companions, tuple(drivers), parts, next((c.tree for c in i.claims if c.tree is not None), None))
 
 
 @dataclass(frozen=True)
@@ -179,10 +232,10 @@ class Scanner:
     def open(self, driver: Driver, m: Match, span, bundle_file: Callable[[str], Optional[bytes]]) -> Tuple[object, str]:
         """Open an identified source as a root node over ``span`` and load it as its policy says:
         ``identify`` registers the root and stops, ``lazy`` too (it loads on demand), ``depth n`` loads
-        to depth ``n``, ``full`` loads everything. ``bundle_file`` turns a bundle file name into the
+        to depth ``n``, ``full`` loads everything. A depth that the driver's policy already has goes before that. ``bundle_file`` turns a bundle file name into the
         bytes the profile's fixed state holds (``None``: the open fails)."""
         if m.fixed.kind == "none":
-            fixed = None
+            fixed = cbor.decode(driver._given(m.plugin))
         elif m.fixed.kind == "value":
             try:
                 fixed = cbor.decode(m.fixed.data)
@@ -197,7 +250,8 @@ class Scanner:
         lp = m.load_policy
         if isinstance(lp, (msg.Identify, msg.Lazy)):
             return root, IDLE
-        driver.policy.depth = lp.n if isinstance(lp, msg.Depth) else None
+        if driver.policy.depth is None and isinstance(lp, msg.Depth):
+            driver.policy.depth = lp.n
         return root, driver.load_all(root)
 
 

@@ -40,6 +40,9 @@ record. Records appear in this table order, each table sorted by its key:
 | error | (node id, ordinal) |
 | request | (node id, request id) |
 
+The header holds the version, 1, and after it the UUID of the parse as 16 bytes if the store has one ([identity.md](identity.md)).
+Two parses of one file give the same dump but for that.
+
 A key appears at most once. The store keeps only the current generation of a
 row, so ids are unique. Each record follows the CBOR profile, so the same
 store gives the same bytes regardless of allocation addresses, column layout

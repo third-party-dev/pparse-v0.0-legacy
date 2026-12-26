@@ -1,13 +1,18 @@
 //! Platform integration for pparse: byte sources for the host core.
 //!
 //! The core is `no_std`; everything that touches the operating system lives here. Sources are
-//! reads at an offset: in-memory bytes, a file read with `pread`, and a read-only memory
+//! reads at an offset: in-memory bytes, a file read with `pread`, a resource on a web server read in byte ranges, and a read-only memory
 //! mapping. A growing file reports a pending end until it is sealed. Ranges the core is about
 //! to read can be prefetched in coalesced batches.
 //!
 //! This crate holds the only `unsafe` code of the host: the `mmap` call and the slice over it
 //! (module `mmap`), and loading native plugins (module `native`).
 #![deny(unsafe_code)]
+
+mod http;
+mod remote;
+#[cfg(feature = "plugin-signatures")]
+mod signature;
 
 #[cfg(all(unix, target_pointer_width = "64"))]
 #[allow(unsafe_code)]
@@ -21,18 +26,37 @@ mod wasm;
 #[cfg(feature = "wasm-wasmi")]
 pub use wasm::{MAX_MEMORY, STEP_FUEL, WasmContext, WasmError, WasmModule, WasmPlugins};
 
+/// A new random UUID (version 4). The randomness is that which the standard library asks the system for when it seeds its hash
+/// tables; the time and the process are mixed in. It has to be unique, not secret.
+pub fn new_uuid() -> pparse_digest::Uuid {
+    use std::hash::{BuildHasher, Hasher, RandomState};
+    let mut h = pparse_digest::Sha256::new();
+    for _ in 0..4 {
+        h.update(&RandomState::new().build_hasher().finish().to_le_bytes());
+    }
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    h.update(&now.to_le_bytes());
+    h.update(&std::process::id().to_le_bytes());
+    let mut b = [0; 16];
+    b.copy_from_slice(&h.finalize()[..16]);
+    pparse_digest::Uuid::v4(b)
+}
+
 mod discovery;
+#[cfg(all(target_os = "linux", target_pointer_width = "64"))]
 mod elf;
+mod object;
 mod rpc;
-pub use discovery::{BundleInfo, Discovery, DiscoveryStats, PluginInfo, PluginSet, PluginSource, ProfileInfo, ProfileSource, Registry, Skipped};
+pub use discovery::{BundleInfo, Discovery, DiscoveryStats, PluginInfo, PluginSet, PluginSource, ProfileInfo, ProfileSource, Registry, Skipped, SourceId};
+pub use remote::{INDEX as REMOTE_INDEX, RemoteSource};
 pub use rpc::{FRAME_CAP, read_frame, write_frame, RpcCommand, RpcContext, RpcError, RpcPlugins};
 
-#[cfg(all(target_os = "linux", target_pointer_width = "64"))]
+#[cfg(all(any(target_os = "linux", target_os = "macos", windows), target_pointer_width = "64"))]
 #[allow(unsafe_code)]
 mod native;
 
-#[cfg(all(target_os = "linux", target_pointer_width = "64"))]
-pub use native::{LoadError, NativeLibrary, NativePlugins};
+#[cfg(all(any(target_os = "linux", target_os = "macos", windows), target_pointer_width = "64"))]
+pub use native::{Entry, LoadError, NativeLibrary, NativePlugins};
 
 use pparse_core::{EndState, Extent, SourceKind, Sources, Store};
 use std::collections::BTreeMap;
@@ -70,6 +94,17 @@ impl ReadAt for File {
     }
 }
 
+#[cfg(windows)]
+impl ReadAt for File {
+    fn len(&self) -> io::Result<u64> {
+        Ok(self.metadata()?.len())
+    }
+    fn read_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<usize> {
+        // Behind the end it is an error (ERROR_HANDLE_EOF).
+        std::os::windows::fs::FileExt::seek_read(self, buf, offset).or_else(|e| if e.raw_os_error() == Some(38) { Ok(0) } else { Err(e) })
+    }
+}
+
 #[cfg(all(unix, target_pointer_width = "64"))]
 impl ReadAt for Mmap {
     fn len(&self) -> io::Result<u64> {
@@ -99,6 +134,12 @@ pub fn count_read(n: u64) {
 
 /// Block size of the small-read cache.
 const BLOCK: u64 = 64 << 10;
+/// The block read after a jump: a read far from the last one (a parser that skips the elements of a tensor to the next
+/// header) may well be followed by another jump, so it does not take a whole block with it.
+const JUMP_BLOCK: u64 = 8 << 10;
+/// Blocks kept per source. A parser that goes back and forth (a zip's directory, each member's header, the
+/// member) must find all the places it is at, or it reads a block of the file for every few bytes.
+const BLOCKS: usize = 8;
 
 /// Neighbouring prefetch ranges closer than this are read as one.
 const MERGE_GAP: u64 = 4096;
@@ -112,14 +153,17 @@ pub struct Source {
     growing: bool,
     sealed: bool,
     prefetched: Vec<(u64, Vec<u8>)>,
-    /// The last block read for a small request, so a run of small neighbouring reads (a parser
-    /// stepping through a header) touches the file once per block.
-    block: std::sync::Mutex<Option<(u64, Vec<u8>)>>,
+    /// The last blocks read for small requests, the latest used at the end, so a run of small neighbouring
+    /// reads (a parser stepping through a header) touches the file once per block.
+    blocks: std::sync::Mutex<Vec<(u64, Vec<u8>)>>,
+    /// Where the last small read ended: a read near it or near a block kept gets a whole block, one far from them a
+    /// small one.
+    last_end: std::sync::atomic::AtomicU64,
 }
 
 impl Source {
     fn new(reader: Box<dyn ReadAt>, growing: bool) -> Self {
-        Source { reader, growing, sealed: false, prefetched: Vec::new(), block: std::sync::Mutex::new(None) }
+        Source { reader, growing, sealed: false, prefetched: Vec::new(), blocks: std::sync::Mutex::new(Vec::new()), last_end: std::sync::atomic::AtomicU64::new(0) }
     }
 
     fn end(&self) -> io::Result<EndState> {
@@ -127,8 +171,18 @@ impl Source {
         Ok(if self.growing && !self.sealed { EndState::Pending(n) } else { EndState::Final(n) })
     }
 
+    /// `length`, or what the source has from `offset` on if so much cannot be there. Offsets and lengths come from files: a sum
+    /// may not overflow, and no memory is taken for bytes that do not exist. The length of the source is only looked up for a read that is large or far out.
+    fn clipped(&self, offset: u64, length: u64) -> u64 {
+        if length <= PREFETCH_READ_MAX && offset <= i64::MAX as u64 - length {
+            return length;
+        }
+        self.reader.len().unwrap_or(0).saturating_sub(offset).min(length)
+    }
+
     /// Up to `length` bytes at `offset`, fewer at the end of the source.
     fn read_up_to(&self, offset: u64, length: u64) -> Vec<u8> {
+        let length = self.clipped(offset, length);
         for (at, data) in &self.prefetched {
             if offset >= *at && offset + length <= at + data.len() as u64 {
                 let s = (offset - at) as usize;
@@ -140,7 +194,7 @@ impl Source {
 
     /// Read `ranges` ahead, coalescing near neighbours into single reads.
     fn prefetch(&mut self, ranges: &[(u64, u64)]) {
-        let mut sorted: Vec<(u64, u64)> = ranges.iter().copied().filter(|r| r.1 > 0).collect();
+        let mut sorted: Vec<(u64, u64)> = ranges.iter().copied().filter(|r| r.1 > 0 && self.clipped(r.0, r.1) == r.1).collect();
         sorted.sort_unstable();
         let mut merged: Vec<(u64, u64)> = Vec::new();
         for (off, len) in sorted {
@@ -166,29 +220,33 @@ impl Source {
     /// Read from the reader itself, ignoring prefetched data.
     fn read_up_to_direct(&self, offset: u64, length: u64) -> Vec<u8> {
         if length <= BLOCK / 2 && !self.growing {
-            // A small read goes through a one-block cache. A growing source is not cached: its end
+            // A small read goes through a cache of a few blocks. A growing source is not cached: its end
             // moves, and a short block would stay short.
-            let mut cache = self.block.lock().unwrap_or_else(|e| e.into_inner());
-            let hit = |c: &Option<(u64, Vec<u8>)>| {
-                c.as_ref().and_then(|(at, d)| {
-                    let (s, e) = (offset.checked_sub(*at)? as usize, (offset - at + length) as usize);
-                    (e <= d.len()).then(|| d[s..e].to_vec())
-                })
-            };
-            if let Some(d) = hit(&cache) {
-                return d;
-            }
-            let start = offset / 4096 * 4096;
-            let block = self.read_raw(start, BLOCK);
-            *cache = Some((start, block));
-            return match hit(&cache) {
-                Some(d) => d,
-                // The request runs past the end of the source (or the block): read it as it is.
+            let mut blocks = self.blocks.lock().unwrap_or_else(|e| e.into_inner());
+            let within = |(at, d): &(u64, Vec<u8>)| offset >= *at && offset + length <= at + d.len() as u64;
+            let last = self.last_end.swap(offset + length, std::sync::atomic::Ordering::Relaxed);
+            match blocks.iter().rposition(within) {
+                Some(i) => blocks[i..].rotate_left(1),
                 None => {
-                    drop(cache);
-                    self.read_raw(offset, length)
+                    let start = offset / 4096 * 4096;
+                    // Going on where the last read ended, or a little back, or where one of the blocks kept ends (one
+                    // of the places the parser goes back and forth between): a whole block. Ahead of them all: a jump.
+                    let goes_on = |at: u64, end: u64| offset <= end + 4096 && offset + BLOCK >= at;
+                    let near = goes_on(last, last) || blocks.iter().any(|(at, d)| goes_on(*at, at + d.len() as u64));
+                    let size = if near { BLOCK } else { (offset + length - start).next_multiple_of(4096).max(JUMP_BLOCK) };
+                    let block = (start, self.read_raw(start, size));
+                    if !within(&block) {
+                        // The request runs past the end of the source: read it as it is.
+                        drop(blocks);
+                        return self.read_raw(offset, length);
+                    }
+                    if blocks.len() == BLOCKS {
+                        blocks.remove(0);
+                    }
+                    blocks.push(block);
                 }
-            };
+            }
+            return blocks.last().map(|(at, d)| d[(offset - at) as usize..][..length as usize].to_vec()).unwrap_or_default();
         }
         self.read_raw(offset, length)
     }
@@ -241,8 +299,14 @@ impl SourceSet {
         self.register(store, unipath, SourceKind::File, Source::new(reader, growing))
     }
 
+    /// A resource on a web server (`http:`), read in byte ranges; its end is final at the length the server gives.
+    pub fn add_url(&mut self, store: &mut Store, url: &str) -> io::Result<u64> {
+        let reader = http::Http::open(url)?;
+        self.register(store, url, SourceKind::File, Source::new(Box::new(reader), false))
+    }
+
     /// A file read with `pread`; its end is final.
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     pub fn add_file(&mut self, store: &mut Store, path: &Path) -> io::Result<u64> {
         let file = File::open(path)?;
         self.register(store, &unipath_of(path), SourceKind::File, Source::new(Box::new(file), false))
@@ -257,7 +321,7 @@ impl SourceSet {
 
     /// A file that may still grow (test mode): its end is pending at the current length until
     /// [`SourceSet::seal`].
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     pub fn add_growing_file(&mut self, store: &mut Store, path: &Path) -> io::Result<u64> {
         let file = File::open(path)?;
         self.register(store, &unipath_of(path), SourceKind::File, Source::new(Box::new(file), true))

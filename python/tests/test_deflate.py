@@ -149,6 +149,13 @@ class DeflatePlugin(unittest.TestCase):
         self.assertEqual(st.resumes, 1)
         self.assertLess(st.decoded - first, 4 << 20)
         self.assertEqual(d.read_range(Span(s, 5, 100)), bytes(raw[5:105]))
+        # A read far ahead of where decoding now is starts from the checkpoint nearest to it, not from here (yannt-85k7).
+        before = replace(d.derived_stats(s))  # a copy: the host keeps changing its own
+        at = end * 8 // 10
+        self.assertEqual(d.read_range(Span(s, at, 100)), bytes(raw[at:at + 100]))
+        st = d.derived_stats(s)
+        self.assertEqual(st.resumes - before.resumes, 1)
+        self.assertLess(st.decoded - before.decoded, 3 << 20)
 
 
 if __name__ == "__main__":

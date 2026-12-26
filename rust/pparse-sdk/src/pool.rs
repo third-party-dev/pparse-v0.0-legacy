@@ -146,6 +146,8 @@ pub enum POp {
     Thunk { local: u64, parent: NodeTarget, parser: PName, fixed: PFixed, init: PV, span: Span, required: bool, kind: Option<&'static str> },
     Overlay { kind: OverlayKind, target: NodeTarget, by: NodeTarget, detail: PV },
     Error { node: NodeTarget, code: ErrorCode, message: &'static str },
+    /// Of a codec: the next bytes, with where in the input decoding can go on after them and the state for that.
+    Emit { data: P, checkpoint: Option<(u64, PV)> },
 }
 
 pub enum PStep {
@@ -220,6 +222,7 @@ impl Plan {
                     kind: *kind,
                 },
                 POp::Overlay { kind, target, by, detail } => Op::Overlay { kind: *kind, target: *target, by: *by, detail: detail.build(pool) },
+                POp::Emit { data, checkpoint } => Op::Emit { data: pool.get(*data), checkpoint: checkpoint.as_ref().map(|(at, state)| (*at, state.build(pool))) },
                 POp::Error { node, code, message } => Op::Error { node: *node, error: StepError { code: *code, message } },
             })
             .collect();

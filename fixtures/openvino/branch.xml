@@ -1,0 +1,153 @@
+<?xml version="1.0"?>
+<net name="branch" version="11">
+	<layers>
+		<layer id="0" name="cond" type="Parameter" version="opset1">
+			<data shape="" element_type="boolean" />
+			<output>
+				<port id="0" precision="BOOL" names="cond" />
+			</output>
+		</layer>
+		<layer id="1" name="x" type="Parameter" version="opset1">
+			<data shape="3" element_type="f32" />
+			<output>
+				<port id="0" precision="FP32" names="x">
+					<dim>3</dim>
+				</port>
+			</output>
+		</layer>
+		<layer id="2" name="If_24" type="If" version="opset8">
+			<else_port_map>
+				<input external_port_id="1" internal_layer_id="0" />
+				<output external_port_id="2" internal_layer_id="3" />
+			</else_port_map>
+			<then_port_map>
+				<input external_port_id="1" internal_layer_id="0" />
+				<output external_port_id="2" internal_layer_id="3" />
+			</then_port_map>
+			<input>
+				<port id="0" precision="BOOL" />
+				<port id="1" precision="FP32">
+					<dim>3</dim>
+				</port>
+			</input>
+			<output>
+				<port id="2" precision="FP32" names="y">
+					<dim>3</dim>
+				</port>
+			</output>
+			<then_body>
+				<layers>
+					<layer id="0" name="a" type="Parameter" version="opset1">
+						<data shape="3" element_type="f32" />
+						<output>
+							<port id="0" precision="FP32" names="a">
+								<dim>3</dim>
+							</port>
+						</output>
+					</layer>
+					<layer id="1" name="shift1" type="Const" version="opset1">
+						<data element_type="f32" shape="3" offset="0" size="12" />
+						<output>
+							<port id="0" precision="FP32">
+								<dim>3</dim>
+							</port>
+						</output>
+					</layer>
+					<layer id="2" name="Add_28" type="Add" version="opset1">
+						<data auto_broadcast="numpy" />
+						<input>
+							<port id="0" precision="FP32">
+								<dim>3</dim>
+							</port>
+							<port id="1" precision="FP32">
+								<dim>3</dim>
+							</port>
+						</input>
+						<output>
+							<port id="2" precision="FP32" names="r">
+								<dim>3</dim>
+							</port>
+						</output>
+					</layer>
+					<layer id="3" name="r" type="Result" version="opset1" output_names="r">
+						<input>
+							<port id="0" precision="FP32">
+								<dim>3</dim>
+							</port>
+						</input>
+					</layer>
+				</layers>
+				<edges>
+					<edge from-layer="0" from-port="0" to-layer="2" to-port="0" />
+					<edge from-layer="1" from-port="0" to-layer="2" to-port="1" />
+					<edge from-layer="2" from-port="2" to-layer="3" to-port="0" />
+				</edges>
+				<rt_info />
+			</then_body>
+			<else_body>
+				<layers>
+					<layer id="0" name="a" type="Parameter" version="opset1">
+						<data shape="3" element_type="f32" />
+						<output>
+							<port id="0" precision="FP32" names="a">
+								<dim>3</dim>
+							</port>
+						</output>
+					</layer>
+					<layer id="1" name="shift2" type="Const" version="opset1">
+						<data element_type="f32" shape="3" offset="12" size="12" />
+						<output>
+							<port id="0" precision="FP32">
+								<dim>3</dim>
+							</port>
+						</output>
+					</layer>
+					<layer id="2" name="Add_33" type="Add" version="opset1">
+						<data auto_broadcast="numpy" />
+						<input>
+							<port id="0" precision="FP32">
+								<dim>3</dim>
+							</port>
+							<port id="1" precision="FP32">
+								<dim>3</dim>
+							</port>
+						</input>
+						<output>
+							<port id="2" precision="FP32" names="r">
+								<dim>3</dim>
+							</port>
+						</output>
+					</layer>
+					<layer id="3" name="r" type="Result" version="opset1" output_names="r">
+						<input>
+							<port id="0" precision="FP32">
+								<dim>3</dim>
+							</port>
+						</input>
+					</layer>
+				</layers>
+				<edges>
+					<edge from-layer="0" from-port="0" to-layer="2" to-port="0" />
+					<edge from-layer="1" from-port="0" to-layer="2" to-port="1" />
+					<edge from-layer="2" from-port="2" to-layer="3" to-port="0" />
+				</edges>
+				<rt_info />
+			</else_body>
+		</layer>
+		<layer id="3" name="y" type="Result" version="opset1" output_names="y">
+			<input>
+				<port id="0" precision="FP32">
+					<dim>3</dim>
+				</port>
+			</input>
+		</layer>
+	</layers>
+	<edges>
+		<edge from-layer="0" from-port="0" to-layer="2" to-port="0" />
+		<edge from-layer="1" from-port="0" to-layer="2" to-port="1" />
+		<edge from-layer="2" from-port="2" to-layer="3" to-port="0" />
+	</edges>
+	<rt_info>
+		<info name="OpenVINO Runtime" value="2026.5.1-23908-ab249a03430-releases/2026/5.1" />
+	</rt_info>
+</net>

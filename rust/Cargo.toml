@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "pparse-cbor",
+    "pparse-web",
     "pparse-msg",
     "pparse-digest",
     "pparse-core",
@@ -9,11 +10,71 @@ members = [
     "pparse-host",
     "pparse-sdk",
     "pparse-bfbs",
+    "pparse-protodesc",
     "pparse-xml",
+    "codecs/common",
     "codecs/deflate",
+    "codecs/bzip2",
+    "codecs/lz4",
+    "codecs/lzma",
+    "codecs/ppmd",
+    "codecs/deepcabac",
+    "codecs/rar",
+    "codecs/snappy",
+    "codecs/zstd",
     "plugins/json",
     "plugins/safetensors",
+    "plugins/deepcabac",
     "plugins/deflate",
+    "plugins/bzip2",
+    "plugins/lz4",
+    "plugins/lzma",
+    "plugins/mlir",
+    "plugins/ppmd",
+    "plugins/rar",
+    "plugins/sevenzip",
+    "plugins/unrar",
+    "plugins/snappy",
+    "plugins/stream",
+    "plugins/tf_table",
+    "plugins/tfrecord",
+    "plugins/latin1",
+    "plugins/litertlm",
+    "plugins/msgpack",
+    "plugins/ocdbt",
+    "plugins/paddle_lite",
+    "plugins/paddle_params",
+    "plugins/xml",
+    "plugins/mil_blob",
+    "plugins/bytes",
+    "plugins/dlc",
+    "plugins/ncnn",
+    "plugins/tengine",
+    "plugins/mxnet",
+    "plugins/darknet",
+    "plugins/lightgbm",
+    "plugins/barracuda",
+    "plugins/torch7",
+    "plugins/cntk",
+    "plugins/megengine",
+    "plugins/nnef",
+    "plugins/bson",
+    "plugins/ubjson",
+    "plugins/flexbuffers",
+    "plugins/java",
+    "plugins/elf",
+    "plugins/pe",
+    "plugins/macho",
+    "plugins/cuda_fatbin",
+    "plugins/dot",
+    "plugins/nnb",
+    "plugins/tvm",
+    "plugins/espresso",
+    "plugins/nd4j",
+    "plugins/bigdl_weights",
+    "plugins/tnn",
+    "plugins/zarr",
+    "plugins/zstd",
     "plugins/gzip",
     "plugins/tar",
     "plugins/zip",
@@ -21,8 +82,28 @@ members = [
     "plugins/pytorch",
     "plugins/safetensors_index",
     "plugins/flatbuffers",
+    "plugins/protobuf",
+    "plugins/gguf",
+    "plugins/hdf5",
+    "plugins/keras",
+    "plugins/numpy",
+    "plugins/nnr",
     "plugins/example",
     "plugins/conformance",
+    "plugins/qnn",
+    "plugins/hef",
+    "plugins/tensorrt",
+    "plugins/cambricon",
+    "plugins/vnnmodel",
+    "plugins/imgdnn",
+    "plugins/xgboost",
+    "plugins/catboost",
+    "plugins/mlnet",
+    "plugins/espdl",
+    "plugins/kmodel",
+    "plugins/samsung_nnc",
+    "plugins/om",
+    "plugins/rknn",
 ]
 # Test tools build in their own containers with their own lockfiles.
 exclude = ["tools"]
@@ -37,9 +118,28 @@ strip = true
 # wasmi's module translation recurses; unoptimized frames are large. Also much faster tests.
 [profile.dev.package.wasmi]
 opt-level = 3
+debug-assertions = false
 
 # The deflate decoder is bit-at-a-time; unoptimized it is too slow for the 100 MB tests.
 [profile.dev.package.pparse-deflate]
 opt-level = 3
 [profile.dev.package.pparse-plugin-deflate]
+opt-level = 3
+[profile.dev.package.pparse-codec]
+opt-level = 3
+[profile.dev.package.pparse-zstd]
+opt-level = 3
+[profile.dev.package.pparse-bzip2]
+opt-level = 3
+[profile.dev.package.pparse-deepcabac]
+opt-level = 3
+[profile.dev.package.pparse-ppmd]
+opt-level = 3
+[profile.dev.package.pparse-rar]
+opt-level = 3
+[profile.dev.package.pparse-lz4]
+opt-level = 3
+[profile.dev.package.pparse-lzma]
+opt-level = 3
+[profile.dev.package.pparse-digest]
 opt-level = 3

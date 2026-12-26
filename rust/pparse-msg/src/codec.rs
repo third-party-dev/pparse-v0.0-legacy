@@ -14,7 +14,7 @@ pub struct Extent {
 pub type Span = Extent;
 pub type Range = Extent;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct NodeRef {
     pub id: u64,
     pub generation: u64,

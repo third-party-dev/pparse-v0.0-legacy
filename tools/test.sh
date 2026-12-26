@@ -3,7 +3,7 @@
 #
 #   tools/test.sh          fast: builds, Rust tests (without the truncation sweep), Python tests without the
 #                          two-host, truncation, XML and replay sweeps, bundle reproducibility
-#   tools/test.sh --full   everything: also the Rust truncation sweep (debug build; 40+ minutes), the Python
+#   tools/test.sh --full   everything: also the Rust truncation sweep (debug build), the Python
 #                          truncation sweep, the two-host runs (native + wasm, both hosts), the XML tests (both
 #                          writers and readers, xmllint validation), the replay test, and the release-mode
 #                          million-node XML memory test
@@ -18,10 +18,10 @@ step() { printf '\n== %s\n' "$*"; }
 
 step "build: host and plugins (native release), plugins (wasm)"
 (cd rust && cargo build --offline --release --workspace 2>&1 | tail -n 2)
-(cd rust && cargo build --offline --release --target wasm32v1-none \
-    -p pparse-plugin-json -p pparse-plugin-safetensors -p pparse-plugin-deflate -p pparse-plugin-gzip -p pparse-plugin-tar \
-    -p pparse-plugin-zip -p pparse-plugin-pickle -p pparse-plugin-pytorch -p pparse-plugin-flatbuffers \
-    -p pparse-plugin-safetensors_index -p pparse-plugin-conformance 2>&1 | tail -n 2)
+(cd rust && cargo build --offline --release --target wasm32v1-none $(ls plugins | sed 's/^/-p pparse-plugin-/') 2>&1 | tail -n 2)
+
+step "the table of WASM sizes is there for every plugin"
+python3 tools/wasm_sizes.py --check
 
 step "rust tests"
 if [ $full = 1 ]; then
@@ -34,11 +34,13 @@ fi
 step "schema bundles are reproducible"
 python3 tools/bundles/make_bundles.py --check
 
+step "the XML schema is what the CDDL says"
+python3 tools/xsd/make_xsd.py --check
+
 step "python tests"
-cd python
-if [ $full = 1 ]; then
-    PYTHONPATH=. python3 -m unittest discover -s tests -t .
-else
-    mods=$(ls tests/test_*.py | sed 's#tests/##; s#\.py$##' | grep -v -E '^test_(two_host|truncation|xml|index_replay)$' | sed 's#^#tests.#')
-    PYTHONPATH=. python3 -m unittest $mods
-fi
+if [ $full = 1 ]; then python3 tools/quick.py --python; else python3 tools/quick.py --python --fast; fi
+
+step "damaged streams of every codec"
+if [ $full = 1 ]; then seconds=60; else seconds=5; fi
+(cd rust && cargo build --offline --workspace 2>&1 | tail -n 1)
+python3 tools/fuzz_codecs.py --seconds $seconds

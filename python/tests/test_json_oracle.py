@@ -52,7 +52,7 @@ def old_parse(path):
         return None
     env = dict(os.environ, PYTHONPATH=OLD)
     try:
-        r = subprocess.run([sys.executable, "-c", OLD_SCRIPT, path], capture_output=True, env=env, timeout=120, cwd=os.path.dirname(path))
+        r = subprocess.run([sys.executable, "-P", "-c", OLD_SCRIPT, path], capture_output=True, env=env, timeout=120, cwd=os.path.dirname(path))
     except (OSError, subprocess.TimeoutExpired):
         return None
     if r.returncode != 0:

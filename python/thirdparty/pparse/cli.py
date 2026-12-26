@@ -8,16 +8,18 @@ import base64
 import math
 import os
 import sys
+import uuid
 from dataclasses import replace
 from typing import List, Optional
 
-from . import cbor
+from . import cbor, identity
 from .discovery import Discovery
 from .driver import DONE, FAILED, IDLE, WAITING, Config, Driver, DriverError
 from .record import RecordingPlugins, replay as replay_recording
-from . import xmlproj
+from . import scan, xmlproj
 from .probe import PluginProber
 from .scanner import Sample, ScanPolicy
+from .objects import NATIVE
 from .sources import SourceSet
 from .store import Store
 from .unipath import Resolver, UnipathError
@@ -26,19 +28,26 @@ USAGE = """\
 usage:
   pparse parse FILE [--plugins DIR]... [--parser NAME] [--dump diag|json|bin|xml] [--fidelity index|values|resume]
                     [--budget N]
+                    [--earlier UNIPATH]... [--shapes UNIPATH]
                     [--depth N] [--order breadth|depth] [--fresh-contexts] [--record DIR] [-v]
-  pparse get UNIPATH... [--plugins DIR]... [--bytes | --dump FORMAT] [the other options of parse]
+  pparse get UNIPATH... [--plugins DIR]... [--bytes | --id | --dump FORMAT] [the other options of parse]
+  pparse scan DIR [--plugins DIR]... [--jobs N] [--depth N]   (every file under DIR: parser, state, nodes)
   pparse replay RECORDING --plugin ID [--plugins DIR]...
   pparse xml FILE [--fidelity index|values|resume]   (a binary dump to XML; FILE.xml to the binary dump)
-  pparse plugins [--plugins DIR]...
+  pparse plugins [--plugins DIR]... [--remote URL]... [--remote-trusted URL]... [--remote-cache DIR]
 
-Plugin directories come from --plugins, or PPARSE_PLUGINS (colon separated).
+Plugin directories come from --plugins, or PPARSE_PLUGINS (separated as in PATH).
+--signers FILE names the keys that may sign the plugins of the source given before it (--plugins, --remote), or if there is none those of
+every source without keys of its own; --require-signatures refuses plugins that are not signed.
 parse prints the tree; --dump prints the whole store instead. --budget N is the substeps a plugin
 gets per step. --order picks which unloaded node loads next (default breadth). --record DIR writes DIR/<plugin>.steps for every plugin that ran; replay checks a
 recording against a plugin.
 get opens the one object a unipath leads to (FILE#ns+zip:/name#ns+json:/key; spec/unipath.md) and prints
 its tree, loading only that object and what the path goes through. Several UNIPATHs are the parts of one.
---bytes writes the object's bytes instead."""
+--bytes writes the object's bytes instead, --id its UUIDs (spec/identity.md): of the path, of the node and of the data.
+--parse-id UUID gives the parse this UUID instead of a new random one; --parse-id none leaves it out of the dump.
+--earlier UNIPATH (once for each) names the updates that came before the file that is read, and --shapes UNIPATH the model whose
+tensors have the shapes that the file leaves out, for formats that need them (NNR). They are never guessed."""
 
 
 class CliError(Exception):
@@ -49,17 +58,26 @@ class Options:
     def __init__(self):
         self.positional: List[str] = []
         self.plugins: List[str] = []
+        self.remotes: List[tuple] = []  # (URL, trusted)
+        self.remote_cache: Optional[str] = None
+        self.signers: List[tuple] = []  # (the source they are for, or None; a file)
+        self.require_signatures = False
+        self.source: Optional[tuple] = None  # the source given last
         self.parser: Optional[str] = None
         self.plugin: Optional[str] = None
         self.dump: Optional[str] = None
         self.fidelity: Optional[str] = None
         self.budget: Optional[int] = None
         self.depth: Optional[int] = None
+        self.jobs: Optional[int] = None
         self.order: Optional[str] = None
         self.fresh = False
         self.record: Optional[str] = None
         self.verbose = False
         self.bytes = False
+        self.ids = False
+        self.parse_id: Optional[str] = None
+        self.given: List[tuple] = []  # what the user gives beside the file: the option's name and a unipath
 
 
 def _number(name: str, text: str) -> int:
@@ -80,7 +98,17 @@ def parse_args(args: List[str], environ=None) -> Options:
                 raise CliError("%s needs a value" % name) from None
 
         if a == "--plugins":
+            o.source = ("directory", len(o.plugins))
             o.plugins.append(value(a))
+        elif a in ("--remote", "--remote-trusted"):
+            o.source = ("remote", len(o.remotes))
+            o.remotes.append((value(a), a == "--remote-trusted"))
+        elif a == "--signers":
+            o.signers.append((o.source, value(a)))
+        elif a == "--require-signatures":
+            o.require_signatures = True
+        elif a == "--remote-cache":
+            o.remote_cache = value(a)
         elif a == "--parser":
             o.parser = value(a)
         elif a == "--plugin":
@@ -99,6 +127,10 @@ def parse_args(args: List[str], environ=None) -> Options:
             o.budget = _number(a, value(a))
         elif a == "--depth":
             o.depth = _number(a, value(a))
+        elif a == "--jobs":
+            o.jobs = _number(a, value(a))
+        elif a == "--memory-cap":
+            raise CliError("--memory-cap needs the Rust host, whose estimate of what a store holds it is about")
         elif a == "--order":
             f = value(a)
             if f not in ("breadth", "depth"):
@@ -110,6 +142,14 @@ def parse_args(args: List[str], environ=None) -> Options:
             o.record = value(a)
         elif a == "--bytes":
             o.bytes = True
+        elif a == "--id":
+            o.ids = True
+        elif a == "--earlier":
+            o.given.append(("earlier", value(a)))
+        elif a == "--shapes":
+            o.given = [g for g in o.given if g[0] != "shapes"] + [("shapes", value(a))]
+        elif a == "--parse-id":
+            o.parse_id = value(a)
         elif a in ("-v", "--verbose"):
             o.verbose = True
         elif a in ("-h", "--help"):
@@ -119,21 +159,64 @@ def parse_args(args: List[str], environ=None) -> Options:
         else:
             o.positional.append(a)
     if not o.plugins and environ.get("PPARSE_PLUGINS"):
-        o.plugins = [d for d in environ["PPARSE_PLUGINS"].split(":") if d]
+        o.plugins = [d for d in environ["PPARSE_PLUGINS"].split(os.pathsep) if d]
     return o
 
 
+EMBEDDED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "embedded")
+
+
+def _embedded():
+    """The files of the package folder ``embedded`` (put there when the package is built), by relative name."""
+    out = []
+    for folder, dirs, names in os.walk(EMBEDDED):
+        dirs.sort()
+        for n in sorted(names):
+            if n.endswith((".wasm", ".pparse-bundle")) or not n.endswith((".py", ".pyc", *NATIVE, ".pparse-rpc")):
+                path = os.path.join(folder, n)
+                with open(path, "rb") as f:
+                    out.append((os.path.relpath(path, EMBEDDED).replace(os.sep, "/"), f.read()))
+    return out
+
+
 def _discover(o: Options):
-    if not o.plugins:
+    embedded = _embedded()
+    if not o.plugins and not embedded and not o.remotes:
         raise CliError("no plugin directory: use --plugins DIR or set PPARSE_PLUGINS")
     d = Discovery()
     for p in o.plugins:
         d.add_directory(p)
+    # Remote stores are mirrored into the cache and searched after the directories.
+    cache = o.remote_cache or os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache"), "pparse", "remote")
+    for url, trusted in o.remotes:
+        d.add_remote(url, trusted, cache)
+    for source, file in o.signers:
+        d.trust_keys(source, file)
+    if o.require_signatures:
+        d.require_signatures()
+    # Built into the package: found after the directories, so a given directory takes the place of an embedded plugin.
+    d.add_embedded(embedded)
     reg = d.scan()
     if o.verbose:
         for s in reg.skipped:
             print("skipped %s: %s" % (s.path, s.reason), file=sys.stderr)
     return reg
+
+
+def _new_store(o: Options) -> Store:
+    """An empty store with the UUID of this parse: that of --parse-id (or PPARSE_PARSE_ID), else a new one."""
+    given = o.parse_id if o.parse_id is not None else os.environ.get("PPARSE_PARSE_ID") or None
+    store = Store()
+    if given is None:
+        store.parse_id = uuid.uuid4()
+    elif given != "none":
+        try:
+            store.parse_id = uuid.UUID(given)
+            if len(given) != 36:
+                raise ValueError
+        except ValueError:
+            raise CliError("--parse-id takes a UUID or none, not %s" % given) from None
+    return store
 
 
 def _plugins(o: Options, out) -> int:
@@ -152,30 +235,25 @@ def _parse(o: Options, out) -> int:
     reg = _discover(o)
     scanner = reg.scanner()
 
-    try:
-        with open(file, "rb") as f:
-            head = f.read(min(max(scanner.sample_len(), 16), 1 << 16))
-    except OSError as e:
-        raise CliError("%s: %s" % (file, e.strerror)) from None
     plugins, failed = reg.plugin_set()
     for pid, why in failed:
         print("plugin %s unavailable: %s" % (pid, why), file=sys.stderr)
-    store = Store()
+    store = _new_store(o)
     sources = SourceSet()
     try:
         src = sources.add_file(store, file)
     except OSError as e:
         raise CliError("%s: %s" % (file, e.strerror)) from None
     span = cbor.Span(src, 0, sources.length(src))
+    try:
+        head = sources.read_up_to(cbor.Span(src, 0, min(max(scanner.sample_len(), 16), 1 << 16, span.length)))
+    except OSError as e:
+        raise CliError("%s: %s" % (file, e.strerror)) from None
 
     def bundle_file(entry) -> Optional[bytes]:
         """The bytes of the bundle file that a scanner entry or a match opens with."""
         profile = reg.profile(entry.name)
-        try:
-            with open(profile.data_file, "rb") as f:
-                return f.read()
-        except (AttributeError, OSError, TypeError):
-            return None
+        return profile.data() if profile is not None else None
 
     name = os.path.basename(file)
     if o.parser is not None:
@@ -193,14 +271,15 @@ def _parse(o: Options, out) -> int:
         print("parser %s (plugin %s) confidence %s" % (chosen.name, chosen.plugin, _confidence(chosen.confidence)), file=sys.stderr)
 
     recording = plugins = _recorded(o, plugins)
-    driver = Driver(store, plugins, sources, ScanPolicy(), _config(o))
+    # The command line asks for the tree: load it, to the depth given or all of it.
+    driver = Driver(store, plugins, sources, ScanPolicy(o.depth), _config(o))
     try:
+        _give(driver, o)
         try:
             root, state = scanner.open(driver, chosen, span, lambda _: bundle_file(chosen))
         except DriverError as e:
             raise CliError("cannot open %s: %s" % (chosen.name, e)) from None
         if state == IDLE:
-            # The command line asks for the tree: load it, to the depth given or all of it.
             driver.policy.depth = o.depth
             try:
                 state = driver.load_all(root)
@@ -208,12 +287,28 @@ def _parse(o: Options, out) -> int:
                 raise CliError("load failed: %s" % e) from None
         if state == WAITING:
             print("pparse: the parse is waiting for more of the source", file=sys.stderr)
+        _taken(driver, o)
     finally:
         if o.record is not None:
             recording.close()
 
     _show(o, out, store, root)
     return 0 if state == DONE else 1 if state == FAILED else 3
+
+
+def _scan(o: Options, out) -> int:
+    if len(o.positional) != 1:
+        raise CliError("scan takes one DIR")
+    folder = o.positional[0]
+    try:
+        files = scan.files_under(folder)
+    except OSError as e:
+        raise CliError("%s: %s" % (folder, e.strerror)) from None
+    jobs = min(max(o.jobs if o.jobs is not None else 1, 1), 64, max(len(files), 1))
+    for line in scan.lines(folder, files, jobs, _discover, o, _config(o)):
+        print(line, file=out)
+    print("files=%d jobs=%d memory_cap=none peak_footprint=- over_cap=0 peak_rss_kib=%d" % (len(files), jobs, scan.peak_rss_kib()), file=out)
+    return 0
 
 
 def _config(o: Options) -> Config:
@@ -232,26 +327,50 @@ def _recorded(o: Options, plugins):
         raise CliError("%s: %s" % (o.record, e.strerror)) from None
 
 
+def _resolver(driver: Driver) -> Resolver:
+    def open_file(path):
+        sid = driver.sources.add_file(driver.store, path)
+        return sid, driver.sources.length(sid)
+
+    return Resolver(driver, open_file)
+
+
+def _give(driver: Driver, o: Options) -> None:
+    """Find what --earlier and --shapes name, and give it to the parsers that take it."""
+    resolver = _resolver(driver)
+    for name in sorted({name for name, _ in o.given}):
+        try:
+            resolver.give(name, *(path for n, path in o.given if n == name))
+        except UnipathError as e:
+            raise CliError("--%s: %s" % (name, e)) from None
+
+
+def _taken(driver: Driver, o: Options) -> None:
+    """Nothing that was given may be without effect."""
+    for name, _ in o.given:
+        if not driver.was_taken(name):
+            raise CliError("--%s: no parser that was used takes it" % name)
+
+
 def _get(o: Options, out) -> int:
     if not o.positional:
         raise CliError("get takes a UNIPATH\n" + USAGE)
     if o.bytes and o.dump is not None:
         raise CliError("--bytes and --dump exclude each other")
+    if o.ids and (o.bytes or o.dump is not None):
+        raise CliError("--id excludes --bytes and --dump")
     plugins, failed = _discover(o).plugin_set()
     for pid, why in failed:
         print("plugin %s unavailable: %s" % (pid, why), file=sys.stderr)
     plugins = _recorded(o, plugins)
-    store, sources = Store(), SourceSet()
+    store, sources = _new_store(o), SourceSet()
     driver = Driver(store, plugins, sources, ScanPolicy(), _config(o))
-
-    def open_file(path):
-        sid = sources.add_file(store, path)
-        return sid, sources.length(sid)
-
-    resolver = Resolver(driver, open_file)
+    resolver = _resolver(driver)
     try:
+        _give(driver, o)
         if o.bytes:
             span = resolver.data(resolver.resolve(*o.positional))
+            _taken(driver, o)
             out.flush()
             done = 0
             for piece in resolver.pieces(span):
@@ -259,13 +378,33 @@ def _get(o: Options, out) -> int:
                 done += len(piece)
             out.buffer.flush()
             if done != span.length:
-                raise CliError("only %d of %d bytes are there" % (done, span.length))
+                why = resolver.why_short(cbor.Span(span.source, span.offset + done, span.length - done))
+                raise CliError("only %d of %d bytes are there%s" % (done, span.length, ": " + why if why else ""))
             _unchecked(resolver)
+            return 0
+        if o.ids:
+            path = identity.canonical(o.positional)
+            at = resolver.resolve(*o.positional)
+            _taken(driver, o)
+            print("locator %s %s" % (identity.locator(path), path), file=out)
+            try:
+                span = resolver.data(at)
+            except UnipathError:
+                span = None
+            if span is not None:
+                d = resolver.digest(span)
+                if d is None:
+                    raise CliError("the bytes are not all there, so the data has no id")
+                print("data %s sha256:%s %d" % (identity.data_id(d), d.hex(), span.length), file=out)
+            _unchecked(resolver)
+            if at.node is not None and store.parse_id is not None:
+                print("node %s" % identity.node_id(store.parse_id, at.node), file=out)
             return 0
         node = resolver.node(*o.positional)
         _unchecked(resolver)
         driver.policy.depth = o.depth
         state = driver.load_all(node)
+        _taken(driver, o)
     except UnipathError as e:
         raise CliError(str(e)) from None
     except DriverError as e:
@@ -468,19 +607,18 @@ def main(argv: Optional[List[str]] = None, out=None) -> int:
             print(USAGE, file=out)
             return 0
         command = o.positional.pop(0)
-        if command == "parse":
-            return _parse(o, out)
-        if command == "get":
-            return _get(o, out)
-        if command == "replay":
-            return _replay(o, out)
-        if command == "plugins":
-            return _plugins(o, out)
-        if command == "xml":
-            return _xml(o, out)
-        raise CliError("unknown command %s\n%s" % (command, USAGE))
+        commands = {"parse": _parse, "get": _get, "replay": _replay, "plugins": _plugins, "xml": _xml, "scan": _scan}
+        if command not in commands:
+            raise CliError("unknown command %s\n%s" % (command, USAGE))
+        code = commands[command](o, out)
+        out.flush()
+        return code
     except CliError as e:
         print("pparse: %s" % e, file=sys.stderr)
         return 2
     except BrokenPipeError:
+        # The reader stopped early (pparse ... | head): that is its choice, not an error. Nothing more is written, and
+        # Python is kept from complaining when it flushes the output at exit.
+        if out is sys.stdout:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return 0

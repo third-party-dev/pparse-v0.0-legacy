@@ -1,0 +1,74 @@
+// NVIDIA Universal Framework Format. Written for pparse from field numbers listed in docs/formats/FORMAT-uff.md
+// (observed through Netron's decoder); no official .proto is published.
+syntax = "proto3";
+
+package uff;
+
+enum DataType {
+  DT_INVALID = 0;
+  DT_UNKNOWN_7 = 7;
+  DT_INT8 = 65544;
+  DT_INT16 = 65552;
+  DT_INT32 = 65568;
+  DT_INT64 = 65600;
+  DT_FLOAT16 = 131088;
+  DT_FLOAT32 = 131104;
+}
+
+message ListString { repeated string val = 1; }
+message ListDouble { repeated double val = 1; }
+message ListBool { repeated bool val = 1; }
+message ListInt64 { repeated int64 val = 1; }
+message ListDataType { repeated DataType val = 1; }
+
+message DimensionOrders {
+  map<int32, ListInt64> orders = 1;
+}
+
+message ListDimensionOrders { repeated DimensionOrders val = 1; }
+
+message Data {
+  string s = 1;
+  ListString s_list = 2;
+  double d = 3;
+  ListDouble d_list = 4;
+  bool b = 5;
+  ListBool b_list = 6;
+  int64 i = 7;
+  ListInt64 i_list = 8;
+  bytes blob = 9;
+  string ref = 100;
+  DataType dtype = 101;
+  ListDataType dtype_list = 102;
+  DimensionOrders dim_orders = 103;
+  ListDimensionOrders dim_orders_list = 104;
+}
+
+message Node {
+  string id = 1;
+  repeated string inputs = 2;
+  string operation = 3;
+  map<string, Data> fields = 4;
+  map<string, Data> extra_fields = 100;
+}
+
+message Graph {
+  string id = 1;
+  repeated Node nodes = 2;
+  map<string, Data> extra_fields = 100;
+}
+
+message Descriptor {
+  string id = 1;
+  int64 version = 2;
+  bool optional = 3;
+}
+
+message MetaGraph {
+  int64 version = 1;
+  int64 descriptor_core_version = 2;
+  repeated Descriptor descriptors = 3;
+  repeated Graph graphs = 4;
+  map<string, Data> referenced_data = 5;
+  map<string, Data> extra_fields = 100;
+}

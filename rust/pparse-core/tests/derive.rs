@@ -83,6 +83,41 @@ impl Own for Request<'static> {
     }
 }
 
+/// Two inputs: each byte of the first xor the byte at the same place in the second. It also asks for what it was not given.
+struct Mix;
+
+impl Context for Mix {
+    fn step(&mut self, input: &[u8]) -> Result<Vec<u8>, Trap> {
+        let i = msg::Input::decode(input, &Limits::DEFAULT).unwrap();
+        let [other] = i.inputs[..] else { panic!("one more input") };
+        let at = if let Value::Int(n) = i.state { n as u64 } else { i.span.offset };
+        let mut data = Vec::new();
+        let mut out = msg::Output { live: false, state: Value::Int(at.into()), ops: vec![], requests: vec![], status: Status::Wait };
+        if let [a, b, stray] = &i.windows[..] {
+            assert!(stray.data.is_empty());
+            data.extend(a.data.iter().zip(b.data).map(|(x, y)| x ^ y));
+            out.state = Value::Int((at + a.data.len() as u64).into());
+            out.status = match (a.data.len(), b.data.len()) {
+                (0, _) => Status::Done(0),
+                (a, b) if a == b => Status::Again,
+                _ => Status::Failed(StepError { code: ErrorCode::Truncated, message: "short" }),
+            };
+            if a.data.is_empty() {
+                out.state = Value::Null;
+            } else {
+                out.ops.push(Op::Emit { data: &data, checkpoint: None });
+            }
+        } else {
+            let ranges = vec![Extent { source: i.span.source, offset: at, length: 7 }, Extent { source: other.source, offset: other.offset + at - i.span.offset, length: 7 }];
+            let stray = vec![Extent { source: other.source, offset: other.offset + other.length + 1, length: 5 }];
+            out.requests = vec![Request::Bytes { id: 1, ranges }, Request::Bytes { id: 2, ranges: stray }];
+        }
+        let mut b = Vec::new();
+        out.encode(&mut b);
+        Ok(b)
+    }
+}
+
 /// `probe` asks for one derive on its first step and records the answer; `xor` is the codec.
 struct Plug {
     derive: Request<'static>,
@@ -116,9 +151,13 @@ impl Plugins for Plug {
     fn version(&self, _: &str) -> Option<String> {
         Some("1".into())
     }
+    fn inputs(&self, codec: &str) -> u64 {
+        if codec == "mix" { 2 } else { 1 }
+    }
     fn context(&mut self, parser: &str) -> Option<Box<dyn Context>> {
         // The codec's fixed state arrives on its first input; read it lazily.
         match parser {
+            "mix" => Some(Box::new(Mix)),
             "probe" => Some(Box::new(Probe { derive: self.derive.clone(), answer: self.answer.clone() })),
             _ => Some(Box::new(Lazy { inner: None })),
         }
@@ -262,4 +301,65 @@ fn a_hole_is_recorded_and_is_not_zero_bytes() {
     let holes = &r.d.store.source(r.derived).unwrap().holes;
     assert_eq!(holes.len(), 1);
     assert_eq!((holes[0].offset, holes[0].length, holes[0].error.code.as_str()), (16, 8, "malformed"));
+}
+
+/// The codec of the host itself: any range of the spans, one after the other; the twin of `Join` in test_derive.py.
+#[test]
+fn joined_sources() {
+    let spans = [(10, 20), (0, 5), (50, 0), (90, 10)];
+    let answer = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let inputs = spans.map(|(offset, length)| Extent { source: 1, offset, length }).to_vec();
+    let derive = Request::Derive { id: 1, codec: "join", params: Value::Null, inputs };
+    let mut store = Store::new();
+    store.source_add("file:///in.bin", SourceKind::File, StoreEnd::Final(100));
+    let mut d = Driver::new(store, Plug { derive, answer: answer.clone() }, Doc(input(100)), Unlimited, Config::default());
+    let root = d.add_root("probe", &Value::Null, &Value::Null, Extent { source: 1, offset: 0, length: 4 }).unwrap();
+    assert_eq!(d.load(root).unwrap(), RunState::Done);
+    let source = answer.borrow().unwrap();
+    let want: Vec<u8> = spans.iter().flat_map(|(at, n)| input(100)[*at as usize..(at + n) as usize].to_vec()).collect();
+    assert_eq!(d.store.source(source).unwrap().end, StoreEnd::Final(35));
+    for at in 0..37 {
+        for n in 1..38 {
+            let part = &want[at.min(35)..(at + n).min(35)];
+            assert_eq!(d.read_range(Extent { source, offset: at as u64, length: n as u64 }), part);
+        }
+    }
+    let e = d.derived_finish(source).unwrap();
+    assert_eq!((e.length, e.consumed, e.error), (35, Some(35), None));
+}
+
+/// Two derived sources over the same file as the inputs of a third; and the second one shorter than the first.
+#[test]
+fn a_codec_with_two_inputs() {
+    for (second, fails) in [(60, false), (33, true)] {
+        let mut r = rig(100, params(8, false, None), Config::default());
+        let inputs = [ext(1, 10, 60), ext(r.derived, 20, second)];
+        let s = r.d.derive_create("mix", &Value::Null, &inputs).unwrap();
+        let want: Vec<u8> = (0..second as usize).map(|i| input(100)[10 + i] ^ decoded(100)[20 + i]).collect();
+        assert_eq!(r.d.read_range(ext(s, 0, 100)), want);
+        assert_eq!(r.d.derived_finish(s).unwrap().error.is_some(), fails);
+        assert_eq!(r.d.store.source(s).unwrap().derivation.as_ref().unwrap().inputs, inputs);
+        assert_eq!(r.d.store.source(s).unwrap().unipath, "file:///in.bin#dat+slice:/?offset=10&length=60#dat+mix:/");
+        assert!(r.d.derive_create("mix", &Value::Null, &[ext(1, 0, 1); 3]).is_err());
+        assert!(r.d.derive_create("xor", &Value::Null, &[ext(1, 0, 1); 2]).is_err());
+        assert!(r.d.derive_create("mix", &Value::Null, &[]).is_err());
+    }
+}
+
+#[test]
+fn a_value_over_and_over() {
+    let mut r = rig(100, params(8, false, None), Config::default());
+    let list = |v: &'static [u8], n: i128| Value::List(vec![Value::Bytes(v), Value::Int(n)]);
+    let s = r.d.derive_create("fill", &list(b"abc", 3 << 60), &[]).unwrap();
+    assert_eq!(r.d.derive_create("fill", &list(b"abc", 3 << 60), &[]), Ok(s));
+    assert_ne!(r.d.derive_create("fill", &list(b"abd", 3 << 60), &[]), Ok(s));
+    assert_eq!(r.d.read_range(ext(s, 4, 7)), b"bcabcab");
+    assert_eq!(r.d.read_range(ext(s, (3 << 60) - 2, 7)), b"bc");
+    assert!(r.d.read_range(ext(s, 5 << 60, 7)).is_empty());
+    assert_eq!(r.d.derived_finish(s).unwrap().length, 3 << 60);
+    for (bad, inputs) in [(list(b"", 0), vec![]), (list(b"ab", 3), vec![]), (Value::Null, vec![]), (list(b"ab", -2), vec![]), (list(b"a", 1), vec![ext(1, 0, 1)])] {
+        assert!(r.d.derive_create("fill", &bad, &inputs).is_err());
+    }
+    let dump = r.d.store.dump();
+    assert_eq!(Store::import(&dump).unwrap().dump(), dump);
 }

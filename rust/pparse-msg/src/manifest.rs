@@ -36,6 +36,20 @@ pub struct Claim<'a> {
     pub anchor: &'a str,
     pub members: Vec<(&'a str, &'a str)>,
     pub required: Vec<&'a str>,
+    pub parts: Option<Parts<'a>>,
+    /// The kind of the nodes that lead to more names in another file (spec/unipath.md, "Names in a tree of files").
+    pub tree: Option<&'a str>,
+}
+
+/// Files with numbered names that are one thing (spec/unipath.md, "Files in numbered parts").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Parts<'a> {
+    /// How the file name ends, with `#` for the digits of the part's number and of how many there are.
+    pub name: &'a str,
+    /// The objects in the file that say the same, and what the first one says about its number.
+    pub number: &'a str,
+    pub first: u64,
+    pub count: &'a str,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,6 +91,10 @@ pub struct Manifest<'a> {
     pub unipath_drivers: Vec<&'a str>,
     pub value_layout_cddl: Option<&'a str>,
     pub runtime_requirements: Vec<&'a str>,
+    /// For a codec: how many inputs it takes at most. 1 is not written.
+    pub inputs: u64,
+    /// For a parser: the names of what a host can give it beside its file (`earlier`, `shapes`). None is not written.
+    pub takes: Vec<&'a str>,
 }
 
 fn opt_text<'a>(d: &mut Decoder<'a>) -> Result<Option<&'a str>> {
@@ -113,7 +131,14 @@ impl<'a> Manifest<'a> {
     }
 
     pub fn read(d: &mut Decoder<'a>) -> Result<Self> {
-        map(d, 11)?;
+        let h = d.head()?;
+        if h.major != 5 {
+            return Err(Error::Type);
+        }
+        if !(11..=13).contains(&h.arg) {
+            return Err(Error::Field);
+        }
+        let mut more = h.arg - 11;
         key(d, "id")?;
         let id = d.text()?;
         if !valid_id(id) {
@@ -123,7 +148,24 @@ impl<'a> Manifest<'a> {
         let kind = Kind::read(d)?;
         key(d, "roles")?;
         let roles = list1(d, Role::read)?;
-        key(d, "version")?;
+        let (mut inputs, mut takes) = (1, Vec::new());
+        let mut next = d.text().map_err(|_| Error::Field)?;
+        if more > 0 && next == "takes" {
+            takes = list1(d, |d| Ok(d.text()?))?;
+            more -= 1;
+            next = d.text().map_err(|_| Error::Field)?;
+        }
+        if more > 0 && next == "inputs" {
+            inputs = u64_(d)?;
+            if inputs < 2 {
+                return Err(Error::Value);
+            }
+            more -= 1;
+            next = d.text().map_err(|_| Error::Field)?;
+        }
+        if more > 0 || next != "version" {
+            return Err(Error::Field);
+        }
         let version = d.text()?;
         key(d, "profiles")?;
         let profiles = list(d, dec_profile)?;
@@ -154,17 +196,27 @@ impl<'a> Manifest<'a> {
             unipath_drivers,
             value_layout_cddl,
             runtime_requirements,
+            inputs,
+            takes,
         })
     }
 
     pub fn encode(&self, out: &mut Vec<u8>) {
-        w_map(out, 11);
+        w_map(out, 11 + usize::from(self.inputs > 1) + usize::from(!self.takes.is_empty()));
         w_key(out, "id");
         w_text(out, self.id);
         w_key(out, "kind");
         w_text(out, self.kind.name());
         w_key(out, "roles");
         w_list(out, &self.roles, |o, r| w_text(o, r.name()));
+        if !self.takes.is_empty() {
+            w_key(out, "takes");
+            w_texts(out, &self.takes);
+        }
+        if self.inputs > 1 {
+            w_key(out, "inputs");
+            w_u64(out, self.inputs);
+        }
         w_key(out, "version");
         w_text(out, self.version);
         w_key(out, "profiles");
@@ -285,7 +337,34 @@ fn enc_ident(out: &mut Vec<u8>, i: &Identification) {
 }
 
 fn dec_claim<'a>(d: &mut Decoder<'a>) -> Result<Claim<'a>> {
-    map(d, 3)?;
+    let h = d.head()?;
+    if h.major != 5 {
+        return Err(Error::Type);
+    }
+    // The two that can be left out come first, `tree` before `parts`.
+    let mut left = h.arg.checked_sub(3).filter(|n| *n <= 2).ok_or(Error::Field)?;
+    let mut next = if left > 0 { d.text()? } else { "" };
+    let mut tree = None;
+    if next == "tree" {
+        tree = Some(d.text()?);
+        left -= 1;
+        next = if left > 0 { d.text()? } else { "" };
+    }
+    let parts = match (left, next) {
+        (0, _) => None,
+        (1, "parts") => {
+            map(d, 4)?;
+            key(d, "name")?;
+            let name = d.text()?;
+            key(d, "count")?;
+            let count = d.text()?;
+            key(d, "first")?;
+            let first = u64_(d)?;
+            key(d, "number")?;
+            Some(Parts { name, number: d.text()?, first, count })
+        }
+        _ => return Err(Error::Field),
+    };
     key(d, "anchor")?;
     let anchor = d.text()?;
     key(d, "members")?;
@@ -294,11 +373,27 @@ fn dec_claim<'a>(d: &mut Decoder<'a>) -> Result<Claim<'a>> {
         Ok((d.text()?, d.text()?))
     })?;
     key(d, "required")?;
-    Ok(Claim { anchor, members, required: texts(d)? })
+    Ok(Claim { anchor, members, required: texts(d)?, parts, tree })
 }
 
 fn enc_claim(out: &mut Vec<u8>, c: &Claim) {
-    w_map(out, 3);
+    w_map(out, 3 + usize::from(c.parts.is_some()) + usize::from(c.tree.is_some()));
+    if let Some(t) = c.tree {
+        w_key(out, "tree");
+        w_text(out, t);
+    }
+    if let Some(p) = &c.parts {
+        w_key(out, "parts");
+        w_map(out, 4);
+        w_key(out, "name");
+        w_text(out, p.name);
+        w_key(out, "count");
+        w_text(out, p.count);
+        w_key(out, "first");
+        w_u64(out, p.first);
+        w_key(out, "number");
+        w_text(out, p.number);
+    }
     w_key(out, "anchor");
     w_text(out, c.anchor);
     w_key(out, "members");

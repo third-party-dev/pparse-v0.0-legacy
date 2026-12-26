@@ -3,11 +3,13 @@
 
 mod json;
 mod record;
+mod scan;
 
+use pparse_core::identity::{self, Uuid};
 use pparse_cbor::{Decoder, Limits, Value};
-use pparse_core::{Config, Driver, EndState, Extent, NodeRef, Order, PluginProber, Plugins, Resolver, RunState, Sample, ScanPolicy, Store};
-use pparse_platform::{Discovery, Registry, SourceSet};
-use std::io::{Read, Write};
+use pparse_core::{Config, Driver, EndState, Extent, NodeRef, Order, Place, PluginProber, Plugins, Resolver, RunState, Sample, ScanPolicy, Store};
+use pparse_platform::{Discovery, Registry, SourceId, SourceSet};
+use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -15,23 +17,29 @@ const USAGE: &str = "\
 usage:
   pparse parse FILE [--plugins DIR]... [--parser NAME] [--dump diag|json|bin|xml] [--fidelity index|values|resume]
                     [--budget N]
+                    [--earlier UNIPATH]... [--shapes UNIPATH]
                     [--depth N] [--order breadth|depth] [--fresh-contexts] [--record DIR] [--stats] [-v]
-  pparse get UNIPATH... [--plugins DIR]... [--bytes | --dump FORMAT] [the other options of parse]
+  pparse get UNIPATH... [--plugins DIR]... [--bytes | --id | --dump FORMAT] [the other options of parse]
   pparse replay RECORDING --plugin ID [--plugins DIR]...
   pparse xml FILE [--fidelity index|values|resume]   (a binary dump to XML; FILE.xml to the binary dump)
-  pparse plugins [--plugins DIR]...
+  pparse plugins [--plugins DIR]... [--remote URL]... [--remote-trusted URL]... [--remote-cache DIR]
+  pparse scan DIR [--plugins DIR]... [--memory-cap BYTES] [--jobs N] [--depth N]   (every file under DIR: parser, state, nodes, bytes held)
 
-Plugin directories come from --plugins, or PPARSE_PLUGINS (colon separated).
+Plugin directories come from --plugins, or PPARSE_PLUGINS (separated as in PATH).
+--signers FILE names the keys that may sign the plugins of the source given before it (--plugins, --remote), or if there is none those of
+every source without keys of its own; --require-signatures refuses plugins that are not signed.
 parse prints the tree; --dump prints the whole store instead. --budget N is the substeps a plugin
 gets per step. --order picks which unloaded node loads next (default breadth). --stats prints bytes read from sources and peak RSS to stderr. --record DIR writes DIR/<plugin>.steps for every plugin that ran; replay checks a
 recording against a plugin.
 get opens the one object a unipath leads to (FILE#ns+zip:/name#ns+json:/key; spec/unipath.md) and prints
 its tree, loading only that object and what the path goes through. Several UNIPATHs are the parts of one.
---bytes writes the object's bytes instead.";
+--bytes writes the object's bytes instead, --id its UUIDs (spec/identity.md): of the path, of the node and of the data.
+--parse-id UUID gives the parse this UUID instead of a new random one; --parse-id none leaves it out of the dump.
+--earlier UNIPATH (once for each) names the updates that came before the file that is read, and --shapes UNIPATH the model whose
+tensors have the shapes that the file leaves out, for formats that need them (NNR). They are never guessed.";
 
-/// The WASM engine dispatches instructions with nested calls, which a debug build does not turn into
-/// jumps: a long run overflows the usual 8 MiB main stack. Virtual memory only; untouched pages cost
-/// nothing.
+/// More than the usual 8 MiB of the main thread, for what recurses in a debug build: its frames are large. A long WASM step
+/// needs no stack (feature `portable-dispatch` in pparse-platform). Virtual memory only; untouched pages cost nothing.
 const STACK: usize = 1 << 30;
 
 fn main() -> ExitCode {
@@ -45,6 +53,7 @@ fn main() -> ExitCode {
 fn main_with(args: Vec<String>) -> ExitCode {
     match run(args) {
         Ok(code) => code,
+        Err(message) if message == QUIET => ExitCode::SUCCESS,
         Err(message) => {
             eprintln!("pparse: {message}");
             ExitCode::from(2)
@@ -68,6 +77,20 @@ struct Options {
     verbose: bool,
     stats: bool,
     bytes: bool,
+    ids: bool,
+    parse_id: Option<String>,
+    /// What the user gives beside the file: the option's name and a unipath.
+    given: Vec<(&'static str, String)>,
+    memory_cap: Option<u64>,
+    jobs: Option<usize>,
+    /// Remote stores: (URL, trusted).
+    remotes: Vec<(String, bool)>,
+    remote_cache: Option<PathBuf>,
+    /// The keys that are trusted for a source: (what it is and which one, file).
+    signers: Vec<(SourceId, PathBuf)>,
+    require_signatures: bool,
+    /// The source given last.
+    source: Option<SourceId>,
 }
 
 fn parse_args(args: Vec<String>) -> Result<Options, String> {
@@ -76,7 +99,10 @@ fn parse_args(args: Vec<String>) -> Result<Options, String> {
     while let Some(a) = it.next() {
         let mut value = |name: &str| it.next().ok_or_else(|| format!("{name} needs a value"));
         match a.as_str() {
-            "--plugins" => o.plugins.push(PathBuf::from(value("--plugins")?)),
+            "--plugins" => {
+                o.source = Some(SourceId::Directory(o.plugins.len()));
+                o.plugins.push(PathBuf::from(value("--plugins")?));
+            }
             "--parser" => o.parser = Some(value("--parser")?),
             "--plugin" => o.plugin = Some(value("--plugin")?),
             "--dump" => {
@@ -95,6 +121,19 @@ fn parse_args(args: Vec<String>) -> Result<Options, String> {
             }
             "--budget" => o.budget = Some(value("--budget")?.parse().map_err(|_| "--budget takes a number")?),
             "--depth" => o.depth = Some(value("--depth")?.parse().map_err(|_| "--depth takes a number")?),
+            "--memory-cap" => o.memory_cap = Some(value("--memory-cap")?.parse().map_err(|_| "--memory-cap takes a number of bytes")?),
+            "--jobs" => o.jobs = Some(value("--jobs")?.parse().map_err(|_| "--jobs takes a number")?),
+            "--remote" | "--remote-trusted" => {
+                o.source = Some(SourceId::Remote(o.remotes.len()));
+                o.remotes.push((value(&a)?, a == "--remote-trusted"));
+            }
+            "--signers" | "--require-signatures" if !cfg!(feature = "plugin-signatures") => return Err(format!("{a}: this pparse was built without signatures (the feature plugin-signatures)")),
+            "--signers" => {
+                let file = PathBuf::from(value("--signers")?);
+                o.signers.push((o.source.unwrap_or(SourceId::Any), file));
+            }
+            "--require-signatures" => o.require_signatures = true,
+            "--remote-cache" => o.remote_cache = Some(PathBuf::from(value("--remote-cache")?)),
             "--order" => {
                 o.order = Some(match value("--order")?.as_str() {
                     "breadth" => Order::Breadth,
@@ -107,14 +146,23 @@ fn parse_args(args: Vec<String>) -> Result<Options, String> {
             "-v" | "--verbose" => o.verbose = true,
             "--stats" => o.stats = true,
             "--bytes" => o.bytes = true,
+            "--id" => o.ids = true,
+            // In the order of their names.
+            "--earlier" => o.given.insert(o.given.iter().filter(|g| g.0 == "earlier").count(), ("earlier", value("--earlier")?)),
+            "--shapes" => {
+                let v = value("--shapes")?;
+                o.given.retain(|(k, _)| *k != "shapes");
+                o.given.push(("shapes", v));
+            }
+            "--parse-id" => o.parse_id = Some(value("--parse-id")?),
             "-h" | "--help" => o.positional.push("help".into()),
             s if s.starts_with("--") => return Err(format!("unknown option {s}\n{USAGE}")),
             _ => o.positional.push(a),
         }
     }
     if o.plugins.is_empty() {
-        if let Ok(dirs) = std::env::var("PPARSE_PLUGINS") {
-            o.plugins = dirs.split(':').filter(|d| !d.is_empty()).map(PathBuf::from).collect();
+        if let Some(dirs) = std::env::var_os("PPARSE_PLUGINS") {
+            o.plugins = std::env::split_paths(&dirs).filter(|d| !d.as_os_str().is_empty()).collect();
         }
     }
     Ok(o)
@@ -132,19 +180,45 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
         "get" => get(o),
         "replay" => replay(o),
         "plugins" => list_plugins(o),
+        "scan" => scan::scan(o),
         "xml" => xml_command(o),
         other => Err(format!("unknown command {other}\n{USAGE}")),
     }
 }
 
+mod embedded {
+    include!(concat!(env!("OUT_DIR"), "/embedded.rs"));
+}
+
 fn discover(o: &Options) -> Result<Registry, String> {
-    if o.plugins.is_empty() {
+    if o.plugins.is_empty() && embedded::EMBEDDED.is_empty() && o.remotes.is_empty() && !cfg!(feature = "static-plugins") {
         return Err("no plugin directory: use --plugins DIR or set PPARSE_PLUGINS".into());
     }
     let mut d = Discovery::new();
     for dir in &o.plugins {
         d.add_directory(dir);
     }
+    // Remote stores are mirrored into the cache and searched after the directories.
+    let cache = o.remote_cache.clone().unwrap_or_else(|| {
+        let base = std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")));
+        base.unwrap_or_else(std::env::temp_dir).join("pparse").join("remote")
+    });
+    for (url, trusted) in &o.remotes {
+        d.add_remote(url, *trusted, &cache);
+    }
+    #[cfg(feature = "plugin-signatures")]
+    {
+        for (source, file) in &o.signers {
+            d.trust_keys(*source, file);
+        }
+        if o.require_signatures {
+            d.require_signatures();
+        }
+    }
+    // Linked into the host, then built into it: found after the directories, so a given directory takes their place.
+    #[cfg(feature = "static-plugins")]
+    d.add_static();
+    d.add_embedded(embedded::EMBEDDED);
     let reg = d.scan();
     if o.verbose {
         for s in reg.skipped() {
@@ -152,6 +226,19 @@ fn discover(o: &Options) -> Result<Registry, String> {
         }
     }
     Ok(reg)
+}
+
+/// An empty store with the UUID of this parse: that of `--parse-id` (or PPARSE_PARSE_ID), else a new one.
+fn new_store(o: &Options) -> Result<Store, String> {
+    let given = o.parse_id.clone().or_else(|| std::env::var("PPARSE_PARSE_ID").ok().filter(|v| !v.is_empty()));
+    let id = match given.as_deref() {
+        None => Some(pparse_platform::new_uuid()),
+        Some("none") => None,
+        Some(t) => Some(Uuid::parse(t).ok_or_else(|| format!("--parse-id takes a UUID or none, not {t}"))?),
+    };
+    let mut store = Store::new();
+    store.set_parse_id(id);
+    Ok(store)
 }
 
 fn list_plugins(o: Options) -> Result<ExitCode, String> {
@@ -175,9 +262,14 @@ fn parse(o: Options) -> Result<ExitCode, String> {
     for (id, why) in &failed {
         eprintln!("plugin {id} unavailable: {why}");
     }
-    let mut store = Store::new();
+    let mut store = new_store(&o)?;
     let mut sources = SourceSet::new();
-    let src = sources.add_file(&mut store, &file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let url = file.to_str().filter(|f| f.starts_with("http://") || f.starts_with("https://"));
+    let src = match url {
+        Some(u) => sources.add_url(&mut store, u),
+        None => sources.add_file(&mut store, &file),
+    }
+    .map_err(|e| format!("{}: {}", file.display(), os_error(e)))?;
     let length = match store.source(src).map_err(|_| "source vanished")?.end {
         EndState::Final(n) | EndState::Pending(n) => n,
         EndState::Unknown => 0,
@@ -185,15 +277,16 @@ fn parse(o: Options) -> Result<ExitCode, String> {
     let span = Extent { source: src, offset: 0, length };
 
     // Identify from the name, the first bytes and what the plugins say about the content.
-    let mut head = vec![0u8; scanner.sample_len().max(16).min(1 << 16)];
-    let n = std::fs::File::open(&file).and_then(|mut f| f.read(&mut head)).map_err(|e| format!("{}: {e}", file.display()))?;
-    head.truncate(n);
-    pparse_platform::count_read(n as u64);
-    let name = file.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    let want = (scanner.sample_len().max(16).min(1 << 16) as u64).min(length);
+    let head = pparse_core::Sources::read_up_to(&mut sources, Extent { source: src, offset: 0, length: want });
+    let name = match url {
+        Some(u) => u.rsplit('/').next().unwrap_or(""),
+        None => file.file_name().and_then(|n| n.to_str()).unwrap_or(""),
+    };
     let chosen = match &o.parser {
         Some(p) => scanner.match_for(p).ok_or_else(|| format!("no parser or profile named {p}"))?,
         None => {
-            let mut bundle_file = |e: &pparse_core::Entry| std::fs::read(reg.profile(&e.name)?.data_file.as_ref()?).ok();
+            let mut bundle_file = |e: &pparse_core::Entry| reg.profile(&e.name)?.data();
             let mut prober = PluginProber { plugins: &mut set, sources: &mut sources, span, bundle_file: &mut bundle_file };
             let mut winners = scanner.identify(&Sample { name, head: &head }, &mut prober);
             match winners.len() {
@@ -253,12 +346,12 @@ fn show(o: &Options, store: &Store, root: NodeRef) -> Result<(), String> {
     let mut out = out.lock();
     match o.dump.as_deref() {
         None => print_tree(&mut out, store, root),
-        Some("bin") => out.write_all(&store.dump()).map_err(|e| e.to_string())?,
+        Some("bin") => out.write_all(&store.dump()).map_err(written)?,
         Some("xml") => {
             let fid = pparse_xml::Fidelity::from_name(o.fidelity.as_deref().unwrap_or("resume")).unwrap_or(pparse_xml::Fidelity::Resume);
             let mut buf = std::io::BufWriter::new(&mut out);
-            pparse_xml::write_store(store, fid, &mut buf).map_err(|e| e.to_string())?;
-            buf.flush().map_err(|e| e.to_string())?;
+            pparse_xml::write_store(store, fid, &mut buf).map_err(xml_written)?;
+            buf.flush().map_err(written)?;
         }
         Some(format) => {
             let bytes = store.dump();
@@ -269,10 +362,10 @@ fn show(o: &Options, store: &Store, root: NodeRef) -> Result<(), String> {
             }
             if format == "diag" {
                 for item in &items {
-                    writeln!(out, "{}", pparse_cbor::diag::print(item)).map_err(|e| e.to_string())?;
+                    writeln!(out, "{}", pparse_cbor::diag::print(item)).map_err(written)?;
                 }
             } else {
-                writeln!(out, "{}", json::to_string(&Value::List(items))).map_err(|e| e.to_string())?;
+                writeln!(out, "{}", json::to_string(&Value::List(items))).map_err(written)?;
             }
         }
     }
@@ -286,11 +379,14 @@ fn get(o: Options) -> Result<ExitCode, String> {
     if o.bytes && o.dump.is_some() {
         return Err("--bytes and --dump exclude each other".into());
     }
+    if o.ids && (o.bytes || o.dump.is_some()) {
+        return Err("--id excludes --bytes and --dump".into());
+    }
     let (set, failed) = discover(&o)?.plugin_set();
     for (id, why) in &failed {
         eprintln!("plugin {id} unavailable: {why}");
     }
-    let (store, sources) = (Store::new(), SourceSet::new());
+    let (store, sources) = (new_store(&o)?, SourceSet::new());
     match &o.record {
         Some(dir) => {
             let plugins = record::RecordingPlugins::new(set, dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -301,20 +397,72 @@ fn get(o: Options) -> Result<ExitCode, String> {
 }
 
 /// An I/O error as the system words it, without Rust's error number.
+/// The error of a write to the output that the reader closed early (pparse ... | head): its choice, so the command
+/// ends quietly and successfully.
+const QUIET: &str = "\0the reader stopped";
+
+/// An error writing the output.
+fn written(e: std::io::Error) -> String {
+    if e.kind() == std::io::ErrorKind::BrokenPipe { QUIET.into() } else { e.to_string() }
+}
+
+fn xml_written(e: pparse_xml::Error) -> String {
+    match e {
+        pparse_xml::Error::Io(e) => written(e),
+        other => other.to_string(),
+    }
+}
+
 fn os_error(e: std::io::Error) -> String {
     let s = e.to_string();
     s.split(" (os error").next().unwrap_or(&s).to_string()
 }
 
+/// A path of a unipath as the system has it. On Windows both separators are fine, and a path is Unicode.
+fn path_of(bytes: &[u8]) -> PathBuf {
+    #[cfg(unix)]
+    return PathBuf::from(<std::ffi::OsStr as std::os::unix::ffi::OsStrExt>::from_bytes(bytes));
+    #[cfg(not(unix))]
+    PathBuf::from(String::from_utf8_lossy(bytes).into_owned())
+}
+
+/// Open a file or a URL that a unipath names.
+fn open_file(store: &mut Store, sources: &mut SourceSet, path: &[u8]) -> Result<(u64, u64), String> {
+    let id = match std::str::from_utf8(path).ok().filter(|p| p.starts_with("http://") || p.starts_with("https://")) {
+        Some(url) => sources.add_url(store, url),
+        None => sources.add_file(store, &path_of(path)),
+    }
+    .map_err(os_error)?;
+    match store.source(id).map(|s| s.end) {
+        Ok(EndState::Final(n) | EndState::Pending(n)) => Ok((id, n)),
+        _ => Ok((id, 0)),
+    }
+}
+
+/// Find what `--earlier` and `--shapes` name, and give it to the parsers that take it.
+fn give<P: Plugins>(driver: &mut Driver<P, SourceSet, ScanPolicy>, o: &Options) -> Result<(), String> {
+    let mut names: Vec<&str> = o.given.iter().map(|(name, _)| *name).collect();
+    names.dedup();
+    let mut open = open_file;
+    let mut resolver = Resolver::new(driver, &mut open);
+    for name in names {
+        let paths: Vec<&str> = o.given.iter().filter(|(n, _)| *n == name).map(|(_, path)| path.as_str()).collect();
+        resolver.give(name, &paths).map_err(|e| format!("--{name}: {}", e.text()))?;
+    }
+    Ok(())
+}
+
+/// Nothing that was given may be without effect.
+fn taken<P: Plugins>(driver: &Driver<P, SourceSet, ScanPolicy>, o: &Options) -> Result<(), String> {
+    match o.given.iter().find(|(name, _)| !driver.was_taken(name)) {
+        Some((name, _)) => Err(format!("--{name}: no parser that was used takes it")),
+        None => Ok(()),
+    }
+}
+
 fn get_with<P: Plugins>(mut driver: Driver<P, SourceSet, ScanPolicy>, o: &Options) -> Result<ExitCode, String> {
-    let mut open_file = |store: &mut Store, sources: &mut SourceSet, path: &[u8]| {
-        use std::os::unix::ffi::OsStrExt;
-        let id = sources.add_file(store, std::path::Path::new(std::ffi::OsStr::from_bytes(path))).map_err(os_error)?;
-        match store.source(id).map(|s| s.end) {
-            Ok(EndState::Final(n) | EndState::Pending(n)) => Ok((id, n)),
-            _ => Ok((id, 0)),
-        }
-    };
+    give(&mut driver, o)?;
+    let mut open_file = open_file;
     let chain: Vec<&str> = o.positional.iter().map(String::as_str).collect();
     let mut resolver = Resolver::new(&mut driver, &mut open_file);
     let unchecked = |r: &Resolver<P, SourceSet>| {
@@ -325,6 +473,7 @@ fn get_with<P: Plugins>(mut driver: Driver<P, SourceSet, ScanPolicy>, o: &Option
     if o.bytes {
         let at = resolver.resolve(&chain).map_err(|e| e.text())?;
         let range = resolver.data(&at).map_err(|e| e.text())?;
+        taken(resolver.driver(), o)?;
         let mut out = std::io::stdout().lock();
         let mut failed = None;
         let done = resolver.pieces(range, |b| {
@@ -332,12 +481,41 @@ fn get_with<P: Plugins>(mut driver: Driver<P, SourceSet, ScanPolicy>, o: &Option
             failed.is_none()
         });
         if let Some(e) = failed.or(out.flush().err()) {
+            // The reader stopped early (pparse ... | head): its choice, not an error.
+            if e.kind() == std::io::ErrorKind::BrokenPipe {
+                return Ok(ExitCode::SUCCESS);
+            }
             return Err(os_error(e));
         }
         if done != range.length {
-            return Err(format!("only {done} of {} bytes are there", range.length));
+            let rest = Extent { offset: range.offset + done, length: range.length - done, ..range };
+            return Err(match resolver.why_short(rest) {
+                Some(why) => format!("only {done} of {} bytes are there: {why}", range.length),
+                None => format!("only {done} of {} bytes are there", range.length),
+            });
         }
         unchecked(&resolver);
+        print_stats(o);
+        return Ok(ExitCode::SUCCESS);
+    }
+    if o.ids {
+        let folder = std::env::current_dir().map_err(os_error)?;
+        let path = identity::canonical(&chain, folder.as_os_str().as_encoded_bytes()).map_err(|e| e.text())?;
+        let at = resolver.resolve(&chain).map_err(|e| e.text())?;
+        taken(resolver.driver(), o)?;
+        println!("locator {} {path}", identity::locator(&path));
+        let range = resolver.data(&at);
+        if let Ok(range) = range {
+            let d = resolver.digest(range).ok_or("the bytes are not all there, so the data has no id")?;
+            let hex: String = d.iter().map(|b| format!("{b:02x}")).collect();
+            println!("data {} sha256:{hex} {}", identity::data_id(&d), range.length);
+        }
+        unchecked(&resolver);
+        if let Place::Node(n) = at.place {
+            if let Ok(Some(id)) = driver.store.node_id(n) {
+                println!("node {id}");
+            }
+        }
         print_stats(o);
         return Ok(ExitCode::SUCCESS);
     }
@@ -349,6 +527,7 @@ fn get_with<P: Plugins>(mut driver: Driver<P, SourceSet, ScanPolicy>, o: &Option
         eprintln!("pparse: the parse is waiting for more of the source");
     }
     print_stats(o);
+    taken(&driver, o)?;
     show(o, &driver.store, node)?;
     // A node that a parser made while it built another one has no run of its own.
     let part = matches!(driver.store.thunk(node), Ok(None));
@@ -361,18 +540,20 @@ fn get_with<P: Plugins>(mut driver: Driver<P, SourceSet, ScanPolicy>, o: &Option
 }
 
 /// Open the chosen parser over the file and load it; returns (root, final state) and the store.
-fn drive<P: Plugins, S: pparse_core::Sources>(
-    mut driver: Driver<P, S, ScanPolicy>,
+fn drive<P: Plugins>(
+    mut driver: Driver<P, SourceSet, ScanPolicy>,
     chosen: &pparse_core::Match,
     span: Extent,
     reg: &Registry,
     o: &Options,
 ) -> Result<((pparse_core::NodeRef, RunState), Store), String> {
-    let data = reg.profile(&chosen.name).and_then(|p| p.data_file.clone());
-    let mut bundle_file = |_: &str| data.as_ref().and_then(|p| std::fs::read(p).ok());
+    give(&mut driver, o)?;
+    let data = reg.profile(&chosen.name).and_then(|p| p.data());
+    let mut bundle_file = |_: &str| data.clone();
+    // The command line asks for the tree: load it, to the depth given or all of it.
+    driver.policy_mut().depth = o.depth;
     let (root, state) = reg.scanner().open(&mut driver, chosen, span, &mut bundle_file).map_err(|e| format!("cannot open {}: {e:?}", chosen.name))?;
     let state = if state == RunState::Idle {
-        // The command line asks for the tree: load it, to the depth given or all of it.
         driver.policy_mut().depth = o.depth;
         driver.load_all(root).map_err(|e| format!("load failed: {e:?}"))?
     } else {
@@ -381,6 +562,7 @@ fn drive<P: Plugins, S: pparse_core::Sources>(
     if state == RunState::Waiting {
         eprintln!("pparse: the parse is waiting for more of the source");
     }
+    taken(&driver, o)?;
     Ok(((root, state), driver.store))
 }
 
@@ -434,12 +616,12 @@ fn xml_command(o: Options) -> Result<ExitCode, String> {
     let mut out = out.lock();
     if bytes.first().is_some_and(|b| *b == b'<') {
         let dump = pparse_xml::read_dump(&bytes[..]).map_err(|e| e.to_string())?;
-        out.write_all(&dump).map_err(|e| e.to_string())?;
+        out.write_all(&dump).map_err(written)?;
     } else {
         let fid = pparse_xml::Fidelity::from_name(o.fidelity.as_deref().unwrap_or("resume")).unwrap_or(pparse_xml::Fidelity::Resume);
         let mut buf = std::io::BufWriter::new(&mut out);
-        pparse_xml::write_dump_bytes(&bytes, fid, &mut buf).map_err(|e| e.to_string())?;
-        buf.flush().map_err(|e| e.to_string())?;
+        pparse_xml::write_dump_bytes(&bytes, fid, &mut buf).map_err(xml_written)?;
+        buf.flush().map_err(written)?;
     }
     Ok(ExitCode::SUCCESS)
 }

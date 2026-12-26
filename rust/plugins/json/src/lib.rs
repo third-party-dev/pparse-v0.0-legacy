@@ -51,8 +51,43 @@ const PROBE_WINDOW: u64 = 4096;
 /// follow them.
 const MAX_DEPTH: usize = 10_000;
 
+/// Formats that are written in JSON: the name of the profile, and the keys that its beginning has, all of one of these lists.
+const FORMATS: [(&str, &[&[&[u8]]]); 14] = [
+    // The manifest of an `.mlpackage` of Core ML.
+    ("mlpackage", &[&[b"itemInfoEntries", b"rootModelIdentifier"], &[b"fileFormatVersion", b"itemInfoEntries"]]),
+    // The configuration of a model of Hugging Face, and its index of files that are not safetensors.
+    ("transformers", &[&[b"architectures", b"model_type"], &[b"architectures", b"transformers_version"], &[b"model_type", b"transformers_version"], &[b"weight_map", b".bin"]]),
+    // The graph for TVM's graph executor, which looks like one of MXNet, and the list of weights beside a program for its VM.
+    ("tvm-graph", &[&[b"nodes", b"tvm_op", b"func_name"]]),
+    ("tvm-cache", &[&[b"records", b"dataPath", b"byteOffset"]]),
+    ("mxnet-symbol", &[&[b"nodes", b"op", b"name", b"inputs"], &[b"nodes", b"arg_nodes", b"heads"]]),
+    // A graph that oneDNN has written down.
+    ("onednn", &[&[b"version", b"engine_kind", b"fpmath_mode"]]),
+    // A network of Core ML after it is compiled, and the shapes in it.
+    ("espresso-net", &[&[b"format_version", b"layers", b"storage"], &[b"format_version", b"layers", b"bottom"]]),
+    ("espresso-shape", &[&[b"layer_shapes"]]),
+    // What the tree of the parameters in a checkpoint of Orbax was.
+    ("orbax", &[&[b"tree_metadata", b"key_metadata"], &[b"tree_metadata", b"use_ocdbt"]]),
+    // A network of VeriSilicon's Acuity.
+    ("acuity", &[&[b"MetaData", b"Layers", b"AcuityVersion"]]),
+    // What the converter of QNN writes beside the C++ code of a model.
+    ("qnn-net", &[&[b"model.cpp", b"model.bin"], &[b"model.cpp", b"\"graph"]]),
+    // A network of Hailo's compiler, and what an archive of them says of its content.
+    ("hailo-hn", &[&[b"\"name", b"net_params", b"\"layers"]]),
+    ("hailo-manifest", &[&[b"\"state", b"\"hn"]]),
+    // A model of XGBoost (`Booster.save_model` to `.json`): its keys come in this order, before the long lists.
+    ("xgboost-json", &[&[b"{\"learner", b"\"attributes", b"\"feature_names"]]),
+];
+
+/// Is every one of the keys there, with a quote where it ends?
+fn has(b: &[u8], keys: &[&[u8]]) -> bool {
+    keys.iter().all(|k| b.windows(k.len() + 1).any(|w| w[k.len()] == b'"' && w.starts_with(k)))
+}
+
 #[derive(Default)]
 pub struct Json {
+    /// The keys of a format, for its profile.
+    keys: Option<&'static [&'static [&'static [u8]]]>,
     pool: Pool,
     sessions: Sessions<St>,
 }
@@ -495,15 +530,48 @@ impl Plugin for Json {
                 claims: vec![],
                 container: None,
             },
-            profiles: vec![],
+            profiles: FORMATS
+                .iter()
+                .map(|(name, _)| Profile {
+                    name,
+                    fixed: Value::Map(vec![(Value::Text("format"), Value::Text(name))]),
+                    bundle_file: None,
+                    identification: Identification {
+                        extensions: vec![".json"],
+                        magic: vec![(0, b"{")],
+                        rank: Rank::Structure,
+                        supersedes: if *name == "tvm-graph" { vec!["json", "mxnet-symbol"] } else { vec!["json"] },
+                        load_policy: LoadPolicy::Full,
+                        claims: vec![],
+                        container: None,
+                    },
+                })
+                .collect(),
             unipath_drivers: vec!["ns+json"],
             value_layout_cddl: None,
             runtime_requirements: vec![],
+            inputs: 1,
+            takes: vec![],
         }
     }
 
     fn new() -> Self {
         Json::default()
+    }
+
+    fn fixed(&mut self, value: &Value<'_>) -> Result<(), StepError<'static>> {
+        self.keys = match value {
+            Value::Null => None,
+            Value::Map(m) => match m.as_slice() {
+                [(Value::Text("format"), Value::Text(name))] => FORMATS.iter().find(|(n, _)| n == name).map(|(_, k)| *k),
+                _ => None,
+            },
+            _ => None,
+        };
+        if self.keys.is_none() && *value != Value::Null {
+            return Err(StepError { code: ErrorCode::Unsupported, message: "the fixed state is a map with the name of a format" });
+        }
+        Ok(())
     }
 
     /// Does the beginning parse?
@@ -515,6 +583,11 @@ impl Plugin for Json {
         }
         if input.windows.is_empty() {
             return Probe::Read(vec![(BYTES_ID, Range { source: span.source, offset: span.offset, length: PROBE_WINDOW.min(span.length) })]);
+        }
+        if let Some(keys) = self.keys {
+            let b = input.windows[0].data;
+            let object = b.iter().find(|c| !matches!(c, b' ' | b'\t' | b'\r' | b'\n')) == Some(&b'{');
+            return Probe::Is(object && keys.iter().any(|k| has(b, k)));
         }
         let Some(mut st) = St::decode(&Value::Null, span) else { return Probe::Unknown };
         let mut cx = Cx { pool: &mut self.pool, ops: Vec::new(), locals: 0, span };

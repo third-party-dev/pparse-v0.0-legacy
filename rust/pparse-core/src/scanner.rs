@@ -45,6 +45,65 @@ pub enum FixedChoice {
     BundleFile(String),
 }
 
+/// A field of a node's value that names a companion file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Companion {
+    pub field: String,
+    /// The anchor, when its `*` (the stem of the file's own name) goes before the field: `<stem>*`.
+    anchor: Option<String>,
+}
+
+impl Companion {
+    /// The name the field stands for, in a file called `own`; `None` if that name does not fit.
+    pub fn file(&self, own: &[u8], field: &str) -> Option<Vec<u8>> {
+        let Some(anchor) = &self.anchor else { return Some(field.as_bytes().to_vec()) };
+        let (before, after) = anchor.split_once('*')?;
+        let stem = own.strip_prefix(before.as_bytes())?.strip_suffix(after.as_bytes())?;
+        Some([stem, field.as_bytes()].concat())
+    }
+}
+
+/// Files with numbered names that are one thing (spec/unipath.md, "Files in numbered parts").
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Parts {
+    /// The text around the two runs of digits, and how long those are.
+    text: [String; 3],
+    digits: [usize; 2],
+    pub number: String,
+    pub first: u64,
+    pub count: String,
+}
+
+impl Parts {
+    fn new(p: &pparse_msg::Parts) -> Option<Parts> {
+        let (a, rest) = p.name.split_once('#')?;
+        let (n, rest) = (1 + rest.len() - rest.trim_start_matches('#').len(), rest.trim_start_matches('#'));
+        let (b, rest) = rest.split_once('#')?;
+        let (m, c) = (1 + rest.len() - rest.trim_start_matches('#').len(), rest.trim_start_matches('#'));
+        if n > 9 || m > 9 || c.contains('#') {
+            return None;
+        }
+        Some(Parts { text: [a.to_string(), b.to_string(), c.to_string()], digits: [n, m], number: p.number.to_string(), first: p.first, count: p.count.to_string() })
+    }
+
+    /// The beginning of a file name, the number of the part from 1, and how many there are.
+    pub fn split<'n>(&self, name: &'n [u8]) -> Option<(&'n [u8], u64, u64)> {
+        let digits = |s: &'n [u8], n: usize| {
+            let (rest, d) = s.split_at(s.len().checked_sub(n)?);
+            d.iter().try_fold(0u64, |v, c| c.is_ascii_digit().then(|| v * 10 + u64::from(c - b'0'))).map(|v| (rest, v))
+        };
+        let (rest, count) = digits(name.strip_suffix(self.text[2].as_bytes())?, self.digits[1])?;
+        let (rest, number) = digits(rest.strip_suffix(self.text[1].as_bytes())?, self.digits[0])?;
+        let base = rest.strip_suffix(self.text[0].as_bytes())?;
+        (1 <= number && number <= count).then_some((base, number, count))
+    }
+
+    pub fn name(&self, base: &[u8], number: u64, count: u64) -> Vec<u8> {
+        let ([a, b, c], [n, m]) = (&self.text, self.digits);
+        [base, alloc::format!("{a}{number:0n$}{b}{count:0m$}{c}").as_bytes()].concat()
+    }
+}
+
 /// One thing a source can be identified as: a plugin or one of its profiles.
 #[derive(Clone, Debug)]
 pub struct Entry {
@@ -62,7 +121,11 @@ pub struct Entry {
     pub supersedes: Vec<String>,
     pub load_policy: LoadPolicy,
     /// The fields of a node's value that name a companion file.
-    pub companions: Vec<String>,
+    pub companions: Vec<Companion>,
+    /// How the files of something in numbered parts are called.
+    pub parts: Option<Parts>,
+    /// The kind of the nodes that lead to more names in another file.
+    pub tree: Option<String>,
     /// The unipath drivers of the plugin (`ns+tar`), in the plugin's own entry.
     pub drivers: Vec<String>,
 }
@@ -78,7 +141,14 @@ impl Entry {
             rank: i.rank,
             supersedes: i.supersedes.iter().map(|s| s.to_string()).collect(),
             load_policy: i.load_policy,
-            companions: i.claims.iter().flat_map(|c| c.members.iter()).map(|(role, _)| role.to_string()).collect(),
+            companions: i
+                .claims
+                .iter()
+                .flat_map(|c| c.members.iter().map(|m| (c.anchor, m)))
+                .map(|(anchor, (role, pattern))| Companion { field: role.to_string(), anchor: pattern.starts_with("<stem>").then(|| anchor.to_string()) })
+                .collect(),
+            parts: i.claims.iter().find_map(|c| Parts::new(&c.parts?)),
+            tree: i.claims.iter().find_map(|c| c.tree).map(str::to_string),
             drivers: Vec::new(),
         }
     }
@@ -247,7 +317,7 @@ impl Scanner {
 
     /// Open an identified source as a root node over `span` and load it as its policy says:
     /// `identify` registers the root and stops, `lazy` too (it loads on demand), `depth n` loads
-    /// to depth `n`, `full` loads everything. `bundle_file` turns a bundle file name into the
+    /// to depth `n`, `full` loads everything. A depth that the driver's policy already has goes before that. `bundle_file` turns a bundle file name into the
     /// bytes the profile's fixed state holds.
     pub fn open<P: Plugins, S: Sources>(
         &self,
@@ -257,7 +327,11 @@ impl Scanner {
         bundle_file: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
     ) -> Result<(NodeRef, RunState), DriverError> {
         let fixed = match &m.fixed {
-            FixedChoice::None => Value::Null,
+            FixedChoice::None => {
+                let given = driver.given(&m.plugin);
+                let given = decode_value(&given, &Limits::DEFAULT).map_err(|e| DriverError::Store(crate::Error::Cbor(e)))?;
+                return self.open_with(driver, m, span, &given);
+            }
             FixedChoice::Value(b) => decode_value(b, &Limits::DEFAULT).map_err(|e| DriverError::Store(crate::Error::Cbor(e)))?,
             FixedChoice::BundleFile(name) => match bundle_file(name) {
                 Some(bytes) => return self.open_with(driver, m, span, &Value::Bytes(&bytes)),
@@ -278,13 +352,11 @@ impl Scanner {
         match m.load_policy {
             LoadPolicy::Identify | LoadPolicy::Lazy => Ok((root, RunState::Idle)),
             LoadPolicy::Depth(n) => {
-                driver.policy_mut().depth = Some(usize::try_from(n).unwrap_or(usize::MAX));
+                let n = usize::try_from(n).unwrap_or(usize::MAX);
+                driver.policy_mut().depth.get_or_insert(n);
                 Ok((root, driver.load_all(root)?))
             }
-            LoadPolicy::Full => {
-                driver.policy_mut().depth = None;
-                Ok((root, driver.load_all(root)?))
-            }
+            LoadPolicy::Full => Ok((root, driver.load_all(root)?)),
         }
     }
 }

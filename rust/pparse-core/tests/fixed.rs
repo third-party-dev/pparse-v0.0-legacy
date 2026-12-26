@@ -38,6 +38,8 @@ impl Plugin for Schema {
             unipath_drivers: vec![],
             value_layout_cddl: None,
             runtime_requirements: vec![],
+            inputs: 1,
+            takes: vec![],
         }
     }
     fn new() -> Self {
@@ -234,6 +236,7 @@ fn a_full_delivery_with_the_wrong_digest_is_refused() {
         replies: vec![],
         ends: vec![SourceEnd { source: 1, end: pparse_msg::EndState::Final(4) }],
         budget: Budget { substeps: 1, ops: 1, bytes: 1 },
+        inputs: Vec::new(),
     }
     .encode(&mut bytes);
     let off = ctx.alloc(bytes.len() as u32);

@@ -1,0 +1,4 @@
+include "schema.fbs";
+
+root_type dlc.v3.Model;
+file_identifier "NETD";

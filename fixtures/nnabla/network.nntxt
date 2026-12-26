@@ -1,0 +1,10 @@
+network {
+  name: "model"
+  batch_size: 1
+  variable { name: "x" type: "Buffer" shape { dim: -1 dim: 2 } }
+  variable { name: "w" type: "Parameter" shape { dim: 2 } }
+  variable { name: "y" type: "Buffer" shape { dim: 2 } }
+  function { name: "sum" type: "Add2" input: "x" input: "w" output: "y" add2_param { inplace: false } }
+}
+executor { name: "default" network_name: "model" data_variable { variable_name: "x" }
+           output_variable { variable_name: "y" } }

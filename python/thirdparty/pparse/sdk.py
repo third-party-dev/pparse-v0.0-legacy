@@ -198,7 +198,8 @@ def serve_socket(plugin: Plugin, sock, record: Optional[str] = None) -> int:
 
 
 def load_recording(path: str) -> List[Tuple]:
-    """[("fixed", digest, value) | ("step", input_bytes, output_bytes), ...]"""
+    """[("fixed", digest, value) | ("step", input_bytes, output_bytes) | ("context", None, None), ...]: the frames of a
+    recording, by ``serve(record=...)`` or by the host's ``--record`` (which marks where a new context starts)."""
     out = []
     with open(path, "rb") as f:
         while True:
@@ -212,6 +213,8 @@ def load_recording(path: str) -> List[Tuple]:
                 out.append(("fixed", r.bytes_(), r.value()))
             elif name == "step":
                 out.append(("step", r.bytes_(), r.bytes_()))
+            elif name == "context":
+                out.append(("context", None, None))
             else:
                 raise FrameError("unknown recording entry")
 
@@ -221,9 +224,16 @@ def replay(plugin: Plugin, path: str) -> List[int]:
     session = Session(plugin)
     steps = 0
     bad = []
+    fixed = []  # every fixed state so far: a new context is told them again
     for kind, a, b in load_recording(path):
+        if kind == "context":
+            session = Session(plugin)
+            for f in fixed:
+                session.handle(f)
+            continue
         if kind == "fixed":
-            session.handle(_frame("fixed", cbor.encode(a), cbor.encode(b)))
+            fixed.append(_frame("fixed", cbor.encode(a), cbor.encode(b)))
+            session.handle(fixed[-1])
             continue
         reply = session.handle(_frame("step", a))
         r = Reader(reply)

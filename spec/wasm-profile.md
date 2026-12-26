@@ -63,7 +63,11 @@ is the expected equivalent; confirm before relying on it.
 float-to-int, multi-value and bulk memory; disable reference types, multi
 memory, tail calls, extended constants, custom page sizes, memory64 and wide
 arithmetic; build without the `simd` feature. Then reject
-`module.imports().count() != 0`.
+`module.imports().count() != 0`. Build with the feature `portable-dispatch`:
+the default goes from one instruction to the next with a call that the
+compiler has to turn into a jump, and where it does not, a step that only
+takes long overflows the host's stack and ends the process. Parsing real
+files took 1.2 to 1.8 times as long with it.
 
 **wasmtime 48.0.12:** enable bulk memory and multi-value; disable SIMD,
 relaxed SIMD, threads, memory64, multi memory, reference types, function

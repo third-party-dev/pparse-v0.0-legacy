@@ -5,6 +5,7 @@ use crate::write::xml_char;
 use crate::{Error, Fidelity, Result, b64};
 use pparse_cbor::{Value, encode_value};
 use pparse_core::Store;
+use pparse_core::identity::Uuid;
 use std::io::Read;
 
 const SECTIONS: [(&str, &str); 7] = [
@@ -783,7 +784,7 @@ impl<R: Read> Reader<R> {
 
     fn run(&mut self) -> Result<Vec<u8>> {
         let mut out = Vec::new();
-        let rec = |out: &mut Vec<u8>, tag: &str, body: Option<Ov>| {
+        let rec = |out: &mut Vec<u8>, tag: &str, body: Vec<Ov>| {
             let mut items = vec![Ov::Text(tag.into())];
             items.extend(body);
             encode_value(out, &Ov::List(items).view());
@@ -793,7 +794,8 @@ impl<R: Read> Reader<R> {
             return xml("the root element must be <pparse>");
         }
         let root = Elem { name, attrs, kids: vec![] };
-        root.only_attrs(&["version", "fidelity"])?;
+        let has_id = root.attrs.iter().any(|a| a.0 == "parse-id");
+        root.only_attrs(if has_id { &["version", "fidelity", "parse-id"] } else { &["version", "fidelity"] })?;
         if root.attr("version")? != "2" {
             return xml("only pparse version 2 is read");
         }
@@ -802,7 +804,13 @@ impl<R: Read> Reader<R> {
             Some(_) => return Err(Error::NotResumable),
             None => return xml("an unknown fidelity"),
         }
-        rec(&mut out, "header", Some(u(1)));
+        let mut header = vec![u(1)];
+        if has_id {
+            let text = root.attr("parse-id")?;
+            let id = Uuid::parse(text).filter(|i| i.to_string() == text);
+            header.push(Ov::Bytes(id.ok_or_else(|| Error::Xml("a bad parse-id".into()))?.0.to_vec()));
+        }
+        rec(&mut out, "header", header);
         for (i, (section, row)) in SECTIONS.iter().enumerate() {
             let Tok::Start { name, attrs, empty } = self.tok()? else { return xml(format!("<{section}> was expected")) };
             if name != *section {
@@ -828,7 +836,7 @@ impl<R: Read> Reader<R> {
                             5 => error_row(&e)?,
                             _ => request(&e)?,
                         };
-                        rec(&mut out, TABLES[i], Some(body));
+                        rec(&mut out, TABLES[i], vec![body]);
                     }
                     _ => return xml(format!("<{section}> holds <{row}> elements")),
                 }
@@ -841,7 +849,7 @@ impl<R: Read> Reader<R> {
         if !matches!(self.tok()?, Tok::Eof) {
             return xml("content after the root element");
         }
-        rec(&mut out, "end", None);
+        rec(&mut out, "end", vec![]);
         Ok(out)
     }
 }

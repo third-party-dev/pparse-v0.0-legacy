@@ -502,6 +502,28 @@ class Rules11to13(Base):
         self.assertEqual(d.load(root), FAILED)
         self.failed_with(d, root, "limit")
 
+    def test_a_step_given_the_same_that_adds_nothing_fails(self):
+        # Rule 11a. Asks for the same bytes again and again, adding nothing: stopped at its third step, the second
+        # time it is given the same, with nothing of that step committed.
+        mock = Mock()
+        mock.parser("p", lambda _: out(None, [], [msg.BytesReq(1, [msg.Range(1, 0, 8)])], msg.Wait()))
+        d, root = start_with(mock, Unlimited(), Config(), "p", None, None, bytes(10))
+        self.assertEqual(d.load(root), FAILED)
+        self.failed_with(d, root, "limit")
+        self.assertEqual(len(mock.calls()), 3)
+
+        # Given the same each time but adding a node each time: that is progress, and it ends when the plugin does.
+        mock, n = Mock(), [0]
+
+        def step(_):
+            n[0] += 1
+            return out(None, [add(0, S, "x", n[0])], [], msg.Done(0) if n[0] == 5 else msg.Again())
+
+        mock.parser("q", step)
+        d, root = start_with(mock, Unlimited(), Config(), "q", None, None, bytes(10))
+        self.assertEqual(d.load(root), DONE)
+        self.assertEqual(len(mock.calls()), 5)
+
     def test_budget_one_and_large_budgets_give_the_same_store(self):
         def run(substeps):
             mock = Mock()
@@ -1069,6 +1091,25 @@ class LoadAll(Base):
             self.assertEqual(len(mock.visits()), 2001)
             self.assertLessEqual(policy.asked, 2 * 2000)
 
+
+
+# ---------- rule 23 (part 2, here for its mock) ----------
+
+
+class Rule23(Base):
+    def test_a_span_past_a_final_end_is_marked_truncated(self):
+        # The file has 10 bytes: a node over 0+10 is fine, one over 4+100 crosses the end, and so does a child
+        # requested over 8+10 (marked when it is made, before it loads).
+        mock = Mock()
+        mock.parser("p", lambda _: out(None, [msg.AddOp(0, S, "in", Span(1, 0, 10), None), msg.AddOp(1, S, "far", Span(1, 4, 100), None)],
+                                       [msg.ChildReq(1, "c", msg.Empty(), None, Span(1, 8, 10), False, False)], msg.Done(10)))
+        mock.parser("c", lambda _: done(None))
+        d, root = start_with(mock, MaxDepth(0), Config(), "p", None, None, bytes(10))
+        self.assertEqual(d.load(root), DONE)
+        kids = {d.store.node(c).kind: d.store.node(c) for c in d.store.children(root)}
+        self.assertEqual({k: v.truncated for k, v in kids.items()}, {"in": False, "far": True, "node": True})
+        self.assertEqual(kids["far"].span, Span(1, 4, 100), "the requested extent is kept")
+        self.assertFalse(d.store.node(root).truncated)
 
 if __name__ == "__main__":
     unittest.main()

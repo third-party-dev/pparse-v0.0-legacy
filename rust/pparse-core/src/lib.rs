@@ -14,6 +14,7 @@ mod store;
 mod unipath;
 mod values;
 
+pub mod identity;
 pub use driver::*;
 pub use probe::*;
 pub use scanner::*;

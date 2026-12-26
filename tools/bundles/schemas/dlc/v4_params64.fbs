@@ -1,0 +1,4 @@
+include "schema.fbs";
+
+root_type dlc.v4.ModelParameters64;
+file_identifier "NR64";

@@ -1,0 +1,1 @@
+{"fileFormatVersion": "1.0.0", "itemInfoEntries": {"A": {"name": "model.mlmodel", "path": "com.apple.CoreML/model.mlmodel"}, "B": {"name": "weights", "path": "com.apple.CoreML/weights"}}, "rootModelIdentifier": "A"}

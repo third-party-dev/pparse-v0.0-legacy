@@ -7,7 +7,8 @@ given below, so a reader rebuilds the same dump records byte for byte.
 ## Document
 
 A document is UTF-8 XML 1.0 with root
-`<pparse version="2" fidelity="index|values|resume">`. Its children are, in
+`<pparse version="2" fidelity="index|values|resume">`, with the attribute `parse-id` (a UUID in lowercase,
+8-4-4-4-12) if the dump has one. Its children are, in
 order, `<sources>`, `<nodes>`, `<fixed>`, `<thunks>`, `<overlays>`,
 `<errors>` and `<requests>`, each holding one element per row in dump order
 (`source`, `node`, `fixed-state`, `thunk`, `overlay`, `error`, `request`).
@@ -117,6 +118,26 @@ is byte-identical by construction: every row field has exactly one form,
 every Value distinction (int vs bigint, float width and bits, text vs
 encoded text, map order and duplicate keys) has its own form, and nothing is
 omitted.
+
+## Schema
+
+[pparse-2.xsd](pparse-2.xsd) is generated: `python3 tools/xsd/make_xsd.py`
+(in `packages/ppnxt`) reads `value.cddl`, `step.cddl` and `store.cddl` and
+applies the rules above. Do not edit the schema. What this page says beyond
+the general rule for rows (names of sections, `omitted`, character data,
+lists without an element of their own) is in tables at the top of that
+program, so a change here is made there too. `cddl.py` (the reader of CDDL)
+and `xsd.py` beside it are general; yanntnxt's schemas are made with them too. After a change of the CDDL run it
+again; it stops at a field that no rule covers. `--check` fails if the schema
+is out of date.
+
+The schema follows the CDDL: a field that is a noderef holds only
+`<noderef>`, numbers are limited to 64 bits, and error codes are those of
+`step.cddl`. XSD 1.0 cannot make one attribute or element depend on another
+attribute, so only the readers check the `length` of an `end`, the number of
+digits of a float, content missing without `omitted`, and which fidelity
+allows `omitted`; they also check canonical rules such as a `bigint` that
+would fit an `int`.
 
 ## Verification and streaming
 

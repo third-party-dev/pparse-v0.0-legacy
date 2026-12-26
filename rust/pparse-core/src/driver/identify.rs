@@ -45,7 +45,7 @@ impl<P: Plugins, S: Sources, L: Policy> Driver<P, S, L> {
     /// The encoded fixed state an entry opens with; `None` if its bundle file is not there.
     fn entry_fixed(&self, entry: &Entry) -> Option<Vec<u8>> {
         match &entry.fixed {
-            FixedChoice::None => Some(enc(&Value::Null)),
+            FixedChoice::None => Some(self.given(&entry.plugin)),
             FixedChoice::Value(b) => Some(b.clone()),
             FixedChoice::BundleFile(_) => self.plugins.bundle_file(&entry.name).map(|b| enc(&Value::Bytes(&b))),
         }

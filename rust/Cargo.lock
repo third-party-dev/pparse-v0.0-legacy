@@ -56,7 +56,19 @@ name = "pparse-bfbs"
 version = "0.1.0"
 
 [[package]]
+name = "pparse-bzip2"
+version = "0.1.0"
+dependencies = [
+ "pparse-codec",
+ "pparse-digest",
+]
+
+[[package]]
 name = "pparse-cbor"
+version = "0.1.0"
+
+[[package]]
+name = "pparse-codec"
 version = "0.1.0"
 
 [[package]]
@@ -67,6 +79,13 @@ dependencies = [
  "pparse-digest",
  "pparse-msg",
  "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-deepcabac"
+version = "0.1.0"
+dependencies = [
+ "pparse-codec",
 ]
 
 [[package]]
@@ -89,6 +108,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "pparse-lz4"
+version = "0.1.0"
+dependencies = [
+ "pparse-codec",
+ "pparse-digest",
+]
+
+[[package]]
+name = "pparse-lzma"
+version = "0.1.0"
+dependencies = [
+ "pparse-codec",
+ "pparse-digest",
+]
+
+[[package]]
 name = "pparse-msg"
 version = "0.1.0"
 dependencies = [
@@ -107,9 +142,90 @@ dependencies = [
 ]
 
 [[package]]
+name = "pparse-plugin-barracuda"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-bigdl_weights"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-bson"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-bytes"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-bzip2"
+version = "0.1.0"
+dependencies = [
+ "pparse-bzip2",
+ "pparse-codec",
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-cambricon"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-catboost"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-cntk"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
 name = "pparse-plugin-conformance"
 version = "0.1.0"
 dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-cuda_fatbin"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-darknet"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-deepcabac"
+version = "0.1.0"
+dependencies = [
+ "pparse-codec",
+ "pparse-deepcabac",
  "pparse-sdk",
 ]
 
@@ -121,6 +237,41 @@ dependencies = [
  "pparse-core",
  "pparse-deflate",
  "pparse-msg",
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-dlc"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-dot"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-elf"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-espdl"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-espresso"
+version = "0.1.0"
+dependencies = [
  "pparse-sdk",
 ]
 
@@ -140,6 +291,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "pparse-plugin-flexbuffers"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-gguf"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
 name = "pparse-plugin-gzip"
 version = "0.1.0"
 dependencies = [
@@ -148,7 +313,217 @@ dependencies = [
 ]
 
 [[package]]
+name = "pparse-plugin-hdf5"
+version = "0.1.0"
+dependencies = [
+ "pparse-deflate",
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-hef"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-imgdnn"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-java"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
 name = "pparse-plugin-json"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-keras"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-kmodel"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-latin1"
+version = "0.1.0"
+dependencies = [
+ "pparse-codec",
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-lightgbm"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-litertlm"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-lz4"
+version = "0.1.0"
+dependencies = [
+ "pparse-codec",
+ "pparse-lz4",
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-lzma"
+version = "0.1.0"
+dependencies = [
+ "pparse-codec",
+ "pparse-lzma",
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-macho"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-megengine"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-mil_blob"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-mlir"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-mlnet"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-msgpack"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-mxnet"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-ncnn"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-nd4j"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-nnb"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-nnef"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-nnr"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-numpy"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-ocdbt"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-om"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-paddle_lite"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-paddle_params"
+version = "0.1.0"
+dependencies = [
+ "pparse-protodesc",
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-pe"
 version = "0.1.0"
 dependencies = [
  "pparse-sdk",
@@ -162,7 +537,47 @@ dependencies = [
 ]
 
 [[package]]
+name = "pparse-plugin-ppmd"
+version = "0.1.0"
+dependencies = [
+ "pparse-codec",
+ "pparse-ppmd",
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-protobuf"
+version = "0.1.0"
+dependencies = [
+ "pparse-protodesc",
+ "pparse-sdk",
+]
+
+[[package]]
 name = "pparse-plugin-pytorch"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-qnn"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-rar"
+version = "0.1.0"
+dependencies = [
+ "pparse-codec",
+ "pparse-digest",
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-rknn"
 version = "0.1.0"
 dependencies = [
  "pparse-sdk",
@@ -183,7 +598,135 @@ dependencies = [
 ]
 
 [[package]]
+name = "pparse-plugin-samsung_nnc"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-sevenzip"
+version = "0.1.0"
+dependencies = [
+ "pparse-digest",
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-snappy"
+version = "0.1.0"
+dependencies = [
+ "pparse-codec",
+ "pparse-sdk",
+ "pparse-snappy",
+]
+
+[[package]]
+name = "pparse-plugin-stream"
+version = "0.1.0"
+dependencies = [
+ "pparse-digest",
+ "pparse-sdk",
+]
+
+[[package]]
 name = "pparse-plugin-tar"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-tengine"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-tensorrt"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-tf_table"
+version = "0.1.0"
+dependencies = [
+ "pparse-protodesc",
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-tfrecord"
+version = "0.1.0"
+dependencies = [
+ "pparse-digest",
+ "pparse-protodesc",
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-tnn"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-torch7"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-tvm"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-ubjson"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-unrar"
+version = "0.1.0"
+dependencies = [
+ "pparse-codec",
+ "pparse-rar",
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-vnnmodel"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-xgboost"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-xml"
+version = "0.1.0"
+dependencies = [
+ "pparse-sdk",
+]
+
+[[package]]
+name = "pparse-plugin-zarr"
 version = "0.1.0"
 dependencies = [
  "pparse-sdk",
@@ -197,12 +740,60 @@ dependencies = [
 ]
 
 [[package]]
+name = "pparse-plugin-zstd"
+version = "0.1.0"
+dependencies = [
+ "pparse-codec",
+ "pparse-sdk",
+ "pparse-zstd",
+]
+
+[[package]]
+name = "pparse-ppmd"
+version = "0.1.0"
+dependencies = [
+ "pparse-codec",
+]
+
+[[package]]
+name = "pparse-protodesc"
+version = "0.1.0"
+
+[[package]]
+name = "pparse-rar"
+version = "0.1.0"
+dependencies = [
+ "pparse-codec",
+ "pparse-digest",
+ "pparse-ppmd",
+]
+
+[[package]]
 name = "pparse-sdk"
 version = "0.1.0"
 dependencies = [
  "pparse-cbor",
+ "pparse-codec",
  "pparse-digest",
  "pparse-msg",
+]
+
+[[package]]
+name = "pparse-snappy"
+version = "0.1.0"
+dependencies = [
+ "pparse-codec",
+ "pparse-digest",
+]
+
+[[package]]
+name = "pparse-web"
+version = "0.1.0"
+dependencies = [
+ "pparse-cbor",
+ "pparse-core",
+ "pparse-msg",
+ "pparse-sdk",
 ]
 
 [[package]]
@@ -211,6 +802,14 @@ version = "0.1.0"
 dependencies = [
  "pparse-cbor",
  "pparse-core",
+]
+
+[[package]]
+name = "pparse-zstd"
+version = "0.1.0"
+dependencies = [
+ "pparse-codec",
+ "pparse-digest",
 ]
 
 [[package]]

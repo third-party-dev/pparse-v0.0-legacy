@@ -33,6 +33,11 @@ impl Default for Values {
 }
 
 impl Values {
+    /// The bytes the arena holds, with its index: it grows until it is built again ([`Values::moving`]).
+    pub fn footprint(&self) -> u64 {
+        (self.bytes.len() + self.ranges.len() * 16) as u64
+    }
+
     /// An arena where [`Values::NULL`] is already interned.
     pub fn new() -> Self {
         let mut v = Values { bytes: Vec::new(), ranges: Vec::new(), by_hash: BTreeMap::new() };
@@ -91,6 +96,11 @@ impl Values {
         self.ranges.len()
     }
 
+    /// Start a new arena for those of these values that are still named.
+    pub(crate) fn moving(&self) -> Moving<'_> {
+        Moving { old: self, new: Values::new(), moved: alloc::vec![None; self.ranges.len()] }
+    }
+
     pub fn is_empty(&self) -> bool {
         false
     }
@@ -98,5 +108,23 @@ impl Values {
     /// Bytes of encoded values held.
     pub fn byte_len(&self) -> usize {
         self.bytes.len()
+    }
+}
+
+/// A new arena while the values that are kept move into it, each with a new id.
+pub(crate) struct Moving<'a> {
+    old: &'a Values,
+    new: Values,
+    moved: Vec<Option<ValueId>>,
+}
+
+impl Moving<'_> {
+    pub fn keep(&mut self, id: ValueId) -> ValueId {
+        let slot = &mut self.moved[id.0 as usize];
+        *slot.get_or_insert_with(|| self.new.intern_checked(self.old.encoded(id)))
+    }
+
+    pub fn done(self) -> Values {
+        self.new
     }
 }

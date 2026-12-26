@@ -4,6 +4,7 @@
 use crate::{Error, Fidelity, Result, b64};
 use pparse_cbor::{Decoder, Limits, Value};
 use pparse_core::Store;
+use pparse_core::identity::Uuid;
 use std::io::Write;
 
 const SECTIONS: [(&str, &str); 7] = [
@@ -396,13 +397,19 @@ impl<'w> Xml<'w> {
         let tag = text(l.first().ok_or(Error::Dump("an empty record"))?)?;
         match tag {
             "header" => {
-                if self.started || l.len() != 2 || uint(&l[1])? != 1 {
+                if self.started || !matches!(l.len(), 2 | 3) || uint(&l[1])? != 1 {
                     return Err(Error::Dump("a bad header record"));
                 }
                 self.started = true;
                 self.raw("<pparse version=\"2\" fidelity=\"")?;
                 self.raw(self.fid.name())?;
-                self.raw("\">\n")
+                self.raw("\"")?;
+                if let Some(id) = l.get(2) {
+                    let Value::Bytes(b) = id else { return Err(Error::Dump("a bad parse id")) };
+                    let id = Uuid((*b).try_into().map_err(|_| Error::Dump("a bad parse id"))?);
+                    self.attr("parse-id", &id.to_string())?;
+                }
+                self.raw(">\n")
             }
             "end" => {
                 if !self.started || self.done || l.len() != 1 {

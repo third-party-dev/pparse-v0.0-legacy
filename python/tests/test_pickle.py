@@ -4,6 +4,7 @@ equals what pickle.loads builds. Also truncated streams and the 100k list."""
 
 import collections
 import datetime
+import json
 import os
 import pickle
 import pickletools
@@ -20,6 +21,8 @@ from thirdparty.pparse.handle import NodeHandle
 from thirdparty.pparse.scanner import FixedChoice, ScanPolicy
 from thirdparty.pparse.sources import SourceSet
 from thirdparty.pparse.store import Store
+
+JOBLIB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "thirdparty_pparse", "tests", "data", "joblib")
 
 
 def parse(data, fixed=None):
@@ -86,6 +89,10 @@ class Point:
         self.x = 1
 
 
+class Named(dict):
+    """A class that is a dict."""
+
+
 PLAIN = {
     "ints": [0, 1, -1, 255, 256, 65535, 65536, -(2**31), 2**31, 2**63, 2**100, -(2**70)],
     "floats": [0.0, 1.5, -2.25, 1e300],
@@ -149,6 +156,16 @@ class PickleOracle(unittest.TestCase):
         self.assertEqual(dict(store.node(function).value.pairs), {"module": "datetime", "name": "date"})
         self.assertEqual(store.node(args).value, "tuple")
 
+    def test_a_state_is_there_in_each_place_of_the_object(self):
+        """BUILD changes an object that the memo already has."""
+        for protocol in (2, 4):
+            x = Point()
+            store, root = parse(pickle.dumps([x, [x]], protocol=protocol))
+            first, inner = store.children(object_of(store, root))
+            for n in (first, store.children(inner)[0]):
+                self.assertEqual(store.node(n).value, "build")
+                self.assertEqual(to_python(store, store.children(n)[1]), {"x": 1})
+
     def test_an_object_has_its_class_and_state(self):
         store, root = parse(pickle.dumps({"p": Point()}, protocol=4))
         read = NodeHandle(parse.driver, object_of(store, root))
@@ -162,7 +179,7 @@ class PickleOracle(unittest.TestCase):
         store, root = parse(pickle.dumps(data, protocol=4))
         keys = [store.node(m).value for m in store.children(object_of(store, root))]
         self.assertEqual(keys[:3] + keys[4:5], [1, [2, ["x", None]], None, b"k"])
-        self.assertEqual(dict(keys[5].pairs), {"type": "frozenset"})
+        self.assertEqual(dict(keys[5].pairs), {"type": "frozenset", "key": 5})
 
     def test_long_text_and_bytes_stay_in_the_file(self):
         obj = ["t" * 1025, b"b" * 3000, "u" * 5000, b"c" * 70000, "short"]
@@ -179,6 +196,48 @@ class PickleOracle(unittest.TestCase):
                 self.assertEqual(v.span, v.value)
                 raw = want if isinstance(want, bytes) else want.encode()
                 self.assertEqual(data[v.value.offset : v.value.offset + v.value.length], raw)
+
+    def test_arrays_of_joblib(self):
+        """Their elements lie in the file after the object that describes them."""
+        with open(os.path.join(JOBLIB, "manifest.json")) as f:
+            arrays = json.load(f)["arrays"]
+        for proto in (2, 3, 4, 5):
+            with open(os.path.join(JOBLIB, "arrays-p%d.joblib" % proto), "rb") as f:
+                data = f.read()
+            store, root = parse(data)
+            self.assertEqual(store.errors(root), [], proto)
+            data_nodes = [v for v in map(store.node, store.children(root)) if v.kind == "data"]
+            there = [data[v.span.offset :][: v.span.length].hex() for v in data_nodes]
+            for name, a in arrays.items():
+                if name != "obj":
+                    self.assertIn(a["hex"], there, (proto, name))
+            # "obj", an array of objects, is a pickle of its own between the opcodes (yannt-j0u5.30): its object goes
+            # into the array, and "str" after it is read.
+            (inside,) = [v for v in data_nodes if dict(v.value.pairs).get("objects")]
+            (obj,) = [store.children(m)[0] for m in store.children(object_of(store, root)) if store.node(m).value == "obj"]
+            self.assertEqual(store.node(obj).value, "items")
+            # numpy's _reconstruct(...) built with the state (version, shape, dtype, fortran, the list of objects)
+            built = store.children(obj)[1]
+            state = store.children(built)[1]
+            self.assertEqual(to_python(store, store.children(state)[4]), ["a", None, 3], proto)
+            if proto == 4:
+                # A cut inside the pickle of the objects is a truncated pickle.
+                for cut in range(inside.span.offset + 1, inside.span.offset + inside.span.length, 7):
+                    store, root = parse(data[:cut])
+                    self.assertEqual({e[1].code for e in store.errors(root)}, {"truncated"}, cut)
+        with open(os.path.join(JOBLIB, "bare-array.joblib"), "rb") as f:
+            data = f.read()
+        for cut in range(150, len(data)):
+            store, root = parse(data[:cut])
+            self.assertEqual({e[1].code for e in store.errors(root)}, {"truncated"}, cut)
+
+    def test_what_is_put_into_an_object_of_a_class(self):
+        d = Named(a=1, b=[2])
+        for proto in (2, 4):
+            store, root = parse(pickle.dumps(d, protocol=proto))
+            top = object_of(store, root)
+            self.assertEqual(store.node(top).value, "items")
+            self.assertEqual(to_python(store, store.children(top)[1]), {"a": 1, "b": [2]})
 
     def test_a_parent_can_ask_for_the_object_alone(self):
         store, root = parse(pickle.dumps(PLAIN, protocol=4), {"ops": False})

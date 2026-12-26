@@ -1,0 +1,29 @@
+# Written for pparse: a flow limiter with a back edge, a tagged stream, a side packet, an opaque Any option.
+input_stream: "input_video"
+output_stream: "output_video"
+node {
+  calculator: "ConstantSidePacketCalculator"
+  output_side_packet: "PACKET:num_hands"
+}
+node {
+  name: "flow_limiter"
+  calculator: "FlowLimiterCalculator"
+  input_stream: "input_video"
+  input_stream: "FINISHED:output_video"
+  input_stream_info: {
+    tag_index: "FINISHED"
+    back_edge: true
+  }
+  output_stream: "throttled_input_video"
+}
+node {
+  calculator: "TrackerSubgraph"
+  input_stream: "IMAGE:0:throttled_input_video"
+  input_side_packet: "NUM_HANDS:num_hands"
+  output_stream: "IMAGE:output_video"
+  node_options {
+    type_url: "type.googleapis.com/mediapipe.TrackerOptions"
+    value: "\010\002"
+  }
+}
+type: "ExampleGraph"

@@ -1,0 +1,38 @@
+{
+ "Layers": {
+  "input_0": {
+   "name": "input",
+   "op": "input",
+   "inputs": [],
+   "outputs": [
+    "out0"
+   ]
+  },
+  "relu_1": {
+   "name": "relu",
+   "op": "relu",
+   "inputs": [
+    "@input_0:out0"
+   ],
+   "outputs": [
+    "out0"
+   ],
+   "parameters": {
+    "alpha": 0
+   }
+  },
+  "output_2": {
+   "name": "output",
+   "op": "output",
+   "inputs": [
+    "@relu_1:out0"
+   ],
+   "outputs": []
+  }
+ },
+ "MetaData": {
+  "AcuityVersion": "6",
+  "Name": "fixture",
+  "Platform": "tensorflow"
+ }
+}

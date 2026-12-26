@@ -52,6 +52,8 @@ fn pparse_plugin_example_manifest() -> Manifest<'static> {
         unipath_drivers: vec![],
         value_layout_cddl: None,
         runtime_requirements: vec![],
+        inputs: 1,
+        takes: vec![],
     }
 }
 
@@ -73,6 +75,7 @@ fn input(fixed: Fixed<'_>) -> Vec<u8> {
         replies: vec![],
         ends: vec![SourceEnd { source: 1, end: EndState::Final(8) }],
         budget: Budget { substeps: 1, ops: 1, bytes: 8 },
+        inputs: Vec::new(),
     };
     let mut b = Vec::new();
     i.encode(&mut b);

@@ -15,7 +15,8 @@ input = {
   "windows": [* window],
   "replies": [* reply],
   "ends": [+ source-end],       ; the node's source first, then every source named by a window
-  "budget": budget
+  "budget": budget,
+  ? "inputs": [+ span]          ; a codec's inputs after the first, which is "span"
 }
 fixed-delivery = ["full", digest256, value] / ["digest", digest256]
 source-end = [source: u64, end: end-state]

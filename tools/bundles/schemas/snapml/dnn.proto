@@ -1,0 +1,84 @@
+// SnapML (Snap Lens Studio) .dnn model: a protobuf "dnn.Model". No vendor schema exists; this file was written for
+// pparse from facts: field numbers and wire types read on three public models (docs/formats/FORMAT-snapml.md,
+// "Structures", E4: every file tiles as these messages), names from Netron's reverse-engineered reader
+// (source/dnn-proto.js, MIT) where it has one. Fields of unknown meaning are named field_<number>.
+syntax = "proto2";
+
+package dnn;
+
+message Model {
+  optional string name = 1;
+  optional int32 version = 2;
+  repeated int32 input_shape = 4;      // unpacked: four values per input_name (stored order differs from NCHW)
+  repeated string input_name = 7;
+  repeated Node node = 10;
+  repeated Parameter input = 12;
+  repeated Parameter output = 13;
+  optional fixed64 field_14 = 14;     // 8 bytes; Netron reads a double, but the values look like hashes (E1)
+}
+
+message Parameter {
+  optional string name = 1;
+  optional Shape shape = 2;
+}
+
+message Shape {
+  optional int32 dim0 = 1;
+  optional int32 dim1 = 2;
+  optional int32 dim2 = 3;
+  optional int32 dim3 = 4;
+}
+
+message Node {
+  optional Layer layer = 1;
+  repeated string input = 2;
+  repeated string output = 3;
+}
+
+message Layer {
+  optional string name = 1;
+  optional string type = 2;            // op type: conv, relu, eltwise, depthdeconv, concat, resize, ...
+  optional int32 filters = 3;
+  optional int32 field_7 = 7;
+  optional int32 field_8 = 8;
+  optional int32 groups = 9;
+  optional int32 field_10 = 10;
+  optional int32 field_11 = 11;
+  optional float slope = 14;
+  optional float intercept = 15;
+  repeated Tensor weight = 50;
+  optional int32 axis = 65;
+  optional int32 operation = 72;
+  optional int32 field_77 = 77;
+  optional float scale = 79;
+  optional int32 pad_1 = 80;
+  optional int32 pad_2 = 81;
+  optional int32 pad_3 = 82;
+  optional int32 pad_4 = 83;
+  optional int32 pad_5 = 84;
+  optional int32 field_85 = 85;
+  optional int32 field_90 = 90;
+  optional bool is_quantized = 101;
+  optional Buffer quantization = 104;
+  optional int32 stride_w = 109;
+  optional int32 stride_h = 110;
+  optional int32 kernel_w = 111;
+  optional int32 kernel_h = 112;
+  optional int32 field_115 = 115;
+  optional int32 field_116 = 116;
+}
+
+message Buffer {
+  optional bytes data = 5;
+}
+
+// Four dims (dim0 outermost). data: IEEE half floats, little-endian, padded with zeros to a multiple of 4 bytes
+// (E3 on 329 tensors: length = 2 x elements, + 2 when the count is odd). quantized_data: no sample.
+message Tensor {
+  optional int32 dim0 = 1;
+  optional int32 dim1 = 2;
+  optional int32 dim2 = 3;
+  optional int32 dim3 = 4;
+  optional bytes data = 5;
+  optional bytes quantized_data = 6;
+}

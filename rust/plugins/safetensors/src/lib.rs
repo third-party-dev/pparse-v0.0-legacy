@@ -20,6 +20,7 @@ extern crate alloc;
 use alloc::vec;
 use alloc::vec::Vec;
 use pparse_sdk::cbor::Value;
+use pparse_sdk::dtype::safetensors_bits;
 use pparse_sdk::live::{Cx, Flow, Live, State};
 use pparse_sdk::msg::*;
 use pparse_sdk::pool::*;
@@ -44,6 +45,8 @@ const CHILD: u8 = 1;
 const KEYS: u8 = 2;
 const FIELDS: u8 = 3;
 const METADATA: u8 = 4;
+/// What follows the object in the header: `idx` is how much of it was read.
+const PADDING: u8 = 5;
 
 struct St {
     ph: u8,
@@ -175,18 +178,6 @@ impl State for St {
     }
 }
 
-fn dtype_bits(d: &[u8]) -> Option<u64> {
-    Some(match d {
-        b"BOOL" | b"U8" | b"I8" | b"F8_E4M3" | b"F8_E5M2" | b"F8_E8M0" | b"F8_E4M3FNUZ" | b"F8_E5M2FNUZ" => 8,
-        b"U16" | b"I16" | b"F16" | b"BF16" => 16,
-        b"U32" | b"I32" | b"F32" => 32,
-        b"U64" | b"I64" | b"F64" | b"C64" => 64,
-        b"F4" => 4,
-        b"F6_E2M3" | b"F6_E3M2" => 6,
-        _ => return None,
-    })
-}
-
 /// The bytes of a key or a string value, if it is text (valid or not).
 fn text_bytes<'a>(v: &Value<'a>) -> Option<&'a [u8]> {
     match v {
@@ -275,7 +266,7 @@ impl St {
         // The number of bytes the dtype and shape imply.
         let mut nbytes: Option<u64> = None;
         if error.is_none() {
-            let bits = dtype.as_deref().and_then(dtype_bits);
+            let bits = dtype.as_deref().and_then(safetensors_bits);
             let mut elems: Option<u128> = Some(1);
             for d in &shape {
                 elems = elems.and_then(|e| e.checked_mul(*d as u128)).filter(|e| *e <= u64::MAX as u128);
@@ -431,17 +422,35 @@ impl Safetensors {
                     }]);
                 };
                 match &r.result {
-                    ReplyResult::Child { node, .. } => {
+                    ReplyResult::Child { node, consumed, .. } => {
                         st.header = *node;
-                        st.ph = KEYS;
+                        (st.ph, st.idx) = (PADDING, *consumed);
                         Flow::Again
                     }
+                    ReplyResult::Error(e) if e.code == ErrorCode::Unsupported => Flow::Fail(ErrorCode::Unsupported, "the header could not be parsed"),
                     ReplyResult::Error(e) => Flow::Fail(
                         if e.code == ErrorCode::Truncated { ErrorCode::Truncated } else { ErrorCode::Malformed },
                         "the header is not a valid JSON object",
                     ),
                     _ => Flow::Fail(ErrorCode::Internal, "unexpected reply"),
                 }
+            }
+            PADDING => {
+                if let Some(w) = input.windows.first() {
+                    st.idx += w.data.len() as u64;
+                    if w.data.iter().any(|b| !b.is_ascii_whitespace()) {
+                        cx.ops.push(POp::Error { node: NodeTarget::SelfNode, code: ErrorCode::Malformed, message: "bytes that are not spaces follow the JSON object in the header" });
+                        st.idx = st.hlen;
+                    } else if w.data.is_empty() {
+                        st.idx = st.hlen;
+                    }
+                }
+                if st.idx < st.hlen {
+                    let rest = Range { source: span.source, offset: span.offset + 8 + st.idx, length: (st.hlen - st.idx).min(1 << 16) };
+                    return Flow::Wait(vec![PReq::Bytes { id: 1, ranges: vec![rest] }]);
+                }
+                (st.ph, st.idx) = (KEYS, 0);
+                Flow::Again
             }
             KEYS => {
                 let Some(r) = input.replies.first() else {
@@ -604,6 +613,8 @@ impl Plugin for Safetensors {
             unipath_drivers: vec!["ns+safetensors"],
             value_layout_cddl: None,
             runtime_requirements: vec![],
+            inputs: 1,
+            takes: vec![],
         }
     }
 

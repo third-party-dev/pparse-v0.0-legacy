@@ -22,6 +22,7 @@ from typing import Dict, List, Optional, Tuple
 
 from . import cbor, msg, sdk
 from .driver import Plugins, Trap
+from .objects import MACHO_MACHINES, OWN, PE_MACHINES, Refusal, macho_symbols, pe_symbols
 
 SYMBOL_PREFIX = "pparse_plugin_v1_"
 STEP_FUEL = 1 << 34  # a safety limit, separate from the step budget
@@ -72,6 +73,19 @@ def elf_symbols(path: str) -> List[str]:
     return names
 
 
+def library_symbols(path: str) -> List[str]:
+    """The ``pparse_plugin_v1_*`` symbols that a library for this system and CPU exports."""
+    if OWN == ".so":
+        return elf_symbols(path)
+    machine, read = platform.machine().lower(), pe_symbols if OWN == ".dll" else macho_symbols
+    with open(path, "rb") as f:
+        data = f.read()
+    try:
+        return read(data, (PE_MACHINES if OWN == ".dll" else MACHO_MACHINES).get(machine, 0))
+    except Refusal as e:
+        raise LoadError(str(e)) from None
+
+
 # ---------- native shared libraries ----------
 
 
@@ -91,7 +105,7 @@ class NativeLibrary:
     """A loaded plugin shared library. A library is never unloaded; the host process keeps it."""
 
     def __init__(self, path: str, plugin_id: Optional[str] = None):
-        symbols = elf_symbols(path)
+        symbols = library_symbols(path)
         ids = [s[len(SYMBOL_PREFIX):] for s in symbols]
         if plugin_id is None:
             if len(ids) != 1:
@@ -466,9 +480,11 @@ class PluginSet(Plugins):
 
     def __init__(self):
         self._by_id: Dict[str, Tuple[str, object]] = {}  # id -> (version, context factory)
+        self._extra: Dict[str, Tuple[int, list]] = {}  # of their manifests: inputs and takes
         self._scanner = None
         #: The bundle file of each profile that has one.
         self.files: Dict[str, str] = {}
+        self.embedded: Dict[str, bytes] = {}
 
     def _register(self, manifest_bytes: bytes, factory, plugin_id: Optional[str] = None) -> msg.Manifest:
         try:
@@ -482,6 +498,7 @@ class PluginSet(Plugins):
         if m.id in self._by_id:
             raise LoadError("duplicate plugin id %s" % m.id)
         self._by_id[m.id] = (m.version, factory)
+        self._extra[m.id] = (m.inputs or 1, m.takes or [])
         self._table().add_manifest(m)
         return m
 
@@ -501,24 +518,29 @@ class PluginSet(Plugins):
         self._scanner = scanner
 
     def bundle_file(self, profile: str) -> Optional[bytes]:
+        if profile in self.embedded:
+            return self.embedded[profile]
         try:
             with open(self.files[profile], "rb") as f:
                 return f.read()
         except (KeyError, OSError):
             return None
 
-    def register(self, plugin_id: str, version: str, factory) -> None:
+    def register(self, plugin_id: str, version: str, factory, manifest: Optional[msg.Manifest] = None) -> None:
         """Add a plugin whose manifest the caller already has (discovery read it): ``factory()`` gives a context."""
         if plugin_id in self._by_id:
             raise LoadError("duplicate plugin id %s" % plugin_id)
         self._by_id[plugin_id] = (version, factory)
+        if manifest is not None:
+            self._extra[plugin_id] = (manifest.inputs or 1, manifest.takes or [])
 
     def add_native(self, path: str, plugin_id: Optional[str] = None) -> msg.Manifest:
         lib = NativeLibrary(path, plugin_id)
         return self._register(lib.manifest_bytes, lib.context, lib.id)
 
-    def add_wasm(self, path: str) -> msg.Manifest:
-        mod = WasmModule(path)
+    def add_wasm(self, path: Optional[str], data: Optional[bytes] = None) -> msg.Manifest:
+        """A WASM plugin from its file, or from its bytes (an embedded plugin)."""
+        mod = WasmModule(data=data) if data is not None else WasmModule(path)
         return self._register(mod.manifest_bytes, mod.context)
 
     def add_rpc(self, command: RpcCommand, plugin_id: Optional[str] = None, timeout: float = 60.0) -> msg.Manifest:
@@ -535,6 +557,12 @@ class PluginSet(Plugins):
         """``factory()`` returns a fresh ``sdk.Plugin``."""
         manifest = msg.encode_manifest(factory().manifest())
         return self._register(manifest, lambda: InProcessContext(factory()), plugin_id)
+
+    def inputs(self, codec: str) -> int:
+        return self._extra.get(codec, (1, []))[0]
+
+    def takes(self, parser: str) -> list:
+        return self._extra.get(parser, (1, []))[1]
 
     def ids(self) -> List[str]:
         return sorted(self._by_id)

@@ -27,8 +27,9 @@ def open_chain(data):
     assert not failed, failed
     scanner = reg.scanner()
     store, sources = Store(), SourceSet()
-    d = tempfile.mkdtemp(prefix="chain-")
-    path = os.path.join(d, "weights.tar.gz")
+    tmp = tempfile.TemporaryDirectory(prefix="chain-")
+    unittest.addModuleCleanup(tmp.cleanup)
+    path = os.path.join(tmp.name, "weights.tar.gz")
     with open(path, "wb") as f:
         f.write(data)
     src = sources.add_file(store, path)

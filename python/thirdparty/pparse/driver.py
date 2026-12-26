@@ -58,6 +58,14 @@ class Plugins:
         """The bytes of the bundle file that a profile opens with."""
         return None
 
+    def inputs(self, codec: str) -> int:
+        """How many inputs a codec takes at most (``inputs`` of its manifest)."""
+        return 1
+
+    def takes(self, parser: str) -> list:
+        """The names of what a parser can be given beside its file (``takes`` of its manifest)."""
+        return []
+
 
 class Sources:
     """Source bytes. ``read`` gives exactly the range or ``None``; ``read_up_to`` fewer where the source ends."""
@@ -112,10 +120,15 @@ class Config:
     reuse_contexts: bool = True  # rule 15; False gives every step a fresh context
     max_fixed_bytes: int = 1 << 24
     derived_keep: int = 1 << 24  # derived output kept behind the read offset
+    derived_depth: int = 16  # how many derived sources can be made from one another (rule 53)
 
 
 # Where a node is in its run.
 IDLE, ACTIVE, WAITING, DONE, FAILED = "idle", "active", "waiting", "done", "failed"
+
+#: Rule 11a: how many steps in a row may be given the same and add nothing, with the state in the store (where the
+#: next would be the same again) and with a live state (which may change where the host does not see it).
+STUCK_STORED, STUCK_LIVE = 1, 100_000
 
 
 @dataclass(frozen=True)
@@ -189,7 +202,7 @@ _STORED, _LOST = "stored", "lost"
 
 
 class _Run:
-    __slots__ = ("state", "inbox", "error", "session", "refs", "open", "restarted")
+    __slots__ = ("state", "inbox", "error", "session", "refs", "open", "restarted", "last", "idle")
 
     def __init__(self):
         self.state = IDLE
@@ -199,6 +212,8 @@ class _Run:
         self.refs: Set[NodeRef] = set()  # given in earlier steps of a live session (rule 3)
         self.open: List[NodeRef] = []  # nodes this run opened and has not closed
         self.restarted = False  # started again after its live state was lost
+        self.last: Any = None  # what the last step was given, to see a step that gets nowhere (rule 11a)
+        self.idle = 0
 
 
 @dataclass(frozen=True)
@@ -336,12 +351,39 @@ class Driver(DerefMixin, DeriveMixin, IdentifyMixin):
         self._pending_loads: List[NodeRef] = []
         self._ready: Deque[NodeRef] = deque()
         self._derived: Dict[int, Any] = {}
+        #: sources that are the bytes of others one after the other
+        self._joined: Dict[int, Any] = {}
+        #: sources that are one value over and over
+        self._filled: Dict[int, Any] = {}
+        #: what the user gave beside the file, by name (``give``)
+        self._gifts: Dict[str, list] = {}
+        #: the derived sources by where their first input is
+        self._derived_from: Dict[tuple, list] = {}
+        #: derived sources whose codec has the state, the least recently used first
+        self._codec_sessions: List[int] = []
         self._scanner = None
         self._init_views()
         self._window_cls = _Window
         self._msg_end_of = _msg_end
 
     # ---------- setup and answers ----------
+
+    def give(self, name: str, spans: list) -> None:
+        """Give parsers something beside their file, such as the updates before the one that is read (``earlier``). A parser
+        whose manifest ``takes`` the name, and that has no fixed state of its own, gets it as its fixed state: a map with a list
+        of spans for each name. So it is in the store which files a parse used. To be called before anything is opened."""
+        self._gifts[name] = [Span(s.source, s.offset, s.length) for s in spans]
+
+    def _given(self, parser: str) -> bytes:
+        """The encoded fixed state of a parser that has none of its own: null, or what it takes of what was given."""
+        takes = self.plugins.takes(parser) if self._gifts else ()
+        pairs = [(n, self._gifts[n]) for n in sorted(self._gifts) if n in takes]
+        return cbor.encode(cbor.PairMap(pairs) if pairs else None)
+
+    def was_taken(self, name: str) -> bool:
+        """Whether a parser has been opened that takes what was given under this name."""
+        fixed = (cbor.decode(e) for e in self.store.fixed.values())
+        return name in self._gifts and any(isinstance(v, cbor.PairMap) and any(k == name for k, _ in v.pairs) for v in fixed)
 
     def add_root(self, parser: str, fixed: Any, init_state: Any, span: Extent) -> NodeRef:
         """Create a root node as a thunk: it loads when ``load`` is called on it."""
@@ -487,6 +529,17 @@ class Driver(DerefMixin, DeriveMixin, IdentifyMixin):
         from .handle import NodeHandle
 
         return NodeHandle(self, ref, load)
+
+    def unload(self, node: NodeRef) -> None:
+        """Back to the thunk: the subtree is removed with what the driver knows of it. A later load parses it again."""
+        if self.run_state(node) == ACTIVE:
+            raise DriverError(DriverError.BUSY)
+        gone: List[int] = []
+        self.store.walk(node, lambda n, _d: gone.append(n.id) or True)
+        self.store.unload(node)
+        self._runs.pop(node.id, None)
+        self._forget(nid for nid in gone if nid != node.id)
+        self._ready = deque(n for n in self._ready if n.id != node.id)
 
     def resume(self) -> None:
         """Run the nodes that became deliverable since the last call (for example after ``source_changed``)."""
@@ -660,6 +713,20 @@ class Driver(DerefMixin, DeriveMixin, IdentifyMixin):
             self.store.set_failed(n, True)
         run.open = []
 
+    def _past_end(self, span: Optional[Span]) -> bool:
+        """Rule 23: the span reaches past the final end of its source."""
+        if span is None:
+            return False
+        try:
+            end = self.store.source(span.source).end
+        except StoreError:
+            return False
+        return end[0] == "final" and span.offset + span.length > end[1]
+
+    def _mark_past_end(self, n: NodeRef, span: Optional[Span]) -> None:
+        if self._past_end(span):
+            self.store.set_truncated(n, True)
+
     def _mark_truncated(self, node: NodeRef, on: bool) -> None:
         """Mark a node, and the nodes its run has open, as cut by the end of the source or not."""
         if self.store.node(node).truncated == on:
@@ -815,6 +882,7 @@ class Driver(DerefMixin, DeriveMixin, IdentifyMixin):
         if out.live and (out.state is not None or isinstance(out.status, (msg.Done, msg.Failed))):
             raise _internal("live output with a state or an end")
 
+        self._check_progress(node, live, (span, state, init, inbox, ends), out)
         delivered = {i.id for i in inbox}
         try:
             outstanding = {rid for rid, _ in self.store.requests(node) if rid not in delivered}
@@ -835,7 +903,20 @@ class Driver(DerefMixin, DeriveMixin, IdentifyMixin):
             run.refs = set()
         return result
 
-    def _call(self, key, node, span, digest, fixed_value, state, inbox, ends, budget, live=None, save=False) -> Tuple[bytes, int]:
+    def _check_progress(self, node: NodeRef, live, given, out: msg.Output) -> None:
+        """Rule 11a: a step given what the step before it was given, after a step that added nothing (no operation, no
+        child), would add nothing again. With the state in the store that is certain at once; with a live state only after many such steps."""
+        span, state, init, inbox, ends = given
+        seen = (span, cbor.encode(state), cbor.encode(init), tuple(ends),
+                tuple((i.id, i.range, hashlib.sha256(i.data).digest()) if isinstance(i, _Window) else repr(i) for i in inbox))
+        run = self._run(node)
+        added = out.ops or any(isinstance(r, msg.ChildReq) for r in out.requests)
+        run.idle = run.idle + 1 if not added and seen == run.last else 0
+        run.last = seen
+        if run.idle >= (STUCK_STORED if live is None else STUCK_LIVE):
+            raise Invalid("limit", "the parser is given the same again and gets nowhere")
+
+    def _call(self, key, node, span, digest, fixed_value, state, inbox, ends, budget, live=None, save=False, inputs=None) -> Tuple[bytes, int]:
         """Call the plugin: the output and the serial number of the context that gave it. A trap drops the
         context and retries the same input once on a fresh one, unless the state was in the context
         (``live`` names it): then ``_Lost`` is raised."""
@@ -851,7 +932,7 @@ class Driver(DerefMixin, DeriveMixin, IdentifyMixin):
                     raise Invalid("unsupported", "no plugin for the parser")
                 self._serial += 1
                 slot = _Slot(ctx, self._serial)
-            data = self._encode_input(node, span, digest, fixed_value, state, inbox, ends, budget, not slot.sent, live is not None, save)
+            data = self._encode_input(node, span, digest, fixed_value, state, inbox, ends, budget, not slot.sent, live is not None, save, inputs)
             try:
                 out = slot.ctx.step(data)
             except Trap:
@@ -865,7 +946,7 @@ class Driver(DerefMixin, DeriveMixin, IdentifyMixin):
         raise _internal("plugin trapped twice")
 
     @staticmethod
-    def _encode_input(node, span, digest, fixed_value, state, inbox, ends, budget, full: bool, live: bool, save: bool) -> bytes:
+    def _encode_input(node, span, digest, fixed_value, state, inbox, ends, budget, full: bool, live: bool, save: bool, inputs=None) -> bytes:
         windows, replies = [], []
         for i in inbox:
             if isinstance(i, _Window):
@@ -873,7 +954,7 @@ class Driver(DerefMixin, DeriveMixin, IdentifyMixin):
             else:
                 replies.append(msg.Reply(i.id, i.result))
         fixed = msg.FixedFull(digest, fixed_value) if full else msg.FixedDigest(digest)
-        return msg.encode_input(msg.Input(node, span, fixed, state, windows, replies, list(ends), budget, live, save))
+        return msg.encode_input(msg.Input(node, span, fixed, state, windows, replies, list(ends), budget, live, save, list(inputs) if inputs else None))
 
     # ---------- validation ----------
 
@@ -927,7 +1008,8 @@ class Driver(DerefMixin, DeriveMixin, IdentifyMixin):
                 return _Fx(ctx.parser.fixed, None)
             raise Invalid("scope", "inherit is only for the same parser")
         if isinstance(src, msg.Empty):
-            return _Fx(null_digest(), None)
+            e = self._given(child_parser)
+            return _Fx(_sha256(e), None if e == b"\xf6" else e)
         if isinstance(src, msg.FromValue):
             self._check_refs(ctx, src.value)
             return from_value(src.value)
@@ -1088,7 +1170,7 @@ class Driver(DerefMixin, DeriveMixin, IdentifyMixin):
                 self._source_known(req.span.source, "span names an unknown source")
                 version = self.plugins.version(req.parser)
                 if version is None:
-                    requests.append(("unknown_parser", req.id))
+                    requests.append(("unknown_parser", req))
                 else:
                     requests.append(("child", req, version, self._resolve_fixed(ctx, req.fixed, req.parser)))
             elif isinstance(req, msg.DerefReq):
@@ -1107,7 +1189,7 @@ class Driver(DerefMixin, DeriveMixin, IdentifyMixin):
             elif isinstance(req, msg.ChildAtReq):
                 requests.append(("plain", req))
             elif isinstance(req, msg.DerivedReq):
-                if req.source not in self._derived:
+                if req.source not in self._derived and req.source not in self._joined and req.source not in self._filled:
                     raise _internal("derived names a source that is not derived")
                 requests.append(("plain", req))
             elif isinstance(req, msg.BytesReq):
@@ -1179,6 +1261,7 @@ class Driver(DerefMixin, DeriveMixin, IdentifyMixin):
             if tag == "add":
                 _, local, parent, kind, span, value = op
                 locals_[local] = self.store.node_add(resolve(parent), kind, span, own, value)
+                self._mark_past_end(locals_[local], span)
             elif tag == "set":
                 _, target, path, value = op
                 self.store.set_value(resolve(target), path, value)
@@ -1186,9 +1269,11 @@ class Driver(DerefMixin, DeriveMixin, IdentifyMixin):
                 _, local, parent, parser, version, fixed, init, span, required, kind = op
                 digest = self._put_fixed(fixed)
                 locals_[local] = self.store.thunk_add(resolve(parent), ParserIdentity(parser, version, digest), init, span, required, kind)
+                self._mark_past_end(locals_[local], span)
             elif tag == "missing":
                 _, local, parent, parser, span, kind = op
                 n = locals_[local] = self.store.node_add(resolve(parent), kind or "node", span, own, None)
+                self._mark_past_end(n, span)
                 self.store.error_add(n, "unsupported", "no plugin for the parser " + parser)
                 self.store.set_failed(n, True)
             elif tag == "overlay":
@@ -1202,7 +1287,7 @@ class Driver(DerefMixin, DeriveMixin, IdentifyMixin):
                 n = resolve(op[1])
                 self.store.set_span(n, replace(self.store.node(n).span, length=op[2]))
                 self.store.set_loaded(n, True)
-                self.store.set_truncated(n, False)
+                self.store.set_truncated(n, self._past_end(self.store.node(n).span))
                 self._run(node).open.remove(n)
             else:
                 _, target, error = op
@@ -1214,7 +1299,12 @@ class Driver(DerefMixin, DeriveMixin, IdentifyMixin):
         early: List[Tuple[int, Any]] = []
         for preq in requests:
             if preq[0] == "unknown_parser":
-                early.append((preq[1], msg.ErrorReply(msg.StepError("unsupported", "unknown parser"))))
+                # Recorded, or the node would not be seen to have its answer. What the parser makes of the answer need
+                # not say that a plugin is missing, so the node does.
+                req = preq[1]
+                self._record_request(node, req)
+                self.store.error_add(node, "unsupported", "no plugin for the parser %s" % req.parser)
+                early.append((req.id, msg.ErrorReply(msg.StepError("unsupported", "unknown parser"))))
             elif preq[0] == "plain":
                 self._record_request(node, preq[1])
                 self._serve(node, preq[1])
@@ -1223,6 +1313,7 @@ class Driver(DerefMixin, DeriveMixin, IdentifyMixin):
                 self._record_request(node, req)
                 digest = self._put_fixed(fixed)
                 child = self.store.thunk_add(node, ParserIdentity(req.parser, version, digest), req.init_state, req.span, req.required, req.kind)
+                self._mark_past_end(child, req.span)
                 self._links[child.id] = _Link(node, req.id, req.want_value)
                 children.append(child)
         for rid, result in early:
@@ -1282,6 +1373,14 @@ class Driver(DerefMixin, DeriveMixin, IdentifyMixin):
             return 0
         if r.source in self._derived:
             return self._derived_available(r)
+        if r.source in self._joined:
+            have = 0
+            for piece in self._pieces(r):
+                n = self._available(piece)
+                have += n
+                if n != piece.length:
+                    break
+            return have
         if end[0] in ("final", "pending"):
             return min(max(end[1] - r.offset, 0), r.length)
         return len(self.read_range(r))
@@ -1308,7 +1407,10 @@ class Driver(DerefMixin, DeriveMixin, IdentifyMixin):
             if r is not None:
                 self._deposit(node, req.id, r)
         elif isinstance(req, msg.DeriveReq):
-            sid, err = self._derive_create(node, req.codec, req.params, req.inputs)
+            if any(self._derived_depth(i.source) >= self.config.derived_depth for i in req.inputs):
+                self._deposit(node, req.id, msg.ErrorReply(msg.StepError("limit", "derived sources nest too deep")))
+                return
+            sid, err = self._derive_create(req.codec, req.params, req.inputs)
             self._deposit(node, req.id, msg.SourceReply(sid) if err is None else msg.ErrorReply(msg.StepError("unsupported", err)))
         elif isinstance(req, msg.ChildAtReq):
             r = self.store.lookup(node, [req.ordinal])

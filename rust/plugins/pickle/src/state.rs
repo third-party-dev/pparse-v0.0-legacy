@@ -19,9 +19,10 @@ pub enum It {
     /// A long integer past 128 bits: little-endian two's complement bytes.
     Big(Vec<u8>),
     Float(u64),
-    Str(Vec<u8>),
-    Bytes(Vec<u8>),
-    ByteArray(Vec<u8>),
+    /// Text and bytes, and their offset in the source (0: the file has them in an escaped form).
+    Str(Vec<u8>, u64),
+    Bytes(Vec<u8>, u64),
+    ByteArray(Vec<u8>, u64),
     /// A longer payload, left in the file: kind (0 text, 1 bytes, 2 integer), length, and offset in the
     /// source (0: the file has it in an escaped form).
     Long(u8, u64, u64),
@@ -36,6 +37,8 @@ pub enum It {
     /// Class, arguments, keyword arguments (0: none).
     NewObj(u32, u32, u32),
     Build(u32, u32),
+    /// An object, and a dict or list of what was put in it.
+    Items(u32, u32),
     Persid(u32),
     Ext(u64),
 }
@@ -48,7 +51,7 @@ const NONE: u32 = 2;
 const FALSE: u32 = 3;
 const TRUE: u32 = 4;
 const INTS: u32 = 5;
-const FIXED: usize = INTS as usize + 256;
+pub const FIXED: usize = INTS as usize + 256;
 
 /// The limits, from the fixed state (not part of the message state).
 #[derive(Clone, Copy)]
@@ -75,11 +78,27 @@ pub struct St {
     pub items: Vec<It>,
     pub stack: Vec<u32>,
     pub memo: Vec<u32>,
+    /// The bytes of an array come next, not an opcode.
+    pub inline: bool,
     /// Collecting did not make room: do not try again for every item.
     full: bool,
     /// After STOP: the tree being sent.
     pub emit: Option<Emit>,
+    /// The machines of the pickles around this one: joblib writes an array of objects as a pickle of its own, read
+    /// with a stack and memo of its own; its object goes into the array of the pickle around it at its STOP.
+    pub outer: Vec<Outer>,
 }
+
+pub struct Outer {
+    pub stack: Vec<u32>,
+    pub memo: Vec<u32>,
+    pub proto: u64,
+    /// Where the pickle inside begins.
+    pub start: u64,
+}
+
+/// An opcode makes at most so many items.
+const OP_ITEMS: usize = 4;
 
 fn fixed_items() -> Vec<It> {
     let mut v = vec![It::Elided(1), It::Mark, It::None, It::Bool(false), It::Bool(true)];
@@ -89,7 +108,7 @@ fn fixed_items() -> Vec<It> {
 
 impl St {
     pub fn new(start: u64, win: u64) -> St {
-        St { limits: Limits::default(), pos: start, win, ops: 0, proto: 0, items: fixed_items(), stack: Vec::new(), memo: Vec::new(), full: false, emit: None }
+        St { limits: Limits::default(), pos: start, win, ops: 0, proto: 0, items: fixed_items(), stack: Vec::new(), memo: Vec::new(), inline: false, full: false, emit: None, outer: Vec::new() }
     }
 
     pub fn alloc(&mut self, it: It) -> u32 {
@@ -100,23 +119,28 @@ impl St {
             It::Int(n @ 0..=255) => return INTS + n as u32,
             _ => {}
         }
-        let max = self.limits.max_items + FIXED;
-        if self.items.len() >= max && !self.full {
-            self.collect();
-            self.full = self.items.len() > max / 8 * 7;
-        }
-        if self.items.len() >= max {
+        if self.items.len() >= self.limits.max_items + FIXED {
             return ELIDED;
         }
         self.items.push(it);
         (self.items.len() - 1) as u32
     }
 
+    /// Makes room for the items of the next opcode. This gives items other numbers, so it is only for between two opcodes.
+    pub fn make_room(&mut self) {
+        let max = self.limits.max_items + FIXED;
+        if self.items.len() + OP_ITEMS > max && !self.full {
+            self.collect();
+            self.full = self.items.len() > max / 8 * 7;
+        }
+    }
+
     /// Drops the items nothing reaches from the stack or the memo.
     fn collect(&mut self) {
         let mut live = vec![false; self.items.len()];
         live[..FIXED].fill(true);
-        let mut work: Vec<u32> = self.stack.iter().chain(self.memo.iter()).copied().collect();
+        let outer = self.outer.iter().flat_map(|o| o.stack.iter().chain(o.memo.iter()));
+        let mut work: Vec<u32> = self.stack.iter().chain(self.memo.iter()).chain(outer).copied().collect();
         while let Some(i) = work.pop() {
             if core::mem::replace(&mut live[i as usize], true) {
                 continue;
@@ -141,6 +165,11 @@ impl St {
         }
         for x in self.stack.iter_mut().chain(self.memo.iter_mut()) {
             *x = map[*x as usize];
+        }
+        for o in &mut self.outer {
+            for x in o.stack.iter_mut().chain(o.memo.iter_mut()) {
+                *x = map[*x as usize];
+            }
         }
     }
 
@@ -169,7 +198,7 @@ impl It {
                 f(a);
                 f(b);
             }),
-            It::Call(a, b) | It::Build(a, b) => {
+            It::Call(a, b) | It::Build(a, b) | It::Items(a, b) => {
                 f(a);
                 f(b);
             }
@@ -249,6 +278,7 @@ fn put_item(out: &mut Vec<u8>, it: &It) {
         It::NewObj(a, b, c) => return seq(18, &[*a, *b, *c], 0),
         It::Build(a, b) => return seq(19, &[*a, *b], 0),
         It::Persid(a) => return seq(20, &[*a], 0),
+        It::Items(a, b) => return seq(22, &[*a, *b], 0),
         _ => {}
     }
     let mut num = |tag: u8, n: u128| {
@@ -263,14 +293,18 @@ fn put_item(out: &mut Vec<u8>, it: &It) {
         It::Int(i) => num(4, ((i << 1) ^ (i >> 127)) as u128),
         It::Float(b) => num(6, *b as u128),
         It::Ext(c) => num(21, *c as u128),
-        It::Big(b) | It::Str(b) | It::Bytes(b) | It::ByteArray(b) => {
+        It::Big(b) => {
+            out.push(5);
+            put_bytes(out, b);
+        }
+        It::Str(b, at) | It::Bytes(b, at) | It::ByteArray(b, at) => {
             out.push(match it {
-                It::Big(_) => 5,
-                It::Str(_) => 7,
-                It::Bytes(_) => 8,
+                It::Str(..) => 7,
+                It::Bytes(..) => 8,
                 _ => 9,
             });
             put_bytes(out, b);
+            put(out, *at as u128);
         }
         It::Long(k, l, o) => {
             num(10, *k as u128);
@@ -307,14 +341,14 @@ fn get_item(r: &mut Rd) -> Option<It> {
         }
         5 => It::Big(r.bytes()?),
         6 => It::Float(r.l()?),
-        7 => It::Str(r.bytes()?),
-        8 => It::Bytes(r.bytes()?),
-        9 => It::ByteArray(r.bytes()?),
+        7 => It::Str(r.bytes()?, r.l()?),
+        8 => It::Bytes(r.bytes()?, r.l()?),
+        9 => It::ByteArray(r.bytes()?, r.l()?),
         10 => It::Long(r.u()? as u8, r.l()?, r.l()?),
         15 => It::Dict(r.many(|r| Some((r.u()?, r.u()?)))?, r.l()?),
         16 => It::Global(r.bytes()?, r.bytes()?),
         21 => It::Ext(r.l()?),
-        11..=20 => {
+        11..=20 | 22 => {
             let c = r.many(Rd::u)?;
             let t = r.l()?;
             match (tag, c.as_slice()) {
@@ -326,6 +360,7 @@ fn get_item(r: &mut Rd) -> Option<It> {
                 (18, [a, b, k]) => It::NewObj(*a, *b, *k),
                 (19, [a, b]) => It::Build(*a, *b),
                 (20, [a]) => It::Persid(*a),
+                (22, [a, b]) => It::Items(*a, *b),
                 _ => return None,
             }
         }
@@ -336,13 +371,22 @@ fn get_item(r: &mut Rd) -> Option<It> {
 impl State for St {
     fn encode(&self, pool: &mut Pool) -> PV {
         let mut out = Vec::new();
-        for n in [self.pos, self.win, self.ops, self.proto, self.full as u64, (self.items.len() - FIXED) as u64] {
+        for n in [self.pos, self.win, self.ops, self.proto, self.full as u64 | (self.inline as u64) << 1, (self.items.len() - FIXED) as u64] {
             put(&mut out, n as u128);
         }
         self.items[FIXED..].iter().for_each(|it| put_item(&mut out, it));
         for l in [&self.stack, &self.memo] {
             put(&mut out, l.len() as u128);
             l.iter().for_each(|x| put(&mut out, *x as u128));
+        }
+        put(&mut out, self.outer.len() as u128);
+        for o in &self.outer {
+            for l in [&o.stack, &o.memo] {
+                put(&mut out, l.len() as u128);
+                l.iter().for_each(|x| put(&mut out, *x as u128));
+            }
+            put(&mut out, o.proto as u128);
+            put(&mut out, o.start as u128);
         }
         if let Some(e) = &self.emit {
             put(&mut out, 1);
@@ -375,12 +419,14 @@ impl State for St {
         st.win = r.l()?;
         st.ops = r.l()?;
         st.proto = r.l()?;
-        st.full = r.n()? != 0;
+        let flags = r.n()?;
+        (st.full, st.inline) = (flags & 1 != 0, flags & 2 != 0);
         for _ in 0..r.l()? {
             st.items.push(get_item(r)?);
         }
         st.stack = r.many(Rd::u)?;
         st.memo = r.many(Rd::u)?;
+        st.outer = r.many(|r| Some(Outer { stack: r.many(Rd::u)?, memo: r.many(Rd::u)?, proto: r.l()?, start: r.l()? }))?;
         if r.n()? != 0 {
             let nodes = r.l()?;
             let frames = r.many(|r| {

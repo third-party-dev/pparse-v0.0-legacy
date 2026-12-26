@@ -51,6 +51,11 @@ def tar(*files):
     return out.getvalue()
 
 
+def fixture(name):
+    with open(os.path.join(FIXTURES, name), "rb") as f:
+        return f.read()
+
+
 class Grammar(unittest.TestCase):
     def test_parts(self):
         file, gz, st = parse("file:///a/b%23c.gz#dat+gzip:/?id.index=1#ns+safetensors:/x%2Fy%ff?is.size=4&hint.a=b%26c")
@@ -279,6 +284,50 @@ class Paths(unittest.TestCase):
             out.append(self.at("cut%d.tar.gz" % cut) + "#dat+gzip:/#ns+tar:/model.safetensors#ns+safetensors:/a")
         return out
 
+    def test_numbered_parts(self):
+        self.numbered_parts()
+
+    def numbered_parts(self):
+        sys.path.insert(0, os.path.join(FIXTURES, "generators"))
+        from gguf import SPLIT, gguf
+
+        d = os.path.join(self.tmp, "parts")
+        os.makedirs(d, exist_ok=True)
+        for no in (1, 2, 3):
+            shutil.copy(os.path.join(FIXTURES, "split-%05d-of-00003.gguf" % no), d)
+        with open(os.path.join(d, "gone-00001-of-00004.gguf"), "wb") as f:
+            f.write(gguf(SPLIT(0, 4, 1), [("t", [1], 0)]))
+        with open(os.path.join(d, "gone-00003-of-00004.gguf"), "wb") as f:
+            f.write(gguf(SPLIT(0, 4, 1), [("u", [1], 0)]))  # says it is the first
+        with open(os.path.join(d, "named-00001-of-00002.gguf"), "wb") as f:
+            f.write(gguf([], [("t", [1], 0)]))
+        with open(os.path.join(d, "all.tar"), "wb") as f:
+            f.write(tar(*(("m/split-%05d-of-00003.gguf" % n, fixture("split-%05d-of-00003.gguf" % n)) for n in (1, 2, 3))))
+        first, last = (os.path.join(d, "split-0000%d-of-00003.gguf#ns+gguf:/" % n) for n in (1, 3))
+        inside = os.path.join(d, "all.tar#ns+tar:/m/split-00002-of-00003.gguf#ns+gguf:/")
+        r = self.resolver()
+        for path, want in (
+            (first + "a", b"\1" * 16), (first + "b", b"\2" * 16), (first + "c", b"\1" * 6), (last + "a", b"\1" * 16), (last + "c", b"\1" * 6),
+            (first + "c?id.part=3", b"\1" * 6), (inside + "c", b"\1" * 6), (inside + "b", b"\2" * 16),
+        ):
+            with self.subTest(path):
+                self.assertEqual(b"".join(r.pieces(r.data(r.resolve(path)))), want)
+        self.assertEqual(r.store.node(r.node(last + "general.architecture")).value.pairs[2][1], "llama")
+        self.assertEqual(r.store.node(r.node(first + "split.no?id.part=2")).value.pairs[2][1], 1)
+        self.assertEqual(r.node(first + "?id.part=1"), r.node(first))
+        gone, named = os.path.join(d, "gone-00001-of-00004.gguf#ns+gguf:/"), os.path.join(d, "named-00001-of-00002.gguf#ns+gguf:/")
+        for path, says in (
+            (first + "x", 'nothing is named "x" in any of the 3 parts'), (first + "a?id.part=3", 'nothing is named "a" in part 3'),
+            (first + "a?id.part=4", "id.part is a number from 1 to 3 here"), (first + "?id.name=a", "id.name has nothing to choose here"),
+            (gone + "u", 'nothing is named "u"; part 2 of 4 cannot be read: No such file or directory (and 2 more)'),
+            (gone + "u?id.part=3", 'part 3 of 4 cannot be read: "gone-00003-of-00004.gguf" does not say that it is this part'),
+            (named + "u", 'nothing is named "u"'), (named + "t?id.part=1", "the file is not one of several parts"),
+        ):
+            with self.subTest(path), self.assertRaises(UnipathError) as e:
+                r.resolve(path)
+            self.assertIn(says, e.exception.message)
+        return [first + x for x in ("a", "c", "x", "?id.part=2", "a?id.part=3", "?id.part=9")] + [inside + "c", gone + "u", gone + "u?id.part=3", named + "u"]
+
     def test_both_hosts_give_the_same(self):
         rust = rust_binary()
         if rust is None:
@@ -291,7 +340,7 @@ class Paths(unittest.TestCase):
             return r.returncode, r.stdout, r.stderr
 
         modes = ([], ["--dump", "bin"], ["--bytes"], ["--budget", "1", "--fresh-contexts", "--dump", "bin"])
-        jobs = [(host, path, mode) for path in self.cases() for mode in modes for host in ([rust], [sys.executable, "-m", "thirdparty.pparse"])]
+        jobs = [(host, path, mode) for path in self.cases() + self.numbered_parts() for mode in modes for host in ([rust], [sys.executable, "-m", "thirdparty.pparse"])]
         codes = set()
         with ThreadPoolExecutor(4) as pool:
             results = list(pool.map(run, jobs))

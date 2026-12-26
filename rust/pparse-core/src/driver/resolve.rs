@@ -2,7 +2,7 @@
 //! nothing about the path is kept in the store.
 
 use super::*;
-use crate::scanner::{Entry, ScanPolicy};
+use crate::scanner::{Companion, Entry, Parts, ScanPolicy};
 use crate::unipath::{Part, PartKind, UnipathError, decimal, parse_part, parse_unipath};
 use alloc::borrow::Cow;
 use alloc::format;
@@ -12,6 +12,10 @@ use pparse_digest::{Crc32, Sha256};
 
 /// How many references to other files one path may go through.
 const MAX_REFS: usize = 8;
+/// Links inside a file that one name may go through.
+const MAX_LINKS: usize = 32;
+/// Files that the names of a tree of files may go through.
+const MAX_DEPTH: usize = 64;
 /// How much is read at a time to check an object's bytes.
 const CHUNK: u64 = 1 << 20;
 
@@ -26,6 +30,17 @@ pub struct At {
     pub place: Place,
     /// What the object is called there, for identification.
     pub name: String,
+    /// For an object whose bytes are in another file: the place of the file it is in.
+    base: Vec<Hop>,
+}
+
+impl At {
+    fn node(n: NodeRef, name: String) -> At {
+        At { place: Place::Node(n), name, base: Vec::new() }
+    }
+    fn bytes(range: Extent, name: String) -> At {
+        At { place: Place::Bytes(range), name, base: Vec::new() }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,7 +49,7 @@ pub enum Place {
     Bytes(Extent),
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum Hop {
     Part(Part),
     /// Made for a reference to another file: open what is there with the parser that identifies it, and
@@ -109,8 +124,20 @@ fn beside(place: &[Hop], file: &[u8]) -> Vec<Hop> {
         last.name.truncate(dir);
         last.name.extend_from_slice(file);
         last.filters.clear();
+        // An error about a file has to say which one.
+        if last.kind == PartKind::File {
+            last.text = String::from_utf8_lossy(&last.name).into_owned();
+        }
     }
     out
+}
+
+/// The name of the file or entry at a place, without its folders.
+fn own_name(place: &[Hop]) -> &[u8] {
+    match place.last() {
+        Some(Hop::Part(p)) => p.name.rsplit(|c| *c == b'/').next().unwrap_or(&p.name),
+        _ => &[],
+    }
 }
 
 /// Is an absolute reference the file that the relative one means?
@@ -125,12 +152,30 @@ pub struct Resolver<'d, P: Plugins, S: Sources> {
     open_file: OpenFile<'d, S>,
     files: BTreeMap<Vec<u8>, Extent>,
     unchecked: Vec<String>,
+    /// The bytes of objects in pieces, and the objects whose pieces are being found.
+    joins: BTreeMap<NodeRef, Extent>,
+    within: Vec<NodeRef>,
 }
 
 impl<'d, P: Plugins, S: Sources> Resolver<'d, P, S> {
     /// `open_file` is called once for each file that paths go through.
     pub fn new(driver: &'d mut Driver<P, S, ScanPolicy>, open_file: OpenFile<'d, S>) -> Self {
-        Resolver { driver, open_file, files: BTreeMap::new(), unchecked: Vec::new() }
+        Resolver { driver, open_file, files: BTreeMap::new(), unchecked: Vec::new(), joins: BTreeMap::new(), within: Vec::new() }
+    }
+
+    /// Give the bytes of these objects to parsers that take them ([`Driver::give`]).
+    pub fn give(&mut self, name: &str, paths: &[&str]) -> Res<()> {
+        let mut spans = Vec::new();
+        for path in paths {
+            let at = self.resolve(&[path])?;
+            spans.push(self.data(&at)?);
+        }
+        self.driver.give(name, spans);
+        Ok(())
+    }
+
+    pub fn driver(&self) -> &Driver<P, S, ScanPolicy> {
+        self.driver
     }
 
     /// The `is.*` keys of the last path that pparse has no way to check.
@@ -179,6 +224,31 @@ impl<'d, P: Plugins, S: Sources> Resolver<'d, P, S> {
         done
     }
 
+    /// The SHA-256 of a range of bytes, for [`crate::identity::data_id`]. It is worked out once and remembered. `None` if the bytes
+    /// are not all there.
+    pub fn digest(&mut self, range: Extent) -> Option<Digest> {
+        let key = (range.source, range.offset, range.length);
+        if let Some(d) = self.driver.digests.get(&key) {
+            return Some(*d);
+        }
+        let mut h = pparse_digest::Sha256::new();
+        let done = self.pieces(range, |b| {
+            h.update(b);
+            true
+        });
+        if done != range.length {
+            return None;
+        }
+        let d = h.finalize();
+        self.driver.digests.insert(key, d);
+        Some(d)
+    }
+
+    /// Why the bytes of `range` end early, when a codec under them failed: its error message.
+    pub fn why_short(&self, range: Extent) -> Option<String> {
+        self.driver.why_short(range).map(|(_, message)| message)
+    }
+
     /// Run `f` with a policy that loads only what is asked for.
     fn on_the_path<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
         let depth = self.driver.policy.depth.replace(0);
@@ -201,7 +271,7 @@ impl<'d, P: Plugins, S: Sources> Resolver<'d, P, S> {
     }
 
     fn follow(&mut self, parts: &[Hop]) -> Res<Reached> {
-        let mut at = At { place: Place::Bytes(Extent { source: 0, offset: 0, length: 0 }), name: String::new() };
+        let mut at = At::bytes(Extent { source: 0, offset: 0, length: 0 }, String::new());
         for (i, hop) in parts.iter().enumerate() {
             let reached = match hop {
                 Hop::Reference { name, text } => {
@@ -235,7 +305,7 @@ impl<'d, P: Plugins, S: Sources> Resolver<'d, P, S> {
             (PartKind::Dat, "slice") => {
                 no_ids(p)?;
                 let range = self.data_of(at, &p.text)?.1;
-                At { place: Place::Bytes(slice(p, range)?), name }
+                At::bytes(slice(p, range)?, name)
             }
             (_, "pparse") => self.indexes(p, at)?,
             _ => {
@@ -246,9 +316,9 @@ impl<'d, P: Plugins, S: Sources> Resolver<'d, P, S> {
                 let root = self.open(at, entry, &p.text)?;
                 if p.kind == PartKind::Dat {
                     self.decoded(root, p, name)?
-                } else if p.name.is_empty() {
+                } else if p.name.is_empty() && ((entry.parts.is_none() && entry.tree.is_none()) || p.ids().next().is_none()) {
                     no_ids(p)?;
-                    At { place: Place::Node(root), name }
+                    At::node(root, name)
                 } else {
                     let ids: Vec<_> = p.ids().collect();
                     return self.select(root, &p.name, &ids, &p.text, before);
@@ -269,7 +339,7 @@ impl<'d, P: Plugins, S: Sources> Resolver<'d, P, S> {
                 r
             }
         };
-        Ok(At { place: Place::Bytes(range), name: last_name(&p.name) })
+        Ok(At::bytes(range, last_name(&p.name)))
     }
 
     // ---------- the tree ----------
@@ -314,7 +384,151 @@ impl<'d, P: Plugins, S: Sources> Resolver<'d, P, S> {
         }
         match self.driver.store.node(n).ok().and_then(|v| v.span) {
             Some(range) => Ok((Some(n), range)),
-            None => fail(part, "it has no bytes of its own"),
+            None => match self.piece(n, &at.base, part)? {
+                Some(range) => Ok((None, range)),
+                None => match self.joined(n, &at.base, part)? {
+                    Some(range) => Ok((None, range)),
+                    None => fail(part, "it has no bytes of its own"),
+                },
+            },
+        }
+    }
+
+    /// The fields of a node's value that name a companion of the file it is in.
+    fn companions(&mut self, n: NodeRef) -> Vec<Companion> {
+        self.entry_of(n).map(|e| e.companions).unwrap_or_default()
+    }
+
+    /// The table's entry for the parser of a node.
+    fn entry_of(&mut self, n: NodeRef) -> Option<Entry> {
+        let plugin = self.driver.store.node(n).ok()?.parser.id.to_string();
+        self.driver.table()?.entry(&plugin).cloned()
+    }
+
+    /// The bytes of an object that says in which file beside its own they are, from `offset` on.
+    fn elsewhere(&mut self, n: NodeRef, base: &[Hop], part: &str) -> Res<Option<Extent>> {
+        let companions = self.companions(n);
+        let (file, offset, length) = {
+            let value = self.value(n);
+            let Some(offset) = whole(&value, "offset") else { return Ok(None) };
+            let Some((c, f)) = companions.iter().find_map(|c| if let Some(Value::Text(f)) = field(&value, &c.field) { Some((c, f)) } else { None }) else {
+                return Ok(None);
+            };
+            (companion(c, f, base, part)?, offset, whole(&value, "length"))
+        };
+        let Reached::At(at) = self.follow(&beside(base, &file))? else { return Ok(None) };
+        let all = self.data_of(&at, part)?.1;
+        let length = length.unwrap_or(all.length.saturating_sub(offset));
+        if offset > all.length || length > all.length - offset {
+            return fail(part, format!("its bytes reach past the end of {}: there are {} bytes", shown(&file), all.length));
+        }
+        Ok(Some(Extent { source: all.source, offset: all.offset + offset, length }))
+    }
+
+    /// Whether a node's value says where its bytes are: a companion and an `offset` in it, or elements of an `object`, or that
+    /// they are all the value `fill`.
+    fn names_piece(&mut self, n: NodeRef) -> bool {
+        let companions = self.companions(n);
+        let value = self.value(n);
+        let named = |k: &str| field(&value, k).is_some();
+        named("length") && (named("object") || named("fill")) || whole(&value, "offset").is_some() && companions.iter().any(|c| matches!(field(&value, &c.field), Some(Value::Text(_))))
+    }
+
+    /// The bytes that a node's value names.
+    fn piece(&mut self, n: NodeRef, base: &[Hop], part: &str) -> Res<Option<Extent>> {
+        if !self.names_piece(n) {
+            return Ok(None);
+        }
+        let companions = self.companions(n);
+        let (object, fill, at, length, file) = {
+            let v = self.value(n);
+            let at: Option<Vec<u64>> = if let Some(Value::List(l)) = field(&v, "at") { l.iter().map(|x| if let Value::Int(n) = x { u64::try_from(*n).ok() } else { None }).collect() } else { None };
+            let fill = if let Some(Value::Bytes(b)) = field(&v, "fill") { Some(b.to_vec()) } else { None };
+            let file = companions.iter().find_map(|c| if let Some(Value::Text(f)) = field(&v, &c.field) { Some(companion(c, f, base, part)) } else { None }).transpose()?;
+            (field(&v, "object").and_then(spelled).map(Cow::into_owned), fill, at.unwrap_or_default(), whole(&v, "length").unwrap_or(0), file)
+        };
+        if let Some(value) = fill {
+            let made = self.driver.derive_create("fill", &Value::List(Vec::from([Value::Bytes(&value), Value::Int(length.into())])), &[]);
+            return made.map(|source| Some(Extent { source, offset: 0, length })).map_err(|e| UnipathError::new(part, e));
+        }
+        let Some(object) = object else { return self.elsewhere(n, base, part) };
+        let Ok(Some(owner)) = self.driver.store.parent(n) else { return Ok(None) };
+        let found = match &file {
+            Some(f) => {
+                let mut chain = beside(base, f);
+                chain.push(Hop::Reference { name: object.clone(), text: part.to_string() });
+                self.follow_all(chain)?
+            }
+            None => {
+                let mut root = owner;
+                while let Ok(Some(up)) = self.driver.store.parent(root) {
+                    if self.driver.store.node(up).ok().map(|v| v.parser.id) != self.driver.store.node(owner).ok().map(|v| v.parser.id) {
+                        break;
+                    }
+                    root = up;
+                }
+                match self.find(root, &object, &[], part, base)? {
+                    Some(Reached::At(at)) => at,
+                    Some(Reached::Chain(chain)) => self.follow_all(chain)?,
+                    None => return fail(part, format!("nothing is named {}{}", shown(&object), self.problem(root))),
+                }
+            }
+        };
+        let Place::Node(target) = found.place else { return fail(part, format!("{} is no object", shown(&object))) };
+        let all = self.data_of(&found, part)?.1;
+        let (ours, theirs) = (self.value(owner), self.value(target));
+        for k in ["dtype", "itemsize", "byte_order", "type"] {
+            if field(&ours, k) != field(&theirs, k) {
+                return fail(part, format!("a part of it is of {}, whose elements are stored in another way", shown(&object)));
+            }
+        }
+        let past = || UnipathError::new(part, format!("a part of it is not inside {}", shown(&object)));
+        let shape: Vec<u64> = if let Some(Value::List(l)) = field(&theirs, "shape") { l.iter().map(|x| if let Value::Int(n) = x { u64::try_from(*n).ok() } else { None }).collect::<Option<_>>().unwrap_or_default() } else { Vec::new() };
+        // One number is a place in the order of the elements, several are one for each dimension.
+        let element = match at[..] {
+            [one] => Some(one),
+            _ if at.len() == shape.len() => at.iter().zip(&shape).try_fold(0u64, |n, (i, d)| if i < d { n.checked_mul(*d)?.checked_add(*i) } else { None }),
+            _ => None,
+        };
+        let offset = element.and_then(|e| e.checked_mul(whole(&theirs, "itemsize")?)).ok_or_else(past)?;
+        if offset > all.length || length > all.length - offset {
+            return Err(past());
+        }
+        Ok(Some(Extent { source: all.source, offset: all.offset + offset, length }))
+    }
+
+    /// The bytes of an object in several pieces: those of its children of one kind that each say where theirs are, joined in their
+    /// order (spec/unipath.md, "References to other files").
+    fn joined(&mut self, n: NodeRef, base: &[Hop], part: &str) -> Res<Option<Extent>> {
+        if whole(&self.value(n), "offset").is_some() {
+            return Ok(None);
+        }
+        if let Some(e) = self.joins.get(&n) {
+            return Ok(Some(*e));
+        }
+        let children = self.children(n);
+        let Some(kind) = children.iter().copied().find(|c| self.names_piece(*c)).and_then(|c| self.driver.store.kind_of(c).ok().map(str::to_string)) else {
+            return Ok(None);
+        };
+        let pieces: Vec<NodeRef> = children.into_iter().filter(|c| self.driver.store.kind_of(*c).ok() == Some(kind.as_str())).collect();
+        if !pieces.iter().all(|c| self.names_piece(*c)) {
+            return Ok(None);
+        }
+        if self.within.contains(&n) || self.within.len() >= MAX_REFS {
+            return fail(part, format!("it is made of itself, or leads through more than {MAX_REFS} objects"));
+        }
+        self.within.push(n);
+        let spans = pieces.into_iter().map(|c| self.piece(c, base, part)).collect::<Res<Option<Vec<_>>>>();
+        self.within.pop();
+        let Some(spans) = spans? else { return Ok(None) };
+        let length = spans.iter().map(|s| s.length).sum();
+        match self.driver.derive_create("join", &Value::Null, &spans) {
+            Ok(source) => {
+                let all = Extent { source, offset: 0, length };
+                self.joins.insert(n, all);
+                Ok(Some(all))
+            }
+            Err(e) => fail(part, format!("its pieces cannot be joined: {e}")),
         }
     }
 
@@ -383,11 +597,12 @@ impl<'d, P: Plugins, S: Sources> Resolver<'d, P, S> {
         }
     }
 
-    fn fits(&self, n: NodeRef, ids: &[(&str, &str)], base: &[Hop], companions: &[String]) -> bool {
+    fn fits(&self, n: NodeRef, ids: &[(&str, &str)], base: &[Hop], companions: &[Companion]) -> bool {
         let value = self.value(n);
         ids.iter().all(|(key, want)| {
             let Some(have) = field(&value, key).and_then(spelled) else { return false };
-            *have == *want.as_bytes() || (companions.iter().any(|c| c == key) && same_file(base, &have, want))
+            let elsewhere = |c: &Companion| c.field == *key && core::str::from_utf8(&have).ok().and_then(|f| c.file(own_name(base), f)).is_some_and(|f| same_file(base, &f, want));
+            *have == *want.as_bytes() || companions.iter().any(elsewhere)
         })
     }
 
@@ -400,8 +615,8 @@ impl<'d, P: Plugins, S: Sources> Resolver<'d, P, S> {
             [] => return fail(&p.text, format!("there is no such stream{}", self.problem(root))),
             _ => return fail(&p.text, format!("it holds {} streams: choose one with id.index", streams.len())),
         };
-        match self.data_of(&At { place: Place::Node(stream), name: String::new() }, &p.text)?.0 {
-            Some(data) if self.is_data(data) => Ok(At { place: Place::Node(data), name }),
+        match self.data_of(&At::node(stream, String::new()), &p.text)?.0 {
+            Some(data) if self.is_data(data) => Ok(At::node(data, name)),
             _ => fail(&p.text, format!("the stream could not be decoded{}", self.problem(stream))),
         }
     }
@@ -411,41 +626,233 @@ impl<'d, P: Plugins, S: Sources> Resolver<'d, P, S> {
         nodes.iter().copied().filter(is).collect()
     }
 
-    /// The object called `name` in a format, or the parts to follow if it is a reference.
+    /// The object called `name` in a format, or the parts to follow if it is a reference. If the file is one of several
+    /// numbered parts, the others are searched too, or only the one that `id.part` says.
     fn select(&mut self, root: NodeRef, name: &[u8], ids: &[(&str, &str)], part: &str, before: &[Hop]) -> Res<Reached> {
-        let plugin = self.driver.store.node(root).map(|v| v.parser.id.to_string()).unwrap_or_default();
-        let companions = self.driver.table().and_then(|t| t.entry(&plugin).map(|e| e.companions.clone())).unwrap_or_default();
-        let ordinal = ids.iter().find(|(k, _)| *k == "occurrence").map_or("last", |(_, v)| v);
-        let ids: Vec<_> = ids.iter().copied().filter(|(k, _)| *k != "occurrence").collect();
+        let entry = self.entry_of(root);
+        if let Some((entry, tree)) = entry.as_ref().and_then(|e| Some((e, e.tree.as_deref()?))) {
+            return self.in_tree(entry, tree, root, name, ids, part, before);
+        }
+        let parts = entry.as_ref().and_then(|e| e.parts.as_ref());
+        let asked = parts.and_then(|_| ids.iter().find(|(k, _)| *k == "part")).map(|(_, v)| *v);
+        let ids: Vec<_> = ids.iter().copied().filter(|(k, _)| asked.is_none() || *k != "part").collect();
+        if let (true, Some((k, _))) = (name.is_empty(), ids.first()) {
+            return fail(part, format!("id.{k} has nothing to choose here"));
+        }
+        if asked.is_none() {
+            if let Some(found) = self.find(root, name, &ids, part, before)? {
+                return Ok(found);
+            }
+        }
+        // What the file is called has to be about the bytes that were opened, not about an archive around them.
+        let at = place(before);
+        let named = parts.filter(|_| at.len() == before.len()).and_then(|p| p.split(own_name(at)).map(|(base, no, count)| (p, base, no, count)));
+        let family = match named {
+            Some((p, _, no, count)) if self.is_part(root, p, no, count, part)? => named,
+            _ => None,
+        };
+        let missing = |s: &Self| format!("nothing is named {}{}", shown(name), s.problem(root));
+        let (Some(entry), Some((p, base, own, count))) = (&entry, family) else {
+            return match asked {
+                Some(_) => fail(part, "id.part has nothing to choose here: the file is not one of several parts"),
+                None => fail(part, missing(self)),
+            };
+        };
+        let open = |s: &mut Self, no: u64| -> Res<(NodeRef, Vec<Hop>)> {
+            if no == own {
+                return Ok((root, before.to_vec()));
+            }
+            let there = beside(at, &p.name(base, no, count));
+            let lost = |why: String| UnipathError::new(part, format!("part {no} of {count} cannot be read: {why}"));
+            let Reached::At(at) = s.follow(&there).map_err(|e| lost(e.message))? else { return Err(lost(String::from("it is a reference"))) };
+            let node = s.open(&at, entry, part).map_err(|e| lost(e.message))?;
+            if !s.is_part(node, p, no, count, part)? {
+                return Err(lost(format!("{} does not say that it is this part{}", shown(&p.name(base, no, count)), s.problem(node))));
+            }
+            Ok((node, there))
+        };
+        if let Some(asked) = asked {
+            let Some(no) = decimal(asked.as_bytes()).filter(|n| (1..=count).contains(n)) else {
+                return fail(part, format!("id.part is a number from 1 to {count} here"));
+            };
+            let (node, there) = open(self, no)?;
+            return match self.find(node, name, &ids, part, &there)? {
+                Some(found) => Ok(found),
+                None => fail(part, format!("nothing is named {} in part {no}{}", shown(name), self.problem(node))),
+            };
+        }
+        let mut lost: Option<(String, u64)> = None;
+        for no in (1..=count).filter(|n| *n != own) {
+            match open(self, no) {
+                Ok((node, there)) => {
+                    if let Some(found) = self.find(node, name, &ids, part, &there)? {
+                        return Ok(found);
+                    }
+                }
+                Err(e) => lost = Some(lost.map_or((e.message, 0), |(first, n)| (first, n + 1))),
+            }
+        }
+        match lost {
+            None => fail(part, format!("{} in any of the {count} parts", missing(self))),
+            Some((first, 0)) => fail(part, format!("{}; {first}", missing(self))),
+            Some((first, n)) => fail(part, format!("{}; {first} (and {n} more)", missing(self))),
+        }
+    }
+
+    /// The object called `name` in a tree of files (spec/unipath.md, "Names in a tree of files").
+    #[allow(clippy::too_many_arguments)]
+    fn in_tree(&mut self, entry: &Entry, tree: &str, root: NodeRef, name: &[u8], ids: &[(&str, &str)], part: &str, before: &[Hop]) -> Res<Reached> {
+        let (mut node, mut rest, mut there) = (root, name, place(before).to_vec());
+        let is_tree = |s: &Self, n: NodeRef| s.driver.store.kind_of(n).is_ok_and(|k| k == tree);
+        let child = |s: &Self, node: NodeRef, i: usize| s.driver.store.child_at(node, i).ok().flatten();
+        if name.is_empty() {
+            for (k, v) in ids {
+                if *k != "tree" {
+                    return fail(part, format!("id.{k} has nothing to choose here"));
+                }
+                // Positions: the object that a tree leads to.
+                for step in v.split('/') {
+                    self.settle(node, part)?;
+                    let n = decimal(step.as_bytes()).and_then(|i| child(self, node, usize::try_from(i).ok()?)).filter(|n| is_tree(self, *n));
+                    let below = if let Some(n) = n { self.below(entry, n, &there, part)? } else { None };
+                    let Some(below) = below else { return fail(part, format!("there is no tree at id.tree{}", self.problem(node))) };
+                    (node, there) = below;
+                }
+            }
+            return Ok(Reached::At(At::node(node, String::new())));
+        }
+        for _ in 0..MAX_DEPTH {
+            self.settle(node, part)?;
+            let problem = self.problem(node);
+            let n = if !ids.is_empty() && node == root {
+                // Which of several trees.
+                match self.children(node).into_iter().rfind(|c| is_tree(self, *c) && self.fits(*c, ids, &there, &[])) {
+                    None => return fail(part, format!("nothing in it fits the id. keys{problem}")),
+                    n => n,
+                }
+            } else {
+                // The last one whose name is not after this one.
+                let (mut low, mut high) = (0, self.driver.store.child_count(node).unwrap_or(0));
+                while low < high {
+                    let mid = (low + high) / 2;
+                    let before = child(self, node, mid).is_none_or(|c| field(&self.value(c), "name").and_then(spelled).is_none_or(|s| *s <= *rest));
+                    (low, high) = if before { (mid + 1, high) } else { (low, mid) };
+                }
+                low.checked_sub(1).and_then(|i| child(self, node, i))
+            };
+            let missing = || fail(part, format!("nothing is named {}{problem}", shown(name)));
+            let Some(n) = n else { return missing() };
+            let (own, prefix) = {
+                let v = self.value(n);
+                (field(&v, "name").and_then(spelled).map(Cow::into_owned).unwrap_or_default(), whole(&v, "prefix"))
+            };
+            if !problem.is_empty() || !is_tree(self, n) {
+                return if own == rest { self.reached(n, name, &entry.companions, part, &there) } else { missing() };
+            }
+            let Some(after) = prefix.and_then(|p| rest.strip_prefix(own.get(..usize::try_from(p).ok()?)?)) else { return missing() };
+            rest = after;
+            let Some(below) = self.below(entry, n, &there, part)? else { return missing() };
+            (node, there) = below;
+        }
+        fail(part, format!("the tree is deeper than {MAX_DEPTH} files"))
+    }
+
+    /// The object that a tree leads to, and the place its files are named from; `None` if the tree is empty.
+    fn below(&mut self, entry: &Entry, n: NodeRef, there: &[Hop], part: &str) -> Res<Option<(NodeRef, Vec<Hop>)>> {
+        let (file, base, range) = {
+            let v = self.value(n);
+            let Some(file) = field(&v, "file").and_then(spelled).map(Cow::into_owned) else { return Ok(None) };
+            (file, whole(&v, "base"), whole(&v, "offset").zip(whole(&v, "length")))
+        };
+        inside(&file, part)?;
+        let Reached::At(at) = self.follow(&beside(there, &file))? else { return Ok(None) };
+        let all = self.data_of(&at, part)?.1;
+        let Some((offset, length)) = range.filter(|(o, n)| *o <= all.length && *n <= all.length - o) else {
+            return fail(part, format!("a part of the tree reaches past the end of {}: there are {} bytes", shown(&file), all.length));
+        };
+        let node = self.open(&At::bytes(Extent { source: all.source, offset: all.offset + offset, length }, at.name), entry, part)?;
+        let base = base.map_or(0, |b| usize::try_from(b).unwrap_or(usize::MAX).min(file.len()));
+        Ok(Some((node, beside(there, &[&file[..base], own_name(there)].concat()))))
+    }
+
+    /// Does what is in a file say that it is part `no` of `count`?
+    fn is_part(&mut self, root: NodeRef, p: &Parts, no: u64, count: u64, part: &str) -> Res<bool> {
+        for (name, want) in [(&p.number, p.first.saturating_add(no - 1)), (&p.count, count)] {
+            let Some(Reached::At(At { place: Place::Node(n), .. })) = self.find(root, name.as_bytes(), &[], part, &[])? else { return Ok(false) };
+            if whole(&self.value(n), "value") != Some(want) {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// The object called `name` in one file; `None` if there is no such object.
+    fn find(&mut self, root: NodeRef, name: &[u8], ids: &[(&str, &str)], part: &str, before: &[Hop]) -> Res<Option<Reached>> {
+        if name.is_empty() {
+            // A link in another file led to all of this one.
+            return Ok(Some(Reached::At(At::node(root, String::new()))));
+        }
+        let companions = self.companions(root);
+        let mut ordinal = ids.iter().find(|(k, _)| *k == "occurrence").map_or("last", |(_, v)| v);
+        let mut ids: Vec<_> = ids.iter().copied().filter(|(k, _)| *k != "occurrence").collect();
         let mut top = root;
+        let mut name = name.to_vec();
+        let mut links = 0;
         loop {
             self.settle(top, part)?;
             let children = self.children(top);
-            let mut named = self.named(&children, name);
+            let mut named = self.named(&children, &name);
             if named.is_empty() {
-                // A list beside the named things: an archive's entries in a format built on it.
-                for c in children.iter().filter(|c| self.driver.role(**c) == Role::Array) {
-                    named.extend(self.named(&self.children(*c), name));
+                // A list beside the named things: an archive's entries in a format built on it, the tensors of
+                // a model whose tree is that of its messages.
+                let lists: Vec<_> = children.iter().copied().filter(|c| self.driver.role(*c) == Role::Array).collect();
+                for c in &lists {
+                    self.settle(*c, part)?;
+                    named.extend(self.named(&self.children(*c), &name));
                 }
             }
-            if !named.is_empty() {
+            let (node, rest, stay) = if !named.is_empty() {
                 let found: Vec<_> = named.iter().copied().filter(|c| self.fits(*c, &ids, place(before), &companions)).collect();
                 if found.is_empty() {
-                    return fail(part, format!("none of the {} named {} fits the id. keys", named.len(), shown(name)));
+                    return fail(part, format!("none of the {} named {} fits the id. keys", named.len(), shown(&name)));
                 }
                 let nth = if ordinal == "last" { Some(found.len() as u64) } else { decimal(ordinal.as_bytes()) };
                 let node = nth.and_then(|n| n.checked_sub(1)).and_then(|n| found.get(usize::try_from(n).ok()?));
                 let Some(node) = node else {
                     return fail(part, format!("id.occurrence is \"last\" or a number from 1 to {} here", found.len()));
                 };
-                return self.reached(*node, name, &companions, part, before);
+                (Some(*node), Vec::new(), ids.iter().any(|(k, _)| *k == "link"))
+            } else {
+                let (node, rest) = self.linked_group(&children, &name);
+                (node, rest, false)
+            };
+            if let Some((file, to)) = node.filter(|_| !stay).and_then(|n| self.link(n, &rest)) {
+                links += 1;
+                if links > MAX_LINKS {
+                    return fail(part, format!("it leads through more than {MAX_LINKS} links"));
+                }
+                if let Some(file) = file {
+                    inside(file.as_bytes(), part)?;
+                    let mut chain = beside(place(before), file.as_bytes());
+                    chain.push(Hop::Reference { name: to, text: part.to_string() });
+                    return Ok(Some(Reached::Chain(chain)));
+                }
+                if to.is_empty() {
+                    return Ok(Some(Reached::At(At::node(root, String::new()))));
+                }
+                (top, name, ordinal) = (root, to, "last");
+                ids.clear();
+                continue;
+            }
+            if let (Some(node), false) = (node, named.is_empty()) {
+                return self.reached(node, &name, &companions, part, before).map(Some);
             }
             if matches!(self.driver.role(top), Role::Object | Role::Array) {
-                let Some(node) = self.pointer(top, name, part)? else { break };
+                let Some(node) = self.pointer(top, &name, part)? else { break };
                 if !ids.is_empty() || ordinal != "last" {
                     return fail(part, format!("id.{} has nothing to choose here", ids.first().map_or("occurrence", |(k, _)| k)));
                 }
-                return Ok(Reached::At(At { place: Place::Node(node), name: last_name(name) }));
+                return Ok(Some(Reached::At(At::node(node, last_name(&name)))));
             }
             // A format whose objects have no names goes on in the one part that holds something: a document's
             // root, an archive's list of entries, the value of a pickle beside its opcodes.
@@ -453,28 +860,84 @@ impl<'d, P: Plugins, S: Sources> Resolver<'d, P, S> {
                 break;
             }
             let holds = |c: &NodeRef| self.is_thunk(*c) || self.driver.store.child_count(*c).unwrap_or(0) > 0;
-            let inner: Vec<_> = children.into_iter().filter(holds).collect();
+            let mut inner: Vec<_> = children.iter().copied().filter(holds).collect();
+            if inner.iter().any(|c| self.driver.role(*c) == Role::Object) {
+                inner.retain(|c| self.driver.role(*c) != Role::Array);
+            }
             match inner[..] {
                 [one] if !self.is_data(one) => top = one,
-                _ => break,
+                _ => {
+                    // Several top values (a BSON file of two documents, a Java object stream): the first step is the
+                    // position of one among the root's children, as in an array.
+                    let (head, rest) = match name.iter().position(|b| *b == b'/') {
+                        Some(i) => (&name[..i], &name[i + 1..]),
+                        None => (&name[..], &[][..]),
+                    };
+                    let Some(k) = decimal(head).filter(|k| top == root && *k < children.len() as u64) else { break };
+                    if !ids.is_empty() || ordinal != "last" {
+                        return fail(part, format!("id.{} has nothing to choose here", ids.first().map_or("occurrence", |(k, _)| k)));
+                    }
+                    let mut node = Some(children[k as usize]);
+                    if !rest.is_empty() {
+                        // A leaf goes on in what was parsed from it, as everywhere in a pointer.
+                        node = self.pointer(children[k as usize], rest, part)?;
+                    }
+                    let Some(node) = node else { break };
+                    return Ok(Some(Reached::At(At::node(node, last_name(&name)))));
+                }
             }
         }
-        fail(part, format!("nothing is named {}{}", shown(name), self.problem(root)))
+        if links > 0 { fail(part, format!("nothing is named {}{}", shown(&name), self.problem(root))) } else { Ok(None) }
     }
 
-    fn reached(&self, n: NodeRef, name: &[u8], companions: &[String], part: &str, before: &[Hop]) -> Res<Reached> {
+    /// Where a link leads, as a file (`None` is this one) and a name; `None` if the node is not a link.
+    fn link(&self, n: NodeRef, rest: &[u8]) -> Option<(Option<String>, Vec<u8>)> {
         let value = self.value(n);
-        for key in companions {
-            let Some(Value::Text(file)) = field(&value, key) else { continue };
-            // A file names its companions: it must not lead out of its own directory.
-            if file.is_empty() || file.starts_with('/') || file.contains('\0') || file.split(['/', '\\']).any(|s| s == "..") {
-                return fail(part, format!("it refers to {}, which is not a file beside this one", shown(file.as_bytes())));
+        let Some(Value::Text(kind @ ("hard" | "soft" | "external"))) = field(&value, "link") else { return None };
+        let mut target = field(&value, "target").and_then(spelled)?.to_vec();
+        let name = field(&value, "name").and_then(spelled)?;
+        let file = match (*kind, field(&value, "file")) {
+            ("external", Some(Value::Text(f))) => Some(f.to_string()),
+            ("external", _) => return None,
+            _ => None,
+        };
+        if *kind == "soft" && !target.starts_with(b"/") {
+            let group = name.iter().rposition(|c| *c == b'/').map_or(0, |i| i + 1);
+            target.splice(..0, name[..group].iter().copied());
+        }
+        target.extend_from_slice(rest);
+        let steps: Vec<&[u8]> = target.split(|c| *c == b'/').filter(|s| !s.is_empty() && *s != b".").collect();
+        Some((file, steps.join(&b'/')))
+    }
+
+    /// The link that the longest beginning of a name is, and the rest of the name.
+    fn linked_group(&self, children: &[NodeRef], name: &[u8]) -> (Option<NodeRef>, Vec<u8>) {
+        let lists: Vec<_> = children.iter().copied().filter(|c| self.driver.role(*c) == Role::Array).collect();
+        for cut in (1..name.len()).rev().filter(|i| name[*i] == b'/') {
+            for c in &lists {
+                let found = self.named(&self.children(*c), &name[..cut]);
+                if let Some(n) = found.into_iter().rev().find(|n| field(&self.value(*n), "link").is_some()) {
+                    return (Some(n), name[cut..].to_vec());
+                }
             }
-            let mut chain = beside(place(before), file.as_bytes());
+        }
+        (None, Vec::new())
+    }
+
+    fn reached(&self, n: NodeRef, name: &[u8], companions: &[Companion], part: &str, before: &[Hop]) -> Res<Reached> {
+        let value = self.value(n);
+        for c in companions {
+            let Some(Value::Text(file)) = field(&value, &c.field) else { continue };
+            if whole(&value, "offset").is_some() {
+                // Only its bytes are there, and they are read when they are asked for.
+                return Ok(Reached::At(At { base: place(before).to_vec(), ..At::node(n, last_name(name)) }));
+            }
+            let mut chain = beside(place(before), &companion(c, file, place(before), part)?);
             chain.push(Hop::Reference { name: name.to_vec(), text: part.to_string() });
             return Ok(Reached::Chain(chain));
         }
-        Ok(Reached::At(At { place: Place::Node(n), name: last_name(name) }))
+        // The place of its file, for children that say in which file beside it their bytes are.
+        Ok(Reached::At(At { base: place(before).to_vec(), ..At::node(n, last_name(name)) }))
     }
 
     /// Walk keys and positions, separated by `/` as in a JSON pointer (`~1` is a `/` in a key and `~0` a `~`).
@@ -520,7 +983,7 @@ impl<'d, P: Plugins, S: Sources> Resolver<'d, P, S> {
                 let raw = if e.plugin == plugin { self.driver.profile_fixed(plugin, &e.name) } else { None };
                 raw.is_some_and(|raw| match fixed {
                     Some(want) => hex(&sha256(&raw)) == want,
-                    None => raw == enc(&Value::Null),
+                    None => raw == enc(&Value::Null) || raw == self.driver.given(plugin),
                 })
             })
         });
@@ -535,7 +998,7 @@ impl<'d, P: Plugins, S: Sources> Resolver<'d, P, S> {
                 None => return fail(&p.text, format!("there is no child {index}{}", self.problem(node))),
             }
         }
-        Ok(At { place: Place::Node(node), name: at.name.clone() })
+        Ok(At::node(node, at.name.clone()))
     }
 
     // ---------- is.* ----------
@@ -599,6 +1062,28 @@ impl<'d, P: Plugins, S: Sources> Resolver<'d, P, S> {
         }
         Ok(())
     }
+}
+
+/// The name of the companion that a field gives, relative to the file at `base`.
+fn companion(c: &Companion, field: &str, base: &[Hop], part: &str) -> Res<Vec<u8>> {
+    let Some(file) = c.file(own_name(base), field) else {
+        return fail(part, format!("it refers to a file named after this one, and {} is not a name for that", shown(own_name(base))));
+    };
+    inside(&file, part)?;
+    Ok(file)
+}
+
+/// A file names its companions: it must not lead out of its own directory.
+fn inside(file: &[u8], part: &str) -> Res<()> {
+    if file.is_empty() || file.starts_with(b"/") || file.contains(&0) || file.split(|c| matches!(c, b'/' | b'\\')).any(|s| s == b"..") {
+        return fail(part, format!("it refers to {}, which is not a file beside this one", shown(file)));
+    }
+    Ok(())
+}
+
+/// A field that is a whole number.
+fn whole(value: &Value, key: &str) -> Option<u64> {
+    if let Some(Value::Int(n)) = field(value, key) { u64::try_from(*n).ok() } else { None }
 }
 
 fn no_ids(p: &Part) -> Res<()> {

@@ -25,7 +25,7 @@ impl UnipathError {
     }
 }
 
-type Result<T> = core::result::Result<T, UnipathError>;
+pub(crate) type Result<T> = core::result::Result<T, UnipathError>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PartKind {
@@ -153,11 +153,12 @@ fn has_scheme(s: &str) -> bool {
 }
 
 /// The parts of a unipath, given as one string joined with `#`, as a list of URLs, or as a mix. A first part
-/// without a scheme is a path as the file system spells it.
+/// without a scheme is a path as the file system spells it; an `http:` or `https:` URL is read from its server.
 pub fn parse_unipath(chain: &[&str]) -> Result<Vec<Part>> {
     let mut parts: Vec<Part> = Vec::new();
     for (i, url) in chain.iter().flat_map(|c| c.split('#')).enumerate() {
-        let p = if i == 0 && !has_scheme(url) {
+        // A first part without a scheme is a path; an `http:` or `https:` URL is a resource read in byte ranges, as it is written.
+        let p = if i == 0 && (!has_scheme(url) || url.starts_with("http://") || url.starts_with("https://")) {
             let name = url.as_bytes().to_vec();
             Part { kind: PartKind::File, driver: String::new(), name, native: Vec::new(), filters: Vec::new(), text: url.to_owned() }
         } else {

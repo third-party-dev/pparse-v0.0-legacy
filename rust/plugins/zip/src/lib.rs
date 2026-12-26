@@ -19,7 +19,12 @@
 //! an entry is: the entry called `name`, in any directory, gets that parser with that fixed state. What is parsed
 //! from an entry is always a thunk under the entry's `data` node.
 //!
-//! Not done: encryption, split archives, bzip2/lzma/deflate64 methods (the entry and its span are listed,
+//! The `npz` profile is an archive of `.npy` members (`numpy.savez`): the same tree, and each member is opened by the
+//! numpy parser because of what it is, like in any archive.
+//!
+//! Methods: stored, deflate, bzip2 (12), LZMA (14), zstd (93, 20), xz (95).
+//!
+//! Not done: encryption, split archives, deflate64, PPMd and other methods (the entry and its span are listed,
 //! the data node has no content and the entry an `unsupported` error), stored members under a data
 //! descriptor without sizes (an `unsupported` error ends the walk).
 #![cfg_attr(target_arch = "wasm32", no_std)]
@@ -33,11 +38,13 @@ use pparse_sdk::cbor::{Value, encode_value};
 use pparse_sdk::live::{Cx, Flow, Live, State};
 use pparse_sdk::msg::*;
 use pparse_sdk::pool::*;
-use pparse_sdk::zip::{TAIL, find_eocd, u16_at, u32_at, u64_at};
+use pparse_sdk::zip::{TAIL, directory, find_eocd, names, u16_at, u32_at, u64_at};
 use pparse_sdk::{Plugin, Probe, export_plugin};
 
 const REC_WIN: u64 = 1024;
 const MAX_REC: u64 = 1 << 20;
+/// How much of the directory a profile's probe reads.
+const PROBE_NAMES: u64 = 128 << 10;
 
 // Phases.
 const FIND: u64 = 0;
@@ -63,6 +70,11 @@ const R_DIGEST: u64 = 9;
 const R_IDENT: u64 = 10;
 const R_SCAN: u64 = 11;
 const R_FOUND: u64 = 12;
+const R_PROPS: u64 = 13;
+
+/// The method LZMA: two bytes with a version, two with the length of the properties, five with these, then the data.
+const LZMA: u64 = 14;
+const LZMA_HEADER: u64 = 9;
 
 #[derive(Default)]
 pub struct Zip {
@@ -75,6 +87,8 @@ struct Opts {
     verify: bool,
     identify: bool,
     parsers: Vec<Named>,
+    /// A profile's archives hold only members whose names end with this.
+    suffix: Vec<u8>,
 }
 
 /// What the parent says the entries called `name` are.
@@ -83,6 +97,8 @@ struct Named {
     parser: Vec<u8>,
     /// An encoded Value.
     fixed: Vec<u8>,
+    /// The kind of node it makes, if the parent wants to page through it.
+    kind: Option<&'static str>,
 }
 
 impl Opts {
@@ -93,7 +109,7 @@ impl Opts {
 
 impl Default for Opts {
     fn default() -> Self {
-        Opts { verify: true, identify: true, parsers: Vec::new() }
+        Opts { verify: true, identify: true, parsers: Vec::new(), suffix: Vec::new() }
     }
 }
 
@@ -310,6 +326,21 @@ fn bytes_req(id: u64, source: u64, offset: u64, length: u64) -> Flow {
     Flow::Wait(vec![PReq::Bytes { id, ranges: vec![Range { source, offset, length }] }])
 }
 
+/// The codec of a method, and its parameters but for LZMA's, which are in the data.
+fn codec(method: u64) -> Option<(&'static str, Vec<(&'static str, PV)>)> {
+    let (codec, format) = match method {
+        8 => ("deflate", Some("raw")),
+        12 => ("bzip2", None),
+        LZMA => ("lzma", Some("raw")),
+        20 | 93 => ("zstd", None),
+        95 => ("lzma", Some("xz")),
+        _ => return None,
+    };
+    let mut params = vec![("name", PV::Str("zip"))];
+    params.extend(format.map(|f| ("format", PV::Str(f))));
+    Some((codec, params))
+}
+
 impl Zip {
     fn advance(cx: &mut Cx, st: &mut St, input: &Input, opts: &Opts) -> Flow {
         let span = input.span;
@@ -320,14 +351,21 @@ impl Zip {
                 let want = TAIL.min(span.length);
                 let from = end - want;
                 let Some(w) = window(input, R_TAIL) else { return bytes_req(R_TAIL, src, from, want) };
+                // A window can end early because the step takes no more bytes: then the rest comes next.
+                st.rec.extend_from_slice(w.data);
+                let have = st.rec.len() as u64;
+                if !w.data.is_empty() && have < want {
+                    return bytes_req(R_TAIL, src, from + have, want - have);
+                }
+                let tail = core::mem::take(&mut st.rec);
                 if span.length == 0 {
                     cx.ops.push(POp::Error { node: NodeTarget::SelfNode, code: ErrorCode::Truncated, message: "the file is empty" });
                     return Flow::Fail(ErrorCode::Truncated, "the file is empty");
                 }
-                let Some(i) = find_eocd(w.data) else {
+                let Some(i) = find_eocd(&tail) else {
                     return Self::to_forward(cx, st, input);
                 };
-                let e = &w.data[i..];
+                let e = &tail[i..];
                 let (mut total, mut cd_size, mut cd_off) = (u16_at(e, 10).unwrap_or(0), u32_at(e, 12).unwrap_or(0), u32_at(e, 16).unwrap_or(0));
                 let eocd_at = from + i as u64;
                 let single = |d: u64| d == 0 || d == 0xFFFF;
@@ -337,11 +375,11 @@ impl Zip {
                 }
                 // A locator right before the end record means a zip64 record too, also when the end record's own fields
                 // are filled in (PyTorch writes both: without this the 76 bytes would look like a prefix).
-                let locator = i >= 20 && &w.data[i - 20..i - 16] == b"PK\x06\x07";
+                let locator = i >= 20 && &tail[i - 20..i - 16] == b"PK\x06\x07";
                 if total == 0xFFFF || cd_size == 0xFFFF_FFFF || cd_off == 0xFFFF_FFFF || locator {
                     // zip64: the locator sits right before this record.
-                    if i >= 20 && &w.data[i - 20..i - 16] == b"PK\x06\x07" {
-                        let rec = u64_at(w.data, i - 20 + 8).unwrap_or(0);
+                    if i >= 20 && &tail[i - 20..i - 16] == b"PK\x06\x07" {
+                        let rec = u64_at(&tail, i - 20 + 8).unwrap_or(0);
                         st.cd_pos = rec; // the zip64 record's offset, read in the next phase
                         st.cd_end = eocd_at;
                         st.phase = Z64_REC;
@@ -511,7 +549,14 @@ impl Zip {
                 let data_start = lo + l.local_len;
                 let descriptor = fwd && l.flags & 8 != 0 && l.csize == 0;
                 let csize = if fwd { if descriptor { u64::MAX } else { l.csize } } else { m.csize };
-                if m.method == 0 {
+                // How long the data is was found with its descriptor.
+                let csize = if st.desc > 0 { st.desc } else { csize };
+                let codec = codec(m.method);
+                if m.method != 0 && codec.is_none() {
+                    return Self::emit(cx, st, &m, span, Some("this compression method is not supported"), None);
+                }
+                // Deflate data has an end of its own. The other codecs go on with a further stream behind it.
+                if m.method == 0 || m.method != 8 && csize == u64::MAX {
                     if csize == u64::MAX {
                         // The size follows the data, in a descriptor.
                         st.used = data_start;
@@ -529,15 +574,30 @@ impl Zip {
                     st.phase = DIGEST;
                     return Flow::Again;
                 }
-                if m.method != 8 {
-                    return Self::emit(cx, st, &m, span, Some("this compression method is not supported"), None);
-                }
+                let (codec, mut params) = codec.unwrap_or_default();
                 let len = if csize == u64::MAX { end.saturating_sub(data_start) } else { csize.min(end.saturating_sub(data_start)) };
                 let Some(r) = reply(input, R_DERIVE) else {
-                    let params = PV::map(vec![("format", PV::Str("raw")), ("name", PV::Str("zip"))]);
-                    return Flow::Wait(vec![PReq::Derive { id: R_DERIVE, codec: "deflate", params, inputs: vec![Span { source: src, offset: data_start, length: len }] }]);
+                    let mut data = Span { source: src, offset: data_start, length: len };
+                    if m.method == LZMA {
+                        let Some(w) = window(input, R_PROPS) else { return bytes_req(R_PROPS, src, data_start, LZMA_HEADER.min(len)) };
+                        let Some(props) = w.data.get(4..LZMA_HEADER as usize).filter(|_| u16_at(w.data, 2) == Some(5)) else {
+                            let cut = (w.data.len() as u64) < LZMA_HEADER;
+                            let code = if cut { ErrorCode::Truncated } else { ErrorCode::Malformed };
+                            return Self::emit(cx, st, &m, span, Some("the LZMA data has no valid properties"), Some(code));
+                        };
+                        params.push(("props", PV::Bytes(cx.pool.add_slice(props))));
+                        // Without a mark at the end the size says where that is.
+                        if m.flags & 2 == 0 {
+                            params.push(("size", PV::int(if st.desc > 0 { st.length } else { m.usize_ })));
+                        }
+                        (data.offset, data.length) = (data.offset + LZMA_HEADER, len - LZMA_HEADER);
+                    }
+                    return Flow::Wait(vec![PReq::Derive { id: R_DERIVE, codec, params: PV::map(params), inputs: vec![data] }]);
                 };
-                let ReplyResult::Source(s) = r else { return Flow::Fail(ErrorCode::Unsupported, "the deflate codec is not available") };
+                if matches!(r, ReplyResult::Error(e) if e.code == ErrorCode::Limit) {
+                    return Self::emit(cx, st, &m, span, Some("the data is not decoded: archives nest too deep"), Some(ErrorCode::Limit));
+                }
+                let ReplyResult::Source(s) = r else { return Self::emit(cx, st, &m, span, Some("the codec of the data is not available"), None) };
                 st.sid = *s;
                 st.phase = DERIVED;
                 Flow::Again
@@ -547,17 +607,24 @@ impl Zip {
                 if let Some(w) = window(input, R_FOUND) {
                     let at = w.range.offset;
                     let (d, n) = (w.data, at - st.used);
-                    let narrow = u32_at(d, 8) == Some(n) && u32_at(d, 12) == Some(n);
-                    let wide = u64_at(d, 8) == Some(n) && u64_at(d, 16) == Some(n);
+                    let stored = m.method == 0;
+                    let narrow = u32_at(d, 8) == Some(n) && (!stored || u32_at(d, 12) == Some(n));
+                    let wide = u64_at(d, 8) == Some(n) && (!stored || u64_at(d, 16) == Some(n));
                     if !narrow && !wide {
                         st.cd_end = at + 1;
+                        return Flow::Again;
+                    }
+                    st.desc = n;
+                    if !stored {
+                        // The unpacked size is only here too.
+                        st.length = if narrow { u32_at(d, 12) } else { u64_at(d, 16) }.unwrap_or(0);
+                        st.phase = DERIVE;
                         return Flow::Again;
                     }
                     st.total = u32_at(d, 4).unwrap_or(0) + (1 << 40);
                     st.pos = at + if narrow { 16 } else { 24 };
                     st.sid = src;
                     st.length = n;
-                    st.desc = n;
                     st.phase = DIGEST;
                     return Flow::Again;
                 }
@@ -578,19 +645,25 @@ impl Zip {
                 st.length = *length;
                 match (consumed, error) {
                     (Some(n), None) => {
-                        st.desc = *n;
+                        st.desc = *n + if m.method == LZMA { LZMA_HEADER } else { 0 };
                         st.phase = DESC;
                         Flow::Again
                     }
                     (_, Some(e)) => {
-                        let msg = if e.code == ErrorCode::Truncated { "the file ends inside the deflate stream" } else { "the deflate stream is not valid" };
+                        let msg = match (m.method, e.code) {
+                            (8, ErrorCode::Truncated) => "the file ends inside the deflate stream",
+                            (8, _) => "the deflate stream is not valid",
+                            (_, ErrorCode::Truncated) => "the file ends inside the data",
+                            (_, ErrorCode::Unsupported | ErrorCode::Limit) => "the data is packed in a way that is not supported",
+                            _ => "the packed data is not valid",
+                        };
                         Self::emit(cx, st, &m, span, Some(msg), Some(e.code))
                     }
                     _ => Flow::Fail(ErrorCode::Internal, "unexpected reply"),
                 }
             }
             DESC => {
-                // `st.desc` is the compressed length the deflate stream used. A descriptor follows when flag 3 is set.
+                // `st.desc` is the compressed length that was used. A descriptor follows when flag 3 is set.
                 let l = local(&st.local).ok();
                 let has = l.as_ref().is_some_and(|l| l.flags & 8 != 0);
                 if !has || !fwd && m.csize != 0 {
@@ -637,6 +710,11 @@ impl Zip {
                         st.phase = IDENTIFY;
                         Flow::Again
                     }
+                    // Some of the data could not be decoded, and what follows it could.
+                    ReplyResult::Error(_) => {
+                        (st.crc_ok, st.phase) = (0, IDENTIFY);
+                        Flow::Again
+                    }
                     _ => Flow::Fail(ErrorCode::Internal, "the crc32 of the data could not be computed"),
                 }
             }
@@ -663,19 +741,22 @@ impl Zip {
         let fwd = st.fwd == 1;
         let crc_ok = st.crc_ok;
         let _ = data_start;
-        let thunk = match opts.named(&name).filter(|_| data.length > 0) {
+        let named = opts.named(&name).filter(|_| data.length > 0);
+        let kind = named.and_then(|n| n.kind);
+        let thunk = match named {
             Some(n) => {
                 let fixed = PV::Encoded(cx.pool.add_slice(&n.fixed));
                 Some((PName::Pool(cx.pool.add_slice(&n.parser)), PFixed::Value(fixed)))
             }
             None => cx.pool.identified(input, R_IDENT),
         };
+        let thunk = thunk.map(|(parser, fixed)| (parser, fixed, kind));
         Self::emit_nodes(cx, st, m, Some(data), None, None, thunk, crc_ok);
         if fwd && st.total >= (1 << 40) {
             // `st.pos` already points after the descriptor.
         } else if fwd {
             let l = local(&st.local).ok().map(|l| l.local_len).unwrap_or(0);
-            if m.method == 0 || st.desc == 0 && m.method != 8 {
+            if m.method == 0 {
                 st.pos = lo + l + st.length;
             } else if !local(&st.local).ok().is_some_and(|l| l.flags & 8 != 0) {
                 st.pos = lo + l + local(&st.local).ok().map(|l| l.csize).unwrap_or(0);
@@ -716,7 +797,7 @@ impl Zip {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn emit_nodes(cx: &mut Cx, st: &St, m: &Meta, data: Option<Span>, why: Option<&'static str>, code: Option<ErrorCode>, thunk: Option<(PName, PFixed)>, crc_ok: u64) {
+    fn emit_nodes(cx: &mut Cx, st: &St, m: &Meta, data: Option<Span>, why: Option<&'static str>, code: Option<ErrorCode>, thunk: Option<(PName, PFixed, Option<&'static str>)>, crc_ok: u64) {
         let name = m.name(&st.rec).to_vec();
         let local_len = local(&st.local).ok().map(|l| l.local_len).unwrap_or(0);
         let mut v: Vec<(&'static str, PV)> = vec![("name", cx.pool.text(&name)), ("method", PV::int(m.method)), ("flags", PV::int(m.flags))];
@@ -739,9 +820,9 @@ impl Zip {
         if let Some(d) = data {
             let dl = cx.ops.len() as u64;
             cx.ops.push(POp::Add { local: dl, parent: me, kind: "data", span: Some(d), value: PV::Null });
-            if let Some((parser, fixed)) = thunk {
+            if let Some((parser, fixed, kind)) = thunk {
                 let t = cx.ops.len() as u64;
-                cx.ops.push(POp::Thunk { local: t, parent: NodeTarget::Local(dl), parser, fixed, init: PV::Null, span: d, required: false, kind: None });
+                cx.ops.push(POp::Thunk { local: t, parent: NodeTarget::Local(dl), parser, fixed, init: PV::Null, span: d, required: false, kind });
             }
             if crc_ok == 0 {
                 cx.ops.push(POp::Error { node: me, code: ErrorCode::Malformed, message: "the crc32 of the data does not match" });
@@ -763,7 +844,7 @@ impl Plugin for Zip {
             architecture: None,
             roles: vec![Role::Parser],
             identification: Identification {
-                extensions: vec![".zip", ".npz"],
+                extensions: vec![".zip"],
                 magic: vec![(0, b"PK\x03\x04")],
                 rank: Rank::Structure,
                 supersedes: vec![],
@@ -771,10 +852,25 @@ impl Plugin for Zip {
                 claims: vec![],
                 container: Some(Container { enumerates: true, random_access: true }),
             },
-            profiles: vec![],
+            profiles: vec![Profile {
+                name: "npz",
+                fixed: Value::Map(vec![(Value::Text("suffix"), Value::Text(".npy"))]),
+                bundle_file: None,
+                identification: Identification {
+                    extensions: vec![".npz"],
+                    magic: vec![(0, b"PK\x03\x04"), (0, b"PK\x05\x06")],
+                    rank: Rank::Structure,
+                    supersedes: vec!["zip"],
+                    load_policy: LoadPolicy::Full,
+                    claims: vec![],
+                    container: Some(Container { enumerates: true, random_access: true }),
+                },
+            }],
             unipath_drivers: vec!["ns+zip"],
             value_layout_cddl: None,
             runtime_requirements: vec![],
+            inputs: 1,
+            takes: vec![],
         }
     }
 
@@ -782,30 +878,57 @@ impl Plugin for Zip {
         Zip::default()
     }
 
-    /// An archive with an end record. Without one it can still be a cut archive.
-    fn probe(&mut self, _name: &str, input: &Input) -> Probe {
-        let want = TAIL.min(input.span.length);
-        match window(input, R_TAIL) {
-            None if want >= 22 => Probe::Read(vec![(R_TAIL, Range { source: input.span.source, offset: input.span.offset + input.span.length - want, length: want })]),
-            Some(w) if find_eocd(w.data).is_some() => Probe::Is(true),
-            _ => Probe::Unknown,
+    /// An archive with an end record. Without one it can still be a cut archive. A profile also wants every member
+    /// to have its suffix (of a very long directory, those the probe can read); an empty or cut archive says
+    /// nothing about that, so there the file's own name decides.
+    fn probe(&mut self, name: &str, input: &Input) -> Probe {
+        let span = input.span;
+        let range = |offset, length| Range { source: span.source, offset, length };
+        let want = TAIL.min(span.length);
+        let tail = window(input, R_TAIL);
+        let suffix = &self.opts.suffix;
+        if suffix.is_empty() {
+            return match tail {
+                None if want >= 22 => Probe::Read(vec![(R_TAIL, range(span.offset + span.length - want, want))]),
+                Some(w) if find_eocd(w.data).is_some() => Probe::Is(true),
+                _ => Probe::Unknown,
+            };
+        }
+        let named = name.len() >= 4 && name.as_bytes()[name.len() - 4..].eq_ignore_ascii_case(b".npz");
+        if let Some(w) = window(input, R_REC) {
+            let names = names(w.data);
+            return Probe::Is(if names.is_empty() { named } else { names.iter().all(|n| n.ends_with(suffix)) });
+        }
+        let Some(w) = tail else {
+            return if want >= 22 { Probe::Read(vec![(R_TAIL, range(span.offset + span.length - want, want))]) } else { Probe::Is(named) };
+        };
+        match directory(w.data, w.range.offset) {
+            Some((at, size)) if at >= span.offset && size > 0 => Probe::Read(vec![(R_REC, range(at, size.min(PROBE_NAMES)))]),
+            _ => Probe::Is(named),
         }
     }
 
-    /// Fixed state: null (the defaults) or `{verify: bool, identify: bool, parsers: [[name, parser, fixed], ...]}`.
+    /// Fixed state: null (the defaults) or `{verify: bool, identify: bool, parsers: [[name, parser, fixed, kind?], ...],
+    /// suffix: text}`. The suffix is for the probe of a profile.
     fn fixed(&mut self, value: &Value<'_>) -> Result<(), StepError<'static>> {
         if let Value::Map(pairs) = value {
             for (k, v) in pairs {
                 match (k, v) {
                     (Value::Text("verify"), Value::Bool(b)) => self.opts.verify = *b,
                     (Value::Text("identify"), Value::Bool(b)) => self.opts.identify = *b,
+                    (Value::Text("suffix"), Value::Text(s)) => self.opts.suffix = s.as_bytes().to_vec(),
                     (Value::Text("parsers"), Value::List(rows)) => {
                         for row in rows {
                             let Value::List(row) = row else { continue };
-                            let [Value::Text(name), Value::Text(parser), fixed] = row.as_slice() else { continue };
+                            let [Value::Text(name), Value::Text(parser), fixed, more @ ..] = row.as_slice() else { continue };
+                            let kind = match more.first() {
+                                Some(Value::Text("array")) => Some("array"),
+                                Some(Value::Text("object")) => Some("object"),
+                                _ => None,
+                            };
                             let mut bytes = Vec::new();
                             encode_value(&mut bytes, fixed);
-                            self.opts.parsers.push(Named { name: name.as_bytes().to_vec(), parser: parser.as_bytes().to_vec(), fixed: bytes });
+                            self.opts.parsers.push(Named { name: name.as_bytes().to_vec(), parser: parser.as_bytes().to_vec(), fixed: bytes, kind });
                         }
                     }
                     _ => {}

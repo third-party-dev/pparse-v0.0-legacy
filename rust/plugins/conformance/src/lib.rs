@@ -93,6 +93,8 @@ impl Plugin for Conformance {
             unipath_drivers: vec![],
             value_layout_cddl: None,
             runtime_requirements: vec![],
+            inputs: 1,
+            takes: vec![],
         }
     }
 

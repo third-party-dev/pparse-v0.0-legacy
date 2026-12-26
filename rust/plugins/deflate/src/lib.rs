@@ -103,6 +103,8 @@ impl Plugin for Deflate {
             unipath_drivers: vec![],
             value_layout_cddl: None,
             runtime_requirements: vec![],
+            inputs: 1,
+            takes: vec![],
         }
     }
 

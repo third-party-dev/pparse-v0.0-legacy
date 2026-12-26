@@ -52,6 +52,28 @@ impl Sha256 {
         self.buf_len = rest.len();
     }
 
+    /// For [`Sha256::load`].
+    pub fn save(&self) -> [u8; 104] {
+        let mut b = [0; 104];
+        for (to, h) in b.chunks_exact_mut(4).zip(self.h) {
+            to.copy_from_slice(&h.to_le_bytes());
+        }
+        b[32..96].copy_from_slice(&self.buf);
+        b[96..].copy_from_slice(&self.total.to_le_bytes());
+        b
+    }
+
+    pub fn load(b: &[u8; 104]) -> Self {
+        let mut s = Self::new();
+        for (h, from) in s.h.iter_mut().zip(b.chunks_exact(4)) {
+            *h = u32::from_le_bytes([from[0], from[1], from[2], from[3]]);
+        }
+        s.buf.copy_from_slice(&b[32..96]);
+        s.total = b[96..].iter().rev().fold(0, |n, b| n << 8 | u64::from(*b));
+        s.buf_len = (s.total % 64) as usize;
+        s
+    }
+
     /// The digest of everything fed so far; the hasher stays usable.
     pub fn finalize(&self) -> [u8; 32] {
         let mut h = self.h;

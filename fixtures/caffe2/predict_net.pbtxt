@@ -1,0 +1,7 @@
+name: "tiny"
+op { input: "data" input: "w" input: "b" output: "h" name: "fc1" type: "FC" }
+op { input: "h" output: "h" type: "Relu" }
+op { input: "h" input: "seed" output: "s" type: "Mul" arg { name: "broadcast" i: 1 } }
+op { input: "s" output: "prob" type: "Softmax" arg { name: "axis" i: 1 } device_option { device_type: 0 } }
+external_input: "data" external_input: "w" external_input: "b" external_input: "seed"
+external_output: "prob"

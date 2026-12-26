@@ -11,6 +11,7 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::rc::Rc;
 use std::result::Result;
+use std::sync::OnceLock;
 
 struct Sdk {
     ctx: pparse_sdk::Context<Deflate>,
@@ -114,9 +115,18 @@ fn scratch() -> PathBuf {
     d
 }
 
-/// (original, compressed) pairs from python's zlib: a few shapes, raw and zlib.
-fn corpus() -> Vec<(String, &'static str, Vec<u8>, Vec<u8>)> {
-    let script = scratch().join("corpus.py");
+type Corpus = Vec<(String, &'static str, Vec<u8>, Vec<u8>)>;
+
+/// (original, compressed) pairs from python's zlib: a few shapes, raw and zlib. They are made once: the tests run at the same time, and one must not read a file that another is writing.
+fn corpus() -> Corpus {
+    static ONCE: OnceLock<Corpus> = OnceLock::new();
+    ONCE.get_or_init(make_corpus).clone()
+}
+
+fn make_corpus() -> Corpus {
+    let dir = scratch().join(format!("corpus-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let script = dir.join("corpus.py");
     std::fs::write(
         &script,
         r#"
@@ -137,8 +147,6 @@ for name, data in inputs.items():
 "#,
     )
     .unwrap();
-    let dir = scratch().join("corpus");
-    std::fs::create_dir_all(&dir).unwrap();
     assert!(Command::new("python3").arg(&script).arg(&dir).status().unwrap().success());
     let mut v = Vec::new();
     let mut names: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|e| e == "z")).collect();
@@ -148,6 +156,7 @@ for name, data in inputs.items():
         let fmt = if name.ends_with("zlib") { "zlib" } else { "raw" };
         v.push((name, fmt, std::fs::read(p.with_extension("orig")).unwrap(), std::fs::read(&p).unwrap()));
     }
+    std::fs::remove_dir_all(dir).unwrap();
     v
 }
 
@@ -248,4 +257,12 @@ fn checkpointed_first_pass_makes_a_late_window_decode_from_the_nearest_checkpoin
     // And a window right at the start still works (from the start, no earlier checkpoint).
     let w = r.d.read_range(Extent { source: r.derived, offset: 5, length: 100 });
     assert_eq!(w, orig[5..105]);
+    // A read far ahead of where decoding now is starts from the checkpoint nearest to it, not from here (yannt-85k7).
+    let before = r.d.derived_stats(r.derived).unwrap();
+    let at = end_off * 8 / 10;
+    let w = r.d.read_range(Extent { source: r.derived, offset: at, length: 100 });
+    assert!(w == orig[at as usize..at as usize + 100]);
+    let after = r.d.derived_stats(r.derived).unwrap();
+    assert_eq!(after.resumes - before.resumes, 1);
+    assert!(after.decoded - before.decoded < 12 << 20, "decoded {} bytes", after.decoded - before.decoded);
 }

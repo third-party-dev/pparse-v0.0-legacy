@@ -139,6 +139,7 @@ fn rich_messages_round_trip() {
         ],
         ends: vec![SourceEnd { source: 1, end: EndState::Pending(4) }],
         budget: Budget { substeps: 1, ops: 2, bytes: 3 },
+        inputs: Vec::new(),
     };
     let mut b = Vec::new();
     input.encode(&mut b);
@@ -196,4 +197,32 @@ fn rejects_bad_manifest() {
 
 fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+/// What is left out when it has its default, and what comes back when it does not.
+#[test]
+fn codecs_with_several_inputs() {
+    let d = [7u8; 32];
+    let mut input = Input {
+        node: NodeRef { id: 1, generation: 2 },
+        span: Span { source: 1, offset: 0, length: 4 },
+        fixed: Fixed::Digest(&d),
+        state: pparse_cbor::Value::Null,
+        live: false,
+        save: false,
+        windows: vec![],
+        replies: vec![],
+        ends: vec![SourceEnd { source: 1, end: EndState::Unknown }],
+        budget: Budget { substeps: 1, ops: 2, bytes: 3 },
+        inputs: vec![],
+    };
+    let mut sizes = vec![];
+    for inputs in [vec![], vec![Span { source: 2, offset: 5, length: 6 }, Span { source: 3, offset: 0, length: 1 }]] {
+        input.inputs = inputs;
+        let mut b = Vec::new();
+        input.encode(&mut b);
+        assert_eq!(Input::decode(&b, &Limits::default()).unwrap(), input);
+        sizes.push(b[0]);
+    }
+    assert_eq!(sizes, [0xaa, 0xab]);
 }

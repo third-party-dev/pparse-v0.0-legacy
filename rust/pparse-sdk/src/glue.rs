@@ -252,6 +252,14 @@ macro_rules! export_plugin {
                 &TABLE
             }
 
+            // For static linking (plan 8.8): a pointer to the entry in the section `pparse_plugins`, which a host built with the
+            // `static-plugins` feature of pparse-platform walks between `__start_pparse_plugins` and `__stop_pparse_plugins`.
+            // In a shared library nobody reads it.
+            #[cfg(all(target_os = "linux", not(target_arch = "wasm32")))]
+            #[used]
+            #[unsafe(link_section = "pparse_plugins")]
+            static PPARSE_STATIC_ENTRY: extern "C" fn() -> *const $crate::glue::TableV1 = $symbol;
+
             #[cfg(target_arch = "wasm32")]
             #[global_allocator]
             static ALLOC: $crate::glue::WasmAlloc = $crate::glue::WasmAlloc::new();

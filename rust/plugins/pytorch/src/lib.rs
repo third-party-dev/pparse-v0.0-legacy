@@ -792,6 +792,8 @@ impl Plugin for Pytorch {
             unipath_drivers: vec!["ns+pytorch"],
             value_layout_cddl: None,
             runtime_requirements: vec![],
+            inputs: 1,
+            takes: vec![],
         }
     }
 

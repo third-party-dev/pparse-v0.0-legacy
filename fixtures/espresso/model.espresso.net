@@ -1,0 +1,30 @@
+{
+ "storage": "model.espresso.weights",
+ "properties": {},
+ "format_version": 200,
+ "layers": [
+  {
+   "type": "convolution",
+   "name": "conv",
+   "bottom": "image",
+   "top": "conv",
+   "C": 2,
+   "K": 3,
+   "Nx": 1,
+   "Ny": 1,
+   "n_groups": 1,
+   "blob_weights": 3,
+   "blob_biases": 1,
+   "has_biases": 1,
+   "weights": {}
+  },
+  {
+   "type": "softmax",
+   "name": "prob",
+   "bottom": "conv",
+   "top": "out",
+   "C": 2,
+   "weights": {}
+  }
+ ]
+}

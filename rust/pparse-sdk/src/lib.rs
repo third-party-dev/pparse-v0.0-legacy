@@ -12,10 +12,18 @@
 
 extern crate alloc;
 
+pub mod archive;
+pub mod codec;
 mod context;
+pub mod dtype;
 pub mod glue;
 pub mod pool;
 pub mod live;
+pub mod names;
+pub mod nest;
+pub mod reads;
+pub mod tables;
+pub mod walk;
 mod sessions;
 pub mod zip;
 

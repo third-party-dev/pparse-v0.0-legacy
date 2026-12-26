@@ -75,6 +75,7 @@ fn sample_input(fixed: Fixed<'_>) -> Vec<u8> {
         replies: vec![],
         ends: vec![],
         budget: Budget { substeps: 1000, ops: 1000, bytes: 1 << 20 },
+        inputs: Vec::new(),
     }
     .encode(&mut out);
     out

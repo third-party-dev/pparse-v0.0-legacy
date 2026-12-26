@@ -8,7 +8,7 @@ use crate::store::*;
 use crate::{Error, Result};
 use alloc::vec::Vec;
 use pparse_cbor::{Decoder, Limits, Value, encode_value};
-use pparse_digest::sha256;
+use pparse_digest::{Uuid, sha256};
 
 fn t(s: &str) -> Value<'_> {
     Value::Text(s)
@@ -48,12 +48,15 @@ impl Store {
     /// record is built, handed over and dropped, so a writer (the XML projection) never holds the whole
     /// store's rows at once.
     pub fn for_each_record(&self, emit: &mut dyn FnMut(Value<'_>)) {
+        let mut header = alloc::vec![t("header"), u(1)];
+        let id = self.parse_id();
+        header.extend(id.as_ref().map(|i| Value::Bytes(&i.0)));
+        emit(list(header));
         let mut rec = |tag: &str, body: Option<Value>| {
             let mut items = alloc::vec![t(tag)];
             items.extend(body);
             emit(list(items));
         };
-        rec("header", Some(u(1)));
         for s in self.sources.values() {
             rec("source", Some(self.source_value(s)));
         }
@@ -167,8 +170,12 @@ impl Store {
             let items = items(r)?;
             let tag = text(items.first().ok_or(Error::Dump)?)?;
             let ti = TABLES.iter().position(|n| *n == tag).ok_or(Error::Dump)?;
-            let want_len = if ti == 0 { 2 } else if ti == 8 { 1 } else { 2 };
-            if items.len() != want_len || ti < last_table || (i == 0) != (ti == 0) {
+            let len_ok = match ti {
+                0 => matches!(items.len(), 2 | 3),
+                8 => items.len() == 1,
+                _ => items.len() == 2,
+            };
+            if !len_ok || ti < last_table || (i == 0) != (ti == 0) {
                 return Err(Error::Dump);
             }
             last_table = ti;
@@ -186,6 +193,9 @@ impl Store {
         let body = |ti: usize| -> Result<Vec<&Value>> { tables[ti].iter().map(|r| Ok(&items(r)?[1])).collect() };
 
         let mut s = Store::new();
+        if let Some(id) = items(tables[0][0])?.get(2) {
+            s.set_parse_id(Some(Uuid(bytes(id)?.try_into().map_err(|_| Error::Dump)?)));
+        }
 
         // sources
         let mut prev = None;
@@ -208,9 +218,6 @@ impl Store {
                     v => {
                         let d = fixed_list(v, 3)?;
                         let inputs = items(&d[2])?.iter().map(extent).collect::<Result<Vec<_>>>()?;
-                        if inputs.is_empty() {
-                            return Err(Error::Dump);
-                        }
                         Some(Derivation { codec: text(&d[0])?.into(), params: s.values.intern(&d[1])?, inputs })
                     }
                 },

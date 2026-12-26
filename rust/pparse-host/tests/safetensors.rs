@@ -164,6 +164,8 @@ fn invalid_files_are_reported_and_keep_what_they_can() {
         (r#"{"__metadata__":{"x":1}}"#.into(), 0, "__metadata__ entries must be strings"),
         (r#"{"__metadata__":[1]}"#.into(), 0, "__metadata__ must be an object of strings"),
         (r#"{"a":{"dtype":"F4","shape":[3],"data_offsets":[0,2]}}"#.into(), 2, "whole number of bytes"),
+        (format!("{{\"a\":{}}}\0", t(0, 4, "4")), 4, "bytes that are not spaces follow the JSON object"),
+        (format!("{{\"a\":{}}}{}x", t(0, 4, "4"), " ".repeat(70000)), 4, "bytes that are not spaces follow the JSON object"),
     ];
     for (header, data, want) in cases {
         let f = st("bad", &header, data);

@@ -76,6 +76,12 @@ class RecordingPlugins(Plugins):
     def scanner(self):
         return self.inner.scanner()
 
+    def inputs(self, codec: str) -> int:
+        return self.inner.inputs(codec)
+
+    def takes(self, parser: str) -> list:
+        return self.inner.takes(parser)
+
     def bundle_file(self, profile: str) -> Optional[bytes]:
         return self.inner.bundle_file(profile)
 
@@ -93,6 +99,18 @@ class RecordingPlugins(Plugins):
         for r in self.files.values():
             r.out.close()
         self.files.clear()
+
+
+def _with_state(ctx, inp: bytes, got: bytes, want: bytes) -> bytes:
+    """A plugin that keeps the state of a node is asked for it, so that it can be compared with a recording of one that does not."""
+    try:
+        out, recorded = msg.decode_output(got), msg.decode_output(want)
+    except cbor.CborError:  # the recording is damaged
+        return got
+    if out.live and not recorded.live:
+        ask = replace(msg.decode_input(inp), live=True, save=True, state=None, windows=[], replies=[])
+        out = replace(out, live=False, state=msg.decode_output(ctx.step(msg.encode_input(ask))).state)
+    return msg.encode_output(out)
 
 
 def replay(path: str, plugin: str, plugins: Plugins):
@@ -142,6 +160,8 @@ def replay(path: str, plugin: str, plugins: Plugins):
                     steps += 1
                     try:
                         got = ctx.step(sent)
+                        if got != want:
+                            got = _with_state(ctx, inp, got, want)
                     except Trap:
                         problems.append("step %d: the plugin trapped" % steps)
                         continue

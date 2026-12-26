@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import uuid
 from bisect import bisect_left
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterator, List, Optional, Tuple
@@ -177,10 +178,9 @@ class ThunkView:
 
 
 class _Node:
-    __slots__ = ("alive", "generation", "parent", "ordinal", "kind", "span", "parser", "state", "value", "flags", "next_ordinal", "children")
+    __slots__ = ("generation", "parent", "ordinal", "kind", "span", "parser", "state", "value", "flags", "next_ordinal", "children")
 
     def __init__(self):
-        self.alive = False
         self.generation = 0
         self.parent = 0
         self.ordinal = 0
@@ -209,7 +209,8 @@ class Store:
     """The graph store. ``snapshot()`` copies it."""
 
     def __init__(self):
-        self._nodes: List[_Node] = []  # node id n is _nodes[n - 1]
+        self._nodes: List[Optional[_Node]] = []  # node id n is _nodes[n - 1]; None once it was removed
+        self._roots: List[int] = []  # ids of the nodes that were added without a parent
         self.thunks: dict = {}
         self.fixed: dict = {}  # digest -> canonical bytes
         self.sources: dict = {}
@@ -219,6 +220,8 @@ class Store:
         self.requests_: dict = {}  # node id -> {request id: canonical bytes}
         #: changes when nodes are removed or replaced or an overlay is added
         self.reshaped = 0
+        #: The UUID of this parse, from which every node has its own (spec/identity.md). The host mints it; None until then.
+        self.parse_id: Optional[uuid.UUID] = None
 
     def snapshot(self) -> "Store":
         """A copy that later changes to ``self`` do not affect."""
@@ -288,7 +291,7 @@ class Store:
         if r.id < 1 or i >= len(self._nodes):
             raise StoreError(NO_SUCH_NODE)
         n = self._nodes[i]
-        if not n.alive or n.generation != r.generation:
+        if n is None or n.generation != r.generation:
             raise StoreError(STALE)
         return n
 
@@ -297,7 +300,7 @@ class Store:
         if nid < 1 or nid > len(self._nodes):
             raise StoreError(NO_SUCH_NODE)
         n = self._nodes[nid - 1]
-        if not n.alive:
+        if n is None:
             raise StoreError(STALE)
         return NodeRef(nid, n.generation)
 
@@ -309,7 +312,7 @@ class Store:
             return False
 
     def node_count(self) -> int:
-        return sum(1 for n in self._nodes if n.alive)
+        return sum(1 for n in self._nodes if n is not None)
 
     def _push(self, parent: Optional[NodeRef], kind: str, span, parser: tuple, value: bytes, flags: int) -> NodeRef:
         prow = self._row(parent) if parent is not None else None
@@ -320,7 +323,9 @@ class Store:
             prow.next_ordinal += 1
             prow.children.append(nid)
             n.parent = parent.id
-        n.alive, n.generation, n.kind, n.span, n.parser, n.value, n.flags = True, 0, kind, span, parser, value, flags
+        else:
+            self._roots.append(nid)
+        n.generation, n.kind, n.span, n.parser, n.value, n.flags = 0, kind, span, parser, value, flags
         self._nodes.append(n)
         return NodeRef(nid, 0)
 
@@ -387,7 +392,7 @@ class Store:
                     stack.append((k, depth + 1))
 
     def roots(self) -> List[NodeRef]:
-        return [NodeRef(i + 1, n.generation) for i, n in enumerate(self._nodes) if n.alive and n.parent == 0]
+        return [NodeRef(i, self._nodes[i - 1].generation) for i in self._roots if self._nodes[i - 1] is not None]
 
     def lookup(self, start: NodeRef, ordinals) -> Optional[NodeRef]:
         """Follow a path of child ordinals from ``start``."""
@@ -446,13 +451,9 @@ class Store:
         row.children = []
         while stack:
             nid = stack.pop()
-            n = self._nodes[nid - 1]
             dead.add(nid)
-            n.alive = False
-            n.generation += 1
-            n.value = n.state = NULL
-            stack.extend(n.children)
-            n.children = []
+            stack.extend(self._nodes[nid - 1].children)
+            self._nodes[nid - 1] = None  # its memory is given back; the id is not used again
         if not dead:
             return
         self.reshaped += 1
@@ -475,7 +476,8 @@ class Store:
                 self._last_overlay[source] = last
 
     def unload(self, r: NodeRef) -> None:
-        """Back to the thunk: remove the subtree, reset state, value and flags, drop the node's own errors and requests."""
+        """Back to the thunk: remove the subtree, reset state, value and flags, drop the node's own errors and requests.
+        What the removed nodes held is given back at once (the Rust store does so in ``compact``)."""
         n = self._row(r)
         t = self.thunks.get(r.id)
         if t is None:
@@ -565,11 +567,11 @@ class Store:
         def rec(tag: str, *body: Any) -> None:
             out.extend(cbor.encode([tag, *body]))
 
-        rec("header", 1)
+        rec("header", 1, *([self.parse_id.bytes] if self.parse_id is not None else []))
         for sid in sorted(self.sources):
             rec("source", self._source_value(self.sources[sid]))
         for i, n in enumerate(self._nodes):
-            if not n.alive:
+            if n is None:
                 continue
             nid = i + 1
             parent = NodeRef(n.parent, self._nodes[n.parent - 1].generation) if n.parent else None
@@ -635,8 +637,8 @@ class Store:
             if not items or not isinstance(items[0], str) or items[0] not in tables_names:
                 raise StoreError(DUMP)
             ti = tables_names.index(items[0])
-            want = 1 if ti == 8 else 2
-            if len(items) != want or ti < last or (i == 0) != (ti == 0):
+            want = (2, 3) if ti == 0 else (1,) if ti == 8 else (2,)
+            if len(items) not in want or ti < last or (i == 0) != (ti == 0):
                 raise StoreError(DUMP)
             last = ti
             tables[ti].append(rec)
@@ -651,6 +653,11 @@ class Store:
             return [_items(r)[1] for r in tables[ti]]
 
         s = cls()
+        if len(tables[0][0]) == 3:
+            pid = _bytes(tables[0][0][2])
+            if len(pid) != 16:
+                raise StoreError(DUMP)
+            s.parse_id = uuid.UUID(bytes=bytes(pid))
 
         prev = None
         for row in body(1):
@@ -661,8 +668,6 @@ class Store:
             if f[6] is not None:
                 d = _fixed_list(f[6], 3)
                 inputs = [_extent(e) for e in _items(d[2])]
-                if not inputs:
-                    raise StoreError(DUMP)
                 derivation = Derivation(_text(d[0]), d[1], inputs)
             s.sources[sid] = SourceRow(
                 sid, _uint(f[1]), _text(f[2]), _choice(_text(f[3]), SOURCE_KINDS), _end_of(f[4]),
@@ -688,7 +693,7 @@ class Store:
             nid = _uint(_fixed_list(row, 13)[0])
             prev = _strictly_after(prev, nid)
             top = nid
-        s._nodes = [_Node() for _ in range(top)]
+        s._nodes = [None] * top
         parents = []
         for row in rows:
             f = _fixed_list(row, 13)
@@ -699,20 +704,21 @@ class Store:
                 parents.append(ref)
                 parent = ref.id
             flags = sum(bit for v, bit in zip(f[9:13], (LOADED, TRUNCATED, FAILED, REQUIRED)) if _bool(v))
-            n = s._nodes[nid - 1]
+            n = s._nodes[nid - 1] = _Node()
             try:
                 p = s._parser(_parser_of(f[6]))
             except StoreError as e:
                 raise StoreError(DUMP) if e.code == NO_SUCH_FIXED else e
-            n.alive, n.generation, n.parent, n.ordinal, n.kind = True, _uint(f[1]), parent, _uint(f[3]), _text(f[4])
+            n.generation, n.parent, n.ordinal, n.kind = _uint(f[1]), parent, _uint(f[3]), _text(f[4])
             n.span = None if f[5] is None else _extent(f[5])
             n.parser, n.state, n.value, n.flags = p, _enc(f[7]), _enc(f[8]), flags
         for p in parents:
-            if p.id > len(s._nodes) or not s._nodes[p.id - 1].alive or s._nodes[p.id - 1].generation != p.generation:
+            if p.id > len(s._nodes) or s._nodes[p.id - 1] is None or s._nodes[p.id - 1].generation != p.generation:
                 raise StoreError(DUMP)
+        s._roots = [i + 1 for i, n in enumerate(s._nodes) if n is not None and n.parent == 0]
         by_parent: dict = {}
         for i, n in enumerate(s._nodes):
-            if n.alive and n.parent != 0:
+            if n is not None and n.parent != 0:
                 by_parent.setdefault(n.parent, []).append((n.ordinal, i + 1))
         for p, kids in by_parent.items():
             kids.sort()

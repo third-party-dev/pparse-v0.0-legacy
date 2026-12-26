@@ -57,6 +57,13 @@ input and produces an output under the schemas in `cddl/` and the meanings in
     token, one record) that the host cannot verify; a plugin does at most
     that many before returning. An invalid output commits nothing and the
     node is marked failed with code `limit`.
+11a. **Progress** (`budget.progress`). A step that adds nothing (no operation
+    and no `child` request) and is then given exactly what it was given
+    before would, by rule 13, do the same again forever. With the state in
+    the store, the host fails the node with code `limit` at the second such
+    step, committing nothing of it. With a live state, which may change where
+    the host does not see it, the host allows 100,000 such steps in a row.
+    (Codecs have their own bound: 100,000 steps in a row with no output.)
 12. **Budget independence** (`budget.one`). For a valid parse, budget one
     and larger budgets lead to the same final committed facts and values.
     Intermediate step boundaries may differ.
@@ -114,6 +121,8 @@ input and produces an output under the schemas in `cddl/` and the meanings in
     last state and outstanding requests, and mark it truncated.
 23. **Spans** (`end.span`). The host marks spans crossing a final end
     truncated without another plugin call. Keep their requested extent.
+    It checks when a node is made (an `add`, `thunk` or `missing` op, or a
+    `child` request) and when an open node is closed.
 24. **Growth and generation** (`resume.growth`). When a source grows,
     retain unaffected rows and resume truncated or waiting nodes from their
     last committed state and outstanding requests. When replacing a row,
@@ -249,8 +258,9 @@ input and produces an output under the schemas in `cddl/` and the meanings in
     context holds the node's state. The host stores no state, sends the
     node's next input to the same context, with `live: true` and a null
     `state`, and does not drop the context while it can avoid it. An output
-    that is live and also carries a state, or ends the node, is invalid. A
-    codec output is never live.
+    that is live and also carries a state, or ends the node, is invalid. The
+    same holds for the output of a codec, with the derived source in place
+    of the node.
 46. **Saving** (`state.save`). Before a node pauses (it is parked waiting),
     the host sends an input with `save: true` and stores the state of the
     answer; the session is then over. An answer that is live, has ops or
@@ -263,7 +273,10 @@ input and produces an output under the schemas in `cddl/` and the meanings in
     live state traps or is gone, the same input cannot be tried again. The
     host unloads the node (rule 25) and runs it again from its initial state,
     once; its reference stays valid. A second loss fails the node with code
-    `internal` and keeps what the second run committed.
+    `internal` and keeps what the second run committed. A codec goes on from
+    its last checkpoint, or from the start, once. A host may keep only a few
+    live codecs and save the others (rule 46); one that cannot be saved
+    starts again when it is read.
 48. **References in a session** (`state.refs`). References given to a node by
     a reply (rule 3) stay given while its state is live. A saved state gives
     the references it contains.
@@ -280,10 +293,16 @@ input and produces an output under the schemas in `cddl/` and the meanings in
 51. **Missing parsers** (`thunk.missing`). A `thunk` op whose parser, or whose
     profile, the host does not have adds a failed node with the error
     `unsupported`; the step and the node that sent it go on. A `child`
-    request for such a parser is answered with that error and makes no node.
+    request for such a parser is answered with that error and makes no node;
+    the node that sent it gets the error too, with the name of the parser.
 52. **Identify** (`identify.pure`). An `identify` request is answered at once,
     from the bytes that exist now. Its probes are not recorded and leave no
     trace in the store.
+53. **Nesting of derived sources** (`source.depth`). A host limits how many
+    derived sources are made from one another (16 unless configured): data
+    can decode to itself. With several inputs the deepest one counts. A `derive` whose input is already that deep makes
+    no source and is answered with the error `limit`. A container keeps the
+    entry, without its data, and goes on.
 
 ## Worked example: an appended tar (`overlay.tar-append`)
 
@@ -339,4 +358,4 @@ records (`child` of kind `object`, a member, a deref).
 Rules 45 to 50 have their cases, with the same names, in `rust/pparse-core/tests/driver.rs` and
 `python/tests/test_driver.py` (`rule_45_...` to `rule_50_...`). The json plugin uses all of them; its runs with
 budget one, fresh contexts and both hosts compare whole trees.
-Rules 51 and 52 have theirs in `python/tests/test_identify.py`, against both hosts.
+Rules 51 to 53 have theirs in `python/tests/test_identify.py`, against both hosts.

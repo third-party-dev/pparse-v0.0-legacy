@@ -36,6 +36,22 @@ class Examples(unittest.TestCase):
         self.assertEqual(m.profiles[0].identification.magic, [(4, b"TFL3")])
         self.assertEqual(msg.encode_manifest(m), data)
 
+    def test_several_inputs(self):
+        """What is left out when it has its default, and what comes back when it does not."""
+        i = msg.Input(NodeRef(1, 0), Span(1, 0, 4), msg.FixedDigest(bytes(32)), None, [], [], [msg.SourceEnd(1, msg.Unknown())], msg.Budget(1, 2, 3))
+        m = msg.decode_manifest(validate.diagnostic(read("manifest-example.cbor-diag")))
+        n = msg.Manifest(**{**m.__dict__, "inputs": 2, "takes": ["earlier"]})
+        for v, enc, dec, size in (
+            (i, msg.encode_input, msg.decode_input, 0xAA),
+            (msg.Input(**{**i.__dict__, "inputs": [Span(2, 5, 6)]}), msg.encode_input, msg.decode_input, 0xAB),
+            (m, msg.encode_manifest, msg.decode_manifest, 0xAB),
+            (n, msg.encode_manifest, msg.decode_manifest, 0xAD),
+        ):
+            data = enc(v)
+            self.assertEqual((data[0], dec(data)), (size, v))
+        with self.assertRaises(cbor.CborError):
+            msg.decode_manifest(msg.encode_manifest(msg.Manifest(**{**m.__dict__, "inputs": 1})))
+
     def test_rejections(self):
         ok = '{"ops": [], "live": false, "state": 0, "status": ["wait"], "requests": []}'
         msg.decode_output(validate.diagnostic(ok))

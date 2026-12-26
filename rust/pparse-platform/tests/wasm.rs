@@ -4,8 +4,8 @@
 #![cfg(feature = "wasm-wasmi")]
 
 use pparse_cbor::{Limits, Value};
-use pparse_core::{Context, Plugins};
-use pparse_msg::{Fixed, Input};
+use pparse_core::{Context, Extent, NodeRef, Plugins, null_digest};
+use pparse_msg::{Budget, EndState, Fixed, Input, Output, SourceEnd, Status};
 use pparse_platform::{WasmError, WasmModule, WasmPlugins};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -17,20 +17,26 @@ fn rust_dir() -> PathBuf {
 
 /// The conformance plugin as a wasm32v1-none module with exactly the profile's features.
 fn conformance_wasm() -> PathBuf {
-    let target = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("wasm-target");
     static BUILD: Once = Once::new();
-    BUILD.call_once(|| {
+    built(&BUILD, &["-p", "pparse-plugin-conformance"]).join("pparse_plugin_conformance.wasm")
+}
+
+/// The folder with what cargo makes of these arguments.
+fn built(once: &Once, what: &[&str]) -> PathBuf {
+    let target = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("wasm-target");
+    once.call_once(|| {
         let ok = Command::new(env!("CARGO"))
-            .args(["build", "--offline", "--release", "--target", "wasm32v1-none", "-p", "pparse-plugin-conformance"])
+            .args(["build", "--offline", "--release", "--target", "wasm32v1-none"])
+            .args(what)
             .env("RUSTFLAGS", "-C target-feature=+sign-ext,+nontrapping-fptoint,+bulk-memory,+multivalue")
             .env("CARGO_TARGET_DIR", &target)
             .current_dir(rust_dir())
             .status()
             .unwrap()
             .success();
-        assert!(ok, "building the conformance plugin for wasm failed");
+        assert!(ok, "building {what:?} for wasm failed");
     });
-    target.join("wasm32v1-none/release/pparse_plugin_conformance.wasm")
+    target.join("wasm32v1-none/release")
 }
 
 /// Run a test body on a 16 MiB stack: wasmi's native frames in a debug build plus the CBOR
@@ -90,6 +96,46 @@ fn garbage_step() {
     // The instance is dead after a refusal; a new context is a new instance.
     assert!(ctx.step(b"not an input").is_err());
     assert!(module.new_context().is_some());
+}
+
+/// One step on `length` bytes of the plugin in pparse-sdk/examples/busy.rs.
+fn busy_step(length: u64) -> Result<Vec<u8>, pparse_core::Trap> {
+    static BUILD: Once = Once::new();
+    let file = built(&BUILD, &["-p", "pparse-sdk", "--example", "busy"]).join("examples/busy.wasm");
+    let mut ctx = WasmModule::from_file(&file, "busy").unwrap().new_context().unwrap();
+    let input = Input {
+        node: NodeRef { id: 1, generation: 0 },
+        span: Extent { source: 1, offset: 0, length },
+        fixed: Fixed::Full { digest: &null_digest(), value: Value::Null },
+        state: Value::Null,
+        live: false,
+        save: false,
+        windows: vec![],
+        replies: vec![],
+        ends: vec![SourceEnd { source: 1, end: EndState::Final(length) }],
+        budget: Budget { substeps: 1, ops: 1, bytes: 1 },
+        inputs: Vec::new(),
+    };
+    let mut sent = vec![];
+    input.encode(&mut sent);
+    ctx.step(&sent)
+}
+
+/// How the engine goes from one instruction to the next may not use the host's stack: with the default of wasmi it does, and a
+/// step that only takes long ends the process (feature `portable-dispatch` in Cargo.toml).
+#[test]
+fn a_long_step_needs_no_stack() {
+    big_stack(|| {
+        let out = busy_step(1_000_000).unwrap_or_else(|_| panic!("it trapped"));
+        assert_eq!(Output::decode(&out, &Limits::DEFAULT).unwrap().status, Status::Done(1_000_000));
+    });
+}
+
+/// Work without end stops at the fuel of a step, also on this stack.
+#[test]
+#[ignore = "takes a while: cargo test --release -p pparse-platform --features wasm-wasmi --test wasm -- --ignored"]
+fn a_step_ends_with_its_fuel() {
+    big_stack(|| assert!(busy_step(u64::MAX).is_err()));
 }
 
 const HEADER: [u8; 8] = [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00];
@@ -162,5 +208,65 @@ fn discovery_finds_wasm_plugins() {
         d.scan();
         // A refused file is tried again every scan; the good one comes from the cache.
         assert_eq!((d.stats().loads, d.stats().cache_hits), (1, 1));
+    });
+}
+
+/// A schema bundle for the conformance plugin with one data file (yannt-heup).
+fn conformance_bundle(data: &[u8], file: &str) -> Vec<u8> {
+    use pparse_msg::{BundleFile, BundleFormat, BundleProfile, Identification, LoadPolicy, Rank, SchemaBundle};
+    let ident = Identification { extensions: vec![".demo"], magic: vec![], rank: Rank::Extension, supersedes: vec![], load_policy: LoadPolicy::Identify, claims: vec![], container: None };
+    let digest = pparse_digest::sha256(data);
+    let b = SchemaBundle {
+        id: "embedded-bundle",
+        version: "1",
+        plugin: "conformance",
+        plugin_version: "0.1.0",
+        files: vec![BundleFile { path: file, format: BundleFormat::Bfbs, digest: &digest }],
+        profiles: vec![BundleProfile { name: "demo", file, identification: ident }],
+    };
+    let mut out = Vec::new();
+    b.encode(&mut out);
+    out
+}
+
+#[test]
+fn discovery_finds_embedded_files() {
+    big_stack(|| {
+        let leak = |b: Vec<u8>| -> &'static [u8] { Box::leak(b.into_boxed_slice()) };
+        let wasm = leak(std::fs::read(conformance_wasm()).unwrap());
+        let files: Vec<(&str, &'static [u8])> = vec![
+            ("plugins/conformance.wasm", wasm),
+            ("plugins/bad.wasm", b"\0asm\x01\0\0\0 junk"),
+            ("bundles/demo.pparse-bundle", leak(conformance_bundle(b"schema bytes", "demo.bfbs"))),
+            ("bundles/demo.bfbs", b"schema bytes"),
+            ("bundles/wrong.pparse-bundle", leak(conformance_bundle(b"other bytes", "wrong.bfbs"))),
+            ("bundles/wrong.bfbs", b"changed bytes"),
+        ];
+        let mut d = pparse_platform::Discovery::new();
+        d.add_embedded(&files);
+        let reg = d.scan();
+        assert_eq!(reg.plugins().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["conformance"]);
+        assert!(matches!(reg.plugin("conformance").unwrap().source, pparse_platform::PluginSource::Embedded { .. }));
+        let reasons: Vec<String> = reg.skipped().iter().map(|s| format!("{}: {}", s.path.display(), s.reason)).collect();
+        assert_eq!(reasons.len(), 2, "{reasons:?}");
+        assert!(reasons.iter().any(|r| r.starts_with("embedded:plugins/bad.wasm")), "{reasons:?}");
+        assert!(reasons.iter().any(|r| r == "embedded:bundles/wrong.pparse-bundle: bundle file wrong.bfbs does not match its digest"), "{reasons:?}");
+        let demo = reg.profile("demo").unwrap();
+        assert_eq!(demo.data().unwrap(), b"schema bytes");
+        let (mut set, failed) = reg.plugin_set();
+        assert!(failed.is_empty(), "{failed:?}");
+        assert!(set.context("conformance").is_some());
+        assert_eq!(set.bundle_file("demo").unwrap(), b"schema bytes");
+
+        // A directory with the same plugin takes the place of the embedded one.
+        let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("discovery-embedded");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::copy(conformance_wasm(), dir.join("conformance.wasm")).unwrap();
+        let mut d = pparse_platform::Discovery::new();
+        d.add_directory(&dir).add_embedded(&files);
+        let reg = d.scan();
+        assert!(matches!(reg.plugin("conformance").unwrap().source, pparse_platform::PluginSource::Wasm { .. }));
+        assert!(reg.skipped().iter().any(|s| s.path.display().to_string() == "embedded:plugins/conformance.wasm" && s.reason.starts_with("duplicate plugin id conformance")));
     });
 }

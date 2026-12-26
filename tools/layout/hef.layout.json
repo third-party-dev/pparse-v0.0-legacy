@@ -1,0 +1,29 @@
+{
+  "id": "hef",
+  "doc": "Hailo's executables, versions 0 to 3: the same tree as rust/plugins/hef (yannt-0fu5 spike).",
+  "endian": "big",
+  "cut": "the file ends before what its header says",
+  "magic": {"at": 0, "hex": "01484546", "else": "it does not begin as a HEF"},
+  "fields": [
+    {"name": "version", "at": 4, "width": 4},
+    {"name": "proto_size", "at": 8, "width": 4}
+  ],
+  "switch": {
+    "on": "version",
+    "cases": {
+      "0": {"length": 32, "fields": [{"name": "md5", "at": 16, "width": 16, "type": "bytes"}]},
+      "1": {"length": 28, "from": 12, "fields": [{"name": "crc32", "width": 4}, {"name": "ccws_size", "width": 8}, {"name": "reserved", "width": 4}]},
+      "2": {"length": 44, "from": 12, "fields": [{"name": "xxh3_64", "width": 8}, {"name": "ccws_size", "width": 8}, {"name": "reserved1", "width": 8}, {"name": "reserved2", "width": 8}]},
+      "3": {"length": 56, "from": 12, "fields": [{"name": "xxh3_64", "width": 8}, {"name": "ccws_size", "width": 8}, {"name": "padding_size", "width": 4}, {"name": "additional_info_size", "width": 8}, {"name": "proto_xxh3_64", "width": 8}, {"name": "reserved", "width": 8}]}
+    },
+    "else": {"unsupported": "the header of this version is not known"}
+  },
+  "defaults": {"ccws_size": 0, "padding_size": 0, "additional_info_size": 0},
+  "check": {"if": "proto_size == 0 || padding_size > ccws_size || padding_size >= 4096", "bad": "the sizes in the header do not fit together"},
+  "parts": [
+    {"kind": "proto", "at": "length", "size": "proto_size", "always": true, "open": ["protobuf", "hef-proto"]},
+    {"kind": "ccws", "at": "length + proto_size + padding_size", "size": "ccws_size - padding_size"},
+    {"kind": "resources", "at": "end", "size": "additional_info_size"},
+    {"kind": "rest", "at": "end", "size": "file_end - end"}
+  ]
+}

@@ -62,6 +62,7 @@ pub(crate) fn run(ctx: &mut dyn Context, read: &mut dyn FnMut(Extent) -> Vec<u8>
             replies: Vec::new(),
             ends: alloc::vec![msg::SourceEnd { source: span.source, end: msg::EndState::Final(span.offset + span.length) }],
             budget: msg::Budget { substeps: u64::MAX, ops: 1 << 20, bytes: 1 << 24 },
+            inputs: Vec::new(),
         };
         let mut data = Vec::new();
         input.encode(&mut data);

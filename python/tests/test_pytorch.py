@@ -185,7 +185,7 @@ def old(path):
     if not os.path.isdir(OLD):
         return None
     try:
-        r = subprocess.run([sys.executable, "-c", OLD_SCRIPT, path], capture_output=True, env=dict(os.environ, PYTHONPATH=OLD), timeout=120, cwd=os.path.dirname(path))
+        r = subprocess.run([sys.executable, "-P", "-c", OLD_SCRIPT, path], capture_output=True, env=dict(os.environ, PYTHONPATH=OLD), timeout=120, cwd=os.path.dirname(path))
     except (OSError, subprocess.TimeoutExpired):
         return None
     return json.loads(r.stdout) if r.returncode == 0 else None

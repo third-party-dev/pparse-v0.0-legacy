@@ -1,0 +1,4 @@
+include "schema.fbs";
+
+root_type dlc.v4.ModelParameters;
+file_identifier "NETP";

@@ -23,6 +23,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 use pparse_digest::crc32;
 use pparse_sdk::cbor::Value;
+use pparse_sdk::live::{Flow, Live, State};
 use pparse_sdk::msg::*;
 use pparse_sdk::pool::*;
 use pparse_sdk::{Plugin, export_plugin};
@@ -55,7 +56,7 @@ const E_TRUNC_TRAILER: u64 = 3;
 
 #[derive(Default)]
 pub struct Gzip {
-    pool: Pool,
+    live: Live<St>,
 }
 
 struct St {
@@ -79,10 +80,12 @@ impl St {
     fn new(pos: u64) -> St {
         St { phase: HEADER, pos, idx: 0, hdr_win: HEADER_WINDOW, sid: 0, length: 0, used: 0, end: E_NONE, crc: 0, isize: 0, crc_ok: 2, hdr: Vec::new() }
     }
+}
 
-    fn decode(v: &Value, span_offset: u64) -> Option<St> {
+impl State for St {
+    fn decode(v: &Value, span: Span) -> Option<St> {
         if *v == Value::Null {
-            return Some(St::new(span_offset));
+            return Some(St::new(span.offset));
         }
         let mut r = StateReader::new(v, "g")?;
         Some(St {
@@ -212,13 +215,6 @@ fn parse_header(d: &[u8]) -> Parse {
     Parse::Ok(h)
 }
 
-enum Flow {
-    Again,
-    Wait(Vec<PReq>),
-    Done(u64),
-    Fail(ErrorCode, &'static str),
-}
-
 fn window<'a, 'b>(input: &'b Input<'a>, id: u64) -> Option<&'b Window<'a>> {
     input.windows.iter().find(|w| w.request == id)
 }
@@ -285,6 +281,7 @@ impl Gzip {
                         st.phase = DERIVED;
                         Flow::Again
                     }
+                    ReplyResult::Error(e) if e.code == ErrorCode::Limit => Flow::Fail(ErrorCode::Limit, "the data is not decoded: archives nest too deep"),
                     _ => Flow::Fail(ErrorCode::Unsupported, "the deflate codec is not available"),
                 }
             }
@@ -505,6 +502,8 @@ impl Plugin for Gzip {
             unipath_drivers: vec!["dat+gzip"],
             value_layout_cddl: None,
             runtime_requirements: vec![],
+            inputs: 1,
+            takes: vec![],
         }
     }
 
@@ -513,31 +512,7 @@ impl Plugin for Gzip {
     }
 
     fn step<'a>(&'a mut self, input: &'a Input<'a>) -> Output<'a> {
-        self.pool.clear();
-        let Some(mut st) = St::decode(&input.state, input.span.offset) else {
-            return Output {
-                live: false,
-                state: input.state.clone(),
-                ops: vec![],
-                requests: vec![],
-                status: Status::Failed(StepError { code: ErrorCode::Internal, message: "unknown state" }),
-            };
-        };
-        let mut ops = Vec::new();
-        let flow = Self::advance(&mut self.pool, &mut ops, &mut st, input);
-        let state = Some(st.encode(&mut self.pool));
-        let plan = match flow {
-            Flow::Again => Plan { state, ops, requests: vec![], status: PStatus::Again },
-            Flow::Wait(requests) => Plan { state, ops: vec![], requests, status: PStatus::Wait },
-            Flow::Done(n) => Plan { state, ops, requests: vec![], status: PStatus::Done(n) },
-            Flow::Fail(c, m) => Plan { state, ops, requests: vec![], status: PStatus::Failed(c, m) },
-        };
-        let this: &'a Gzip = self;
-        let mut out = plan.build(&this.pool);
-        if out.status == Status::Wait {
-            out.state = input.state.clone();
-        }
-        out
+        self.live.step(input, |cx, st| Self::advance(cx.pool, &mut cx.ops, st, input))
     }
 }
 

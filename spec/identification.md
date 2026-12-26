@@ -63,6 +63,7 @@ one, the container adds a `thunk` for that parser under the entry, with fixed st
 choice. How far the entry is loaded is the host's policy, not the winner's `load-policy`.
 
 A format built on a container (PyTorch on zip) decides for itself what the entries are. It opens the container
-with `{identify: false, parsers: [[name, parser, fixed], ...]}` as fixed state.
+with `{identify: false, parsers: [[name, parser, fixed, kind], ...]}` as fixed state. `kind` can be left out: it is
+`array` or `object` for a tree that the format itself pages through.
 
 A host without an identification table answers with an empty list.

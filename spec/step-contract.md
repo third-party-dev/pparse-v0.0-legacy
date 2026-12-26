@@ -47,7 +47,7 @@ stack, a partial token.
 
 `python/thirdparty/pparse/examples/paragraphs.py` is a small plugin that does this, in another process.
 
-Codecs always return their state (`live: false`): it is what checkpoints are made of.
+A codec may return live outputs too. Its checkpoints carry a state of their own, so they do not need the one in the plugin.
 
 ## Containers that grow over several steps
 
@@ -83,7 +83,7 @@ unknown or out-of-scope ids as an invalid output.
 |---|---|
 | `bytes(id, ranges)` | one `window` per range, tagged with `id`; it may be shorter than asked (see `ends`) |
 | `child(id, parser, fixed, init_state, span, required, want_value, kind)` | `["child", noderef, value or null, consumed]` when the child finishes; the value only if `want_value`; `consumed` is the length its `done` reported, so a parent that gave an open-ended span learns where the child ended |
-| `derive(id, codec, params, inputs)` | `["source", id-of-derived-source]`; `codec` is a codec or a resolver; a byte-level patch passes `[target span, patch span]` |
+| `derive(id, codec, params, inputs)` | `["source", id-of-derived-source]`; `codec` is a codec, a resolver, or `join` (see "Codecs"); a byte-level patch passes `[target span, patch span]` |
 | `node_value(id, ref)` | `["value", v]`, or `["error", ["scope", ...]]` for a reference the node was not given. A node asking for its own value, or an ancestor's, gets the value committed so far; any other node answers when it finishes |
 | `skip(id, range)` | `["skipped", available]`: how many bytes of the range exist now, without reading them |
 | `scan(id, pattern, range)` | `["scan", offset]` (absolute) of the first match inside `range`, or `["scan", null]` |
@@ -97,18 +97,28 @@ child that failed or a range past a final end.
 
 ## Codecs
 
-A codec is a plugin with role `codec`, run by the host as steps over a derived source; it has no node.
-`derive(id, codec, params, [input span])` returns at once with `["source", id]`; the host decodes only
+A codec is a plugin with role `codec`, run by the host as steps over a derived source; it has no node, and `node` in its
+input only tells the streams of one codec apart. A codec whose state is large, such as a window of megabytes, keeps it live.
+`derive(id, codec, params, inputs)` returns at once with `["source", id]`; the host decodes only
 when someone reads the derived source (`bytes`, `skip`, `scan`, `digest`, a span as fixed state), until the
 output covers the read, and keeps the output in a bounded window. The source's end is `unknown` until the
 codec finishes, then `final(n)` (also when it failed: the output so far is the prefix).
+A host keeps the error of a codec that failed with its source, and gives it to whoever finds the source's bytes
+short (the `get --bytes` command says it after how many bytes there are). When a codec's input is itself a derived
+source that failed, the reads of that input come back short and the codec's own end is only a consequence: the run
+ends with the error of the input instead.
 
 The unipath of a derived source is `<input source>#dat+<codec>:/`; a `name` text entry in a map of params
 replaces `<codec>` (a gzip member's data is `dat+gzip:/`, its codec being deflate). Codecs ignore `name`.
 
+A codec takes one input span, or as many as its manifest says (`inputs`). An input can be a derived source itself, so a decoder
+that needs what another one made (an update of a model that is coded with the levels of the update before) gets it as an input. The
+host refuses a `derive` with more spans than that. The first input is the one that is decoded: `consumed`, checkpoints and the unipath
+are about it. The derivation in the store has all of them.
+
 Each codec step gets the ordinary `Input`: `fixed` is the derive `params`, `span` is the input span
-(from the point decoding resumed), `state` is the codec's state (`null` at the start), `windows` answer its
-`bytes` requests (the only request a codec may make; ranges are clamped to the input span). The step
+(from the point decoding resumed), `inputs` has the whole spans of the others and is left out if there are none, `state` is the codec's state (`null` at the start), `windows` answer its
+`bytes` requests (the only request a codec may make; a range is clamped to the input that it begins in, and nothing else can be read). The step
 output may carry two codec-only operations:
 
 - `["emit", data, null / [input_offset, state]]` appends `data` to the output. With a checkpoint, `state` is the
@@ -127,6 +137,31 @@ without one. `derived(id, source)` decodes to the end if needed and replies
 `["derived", length, consumed, error]`: `consumed` is the input bytes the codec used (null if it did not
 finish cleanly), `error` the error that stopped it. A container that wraps a codec (gzip) uses it to find
 what follows the compressed data.
+
+`join` is a codec that every host has itself, not a plugin. It takes one or more input spans, and null as params. The derived source
+is the bytes of the spans one after the other; its end is `final` at once, with the sum of their lengths, and a read goes to the
+spans that it touches and no others. A read ends early where a span does, or at a hole in one. Its unipath is that of the first
+span with `#dat+join:/`, and its nesting is one more than the deepest input's (host-semantics rule 53).
+
+`fill` is the other codec that every host has itself. It takes no input, and `[value, length]` as params: 1 to 65536 bytes, and a length that
+is a multiple of theirs. The derived source is the value over and over, and its end is `final` at once. A read makes the bytes that it
+is about and no others, so the length costs nothing. Its unipath is `dat+fill:/`; as with other codecs, the params are in its derivation.
+
+## What the user gives beside the file
+
+Some files cannot be read alone. A host has parameters for what the user knows and the file does not say (`--earlier`, `--shapes` on the
+command line, `give` in the libraries); it never guesses them. Each has a name and one or more unipaths, which the host resolves to spans.
+A parser names those that it understands in its manifest (`takes`). A parser that has no fixed state of its own, or a `thunk`, `child` or
+profile whose fixed state is empty, then gets `{name: [span, ...], ...}` as its fixed state, with the names in alphabetical order, and
+reads those spans with `bytes`. A parser that takes none of them gets null as before, and a command where nobody took what was given ends
+with an error.
+
+| Name | Meaning |
+|---|---|
+| `earlier` | the updates that came before this file, in any order |
+| `shapes` | a model whose tensors have the shapes that the file leaves out |
+
+The fixed state is in the store and the derivations name their inputs, so a dump says which other files were read.
 
 ## Node kinds of children
 
@@ -223,7 +258,9 @@ from:
 - `["value", v]`: `v` itself.
 - `["span", s]`: the host reads the span, checks the decode limits and
   delivers a **byte string** with its bytes (a `.bfbs` or a
-  `FileDescriptorSet` read in place by the plugin).
+  `FileDescriptorSet` read in place by the plugin). A descriptor set does not say
+  which message a file is, so pparse's bundles add its full name to the set as
+  field 536870911, the last field number there is; other readers skip it.
 - `["node", r]`: the host delivers the referenced node's value; the
   reference must be one the plugin was given.
 

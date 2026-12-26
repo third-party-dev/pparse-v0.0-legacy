@@ -4,10 +4,15 @@ host-semantics rules 28 and 29), the Python twin of ``pparse-core``'s ``driver/d
 Decoding is lazy. A read decodes until the output covers the end of the range, and the part behind the
 read offset is dropped when it exceeds ``Config.derived_keep``. A read behind the window resumes from the
 checkpoint with the greatest output offset at or before it (or from the start).
+
+The state of a codec can be live, as that of a node (rule 45). The host keeps few such sessions, since each can hold
+a window of many megabytes: a further one makes it save the one that was used the longest ago.
 """
 
 from __future__ import annotations
 
+import bisect
+import itertools
 from dataclasses import dataclass, replace
 from typing import Any, Optional, Tuple
 
@@ -16,6 +21,8 @@ from .cbor import CborError, NodeRef, Span
 from .store import Checkpoint, Derivation, Hole, StoreError, StoredError
 
 Extent = Span
+#: How many derived sources may have their state in a plugin at once.
+SESSIONS = 4
 
 
 @dataclass
@@ -32,15 +39,40 @@ class DerivedStats:
     steps: int = 0
 
 
+#: The codec that the host has itself: its output is its inputs, one after the other.
+JOIN = "join"
+#: The other one: a value over and over.
+FILL = "fill"
+
+
+class _Joined:
+    def __init__(self, inputs, depth):
+        self.inputs, self.depth = inputs, depth
+        self.starts = [0, *itertools.accumulate(i.length for i in inputs[:-1])]
+        self.length = self.starts[-1] + inputs[-1].length
+
+
+@dataclass
+class _Filled:
+    """A source that is one value over and over, made for each read."""
+
+    value: bytes
+    length: int
+    depth: int = 1
+
+
 class _DerivedRun:
-    def __init__(self, owner, codec, version, fixed_digest, params, source_input: Extent):
-        self.owner: NodeRef = owner
+    def __init__(self, codec, version, fixed_digest, params, source_input: Extent):
         self.codec = codec
         self.version = version
         self.fixed = fixed_digest
         self.params = params
         self.input = source_input
         self.state: Any = None
+        self.live: Optional[int] = None  # the context that holds the state, by its serial number
+        self.restarted = False  # after the state was lost with its context
+        self.reading = False
+        self.more: list = []  # the inputs after the first
         self.in_off = source_input.offset
         self.cache_start = 0
         self.cache = bytearray()
@@ -48,6 +80,9 @@ class _DerivedRun:
         self.inbox: list = []
         self.pass_done = False
         self.end: Optional[DerivedEnd] = None
+        # Why a read of the codec's input came back short, when that input is itself a source that failed: the
+        # codec's own end is only a consequence, so this is the error the run ends with.
+        self.input_error: Optional[Tuple[str, str]] = None
         self.stats = DerivedStats()
 
 
@@ -55,14 +90,28 @@ class DeriveMixin:
     """Mixed into ``Driver``; needs ``store``, ``plugins``, ``sources``, ``config``, ``_call``,
     ``_window_cls`` and ``_derived`` (a dict set up by ``Driver.__init__``)."""
 
-    def _derive_create(self, node: NodeRef, codec: str, params: Any, inputs: list):
+    def _derived_depth(self, source: int) -> int:
+        """How many derived sources lead to ``source``, itself included. An archive can decode to itself, so
+        without a limit on this the sources would never end."""
+        run = self._derived.get(source) or self._joined.get(source) or self._filled.get(source)
+        return run.depth if run is not None else 0
+
+    def _derive_create(self, codec: str, params: Any, inputs: list):
         """The id of the derived source for a derive request (made or found), or an error message."""
-        if len(inputs) != 1:
-            return None, "a codec takes exactly one input span"
-        inp = Extent(inputs[0].source, inputs[0].offset, inputs[0].length)
-        version = self.plugins.version(codec)
+        if codec == FILL:
+            return self._fill(params, inputs)
+        join = codec == JOIN
+        if not inputs:
+            return None, "%s takes at least one input span" % codec
+        inputs = [Extent(i.source, i.offset, i.length) for i in inputs]
+        inp = inputs[0]
+        version = "" if join else self.plugins.version(codec)
         if version is None:
             return None, "unknown codec"
+        if not join and len(inputs) > self.plugins.inputs(codec):
+            return None, "the codec takes no more input spans than %d" % self.plugins.inputs(codec)
+        if join and params is not None:
+            return None, "join takes no parameters"
         try:
             parent = self.store.source(inp.source)
         except StoreError:
@@ -76,14 +125,44 @@ class DeriveMixin:
             name = next((v for k, v in params.pairs if k == "name" and isinstance(v, str)), codec)
         unipath += f"#dat+{name}:/"
         penc = cbor.encode(params)
-        for s in self.store.sources.values():
-            d = s.derivation
-            if s.kind == "derived" and d is not None and d.codec == codec and cbor.encode(d.params) == penc and list(d.inputs) == [inp]:
-                return s.id, None
+        made = self._derived_from.setdefault((inp.source, inp.offset, inp.length), [])
+        for sid in made:
+            d = self.store.source(sid).derivation
+            if d.codec == codec and cbor.encode(d.params) == penc and list(d.inputs) == inputs:
+                return sid, None
+        depth = 1 + max(self._derived_depth(i.source) for i in inputs)
+        if join:
+            length = sum(i.length for i in inputs)
+            if length >= 1 << 64:
+                return None, "the inputs are too long"
+            sid = self.store.source_add(unipath, "derived", ("final", length))
+            self.store.source_set_derivation(sid, Derivation(codec, params, inputs))
+            made.append(sid)
+            self._joined[sid] = _Joined(inputs, depth)
+            return sid, None
         digest = self.store.fixed_put(params)
         sid = self.store.source_add(unipath, "derived", ("unknown",))
-        self.store.source_set_derivation(sid, Derivation(codec, params, [inp]))
-        self._derived[sid] = _DerivedRun(node, codec, version, digest, params, inp)
+        self.store.source_set_derivation(sid, Derivation(codec, params, inputs))
+        made.append(sid)
+        self._derived[sid] = _DerivedRun(codec, version, digest, params, inp)
+        self._derived[sid].depth = depth
+        self._derived[sid].more = inputs[1:]
+        return sid, None
+
+    def _fill(self, params: Any, inputs: list):
+        """``params`` is ``[value, length]``."""
+        value, length = params if isinstance(params, (list, tuple)) and len(params) == 2 else (None, None)
+        good = isinstance(value, bytes) and type(length) is int and not inputs and 1 <= len(value) <= 1 << 16 and 0 <= length < 1 << 64
+        if not good or length % len(value):
+            return None, "fill takes a value of 1 to 65536 bytes and a length that is a multiple of that, and no input"
+        made = self._derived_from.setdefault((0, 0, length), [])
+        for sid in made:
+            if list(self.store.source(sid).derivation.params) == [value, length]:
+                return sid, None
+        sid = self.store.source_add("dat+fill:/", "derived", ("final", length))
+        self.store.source_set_derivation(sid, Derivation(FILL, [value, length], []))
+        made.append(sid)
+        self._filled[sid] = _Filled(value, length)
         return sid, None
 
     def derived_stats(self, source: int) -> Optional[DerivedStats]:
@@ -91,8 +170,25 @@ class DeriveMixin:
         return r.stats if r is not None else None
 
     def derived_end(self, source: int) -> Optional[DerivedEnd]:
+        j = self._joined.get(source)
+        if j is not None:
+            return DerivedEnd(j.length, j.length, None)
+        if source in self._filled:
+            return DerivedEnd(self._filled[source].length, 0, None)
         r = self._derived.get(source)
         return r.end if r is not None else None
+
+    def why_short(self, r: Extent) -> Optional[Tuple[str, str]]:
+        """Why a read of ``r`` comes back short: the error of the derived source that failed under it, if one did.
+        None for a source that only ends (a cut file) or that has not been read that far."""
+        if r.source in self._joined:
+            for piece in self._pieces(r):
+                e = self.why_short(piece)
+                if e is not None:
+                    return e
+            return None
+        run = self._derived.get(r.source)
+        return run.end.error if run is not None and run.end is not None else None
 
     def derived_finish(self, source: int) -> Optional[DerivedEnd]:
         """Decode a derived source to its end if it has not been, and say how it ended."""
@@ -102,6 +198,18 @@ class DeriveMixin:
     def read_range(self, r: Extent) -> bytes:
         """Bytes of a range of any source, derived ones decoded on demand. Short at the end of the source
         and at a hole; empty inside a hole."""
+        if r.source in self._joined:
+            out = bytearray()
+            for piece in self._pieces(r):
+                b = self.read_range(piece)
+                out += b
+                if len(b) != piece.length:
+                    break
+            return bytes(out)
+        filled = self._filled.get(r.source)
+        if filled is not None:
+            n, skip = max(min(filled.length - r.offset, r.length), 0), r.offset % len(filled.value)
+            return (filled.value * (-(-(skip + n) // len(filled.value))))[skip : skip + n]
         run = self._derived.get(r.source)
         if run is None:
             return bytes(self.sources.read_up_to(r))
@@ -110,6 +218,18 @@ class DeriveMixin:
             return b""
         i = r.offset - run.cache_start
         return bytes(run.cache[i : i + want])
+
+    def _pieces(self, r: Extent):
+        """The parts of a joined source that a range of it is made of, in order."""
+        j = self._joined[r.source]
+        end = r.offset + r.length
+        for k in range(max(bisect.bisect_right(j.starts, r.offset) - 1, 0), len(j.starts)):
+            at, p = j.starts[k], j.inputs[k]
+            if at >= end:
+                return
+            first = max(r.offset, at) - at
+            if min(end - at, p.length) > first:
+                yield Extent(p.source, p.offset + first, min(end - at, p.length) - first)
 
     def _derived_available(self, r: Extent) -> int:
         self._derived_fill(r.source, r.offset, r.offset + r.length)
@@ -136,7 +256,13 @@ class DeriveMixin:
             return
         if offset < run.cache_start:
             self._derived_restart(source, run, offset)
+        elif not run.pass_done and offset > run.out_pos and any(
+            run.out_pos < c.output_offset <= offset for c in self.store.source(source).checkpoints
+        ):
+            # A read ahead of the output that a checkpoint nearer to it can reach: start there, not decode all between.
+            self._derived_restart(source, run, offset)
         idle = 0
+        run.reading = True
         while not run.pass_done and run.out_pos < upto:
             before = run.out_pos
             self._derived_step(source, run)
@@ -144,6 +270,7 @@ class DeriveMixin:
             if idle > 100_000:
                 self._derived_finish_pass(source, run, None, ("internal", "codec makes no progress"))
             self._derived_trim(run, offset)
+        run.reading = False
         self._derived_trim(run, offset)
 
     def _derived_trim(self, run: _DerivedRun, offset: int) -> None:
@@ -166,6 +293,7 @@ class DeriveMixin:
             run.in_off = run.input.offset
             run.out_pos = 0
             run.cache_start = 0
+        self._derived_session(source, run, None)
         run.cache = bytearray()
         run.inbox = []
         run.pass_done = False
@@ -173,12 +301,27 @@ class DeriveMixin:
 
     def _derived_finish_pass(self, source: int, run: _DerivedRun, consumed: Optional[int], error) -> None:
         run.pass_done = True
+        self._derived_session(source, run, None)
         if run.end is None:
             run.end = DerivedEnd(run.out_pos, consumed, error)
             self.store.source_set_end(source, ("final", run.out_pos))
 
-    def _derived_step(self, source: int, run: _DerivedRun) -> None:
-        budget = self.config.budget
+    def _derived_session(self, source: int, run: _DerivedRun, serial: Optional[int]) -> None:
+        """Note where the state is now, and save another one if too many are in plugins."""
+        run.live = serial
+        if source in self._codec_sessions:
+            self._codec_sessions.remove(source)
+        if serial is None:
+            return
+        self._codec_sessions.append(source)
+        while len(self._codec_sessions) > SESSIONS:
+            old = next((s for s in self._codec_sessions if not self._derived[s].reading), None)
+            if old is None:
+                return
+            self._derived_save(old, self._derived[old])
+
+    def _derived_call(self, source: int, run: _DerivedRun, save: bool = False):
+        """A step of a codec; the node of its input stands for the derived source."""
         input_end = run.input.offset + run.input.length
         span = Extent(run.input.source, run.in_off, max(input_end - run.in_off, 0))
         try:
@@ -186,9 +329,31 @@ class DeriveMixin:
         except StoreError:
             ends = [msg.SourceEnd(span.source, msg.Unknown())]
         key = (run.codec, run.version, run.fixed)
+        node = NodeRef(source, (1 << 64) - 1)
+        state = run.state if run.live is None else None
+        return self._call(key, node, span, run.fixed, run.params, state, [] if save else run.inbox, ends, self.config.budget, live=run.live, save=save, inputs=run.more)
+
+    def _derived_save(self, source: int, run: _DerivedRun) -> None:
+        """Get the live state out of the plugin. If that fails, decoding starts again when the source is read."""
         try:
-            out_bytes, _ = self._call(key, run.owner, span, run.fixed, run.params, run.state, run.inbox, ends, budget)
+            out = msg.decode_output(self._derived_call(source, run, save=True)[0], self.config.limits)
         except Exception:
+            out = None
+        if out is None or out.live or out.ops or out.requests or not isinstance(out.status, msg.Again):
+            return self._derived_restart(source, run, run.cache_start)
+        run.state = out.state
+        self._derived_session(source, run, None)
+
+    def _derived_step(self, source: int, run: _DerivedRun) -> None:
+        budget = self.config.budget
+        live = run.live
+        try:
+            out_bytes, serial = self._derived_call(source, run)
+        except Exception:
+            if live is not None and not run.restarted:
+                run.restarted = True
+                run.stats.steps += 1
+                return self._derived_restart(source, run, run.cache_start)
             return self._derived_finish_pass(source, run, None, ("internal", "codec trapped"))
         run.inbox = []
         run.stats.steps += 1
@@ -196,9 +361,8 @@ class DeriveMixin:
             out = msg.decode_output(out_bytes, self.config.limits)
         except CborError:
             return self._derived_finish_pass(source, run, None, ("internal", "malformed codec output"))
-        if out.live:
-            # A codec's state is what its checkpoints are made of: it is always in the output.
-            return self._derived_finish_pass(source, run, None, ("internal", "codec output is live"))
+        if out.live and (out.state is not None or isinstance(out.status, (msg.Done, msg.Failed))):
+            return self._derived_finish_pass(source, run, None, ("internal", "live output with a state or an end"))
         for op in out.ops:
             if isinstance(op, msg.EmitOp):
                 run.cache += op.data
@@ -218,14 +382,20 @@ class DeriveMixin:
             else:
                 return self._derived_finish_pass(source, run, None, ("internal", "a codec may only emit and hole"))
         run.state = out.state
+        if out.live or live is not None:
+            self._derived_session(source, run, serial if out.live else None)
         served = False
         room = budget.bytes
         for req in out.requests:
             if isinstance(req, msg.BytesReq):
                 for r in req.ranges:
-                    end = min(input_end, r.offset + r.length)
+                    # A codec reads its inputs and nothing else.
+                    of = next((i for i in (run.input, *run.more) if i.source == r.source and i.offset <= r.offset <= i.offset + i.length), None)
+                    end = min(of.offset + of.length if of else 0, r.offset + r.length)
                     want = Extent(r.source, r.offset, min(max(end - r.offset, 0), room))
                     data = self.read_range(want)
+                    if len(data) < want.length and run.input_error is None:
+                        run.input_error = self.why_short(Extent(want.source, want.offset + len(data), want.length - len(data)))
                     room = max(room - len(data), 0)
                     run.inbox.append(self._window_cls(req.id, Extent(r.source, r.offset, r.length), data))
                     served = True
@@ -235,7 +405,13 @@ class DeriveMixin:
         elif isinstance(st, msg.Wait):
             if not served:
                 self._derived_finish_pass(source, run, None, ("internal", "codec waits without a request"))
+        elif isinstance(st, msg.Done) and run.input_error is not None:
+            self._derived_finish_pass(source, run, None, run.input_error)
         elif isinstance(st, msg.Done):
             self._derived_finish_pass(source, run, run.in_off - run.input.offset + st.consumed, None)
         else:
-            self._derived_finish_pass(source, run, None, (st.error.code, st.error.message))
+            self._derived_finish_pass(source, run, None, run.input_error or (st.error.code, st.error.message))
+        if not self.config.reuse_contexts and run.live is not None:
+            inbox, run.inbox = run.inbox, []
+            self._derived_save(source, run)
+            run.inbox = inbox

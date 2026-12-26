@@ -335,6 +335,8 @@ pub struct Input<'a> {
     pub replies: Vec<Reply<'a>>,
     pub ends: Vec<SourceEnd>,
     pub budget: Budget,
+    /// The inputs of a codec after the first, which is `span`. Not written if there are none.
+    pub inputs: Vec<Span>,
 }
 
 impl<'a> Input<'a> {
@@ -346,8 +348,14 @@ impl<'a> Input<'a> {
     }
 
     pub fn read(d: &mut Decoder<'a>) -> Result<Self> {
-        map(d, 10)?;
-        // Canonical key order: ends, live, node, save, span, fixed, state, budget, replies, windows.
+        let h = d.head()?;
+        if h.major != 5 {
+            return Err(Error::Type);
+        }
+        if !matches!(h.arg, 10 | 11) {
+            return Err(Error::Field);
+        }
+        // Canonical key order: ends, live, node, save, span, fixed, state, budget, inputs, replies, windows.
         key(d, "ends")?;
         let ends = list1(d, dec_end)?;
         key(d, "live")?;
@@ -365,15 +373,20 @@ impl<'a> Input<'a> {
         key(d, "budget")?;
         arr(d, 3)?;
         let budget = Budget { substeps: u64_(d)?, ops: u64_(d)?, bytes: u64_(d)? };
+        let mut inputs = Vec::new();
+        if h.arg == 11 {
+            key(d, "inputs")?;
+            inputs = list1(d, span)?;
+        }
         key(d, "replies")?;
         let replies = list(d, dec_reply)?;
         key(d, "windows")?;
         let windows = list(d, dec_window)?;
-        Ok(Input { node, span: span_, fixed, state, live, save, windows, replies, ends, budget })
+        Ok(Input { node, span: span_, fixed, state, live, save, windows, replies, ends, budget, inputs })
     }
 
     pub fn encode(&self, out: &mut Vec<u8>) {
-        w_map(out, 10);
+        w_map(out, 10 + usize::from(!self.inputs.is_empty()));
         w_key(out, "ends");
         w_list(out, &self.ends, enc_end);
         w_key(out, "live");
@@ -403,6 +416,10 @@ impl<'a> Input<'a> {
         w_u64(out, self.budget.substeps);
         w_u64(out, self.budget.ops);
         w_u64(out, self.budget.bytes);
+        if !self.inputs.is_empty() {
+            w_key(out, "inputs");
+            w_list(out, &self.inputs, w_span);
+        }
         w_key(out, "replies");
         w_list(out, &self.replies, enc_reply);
         w_key(out, "windows");

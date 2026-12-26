@@ -1,0 +1,271 @@
+0 Affine i 1 base_axis
+1 Convolution iiIiIiIi 1 base_axis pad stride dilation group
+2 DepthwiseConvolution iiIiIiIi 1 base_axis pad stride dilation multiplier
+3 Deconvolution iiIiIiIi 1 base_axis pad stride dilation group
+4 DepthwiseDeconvolution iiIiIiIi 1 base_axis pad stride dilation divisor
+5 MaxPooling iIiIBiI 1 kernel stride ignore_border pad
+6 AveragePooling iIiIBiIB 1 kernel stride ignore_border pad channel_last
+7 GlobalAveragePooling - 1
+8 SumPooling iIiIBiI 1 kernel stride ignore_border pad
+9 Unpooling iI 1 kernel
+10 Embed - 1
+11 Sigmoid - 1
+12 Swish - 1
+13 Tanh - 1
+14 ReLU B 1 inplace
+15 LeakyReLU f 1 alpha
+16 Softmax i 1 axis
+17 ELU f 1 alpha
+18 SELU ff 1 scale alpha
+19 CReLU i 1 axis
+20 CELU fi 1 alpha axis
+21 PReLU i 1 base_axis
+22 BatchNormalization iIffB 1 axes decay_rate eps batch_stat
+23 MeanSubtraction iB 1 base_axis update_running_mean
+24 Sum iIB 1 axes keep_dims
+25 Mean iIB 1 axes keep_dims
+26 Max iIB 1 axes keep_dims
+27 Min iIB 1 axes keep_dims
+28 Prod iIB 1 axes keep_dims
+29 ReduceSum - 1
+30 ReduceMean - 1
+31 Add2 B 1 inplace
+32 BcAdd2 - 1
+33 Sub2 - 1
+34 Mul2 - 1
+35 Div2 - 1
+36 Pow2 - 1
+37 AddScalar f 1 val
+38 MulScalar f 1 val
+39 PowScalar f 1 val
+40 RSubScalar f 1 val
+41 RDivScalar f 1 val
+42 RPowScalar f 1 val
+43 Sign f 1 alpha
+44 Minimum2 - 1
+45 Maximum2 - 1
+46 MinimumScalar f 1 val
+47 MaximumScalar f 1 val
+48 LogicalAnd - 1
+49 LogicalOr - 1
+50 LogicalXor - 1
+51 Equal - 1
+52 NotEqual - 1
+53 GreaterEqual - 1
+54 Greater - 1
+55 LessEqual - 1
+56 Less - 1
+57 LogicalAndScalar B 1 val
+58 LogicalOrScalar B 1 val
+59 LogicalXorScalar B 1 val
+60 EqualScalar f 1 val
+61 NotEqualScalar f 1 val
+62 GreaterEqualScalar f 1 val
+63 GreaterScalar f 1 val
+64 LessEqualScalar f 1 val
+65 LessScalar f 1 val
+66 LogicalNot - 1
+67 Constant fiI 1 val shape
+68 Abs - 1
+69 Exp - 1
+70 Log - 1
+71 Identity - 1
+72 BatchMatmul BB 1 transpose_a transpose_b
+73 Round - 1
+74 Concatenate i 1 axis
+75 Split i 1 axis
+76 Stack i 1 axis
+77 Slice iIiIiI 1 start stop step
+78 Transpose iI 1 axes
+79 Broadcast iI 1 shape
+80 OneHot iI 1 shape
+81 Flip iI 1 axes
+82 Shift iIi 1 shifts border_mode=nearest|reflect
+83 Reshape iI 1 shape
+84 MatrixDiag - 1
+85 MatrixDiagPart - 1
+86 Dropout fi 1 p seed
+87 TopKData iBBi 1 k abs reduce base_axis
+88 TopKGrad iBi 1 k abs base_axis
+89 Rand ffiIi 1 low high shape seed
+90 Randint iiiIi 1 low high shape seed
+91 Randn ffiIi 1 mu sigma shape seed
+92 RandomCrop iIii 1 shape base_axis seed
+93 RandomFlip iIii 1 axes base_axis seed
+94 RandomShift iIiii 1 *
+95 ImageAugmentation iIiIfffffBBfBffBfi 1 shape pad min_scale max_scale angle aspect_ratio distortion flip_lr flip_ud brightness brightness_each contrast contrast_center contrast_each noise seed
+96 SigmoidCrossEntropy - 1
+97 BinaryCrossEntropy - 1
+98 SoftmaxCrossEntropy i 1 axis
+99 CategoricalCrossEntropy i 1 axis
+100 SquaredError - 1
+101 AbsoluteError - 1
+102 HuberLoss f 1 delta
+103 EpsilonInsensitiveLoss f 1 epsilon
+104 KLMultinomial i 1 base_axis
+105 BinarySigmoid - 1
+106 BinaryTanh - 1
+107 BinaryConnectAffine i 1 base_axis
+108 BinaryConnectConvolution iiIiIiIi 1 base_axis pad stride dilation group
+109 BinaryWeightAffine i 1 base_axis
+110 BinaryWeightConvolution iiIiIiIi 1 base_axis pad stride dilation group
+111 INQAffine iiiIii 1 base_axis num_bits inq_iterations selection_algorithm=largest_abs|random seed
+112 INQConvolution iiIiIiIiiiIii 1 base_axis pad stride dilation group num_bits inq_iterations selection_algorithm=largest_abs|random seed
+113 FixedPointQuantize BifB 1 sign n delta ste_fine_grained
+114 Pow2Quantize BBiiB 1 sign with_zero n m ste_fine_grained
+115 TopNError ii 1 axis n
+116 BinaryError - 1
+117 ConfusionMatrix i 1 axis
+118 VATNoise if 1 base_axis eps
+119 Unlink - 1
+120 Sink B 1 one_input_grad
+121 ClipGradByValue - 1
+122 ClipGradByNorm fiI 1 clip_norm axes
+123 Pad iIif 1 pad_width mode=constant|reflect|repeat constant_value
+124 Ceil - 1
+125 Floor - 1
+126 Reshape iIB 2 shape inplace
+127 Interpolate iIiB 2 output_size mode=nearest|linear align_corners
+128 LeakyReLU fB 2 alpha inplace
+129 Sort iBBB 2 axis reverse with_index only_index
+130 Min iIBBB 2 axes keep_dims with_index only_index
+131 Arange fff 2 start stop step
+132 Max iIBBB 2 axes keep_dims with_index only_index
+135 Prune f 2 rate
+158 FFT iB 2 signal_ndim normalized
+159 IFFT iB 2 signal_ndim normalized
+173 Sin - 2
+174 Cos - 2
+175 Tan - 2
+176 Sinh - 2
+177 Cosh - 2
+178 ASin - 2
+179 ACos - 2
+180 ATan - 2
+181 ASinh - 2
+182 ACosh - 2
+183 ATanh - 2
+184 BroadcastTo i 2 axis
+231 NmsDetection2d ffB 2 thresh nms nms_per_class
+232 BinaryWeightConvolution iiIiIiIif 2 base_axis pad stride dilation group quantize_zero_to
+233 BinaryConnectConvolution iiIiIiIif 2 base_axis pad stride dilation group quantize_zero_to
+234 BinaryWeightAffine if 2 base_axis quantize_zero_to
+235 BinaryConnectAffine if 2 base_axis quantize_zero_to
+236 IsNaN - 2
+237 IsInf - 2
+238 ResetNaN f 2 val
+239 ResetInf f 2 val
+240 Where - 2
+241 ATan2 - 2
+242 LSTM ifBB 2 num_layers dropout bidirectional training
+243 GRU ifBB 2 num_layers dropout bidirectional training
+244 RNN iifBB 2 num_layers nonlinearity=tanh|relu dropout bidirectional training
+245 GELU - 2
+246 RandomChoice iIBi 2 shape replace seed
+247 Tile iI 2 reps
+248 Assign - 2
+249 HardSigmoid - 2
+250 HardTanh ii 2 *
+251 LogSigmoid - 2
+252 SoftPlus ii 2 *
+253 SoftSign - 2
+254 TanhShrink - 2
+255 Sinc - 2
+256 ReLU6 - 2
+259 HardSigmoid ff 3 *
+260 HardTanh ff 3 *
+261 HardTanh - 4
+262 SoftPlus - 4
+263 SyncBatchNormalization CiiIffB 4 comm group=world axes decay_rate eps batch_stat
+264 GatherNd - 4
+265 Convolution iiIiIiIiB 4 base_axis pad stride dilation group channel_last
+266 MaxPooling iIiIBiIB 4 kernel stride ignore_border pad channel_last
+267 AveragePooling iIiIBiIBB 4 kernel stride ignore_border pad channel_last including_pad
+268 SumPooling iIiIBiIB 4 kernel stride ignore_border pad channel_last
+269 LogSoftmax i 4 axis
+270 FusedBatchNormalization iIffBi 4 axes decay_rate eps batch_stat nonlinearity=relu
+271 ScatterNd iI 4 shape
+272 MaxPoolingBackward iIiIBiIB 4 kernel stride ignore_border pad channel_last
+273 MinMaxQuantize fBBB 5 decay x_min_max ema ste_fine_grained
+274 MinMaxQuantize fBBBf 6 decay x_min_max ema ste_fine_grained eps
+275 BatchInv - 5
+276 BatchDet - 5
+277 WarpByFlow - 5
+278 AdaptiveSeparableConvolution - 7
+279 Deconvolution iiIiIiIiB 8 base_axis pad stride dilation group channel_last
+280 PatchCorrelation iIiIiIiIiI 9 patch shift patch_step shift_step padding
+281 AddN - 10
+282 MulN - 10
+283 RandomErase ?
+284 RandomErase ?
+285 RandomErase ffFfFfFiBBiiBB 11 *
+286 Interpolate iIiBB 12 output_size mode=nearest|linear align_corners half_pixel
+287 Unpooling iIB 13 kernel channel_last
+288 RandBeta ffiIi 13 alpha beta shape seed
+289 RandBinomial ifiIi 13 n p shape seed
+290 RandGamma ffiIi 13 k theta shape seed
+291 Interpolate iIiBBBB 14 output_size mode=nearest|linear align_corners half_pixel half_pixel_for_nn channel_last
+292 Deconvolution iiIiIiIiBiI 15 base_axis pad stride dilation group channel_last output_padding
+293 QuantizeLinear iBi 16 round_mode=HALF_AWAY_FROM_ZERO|HALF_TO_EVEN narrow_range dtype
+294 DequantizeLinear - 16
+295 FusedConvolution iiIiIiIiBffBifF 17 *
+296 AffineGrid iIB 18 size align_corners
+297 WarpByGrid iiBB 18 mode=linear|nearest padding_mode=zero|repeat|reflect align_corners channel_last
+298 Mish ?
+302 Gather ?
+303 Gather ?
+304 WeightNormalization if 19 dim eps
+305 PackPaddedSequence B 20 batch_first
+306 PadPackedSequence Bfi 20 batch_first padding_value total_length
+307 BcAdd2 B 21 inplace
+308 Sub2 B 21 inplace
+309 Mul2 B 21 inplace
+310 Div2 B 21 inplace
+311 Pow2 B 21 inplace
+312 AddScalar fB 21 val inplace
+313 MulScalar fB 21 val inplace
+314 PowScalar fB 21 val inplace
+315 ScatterAdd i 22 axis
+317 NormNormalization fiIf 23 p axes eps
+318 Norm fiIB 24 p axes keep_dims
+319 BatchLogdet - 25
+320 RandomShift iIifii 26 shifts border_mode=nearest|reflect|constant constant_value base_axis seed
+321 GroupNormalization iiiIfBB 27 num_groups channel_axis batch_axis eps no_scale no_bias
+322 InstanceNormalization iiIfBB 27 channel_axis batch_axis eps no_scale no_bias
+323 LayerNormalization iIfBB 27 batch_axis eps no_scale no_bias
+324 TensorNormalization iIfBB 27 axes eps no_scale no_bias
+325 WeightStandardization if 27 channel_axis eps
+326 BatchNormalization iIffBBB 28 axes decay_rate eps batch_stat no_scale no_bias
+327 STFT iiiiBi 29 window_size stride fft_size window_type=hanning|hamming|rectangular center pad_mode=constant|reflect
+328 ISTFT iiiiB 29 window_size stride fft_size window_type=hanning|hamming|rectangular center
+329 DeformableConvolution iiIiIiIiiB 30 base_axis pad stride dilation group deformable_group channel_last
+330 SpectralNorm iifB 31 dim itr eps test
+331 CumSum ?
+332 CumProd ?
+333 SearchSorted ?
+334 Meshgrid B 32 ij_indexing
+335 SoftPlus f 33 beta
+336 Dropout fiB 34 *
+337 SpectralNorm iifBB 35 dim itr eps test output_u
+338 RoiAlign ?
+339 BoolGather - 36
+340 BoolScatter - 36
+341 BoolFill f 36 value
+342 ScatterNd iIB 37 shape add
+343 Linspace ffi 38 start stop num
+344 STFT iiiiBiB 39 window_size stride fft_size window_type=hanning|hamming|rectangular center pad_mode=constant|reflect as_istft_backward
+345 ISTFT iiiiBiB 39 window_size stride fft_size window_type=hanning|hamming|rectangular center pad_mode=constant|reflect as_stft_backward
+346 FusedConvolution iiIiIiIiBffBifFif 40 *
+347 BatchCholesky B 41 upper
+348 Shape ii 41 start end
+349 Erf - 42
+350 TopKData iBBiBB 43 k abs reduce base_axis largest with_index
+351 NonZero - 44
+352 ONNXResize fFfFiIiififi 44 *
+353 ONNXNonMaxSuppression iiff 44 center_point_box max_output_boxes_per_class iou_threshold score_threshold
+354 EyeLike i 44 k
+355 Mod2 B 44 fmod
+356 BitShift i 44 direction=LEFT|RIGHT
+358 Unique BiBBBB 44 flatten axis sorted with_index with_inverse with_counts
+359 Einsum i 44 equation
+360 Trilu iB 45 k upper

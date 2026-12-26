@@ -23,7 +23,7 @@ PROBE_WINDOW = 64 << 10  # how much of a source the probe reads
 
 
 def failed(state, code, message):
-    return msg.Output(state, [], [], msg.Failed(msg.StepError(code, message)))
+    return msg.Output(None, [], [], msg.Failed(msg.StepError(code, message)))
 
 
 def again(state, ops=()):
@@ -155,7 +155,7 @@ class SafetensorsIndex(sdk.Plugin):
                 if meta is not None:
                     total.append(("metadata", PairMap(tuple(meta))))
                 ops.append(msg.SetOp(msg.SelfNode(), [], PairMap(tuple(total))))
-                return msg.Output(state, ops, [], msg.Done(span.length))
+                return msg.Output(None, ops, [], msg.Done(span.length))
             return again(["wm", header, frm + len(keys), count, shards, meta], ops)
         return failed(state, "internal", "unknown state")
 

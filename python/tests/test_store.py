@@ -464,5 +464,26 @@ class Import(unittest.TestCase):
         self.assertEqual(len(s.children(s.node_ref(1))), 4)
 
 
+class Memory(unittest.TestCase):
+    def test_unload_gives_memory_back(self):
+        """Parse and unload the same node again and again: what the store holds does not grow with it (yannt-29nr)."""
+        s = Store()
+        src = s.source_add("file:///a", "file", final(100))
+        p = ParserIdentity("tar", "1.0", null_digest())
+        root = s.node_add(None, "tar", Span(src, 0, 100), p, None)
+        th = s.thunk_add(root, p, None, Span(src, 0, 100), False)
+        made = []
+        for i in range(3):
+            made.append([s.node_add(th, "c", None, p, "value %d %d" % (i, k)) for k in range(100)])
+            s.unload(th)
+            self.assertEqual((s.node_count(), sum(n is not None for n in s._nodes)), (2, 2))
+        self.assertEqual(made[-1][-1].id, 302)  # ids are not used again
+        for r in made[0]:
+            with self.assertRaises(StoreError) as e:
+                s.node(r)
+            self.assertEqual(e.exception.code, "stale")
+        self.assertEqual(Store.import_dump(s.dump()).dump(), s.dump())
+
+
 if __name__ == "__main__":
     unittest.main()

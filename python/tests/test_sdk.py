@@ -134,6 +134,19 @@ class ProcessTest(unittest.TestCase):
             p = subprocess.run([sys.executable, "-m", "thirdparty.pparse.sdk", "replay", "thirdparty.pparse.examples.echo:Echo", log], capture_output=True, env=env, text=True)
             self.assertEqual((p.returncode, p.stdout.strip()), (0, "replay: identical"))
 
+            # The host's --record marks each new context with ["context"]; the fixed state is in the recording
+            # once, before the first step that uses it, and a new context is told it again (yannt-3x6o).
+            with open(log, "rb") as f:
+                body = f.read()
+            fixed, steps = frames_of(body)[0], frames_of(body)[1:]
+            hosted = os.path.join(d, "hosted.steps")
+            with open(hosted, "wb") as f:
+                for b in [frame("context"), fixed, *steps, frame("context"), *steps]:
+                    sdk.write_frame(f, b)
+            self.assertEqual([k for k, _, _ in sdk.load_recording(hosted)], ["context", "fixed", "step", "step", "context", "step", "step"])
+            self.assertEqual(sdk.replay(Echo(), hosted), [])
+            self.assertEqual(sdk.replay(Port(), hosted), [1, 3])
+
 
 if __name__ == "__main__":
     unittest.main()

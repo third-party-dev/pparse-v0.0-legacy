@@ -13,10 +13,16 @@ pparse-digest = { path = "../pparse-digest" }
 version = "=2.0.6"
 optional = true
 default-features = false
-features = ["std", "validate"]
+# portable-dispatch: the default relies on the compiler to turn the call from each instruction to the next into a jump. Where it
+# does not (a debug build, some settings of a release build), a step that only takes long overflows the host's stack.
+features = ["std", "validate", "portable-dispatch"]
 
 [features]
 # WASM plugins on wasmi, configured to the pparse profile (spec/wasm-profile.md).
 wasm-wasmi = ["dep:wasmi"]
+# Plugins linked into the host (plan 8.8): discovery walks the section pparse_plugins.
+static-plugins = []
+# Signatures of plugin files, verified by `ssh-keygen` (signature.rs). Without it there is no such code.
+plugin-signatures = []
 
 [dev-dependencies]

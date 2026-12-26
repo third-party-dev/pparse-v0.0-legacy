@@ -1,5 +1,5 @@
-"""Platform sources for the Python host: files read with ``pread`` (the twin of ``pparse-platform``'s
-``SourceSet``). A source's end is final unless the file is added as growing (test mode)."""
+"""Platform sources for the Python host: files read with ``pread``, and ``http:`` and ``https:`` URLs read in byte ranges (the twin of
+``pparse-platform``'s ``SourceSet``). A source's end is final unless the file is added as growing (test mode)."""
 
 from __future__ import annotations
 
@@ -24,6 +24,8 @@ class _File:
         return pending(n) if self.growing and not self.sealed else final(n)
 
     def read_at(self, offset: int, length: int) -> bytes:
+        # Offsets and lengths come from files: os.pread refuses those beyond 63 bits, and takes memory for all it is asked for.
+        length = min(length, max(0, self.size() - offset))
         out = b""
         while len(out) < length:
             chunk = os.pread(self.fd, length - len(out), offset + len(out))
@@ -33,6 +35,66 @@ class _File:
         return out
 
 
+def is_url(path: str) -> bool:
+    return path.startswith(("http://", "https://"))
+
+
+class _Url:
+    """A resource read with HTTP range requests, one per read; its length is asked for once. A server that does not serve ranges is an
+    error, since the whole resource would come for every read."""
+
+    TIMEOUT = 30
+
+    def __init__(self, url: str):
+        self.url = url
+        self.growing = self.sealed = False
+        self.length = self._total()
+
+    def _get(self, first: int, last: int):
+        import urllib.error
+        import urllib.request
+
+        req = urllib.request.Request(self.url, headers={"Range": "bytes=%d-%d" % (first, last), "Accept-Encoding": "identity", "User-Agent": "pparse"})
+        try:
+            return urllib.request.urlopen(req, timeout=self.TIMEOUT)
+        except urllib.error.HTTPError as e:
+            if e.code == 416:
+                return e
+            raise OSError(0, "the server answers %d" % e.code) from None
+        except urllib.error.URLError as e:
+            raise OSError(0, str(e.reason)) from None
+
+    def _total(self) -> int:
+        r = self._get(0, 0)
+        with r:
+            spec = r.headers.get("Content-Range", "")
+            if r.status not in (206, 416) or "/" not in spec:
+                raise OSError(0, "the server does not serve byte ranges")
+            total = spec.rsplit("/", 1)[1].strip()
+            if not total.isdigit():
+                raise OSError(0, "the server does not say how long it is")
+            return int(total)
+
+    def size(self) -> int:
+        return self.length
+
+    def end(self) -> tuple:
+        return final(self.length)
+
+    def read_at(self, offset: int, length: int) -> bytes:
+        length = min(length, max(0, self.length - offset))
+        if length <= 0:
+            return b""
+        r = self._get(offset, offset + length - 1)
+        with r:
+            if r.status != 206:
+                raise OSError(0, "the server does not serve byte ranges")
+            return r.read(length)
+
+    def close(self) -> None:
+        pass
+
+
 class SourceSet(Sources):
     """Source bytes for the driver, keyed by the store's source ids."""
 
@@ -40,9 +102,18 @@ class SourceSet(Sources):
         self._files: Dict[int, _File] = {}
 
     def add_file(self, store: Store, path: str, growing: bool = False) -> int:
+        if is_url(path):
+            return self.add_url(store, path)
         fd = os.open(path, os.O_RDONLY)
         f = _File(fd, growing)
         sid = store.source_add("file://" + os.path.realpath(path), "file", f.end())
+        self._files[sid] = f
+        return sid
+
+    def add_url(self, store: Store, url: str) -> int:
+        """An ``http:`` or ``https:`` resource; its end is final at the length the server gives."""
+        f = _Url(url)
+        sid = store.source_add(url, "file", f.end())
         self._files[sid] = f
         return sid
 
@@ -71,5 +142,6 @@ class SourceSet(Sources):
 
     def close(self) -> None:
         for f in self._files.values():
-            os.close(f.fd)
+            if isinstance(f, _File):
+                os.close(f.fd)
         self._files.clear()

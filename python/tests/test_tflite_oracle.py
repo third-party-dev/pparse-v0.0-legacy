@@ -38,7 +38,7 @@ def old(path):
         return None
     env = dict(os.environ, PYTHONPATH=OLD)
     try:
-        r = subprocess.run([sys.executable, "-c", OLD_SCRIPT, path], capture_output=True, env=env, timeout=120, cwd=os.path.dirname(path))
+        r = subprocess.run([sys.executable, "-P", "-c", OLD_SCRIPT, path], capture_output=True, env=env, timeout=120, cwd=os.path.dirname(path))
     except (OSError, subprocess.TimeoutExpired):
         return None
     return json.loads(r.stdout) if r.returncode == 0 else None
@@ -80,7 +80,7 @@ def new(path):
 @unittest.skipUnless(os.path.exists(os.path.join(TARGET, "release", "libpparse_plugin_flatbuffers.so")), "needs the release plugins")
 class TfliteOracle(unittest.TestCase):
     def test_fixtures(self):
-        for fixture in ("tiny.tflite", "metadata.tflite"):
+        for fixture in ("tiny.tflite", "external.tflite", "metadata.tflite"):
             path = os.path.join(FIXTURES, fixture)
             o = old(path)
             if o is None:

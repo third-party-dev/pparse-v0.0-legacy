@@ -15,17 +15,28 @@
 //!   has a value only up to 1 KiB. Large byte vectors (weights) are spans without a value.
 //! * Each table costs three or four waits (vtable header, vtable and table body, field heads), batched.
 //!
-//! Not shown: unknown fields (vtable slots past the schema's last id), vectors of unions, fixed arrays of
-//! tables, 64-bit offsets and nested flatbuffers (the profile code reads those through `child`).
+//! TFLite and Circle models have a second child under the root, their tensors by name: see `tflite.rs`. A buffer, or the
+//! options of an operator, that lies after the flatbuffer (models over 2 GB) is a `data` child of its table.
+//!
+//! A vector of unions is an `array` of the tables; its types are the vector before it.
+//!
+//! A field of the schema with `offset64` has an offset of 8 bytes, and one with `vector64` a length of 8 bytes too.
+//!
+//! Not shown: unknown fields (vtable slots past the schema's last id), unions that are not tables, fixed arrays of
+//! tables, 64-bit vectors of anything but scalars and nested flatbuffers (the profile code reads those through `child`).
 #![cfg_attr(target_arch = "wasm32", no_std)]
 #![deny(unsafe_code)]
 
 extern crate alloc;
 
+mod tflite;
+
 use alloc::vec;
 use alloc::vec::Vec;
 use pparse_bfbs::{BaseType, Object, Schema};
 use pparse_sdk::cbor::Value;
+use pparse_sdk::live::{Flow, Live, State};
+use pparse_sdk::reads::Reads;
 use pparse_sdk::msg::*;
 use pparse_sdk::pool::*;
 use pparse_sdk::{Plugin, Probe, export_plugin};
@@ -36,6 +47,7 @@ const TFLITE_METADATA_BFBS: &[u8] = include_bytes!("../../../../bundles/tflite-m
 const ROOT: u64 = 0;
 const TABLE: u64 = 1;
 const VEC: u64 = 2;
+const TENSORS: u64 = 3;
 
 // Phases.
 const P_START: u64 = 0;
@@ -56,6 +68,10 @@ const R_TABLE: u64 = 4;
 const R_HEAD: u64 = 5;
 const R_PAGE: u64 = 6;
 const R_ROOT: u64 = 7;
+const R_TOSA: u64 = 8;
+const R_TYPES: u64 = 9;
+/// How much of a TOSA file is read for its version.
+const TOSA_HEAD: u64 = 4096;
 
 /// How many bytes of a string or vector are read with its head, and the most that become a value.
 const STRING_WINDOW: u64 = 1024;
@@ -64,9 +80,24 @@ const PAGE: u64 = 256;
 const MAX_DEPTH: u64 = 200;
 const MAX_STRUCT_DEPTH: u32 = 16;
 
+/// The first number of the version of a TOSA file: the root's first field is a table, and the number the first field of that.
+fn tosa_major(b: &[u8]) -> Option<i32> {
+    // Where the first field of a table is, if it has it.
+    let first = |table: usize| {
+        let vt = table.checked_add_signed(-(i32_at(b, table)? as isize))?;
+        let at = if u16_at(b, vt)? < 6 { 0 } else { u16_at(b, vt + 4)? };
+        Some(if at == 0 { None } else { Some(table + at as usize) })
+    };
+    let at = first(u32_at(b, 0)? as usize)??;
+    match first(at.checked_add(u32_at(b, at)? as usize)?)? {
+        Some(at) => i32_at(b, at),
+        None => Some(-1),
+    }
+}
+
 #[derive(Default)]
 pub struct Flatbuffers {
-    pool: Pool,
+    live: Live<St>,
     bfbs: Vec<u8>,
 }
 
@@ -77,24 +108,31 @@ struct St {
     obj: u64,
     /// Table position; for a vector the position of its length word.
     pos: u64,
+    /// The vtable; for a vector of unions the vector of their types.
     vt: u64,
     /// Next element and element count of a vector; element base type.
     idx: u64,
     count: u64,
     elem: u64,
     depth: u64,
+    /// Where the file begins.
+    base: u64,
     tbl: Vec<u8>,
     vtb: Vec<u8>,
+    reads: Reads,
 }
 
 impl St {
-    fn new() -> St {
-        St { mode: ROOT, phase: P_START, obj: 0, pos: 0, vt: 0, idx: 0, count: 0, elem: 0, depth: 0, tbl: Vec::new(), vtb: Vec::new() }
+    fn new(base: u64) -> St {
+        St { mode: ROOT, phase: P_START, obj: 0, pos: 0, vt: 0, idx: 0, count: 0, elem: 0, depth: 0, base, tbl: Vec::new(), vtb: Vec::new(), reads: Reads::default() }
     }
+}
 
-    fn decode(v: &Value) -> Option<St> {
+impl State for St {
+
+    fn decode(v: &Value, span: Span) -> Option<St> {
         if *v == Value::Null {
-            return Some(St::new());
+            return Some(St::new(span.offset));
         }
         let mut r = StateReader::new(v, "f")?;
         Some(St {
@@ -107,8 +145,10 @@ impl St {
             count: r.u64()?,
             elem: r.u64()?,
             depth: r.u64()?,
+            base: r.u64()?,
             tbl: r.bytes()?.to_vec(),
             vtb: r.bytes()?.to_vec(),
+            reads: Reads::read(&mut r)?,
         })
     }
 
@@ -124,35 +164,36 @@ impl St {
             PV::int(self.count),
             PV::int(self.elem),
             PV::int(self.depth),
+            PV::int(self.base),
             pool.bytes(&self.tbl),
             pool.bytes(&self.vtb),
+            self.reads.encode(pool),
         ])
     }
 }
 
 /// The init state of a table thunk.
-fn table_init(pool: &mut Pool, obj: u64, pos: u64, vt: u64, depth: u64) -> PV {
+fn table_init(cx: &mut Cx, obj: u64, pos: u64, vt: u64, depth: u64) -> PV {
+    init(cx, TABLE, obj, pos, vt, 0, depth)
+}
+
+fn init(cx: &mut Cx, mode: u64, obj: u64, pos: u64, vt: u64, elem: u64, depth: u64) -> PV {
     PV::List(vec![
         PV::Str("f"),
-        PV::int(TABLE),
+        PV::int(mode),
         PV::int(P_START),
         PV::int(obj),
         PV::int(pos),
         PV::int(vt),
         PV::int(0),
         PV::int(0),
-        PV::int(0),
+        PV::int(elem),
         PV::int(depth),
-        pool.bytes(&[]),
-        pool.bytes(&[]),
+        PV::int(cx.base),
+        cx.pool.bytes(&[]),
+        cx.pool.bytes(&[]),
+        PV::List(vec![]),
     ])
-}
-
-enum Flow {
-    Again,
-    Wait(Vec<PReq>),
-    Done(u64),
-    Fail(ErrorCode, &'static str),
 }
 
 fn windows<'a, 'b>(input: &'b Input<'a>, id: u64) -> impl Iterator<Item = &'b Window<'a>> {
@@ -173,6 +214,10 @@ fn u16_at(b: &[u8], at: usize) -> Option<u16> {
 
 fn u32_at(b: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_le_bytes(b.get(at..at + 4)?.try_into().ok()?))
+}
+
+fn u64_at(b: &[u8], at: usize) -> Option<u64> {
+    Some(u64::from_le_bytes(b.get(at..at.checked_add(8)?)?.try_into().ok()?))
 }
 
 fn i32_at(b: &[u8], at: usize) -> Option<i32> {
@@ -204,8 +249,10 @@ enum FKind {
     Scalar { bt: BaseType, rel: usize },
     Struct { obj: usize, rel: usize },
     Str { target: u64 },
-    VecScalar { elem: BaseType, target: u64 },
-    VecThunk { elem: BaseType, obj: i32, target: u64 },
+    /// `head`: how many bytes its length has.
+    VecScalar { elem: BaseType, target: u64, head: u64 },
+    /// `types`: of unions, the vector of their types.
+    VecThunk { elem: BaseType, obj: i32, target: u64, types: u64 },
     Table { obj: usize, target: u64 },
     Bad(&'static str),
 }
@@ -232,7 +279,11 @@ fn plan_fields<'a>(schema: &Schema<'a>, obj: &Object<'a>, pos: u64, tbl: &[u8], 
         };
         let abs = pos + rel as u64;
         // The target of an offset stored in the table at `rel`.
-        let target = |bad: &'static str| -> Result<u64, &'static str> { u32_at(tbl, rel).map(|o| abs + o as u64).ok_or(bad) };
+        let wide = ty.base_type == BaseType::Vector64 || f.offset64().map_err(|_| "the schema is damaged")?;
+        let target = |bad: &'static str| -> Result<u64, &'static str> {
+            let offset = if wide { u64_at(tbl, rel) } else { u32_at(tbl, rel).map(u64::from) };
+            offset.and_then(|o| abs.checked_add(o)).filter(|t| *t <= i64::MAX as u64).ok_or(bad)
+        };
         let kind = match ty.base_type {
             bt if bt.scalar_size().is_some() => {
                 if rel + bt.scalar_size().unwrap_or(0) as usize <= tbl.len() {
@@ -245,13 +296,25 @@ fn plan_fields<'a>(schema: &Schema<'a>, obj: &Object<'a>, pos: u64, tbl: &[u8], 
                 Ok(t) => FKind::Str { target: t },
                 Err(m) => FKind::Bad(m),
             },
+            BaseType::Vector64 => match target("a field lies outside its table") {
+                Err(m) => FKind::Bad(m),
+                Ok(t) if ty.element.scalar_size().is_some() => FKind::VecScalar { elem: ty.element, target: t, head: 8 },
+                Ok(_) => FKind::Bad("a vector of this element type is not shown"),
+            },
             BaseType::Vector => match target("a field lies outside its table") {
                 Err(m) => FKind::Bad(m),
                 Ok(t) => {
                     if ty.element.scalar_size().is_some() {
-                        FKind::VecScalar { elem: ty.element, target: t }
+                        FKind::VecScalar { elem: ty.element, target: t, head: 4 }
                     } else if matches!(ty.element, BaseType::String | BaseType::Obj) {
-                        FKind::VecThunk { elem: ty.element, obj: ty.index, target: t }
+                        FKind::VecThunk { elem: ty.element, obj: ty.index, target: t, types: 0 }
+                    } else if ty.element == BaseType::Union {
+                        // The vector of the types is the field just before.
+                        let word = u16_at(vtb, voff.saturating_sub(2)).map_or(0, usize::from);
+                        match u32_at(tbl, word).filter(|_| word != 0) {
+                            Some(o) => FKind::VecThunk { elem: ty.element, obj: ty.index, target: t, types: pos + word as u64 + u64::from(o) },
+                            None => FKind::Bad("the types of the unions are missing"),
+                        }
                     } else {
                         FKind::Bad("a vector of this element type is not shown")
                     }
@@ -318,6 +381,7 @@ struct Cx<'p> {
     pool: &'p mut Pool,
     ops: Vec<POp>,
     src: u64,
+    base: u64,
     final_end: Option<u64>,
 }
 
@@ -422,6 +486,7 @@ impl Flatbuffers {
             ROOT => Self::root(cx, schema, st, input),
             TABLE => Self::table(cx, schema, st, input),
             VEC => Self::vector(cx, schema, st, input),
+            TENSORS => tflite::advance(cx, &mut st.reads, st.vt == 1, &mut st.obj, &mut st.idx, input),
             _ => Flow::Fail(ErrorCode::Internal, "unknown state"),
         }
     }
@@ -468,19 +533,18 @@ impl Flatbuffers {
                     return Flow::Fail(ErrorCode::Malformed, "the root vtable lies outside the file");
                 };
                 let idx = schema.object_by_name(root.name().unwrap_or("")).ok().flatten().map(|(i, _)| i as u64).unwrap_or(0);
-                let init = table_init(cx.pool, idx, st.pos, vt as u64, 0);
+                let init = table_init(cx, idx, st.pos, vt as u64, 0);
+                let circle = root.name() == Ok(tflite::CIRCLE);
+                let tensors = (circle || root.name() == Ok(tflite::MODEL)).then(|| self::init(cx, TENSORS, 0, 0, circle as u64, 0, 0));
                 let local = cx.ops.len() as u64;
                 let sp = cx.span(st.pos, 4);
-                cx.ops.push(POp::Thunk {
-                    local,
-                    parent: NodeTarget::SelfNode,
-                    parser: "flatbuffers".into(),
-                    fixed: PFixed::Inherit,
-                    init,
-                    span: sp,
-                    required: false,
-                    kind: Some("object"),
-                });
+                let mut thunk = |local, init, span, kind| {
+                    cx.ops.push(POp::Thunk { local, parent: NodeTarget::SelfNode, parser: "flatbuffers".into(), fixed: PFixed::Inherit, init, span, required: false, kind: Some(kind) })
+                };
+                thunk(local, init, sp, "object");
+                if let Some(tensors) = tensors {
+                    thunk(local + 1, tensors, sp, "array");
+                }
                 Flow::Done(span.length)
             }
             _ => Flow::Fail(ErrorCode::Internal, "unknown state"),
@@ -533,7 +597,7 @@ impl Flatbuffers {
                 for p in &planned {
                     match p.kind {
                         FKind::Str { target } => ranges.push(range(src, target, STRING_WINDOW + 4)),
-                        FKind::VecScalar { target, .. } => ranges.push(range(src, target, VECTOR_WINDOW + 4)),
+                        FKind::VecScalar { target, head, .. } => ranges.push(range(src, target, VECTOR_WINDOW + head)),
                         FKind::VecThunk { target, .. } => ranges.push(range(src, target, 4)),
                         FKind::Table { target, .. } => ranges.push(range(src, target, 4)),
                         _ => {}
@@ -563,26 +627,26 @@ impl Flatbuffers {
                             let head = window_at(input, R_HEAD, target).unwrap_or(&[]);
                             cx.emit_string(mt, target, head, mt);
                         }
-                        FKind::VecScalar { elem, target } => {
+                        FKind::VecScalar { elem, target, head: size_of_length } => {
                             let head = window_at(input, R_HEAD, target).unwrap_or(&[]);
-                            let Some(n) = u32_at(head, 0).map(u64::from) else {
+                            let Some(n) = (if size_of_length == 8 { u64_at(head, 0) } else { u32_at(head, 0).map(u64::from) }) else {
                                 cx.error(mt, ErrorCode::Truncated, "the file ends inside a vector");
                                 continue;
                             };
                             let size = elem.scalar_size().unwrap_or(1) as u64;
                             let bytes = n.saturating_mul(size);
-                            if !cx.inside(target + 4, bytes) {
+                            if !cx.inside(target + size_of_length, bytes) {
                                 cx.error(mt, ErrorCode::Truncated, "the file ends inside a vector");
                                 continue;
                             }
-                            let have = head.len() as u64 - 4;
-                            let sp = cx.span(target + 4, bytes);
+                            let have = head.len() as u64 - size_of_length;
+                            let sp = cx.span(target + size_of_length, bytes);
                             if matches!(elem, BaseType::UByte | BaseType::Byte) {
                                 // Byte vectors (weights, embedded buffers) are spans: the value is the span itself.
                                 cx.add(mt, "bytes", Some(sp), PV::Span(sp));
                             } else {
                                 let value = if bytes <= have && bytes <= VECTOR_WINDOW {
-                                    let items = (0..n as usize).filter_map(|k| scalar(elem, &head[4 + k * size as usize..]).map(|x| x.1)).collect();
+                                    let items = (0..n as usize).filter_map(|k| scalar(elem, &head[size_of_length as usize + k * size as usize..]).map(|x| x.1)).collect();
                                     PV::List(items)
                                 } else {
                                     PV::Null
@@ -590,26 +654,13 @@ impl Flatbuffers {
                                 cx.add(mt, "vector", Some(sp), value);
                             }
                         }
-                        FKind::VecThunk { elem, obj: oi, target } => {
+                        FKind::VecThunk { elem, obj: oi, target, types } => {
                             if window_at(input, R_HEAD, target).is_none_or(|h| h.len() < 4) {
                                 cx.error(mt, ErrorCode::Truncated, "the file ends inside a vector");
                                 continue;
                             }
                             let local = cx.ops.len() as u64;
-                            let init = PV::List(vec![
-                                PV::Str("f"),
-                                PV::int(VEC),
-                                PV::int(P_START),
-                                PV::int((oi + 1).max(0) as u64),
-                                PV::int(target),
-                                PV::int(0),
-                                PV::int(0),
-                                PV::int(0),
-                                PV::int(base_code(elem)),
-                                PV::int(st.depth + 1),
-                                cx.pool.bytes(&[]),
-                                cx.pool.bytes(&[]),
-                            ]);
+                            let init = self::init(cx, VEC, (oi + 1).max(0) as u64, target, types, base_code(elem), st.depth + 1);
                             let sp = cx.span(target, 4);
                             cx.ops.push(POp::Thunk { local, parent: mt, parser: "flatbuffers".into(), fixed: PFixed::Inherit, init, span: sp, required: false, kind: Some("array") });
                         }
@@ -623,13 +674,36 @@ impl Flatbuffers {
                                 continue;
                             };
                             let local = cx.ops.len() as u64;
-                            let init = table_init(cx.pool, oi as u64, target, vt as u64, st.depth + 1);
+                            let init = table_init(cx, oi as u64, target, vt as u64, st.depth + 1);
                             let sp = cx.span(target, 4);
                             cx.ops.push(POp::Thunk { local, parent: mt, parser: "flatbuffers".into(), fixed: PFixed::Inherit, init, span: sp, required: false, kind: Some("object") });
                         }
                     }
                 }
-                if obj.name().ok() == Some("tflite.Model") {
+                // Data after the flatbuffer: a field with its offset from the start of the file, and one with its size.
+                let outside = match obj.name() {
+                    Ok("tflite.Buffer" | "circle.Buffer") => Some(("offset", "size")),
+                    Ok("tflite.Operator" | "circle.Operator") => Some(("large_custom_options_offset", "large_custom_options_size")),
+                    _ => None,
+                };
+                if let Some((offset, size)) = outside {
+                    let number = |name: &str| {
+                        let p = planned.iter().find(|p| p.name == name)?;
+                        let FKind::Scalar { rel, .. } = p.kind else { return None };
+                        tbl.get(rel..rel + 8).and_then(|b| b.try_into().ok()).map(u64::from_le_bytes)
+                    };
+                    // The format's own rule: 0 and 1 say that there is none.
+                    if let Some(offset) = number(offset).filter(|o| *o > 1) {
+                        let (at, size) = (cx.base.saturating_add(offset), number(size).unwrap_or(0));
+                        if cx.inside(at, size) {
+                            let sp = cx.span(at, size);
+                            cx.add(NodeTarget::SelfNode, "data", Some(sp), PV::Null);
+                        } else {
+                            cx.error(NodeTarget::SelfNode, ErrorCode::Truncated, "the file ends before the data of this table");
+                        }
+                    }
+                }
+                if obj.name() == Ok(tflite::MODEL) {
                     st.phase = P_T0;
                     return Flow::Again;
                 }
@@ -717,7 +791,7 @@ impl Flatbuffers {
     fn vector(cx: &mut Cx, schema: &Schema, st: &mut St, input: &Input) -> Flow {
         let src = cx.src;
         let elem = base_from_code(st.elem);
-        let elem_obj = if st.obj > 0 { schema.object(st.obj as usize - 1).ok() } else { None };
+        let elem_obj = if st.obj > 0 && elem == BaseType::Obj { schema.object(st.obj as usize - 1).ok() } else { None };
         let is_struct = elem == BaseType::Obj && elem_obj.as_ref().is_some_and(|o| o.is_struct().unwrap_or(false));
         let size: u64 = if is_struct { elem_obj.as_ref().map(|o| o.bytesize().unwrap_or(0).max(0) as u64).unwrap_or(0) } else { 4 };
         if size == 0 {
@@ -775,25 +849,58 @@ impl Flatbuffers {
                 let want = if elem == BaseType::String { STRING_WINDOW + 4 } else { 4 };
                 if windows(input, R_HEAD).count() == 0 {
                     let ranges = targets.iter().map(|t| range(src, *t, want)).collect();
-                    return Flow::Wait(vec![PReq::Bytes { id: R_HEAD, ranges }]);
+                    let mut requests = vec![PReq::Bytes { id: R_HEAD, ranges }];
+                    if elem == BaseType::Union {
+                        requests.push(PReq::Bytes { id: R_TYPES, ranges: vec![range(src, st.vt + 4 + st.idx, page)] });
+                    }
+                    return Flow::Wait(requests);
                 }
-                for t in targets {
+                let types = window_at(input, R_TYPES, st.vt + 4 + st.idx).unwrap_or(&[]);
+                for (k, t) in targets.into_iter().enumerate() {
                     let head = window_at(input, R_HEAD, t).unwrap_or(&[]);
+                    // An item that cannot be read has a node all the same: the place of an item is its name.
                     if elem == BaseType::String {
-                        let node = NodeTarget::SelfNode;
-                        cx.emit_string(node, t, head, NodeTarget::SelfNode);
+                        let before = cx.ops.len();
+                        cx.emit_string(NodeTarget::SelfNode, t, head, NodeTarget::SelfNode);
+                        if let Some(POp::Error { code, message, .. }) = cx.ops.get(before) {
+                            let (code, message) = (*code, *message);
+                            cx.ops.truncate(before);
+                            let node = cx.add(NodeTarget::SelfNode, "string", None, PV::Null);
+                            cx.error(NodeTarget::Local(node), code, message);
+                        }
                     } else {
-                        let (Some(so), Some(oi)) = (i32_at(head, 0), st.obj.checked_sub(1)) else {
-                            cx.error(NodeTarget::SelfNode, ErrorCode::Truncated, "the file ends inside a table");
+                        let sp = cx.span(t, 4);
+                        let mut wrong = |code, message| {
+                            let there = cx.inside(sp.offset, sp.length).then_some(sp);
+                            let node = cx.add(NodeTarget::SelfNode, "object", there, PV::Null);
+                            cx.error(NodeTarget::Local(node), code, message);
+                        };
+                        let mut object = st.obj.checked_sub(1);
+                        if let (BaseType::Union, Some(en)) = (elem, object) {
+                            let Some(kind) = types.get(k).copied() else {
+                                wrong(ErrorCode::Truncated, "the file ends inside the types of the unions");
+                                continue;
+                            };
+                            if kind == 0 {
+                                cx.add(NodeTarget::SelfNode, "object", None, PV::Null);
+                                continue;
+                            }
+                            object = union_table(schema, en as usize, kind);
+                            if object.is_none() {
+                                wrong(ErrorCode::Malformed, "the union member is not a table");
+                                continue;
+                            }
+                        }
+                        let (Some(so), Some(oi)) = (i32_at(head, 0), object) else {
+                            wrong(ErrorCode::Truncated, "the file ends inside a table");
                             continue;
                         };
                         let Some(vt) = (t as i64).checked_sub(so as i64).filter(|v| *v >= 0) else {
-                            cx.error(NodeTarget::SelfNode, ErrorCode::Malformed, "a vtable lies outside the file");
+                            wrong(ErrorCode::Malformed, "a vtable lies outside the file");
                             continue;
                         };
                         let local = cx.ops.len() as u64;
-                        let init = table_init(cx.pool, oi, t, vt as u64, st.depth + 1);
-                        let sp = cx.span(t, 4);
+                        let init = table_init(cx, oi, t, vt as u64, st.depth + 1);
                         cx.ops.push(POp::Thunk { local, parent: NodeTarget::SelfNode, parser: "flatbuffers".into(), fixed: PFixed::Inherit, init, span: sp, required: false, kind: Some("object") });
                     }
                 }
@@ -807,9 +914,19 @@ impl Flatbuffers {
     }
 }
 
+/// The object that this member of a union is, if it is a table.
+fn union_table(schema: &Schema, en: usize, kind: u8) -> Option<u64> {
+    let en = schema.enum_(en).ok()?;
+    let member = en.values().map_while(Result::ok).find(|v| v.value().ok() == Some(kind.into()))?;
+    let ty = member.union_type().ok()??;
+    let object = u64::try_from(ty.index).ok().filter(|_| ty.base_type == BaseType::Obj)?;
+    schema.object(object as usize).ok().filter(|o| !o.is_struct().unwrap_or(true)).map(|_| object)
+}
+
 fn base_code(b: BaseType) -> u64 {
     match b {
         BaseType::String => 13,
+        BaseType::Union => 17,
         _ => 15,
     }
 }
@@ -817,6 +934,7 @@ fn base_code(b: BaseType) -> u64 {
 fn base_from_code(c: u64) -> BaseType {
     match c {
         13 => BaseType::String,
+        17 => BaseType::Union,
         _ => BaseType::Obj,
     }
 }
@@ -837,13 +955,16 @@ impl Plugin for Flatbuffers {
                 rank: Rank::Structure,
                 supersedes: vec![],
                 load_policy: LoadPolicy::Full,
-                claims: vec![],
+                // The weights of a TFLite tensor, in a file beside the model.
+                claims: vec![Claim { anchor: "*.tflite", members: vec![("location", "*")], required: vec![], parts: None, tree: None }],
                 container: Some(Container { enumerates: true, random_access: true }),
             },
             profiles: vec![],
             unipath_drivers: vec!["ns+flatbuffers"],
             value_layout_cddl: None,
             runtime_requirements: vec![],
+            inputs: 1,
+            takes: vec![],
         }
     }
 
@@ -863,8 +984,18 @@ impl Plugin for Flatbuffers {
         };
         let Some(w) = input.windows.first() else { return read(R_HDR, span.offset, 8) };
         match w.request {
+            // Two versions have the same identifier, and numbers that differ.
+            R_TOSA => {
+                let old = !matches!(schema.object_by_name("tosa.ArgMaxAttribute"), Ok(Some(_)));
+                match tosa_major(w.data) {
+                    Some(major) => Probe::Is((major == 0) == old),
+                    None if old => Probe::Is(false),
+                    None => Probe::Unknown,
+                }
+            }
             R_HDR => match (u32_at(w.data, 0), schema.file_ident()) {
                 (Some(_), Ok(Some(ident))) if w.data.get(4..8) != Some(ident.as_bytes()) => Probe::Is(false),
+                (Some(_), Ok(Some("TOSA"))) => read(R_TOSA, span.offset, TOSA_HEAD.min(span.length)),
                 (Some(root), _) if root >= 4 => read(R_TABLE, span.offset + root as u64, 4),
                 _ => Probe::Is(false),
             },
@@ -890,37 +1021,18 @@ impl Plugin for Flatbuffers {
     }
 
     fn step<'a>(&'a mut self, input: &'a Input<'a>) -> Output<'a> {
-        self.pool.clear();
-        let fail = |m: &'static str| Output { live: false, state: input.state.clone(), ops: vec![], requests: vec![], status: Status::Failed(StepError { code: ErrorCode::Internal, message: m }) };
-        let Some(mut st) = St::decode(&input.state) else { return fail("unknown state") };
-        let mut pool = core::mem::take(&mut self.pool);
-        let final_end = input.ends.iter().find(|e| e.source == input.span.source).and_then(|e| match e.end {
-            EndState::Final(n) => Some(n),
-            _ => None,
-        });
-        let plan = {
-            let Some(schema) = self.schema() else {
-                self.pool = pool;
-                return fail("the fixed state is not a schema");
-            };
-            let mut cx = Cx { pool: &mut pool, ops: Vec::new(), src: input.span.source, final_end };
-            let flow = Self::advance(&mut cx, &schema, &mut st, input);
-            let ops = core::mem::take(&mut cx.ops);
-            let state = Some(st.encode(cx.pool));
-            match flow {
-                Flow::Again => Plan { state, ops, requests: vec![], status: PStatus::Again },
-                Flow::Wait(requests) => Plan { state, ops: vec![], requests, status: PStatus::Wait },
-                Flow::Done(n) => Plan { state, ops, requests: vec![], status: PStatus::Done(n) },
-                Flow::Fail(c, m) => Plan { state, ops, requests: vec![], status: PStatus::Failed(c, m) },
-            }
-        };
-        self.pool = pool;
-        let this: &'a Flatbuffers = self;
-        let mut out = plan.build(&this.pool);
-        if out.status == Status::Wait {
-            out.state = input.state.clone();
-        }
-        out
+        let bfbs = &self.bfbs;
+        self.live.step(input, |live, st| {
+            let Ok(schema) = Schema::parse(bfbs) else { return Flow::Fail(ErrorCode::Internal, "the fixed state is not a schema") };
+            let final_end = input.ends.iter().find(|e| e.source == input.span.source).and_then(|e| match e.end {
+                EndState::Final(n) => Some(n),
+                _ => None,
+            });
+            let mut cx = Cx { pool: &mut *live.pool, ops: Vec::new(), src: input.span.source, base: st.base, final_end };
+            let flow = Self::advance(&mut cx, &schema, st, input);
+            live.ops = cx.ops;
+            flow
+        })
     }
 }
 

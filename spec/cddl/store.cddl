@@ -10,7 +10,7 @@ source-row = [id: u64, generation: u64, unipath: tstr, kind: source-kind,
 verification = [size: u64, algorithm: "crc32" / "crc32c" / "sha256",
                 samples: [* [range: [offset: u64, length: u64], digest: bstr]]]
 ; How a derived, spliced or slice source is made: a codec or resolver over input spans.
-derivation = [codec: tstr, params: value, inputs: [+ span]]
+derivation = [codec: tstr, params: value, inputs: [* span]]
 ; An output range a codec could not produce; it is not zero bytes.
 hole = [offset: u64, length: u64, error: error]
 ; Codec state at an output boundary, enough to resume decoding there.
@@ -32,7 +32,8 @@ error-row = [node: noderef, ordinal: u64, error: error]
 ; Requests a node is waiting on; they survive unload, context replacement and saving.
 request-row = [node: noderef, request: request]
 
-dump-record = ["header", version: 1] / ["source", source-row] /
+; The id is the UUID of the parse (identity.md), 16 bytes; absent when the host gave it none.
+dump-record = ["header", version: 1, ? parse-id: bstr .size 16] / ["source", source-row] /
               ["node", node-row] / ["fixed", fixed-row] / ["thunk", thunk-row] /
               ["overlay", overlay-row] / ["error", error-row] /
               ["request", request-row] / ["end"]

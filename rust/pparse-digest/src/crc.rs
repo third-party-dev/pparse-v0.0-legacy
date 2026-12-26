@@ -72,3 +72,33 @@ macro_rules! crc_type {
 
 crc_type!(Crc32, IEEE, crc32, "CRC-32/IEEE (zlib, zip, gzip).");
 crc_type!(Crc32c, CASTAGNOLI, crc32c, "CRC-32C (Castagnoli).");
+
+const fn make_table64() -> [u64; 256] {
+    let mut t = [0u64; 256];
+    let mut i = 0;
+    while i < 256 {
+        let mut c = i as u64;
+        let mut k = 0;
+        while k < 8 {
+            c = if c & 1 != 0 { (c >> 1) ^ 0xC96C_5795_D787_0F42 } else { c >> 1 };
+            k += 1;
+        }
+        t[i] = c;
+        i += 1;
+    }
+    t
+}
+
+static XZ: [u64; 256] = make_table64();
+
+/// CRC-64 (ECMA-182, as xz has it) of more data, given that of what came before it: 0 at the beginning.
+pub fn crc64(before: u64, data: &[u8]) -> u64 {
+    !data.iter().fold(!before, |c, b| XZ[(c as u8 ^ b) as usize] ^ c >> 8)
+}
+
+#[cfg(test)]
+#[test]
+fn crc64_check_value() {
+    assert_eq!(crc64(0, b"123456789"), 0x995D_C9BB_DF19_39FA);
+    assert_eq!(crc64(crc64(0, b"1234"), b"56789"), 0x995D_C9BB_DF19_39FA);
+}

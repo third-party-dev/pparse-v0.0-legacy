@@ -154,6 +154,60 @@ fn thunk_unload_reload_and_generations() {
     assert_eq!(s.unload(root), Err(Error::NoThunk));
 }
 
+/// A store compacted at any moment goes on like one that never was, and holds less.
+#[test]
+fn compact_gives_memory_back_and_changes_nothing_else() {
+    let (mut plain, root, src) = sample();
+    let init = Value::Map(vec![(t("depth"), Value::Int(2))]);
+    let th = plain.thunk_add(Some(root), &null_parser(), &init, ex(512, 100), true).unwrap();
+    let after = plain.node_add(Some(root), "after", None, &null_parser(), &t("still here")).unwrap();
+    let small = plain.footprint();
+    let mut compacted = plain.clone();
+    let mut stale = Vec::new();
+    for round in 0..5 {
+        let mut made = Vec::new();
+        for s in [&mut plain, &mut compacted] {
+            s.set_loaded(th, true).unwrap();
+            for k in 0..200 {
+                let text = format!("value {round} {k}");
+                let c = s.node_add(Some(th), "c", Some(ex(k, 1)), &null_parser(), &t(&text)).unwrap();
+                let g = s.node_add(Some(c), "g", None, &null_parser(), &Value::Int(k as i128)).unwrap();
+                s.set_state(c, &Value::Bytes(&[round; 2000])).unwrap(); // outside the arena
+                s.set_state(g, &t(&text)).unwrap();
+                made.push(c);
+            }
+            s.overlay_add(OverlayKind::Supersedes, after, th, &Value::Int(round.into()), src, None).unwrap();
+            s.error_add(after, "malformed", "bad").unwrap();
+        }
+        assert_eq!(made[..200], made[200..], "the same ids");
+        compacted.compact(); // with everything alive, too
+        assert_eq!(plain.dump(), compacted.dump());
+        for r in &made[..200] {
+            assert_eq!(plain.node(*r), compacted.node(*r));
+            assert_eq!(compacted.lookup(root, &[compacted.node(th).unwrap().ordinal, compacted.node(*r).unwrap().ordinal]).unwrap(), Some(*r));
+        }
+        plain.unload(th).unwrap();
+        compacted.unload(th).unwrap();
+        compacted.compact();
+        assert_eq!(plain.dump(), compacted.dump());
+        stale.extend_from_slice(&made[..200]);
+        for r in &stale {
+            assert_eq!(compacted.node(*r).map(|_| ()), Err(Error::Stale));
+        }
+        assert_eq!(compacted.node_ref(1_000_000), Err(Error::NoSuchNode));
+        assert_eq!((plain.roots(), plain.node_count()), (compacted.roots(), compacted.node_count()));
+    }
+    assert!(compacted.footprint() < small + 1000, "{} {small}", compacted.footprint());
+    assert!(plain.footprint() > 20 * small);
+    // One that was read from a dump has gaps in its ids.
+    plain.node_add(Some(root), "last", None, &null_parser(), &Value::Null).unwrap();
+    let mut read = Store::import(&plain.dump()).unwrap();
+    let before = read.footprint();
+    read.compact();
+    assert!(read.footprint() < before);
+    assert_eq!(read.dump(), plain.dump());
+}
+
 #[test]
 fn replace_bumps_generation() {
     let (mut s, root, src) = sample();

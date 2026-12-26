@@ -48,7 +48,7 @@ class IdentifyMixin:
         if e is None:
             return None
         if e.fixed.kind == "none":
-            return cbor.encode(None)
+            return self._given(plugin)
         if e.fixed.kind == "value":
             return e.fixed.data
         data = self.plugins.bundle_file(name)

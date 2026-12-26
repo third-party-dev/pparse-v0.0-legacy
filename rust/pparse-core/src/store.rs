@@ -12,7 +12,7 @@ use alloc::rc::Rc;
 use alloc::string::String;
 use alloc::vec::Vec;
 use pparse_cbor::{Limits, Value, decode_value, encode_value};
-use pparse_digest::sha256;
+use pparse_digest::{Uuid, sha256};
 
 /// A node state whose encoding is longer than this is kept outside the interning arena.
 const BIG_STATE: usize = 1024;
@@ -244,7 +244,7 @@ impl Strings {
     }
 }
 
-/// The store. Rows are columns: node `id` lives at index `id - 1` of every `n_*` column.
+/// The store. Rows are columns: node `id` lives at index `id - 1` of every `n_*` column, or where `ids` has it.
 /// `Clone` takes a snapshot.
 #[derive(Clone, Debug)]
 pub struct Store {
@@ -253,6 +253,12 @@ pub struct Store {
     parsers: Vec<(u32, u32, Digest)>,
     parser_index: BTreeMap<(u32, u32, Digest), u32>,
 
+    /// Ids of the nodes that were added without a parent.
+    roots: Vec<u64>,
+    /// How many nodes were ever added: the greatest id.
+    added: u64,
+    /// The id of each row, ascending, once [`Store::compact`] has taken rows out. Until then node `id` is row `id - 1`.
+    ids: Option<Vec<u64>>,
     n_alive: Vec<bool>,
     n_generation: Vec<u64>,
     n_parent: Vec<u64>,
@@ -271,6 +277,7 @@ pub struct Store {
     /// Counts changes that can alter a finished container's resolved view: nodes removed or
     /// replaced, overlays added.
     reshaped: u64,
+    parse_id: Option<Uuid>,
 
     pub(crate) thunks: BTreeMap<u64, Thunk>,
     pub(crate) fixed: BTreeMap<Digest, ValueId>,
@@ -296,7 +303,7 @@ impl Iterator for Children<'_> {
     type Item = NodeRef;
     fn next(&mut self) -> Option<NodeRef> {
         let &id = self.ids.next()?;
-        Some(NodeRef { id, generation: self.store.n_generation[id as usize - 1] })
+        Some(NodeRef { id, generation: self.store.n_generation[self.store.at(id)] })
     }
 }
 
@@ -307,6 +314,9 @@ impl Store {
             strings: Strings::default(),
             parsers: Vec::new(),
             parser_index: BTreeMap::new(),
+            roots: Vec::new(),
+            added: 0,
+            ids: None,
             n_alive: Vec::new(),
             n_generation: Vec::new(),
             n_parent: Vec::new(),
@@ -321,6 +331,7 @@ impl Store {
             n_next_ordinal: Vec::new(),
             n_children: Vec::new(),
             reshaped: 0,
+            parse_id: None,
             thunks: BTreeMap::new(),
             fixed: BTreeMap::new(),
             sources: BTreeMap::new(),
@@ -333,6 +344,21 @@ impl Store {
     /// A copy of the whole store that later changes to `self` do not affect.
     pub fn snapshot(&self) -> Store {
         self.clone()
+    }
+
+    /// The UUID of this parse, from which every node has its own (spec/identity.md). The host mints it (version 4); `None` until then.
+    pub fn parse_id(&self) -> Option<Uuid> {
+        self.parse_id
+    }
+
+    pub fn set_parse_id(&mut self, id: Option<Uuid>) {
+        self.parse_id = id;
+    }
+
+    /// The UUID of a node of this parse, if the parse has one. It says nothing about the node's parent or its place.
+    pub fn node_id(&self, r: NodeRef) -> Result<Option<Uuid>> {
+        self.index(r)?;
+        Ok(self.parse_id.map(|p| crate::identity::node_id(p, r)))
     }
 
     /// The values arena (read access, for decoding stored `ValueId`s such as overlay details).
@@ -454,20 +480,98 @@ impl Store {
 
     // ---------- nodes ----------
 
+    /// The row of a node id, if it has one.
+    fn row_of(&self, id: u64) -> Result<usize> {
+        if id == 0 || id > self.added {
+            return Err(Error::NoSuchNode);
+        }
+        match &self.ids {
+            None => Ok(id as usize - 1),
+            Some(ids) => ids.binary_search(&id).map_err(|_| Error::Stale),
+        }
+    }
+
+    /// The row of a node that a live row names (its parent, a child): it is there.
+    fn at(&self, id: u64) -> usize {
+        self.row_of(id).unwrap_or(usize::MAX)
+    }
+
+    fn id_of(&self, row: usize) -> u64 {
+        self.ids.as_ref().map_or(row as u64 + 1, |ids| ids[row])
+    }
+
     fn index(&self, r: NodeRef) -> Result<usize> {
-        let i = (r.id as usize).checked_sub(1).filter(|&i| i < self.n_alive.len()).ok_or(Error::NoSuchNode)?;
+        let i = self.row_of(r.id)?;
         if self.n_alive[i] && self.n_generation[i] == r.generation { Ok(i) } else { Err(Error::Stale) }
     }
 
     /// The current reference to a live node id.
     pub fn node_ref(&self, id: u64) -> Result<NodeRef> {
-        let i = (id as usize).checked_sub(1).filter(|&i| i < self.n_alive.len()).ok_or(Error::NoSuchNode)?;
+        let i = self.row_of(id)?;
         if self.n_alive[i] { Ok(NodeRef { id, generation: self.n_generation[i] }) } else { Err(Error::Stale) }
     }
 
     /// Whether `r` names the live row it was made for.
     pub fn is_current(&self, r: NodeRef) -> bool {
         self.index(r).is_ok()
+    }
+
+    /// What the store holds, in bytes, as an estimate: the value arena and a fixed cost for each row. Neither shrinks when a subtree is
+    /// unloaded (rows stay, marked dead, and values stay interned) until [`Store::compact`].
+    pub fn footprint(&self) -> u64 {
+        const ROW: u64 = 128;
+        let children: u64 = self.n_children.iter().map(|c| c.len() as u64 * 8).sum();
+        self.values.footprint() + self.n_alive.len() as u64 * ROW + children
+    }
+
+    /// Give back what removed nodes and replaced values and states held: the rows of removed nodes are taken out, and the arena is built
+    /// again from the values that something still names. Nothing that can be read changes: a [`NodeRef`] names the same node as before, one
+    /// to a removed node is still stale, ids are not used again, and the dump is the same. A [`ValueId`] of before means nothing after.
+    ///
+    /// It costs a walk over all that is kept, and memory for a second copy of it, so call it after a large subtree was unloaded, not after
+    /// each. From then on finding a row takes a binary search.
+    pub fn compact(&mut self) {
+        let keep: Vec<usize> = (0..self.n_alive.len()).filter(|&i| self.n_alive[i]).collect();
+        if keep.len() != self.n_alive.len() {
+            fn kept<T: Clone>(column: &mut Vec<T>, keep: &[usize]) {
+                *column = keep.iter().map(|&i| column[i].clone()).collect();
+            }
+            let ids: Vec<u64> = keep.iter().map(|&i| self.id_of(i)).collect();
+            let children = keep.iter().map(|&i| core::mem::take(&mut self.n_children[i])).collect();
+            self.n_children = children;
+            let mut big = core::mem::take(&mut self.big_state);
+            self.big_state = keep.iter().enumerate().filter_map(|(new, old)| Some((new, big.remove(old)?))).collect();
+            self.roots.retain(|id| ids.binary_search(id).is_ok());
+            self.ids = Some(ids);
+            kept(&mut self.n_alive, &keep);
+            kept(&mut self.n_generation, &keep);
+            kept(&mut self.n_parent, &keep);
+            kept(&mut self.n_ordinal, &keep);
+            kept(&mut self.n_kind, &keep);
+            kept(&mut self.n_span, &keep);
+            kept(&mut self.n_parser, &keep);
+            kept(&mut self.n_state, &keep);
+            kept(&mut self.n_value, &keep);
+            kept(&mut self.n_flags, &keep);
+            kept(&mut self.n_next_ordinal, &keep);
+        }
+        let mut values = self.values.moving();
+        for id in self.n_state.iter_mut().chain(&mut self.n_value) {
+            *id = values.keep(*id);
+        }
+        for t in self.thunks.values_mut() {
+            t.init = values.keep(t.init);
+        }
+        for id in self.fixed.values_mut() {
+            *id = values.keep(*id);
+        }
+        for d in self.sources.values_mut().filter_map(|s| s.derivation.as_mut()) {
+            d.params = values.keep(d.params);
+        }
+        for o in self.overlays.values_mut() {
+            o.detail = values.keep(o.detail);
+        }
+        self.values = values.done();
     }
 
     /// Number of live nodes.
@@ -485,7 +589,11 @@ impl Store {
         flags: u8,
     ) -> Result<NodeRef> {
         let pidx = parent.map(|p| self.index(p)).transpose()?;
-        let id = self.n_alive.len() as u64 + 1;
+        self.added += 1;
+        let id = self.added;
+        if let Some(ids) = &mut self.ids {
+            ids.push(id);
+        }
         let kind = self.strings.intern(kind);
         let ordinal = match pidx {
             Some(p) => {
@@ -496,6 +604,9 @@ impl Store {
             }
             None => 0,
         };
+        if parent.is_none() {
+            self.roots.push(id);
+        }
         self.n_alive.push(true);
         self.n_generation.push(0);
         self.n_parent.push(parent.map_or(0, |p| p.id));
@@ -551,7 +662,7 @@ impl Store {
         let init = self.values.intern(init_state)?;
         let flags = if required { REQUIRED } else { 0 };
         let r = self.push_node(parent, kind.unwrap_or(DEFAULT_KIND), Some(span), p, Values::NULL, flags)?;
-        let i = r.id as usize - 1;
+        let i = self.at(r.id);
         self.put_state(i, init);
         self.thunks.insert(r.id, Thunk { parser: p, init, span, required });
         Ok(r)
@@ -577,7 +688,7 @@ impl Store {
             parent: if self.n_parent[i] == 0 {
                 None
             } else {
-                Some(NodeRef { id: self.n_parent[i], generation: self.n_generation[self.n_parent[i] as usize - 1] })
+                Some(NodeRef { id: self.n_parent[i], generation: self.n_generation[self.at(self.n_parent[i])] })
             },
             ordinal: self.n_ordinal[i],
             kind: self.strings.get(self.n_kind[i]),
@@ -597,7 +708,7 @@ impl Store {
 
     pub fn parent(&self, r: NodeRef) -> Result<Option<NodeRef>> {
         let p = self.n_parent[self.index(r)?];
-        Ok((p != 0).then(|| NodeRef { id: p, generation: self.n_generation[p as usize - 1] }))
+        Ok((p != 0).then(|| NodeRef { id: p, generation: self.n_generation[self.at(p)] }))
     }
 
     pub fn child_count(&self, r: NodeRef) -> Result<usize> {
@@ -607,7 +718,7 @@ impl Store {
     /// The child at a position (not an ordinal) in child order.
     pub fn child_at(&self, r: NodeRef, position: usize) -> Result<Option<NodeRef>> {
         let i = self.index(r)?;
-        Ok(self.n_children[i].get(position).map(|&id| NodeRef { id, generation: self.n_generation[id as usize - 1] }))
+        Ok(self.n_children[i].get(position).map(|&id| NodeRef { id, generation: self.n_generation[self.at(id)] }))
     }
 
     /// The canonical encoding of a node's value. Equal bytes mean equal values.
@@ -623,7 +734,7 @@ impl Store {
 
     /// Nodes ever added: changes with every added node.
     pub(crate) fn added(&self) -> usize {
-        self.n_alive.len()
+        self.added as usize
     }
 
     pub fn children(&self, r: NodeRef) -> Result<Children<'_>> {
@@ -649,10 +760,8 @@ impl Store {
 
     /// The live nodes with no parent, by id.
     pub fn roots(&self) -> Vec<NodeRef> {
-        (0..self.n_alive.len())
-            .filter(|&i| self.n_alive[i] && self.n_parent[i] == 0)
-            .map(|i| NodeRef { id: i as u64 + 1, generation: self.n_generation[i] })
-            .collect()
+        let live = self.roots.iter().filter(|&&id| self.n_alive[self.at(id)]);
+        live.map(|&id| NodeRef { id, generation: self.n_generation[self.at(id)] }).collect()
     }
 
     /// Follow a path of child ordinals from `from`.
@@ -662,9 +771,9 @@ impl Store {
             let i = self.index(cur)?;
             // Children are in ordinal order.
             let kids = &self.n_children[i];
-            let next = kids.binary_search_by_key(&o, |&c| self.n_ordinal[c as usize - 1]).ok().map(|at| kids[at]);
+            let next = kids.binary_search_by_key(&o, |&c| self.n_ordinal[self.at(c)]).ok().map(|at| kids[at]);
             match next {
-                Some(c) => cur = NodeRef { id: c, generation: self.n_generation[c as usize - 1] },
+                Some(c) => cur = NodeRef { id: c, generation: self.n_generation[self.at(c)] },
                 None => return Ok(None),
             }
         }
@@ -759,7 +868,7 @@ impl Store {
         let mut dead = BTreeSet::new();
         let mut stack: Vec<u64> = core::mem::take(&mut self.n_children[idx]);
         while let Some(id) = stack.pop() {
-            let i = id as usize - 1;
+            let i = self.at(id);
             dead.insert(id);
             self.n_alive[i] = false;
             self.n_generation[i] += 1;
@@ -906,6 +1015,7 @@ impl Store {
     pub(crate) fn alloc_dead_nodes(&mut self, n: usize) -> Result<()> {
         let p = self.parser_intern(&ParserIdentity { id: "", version: "", fixed: null_digest() })?;
         let k = self.strings.intern("");
+        self.added += n as u64;
         for _ in 0..n {
             self.n_alive.push(false);
             self.n_generation.push(0);
@@ -957,7 +1067,9 @@ impl Store {
     pub(crate) fn link_children(&mut self) {
         let mut by_parent: BTreeMap<u64, Vec<(u64, u64)>> = BTreeMap::new();
         for i in 0..self.n_alive.len() {
-            if self.n_alive[i] && self.n_parent[i] != 0 {
+            if self.n_alive[i] && self.n_parent[i] == 0 {
+                self.roots.push(i as u64 + 1);
+            } else if self.n_alive[i] {
                 by_parent.entry(self.n_parent[i]).or_default().push((self.n_ordinal[i], i as u64 + 1));
             }
         }
@@ -979,11 +1091,11 @@ impl Store {
     }
 
     pub(crate) fn node_parser(&self, id: u64) -> u32 {
-        self.n_parser[id as usize - 1]
+        self.n_parser[self.at(id)]
     }
 
     pub(crate) fn alive_ids(&self) -> impl Iterator<Item = u64> + '_ {
-        (0..self.n_alive.len()).filter(|&i| self.n_alive[i]).map(|i| i as u64 + 1)
+        (0..self.n_alive.len()).filter(|&i| self.n_alive[i]).map(|i| self.id_of(i))
     }
 }
 

@@ -9,6 +9,7 @@ cannot be written (``Unrepresentable``); Values can (base64).
 
 from __future__ import annotations
 
+import uuid
 import base64
 import binascii
 import xml.etree.ElementTree as ET
@@ -218,10 +219,15 @@ class _Writer:
             raise XmlError("a bad record")
         tag = rec[0]
         if tag == "header":
-            if self.started or len(rec) != 2 or rec[1] != 1:
+            if self.started or len(rec) not in (2, 3) or rec[1] != 1:
                 raise XmlError("a bad header record")
             self.started = True
-            return '<pparse version="2" fidelity="%s">\n' % self.fid
+            pid = ""
+            if len(rec) == 3:
+                if not isinstance(rec[2], (bytes, bytearray)) or len(rec[2]) != 16:
+                    raise XmlError("a bad parse id")
+                pid = _attr("parse-id", str(uuid.UUID(bytes=bytes(rec[2]))))
+            return '<pparse version="2" fidelity="%s"%s>\n' % (self.fid, pid)
         if tag == "end":
             if not self.started or self.done or len(rec) != 1:
                 raise XmlError("a bad end record")
@@ -641,7 +647,8 @@ class _Reader:
                 self.root = e
                 if e.tag != "pparse":
                     raise XmlError("the root element must be <pparse>")
-                _only(e, ["version", "fidelity"])
+                pid = e.attrib.get("parse-id")
+                _only(e, ["version", "fidelity"] + ([] if pid is None else ["parse-id"]))
                 if e.attrib["version"] != "2":
                     raise XmlError("only pparse version 2 is read")
                 f = e.attrib["fidelity"]
@@ -649,7 +656,16 @@ class _Reader:
                     raise XmlError("an unknown fidelity")
                 if f != RESUME:
                     raise NotResumable("the document is not at resume fidelity")
-                self.rec("header", 1)
+                if pid is None:
+                    self.rec("header", 1)
+                else:
+                    try:
+                        raw = uuid.UUID(pid)
+                    except ValueError:
+                        raw = None
+                    if raw is None or str(raw) != pid:
+                        raise XmlError("a bad parse-id")
+                    self.out.extend(cbor.encode(["header", 1, raw.bytes]))
             elif self.depth == 2:
                 self.section += 1
                 if self.section >= 7 or e.tag != SECTIONS[self.section][0]:

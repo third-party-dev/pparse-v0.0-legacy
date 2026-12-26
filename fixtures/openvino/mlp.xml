@@ -1,0 +1,179 @@
+<?xml version="1.0"?>
+<net name="mlp" version="11">
+	<layers>
+		<layer id="0" name="x" type="Parameter" version="opset1">
+			<data shape="?,3" element_type="f32" />
+			<output>
+				<port id="0" precision="FP32" names="x">
+					<dim>-1</dim>
+					<dim>3</dim>
+				</port>
+			</output>
+		</layer>
+		<layer id="1" name="strings" type="Const" version="opset1">
+			<data element_type="string" shape="3" offset="0" size="25" />
+			<output>
+				<port id="0" precision="STRING" names="out4">
+					<dim>3</dim>
+				</port>
+			</output>
+		</layer>
+		<layer id="2" name="half" type="Const" version="opset1">
+			<data element_type="f16" shape="4" offset="26" size="8" />
+			<output>
+				<port id="0" precision="FP16">
+					<dim>4</dim>
+				</port>
+			</output>
+		</layer>
+		<layer id="3" name="half_f32" type="Convert" version="opset1">
+			<data destination_type="f32" />
+			<input>
+				<port id="0" precision="FP16">
+					<dim>4</dim>
+				</port>
+			</input>
+			<output>
+				<port id="1" precision="FP32" names="out3">
+					<dim>4</dim>
+				</port>
+			</output>
+		</layer>
+		<layer id="4" name="bits" type="Const" version="opset1">
+			<data element_type="u1" shape="9" offset="34" size="2" />
+			<output>
+				<port id="0" precision="BIN">
+					<dim>9</dim>
+				</port>
+			</output>
+		</layer>
+		<layer id="5" name="bits_f32" type="Convert" version="opset1">
+			<data destination_type="f32" />
+			<input>
+				<port id="0" precision="BIN">
+					<dim>9</dim>
+				</port>
+			</input>
+			<output>
+				<port id="1" precision="FP32" names="out2">
+					<dim>9</dim>
+				</port>
+			</output>
+		</layer>
+		<layer id="6" name="nibbles" type="Const" version="opset1">
+			<data element_type="i4" shape="5" offset="36" size="3" />
+			<output>
+				<port id="0" precision="I4">
+					<dim>5</dim>
+				</port>
+			</output>
+		</layer>
+		<layer id="7" name="nibbles_f32" type="Convert" version="opset1">
+			<data destination_type="f32" />
+			<input>
+				<port id="0" precision="I4">
+					<dim>5</dim>
+				</port>
+			</input>
+			<output>
+				<port id="1" precision="FP32" names="out1">
+					<dim>5</dim>
+				</port>
+			</output>
+		</layer>
+		<layer id="8" name="w" type="Const" version="opset1">
+			<data element_type="f32" shape="3, 2" offset="40" size="24" />
+			<output>
+				<port id="0" precision="FP32">
+					<dim>3</dim>
+					<dim>2</dim>
+				</port>
+			</output>
+		</layer>
+		<layer id="9" name="mm" type="MatMul" version="opset1">
+			<data transpose_a="false" transpose_b="false" />
+			<input>
+				<port id="0" precision="FP32">
+					<dim>-1</dim>
+					<dim>3</dim>
+				</port>
+				<port id="1" precision="FP32">
+					<dim>3</dim>
+					<dim>2</dim>
+				</port>
+			</input>
+			<output>
+				<port id="2" precision="FP32">
+					<dim>-1</dim>
+					<dim>2</dim>
+				</port>
+			</output>
+		</layer>
+		<layer id="10" name="act" type="ReLU" version="opset1">
+			<input>
+				<port id="0" precision="FP32">
+					<dim>-1</dim>
+					<dim>2</dim>
+				</port>
+			</input>
+			<output>
+				<port id="1" precision="FP32" names="out0">
+					<dim>-1</dim>
+					<dim>2</dim>
+				</port>
+			</output>
+		</layer>
+		<layer id="11" name="out0" type="Result" version="opset1" output_names="out0">
+			<input>
+				<port id="0" precision="FP32">
+					<dim>-1</dim>
+					<dim>2</dim>
+				</port>
+			</input>
+		</layer>
+		<layer id="12" name="out1" type="Result" version="opset1" output_names="out1">
+			<input>
+				<port id="0" precision="FP32">
+					<dim>5</dim>
+				</port>
+			</input>
+		</layer>
+		<layer id="13" name="out2" type="Result" version="opset1" output_names="out2">
+			<input>
+				<port id="0" precision="FP32">
+					<dim>9</dim>
+				</port>
+			</input>
+		</layer>
+		<layer id="14" name="out3" type="Result" version="opset1" output_names="out3">
+			<input>
+				<port id="0" precision="FP32">
+					<dim>4</dim>
+				</port>
+			</input>
+		</layer>
+		<layer id="15" name="out4" type="Result" version="opset1" output_names="out4">
+			<input>
+				<port id="0" precision="STRING">
+					<dim>3</dim>
+				</port>
+			</input>
+		</layer>
+	</layers>
+	<edges>
+		<edge from-layer="0" from-port="0" to-layer="9" to-port="0" />
+		<edge from-layer="1" from-port="0" to-layer="15" to-port="0" />
+		<edge from-layer="2" from-port="0" to-layer="3" to-port="0" />
+		<edge from-layer="3" from-port="1" to-layer="14" to-port="0" />
+		<edge from-layer="4" from-port="0" to-layer="5" to-port="0" />
+		<edge from-layer="5" from-port="1" to-layer="13" to-port="0" />
+		<edge from-layer="6" from-port="0" to-layer="7" to-port="0" />
+		<edge from-layer="7" from-port="1" to-layer="12" to-port="0" />
+		<edge from-layer="8" from-port="0" to-layer="9" to-port="1" />
+		<edge from-layer="9" from-port="2" to-layer="10" to-port="0" />
+		<edge from-layer="10" from-port="1" to-layer="11" to-port="0" />
+	</edges>
+	<rt_info>
+		<info name="OpenVINO Runtime" value="2026.5.1-23908-ab249a03430-releases/2026/5.1" />
+	</rt_info>
+</net>

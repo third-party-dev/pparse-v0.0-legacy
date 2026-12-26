@@ -215,28 +215,36 @@ def vars_of(v):
 class Message(Codec):
     """A native map with fixed text keys, written in canonical key order."""
 
-    def __init__(self, cls, fields):
-        # fields: {key: (attribute, codec)}; canonical order is by encoded key.
+    def __init__(self, cls, fields, optional=()):
+        # fields: {key: (attribute, codec)}; canonical order is by encoded key. The optional ones are None when they are left out.
         self.cls = cls
         self.fields = sorted(fields.items(), key=lambda kv: cbor.encode(kv[0]))
+        self.optional = optional
 
     def dec(self, r):
-        if r.map_head() != len(self.fields):
+        left = r.map_head()
+        if not len(self.fields) - len(self.optional) <= left <= len(self.fields):
             raise MessageError("wrong field set")
-        vals = {}
+        vals, got = {}, None
         for key, (attr, codec) in self.fields:
-            try:
-                got = r.text()
-            except CborError:
-                raise MessageError("bad field key") from None
-            if got != key:
+            if got is None and left:
+                left -= 1
+                try:
+                    got = r.text()
+                except CborError:
+                    raise MessageError("bad field key") from None
+            if got == key:
+                vals[attr], got = codec.dec(r), None
+            elif key not in self.optional:
                 raise MessageError(f"expected field {key!r}, got {got!r}")
-            vals[attr] = codec.dec(r)
+        if got is not None or left:
+            raise MessageError("wrong field set")
         return self.cls(**vals)
 
     def enc(self, out, v):
-        out += head(5, len(self.fields))
-        for key, (attr, codec) in self.fields:
+        fields = [f for f in self.fields if f[0] not in self.optional or getattr(v, f[1][0]) is not None]
+        out += head(5, len(fields))
+        for key, (attr, codec) in fields:
             out += cbor.encode(key)
             codec.enc(out, getattr(v, attr))
 
@@ -569,6 +577,8 @@ class Input:
     live: bool = False
     #: return the live state and do nothing else: the node is being parked
     save: bool = False
+    #: the inputs of a codec after the first, which is ``span``; None if there are none
+    inputs: Optional[list] = None
 
 
 INPUT = Message(
@@ -584,7 +594,9 @@ INPUT = Message(
         "budget": ("budget", _Fixed(Budget, U64, U64, U64)),
         "live": ("live", BOOL),
         "save": ("save", BOOL),
+        "inputs": ("inputs", lst(SPAN, nonempty=True)),
     },
+    optional=("inputs",),
 )
 
 # ---------- Output ----------
@@ -923,10 +935,22 @@ LOAD_POLICY.variant("full", Full)
 
 
 @dataclass(frozen=True)
+class Parts:
+    """Files with numbered names that are one thing (spec/unipath.md)."""
+
+    name: str
+    number: str
+    first: int
+    count: str
+
+
+@dataclass(frozen=True)
 class Claim:
     anchor: str
     members: list
     required: list
+    parts: Optional[Parts] = None
+    tree: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -967,11 +991,17 @@ class Manifest:
     unipath_drivers: list
     value_layout_cddl: Optional[str]
     runtime_requirements: list
+    #: for a codec: how many inputs it takes at most; None is one
+    inputs: Optional[int] = None
+    #: for a parser: the names of what a host can give it beside its file (``earlier``, ``shapes``); None is nothing
+    takes: Optional[list] = None
 
 
+PARTS = Message(Parts, {"name": ("name", TEXT), "number": ("number", TEXT), "first": ("first", U64), "count": ("count", TEXT)})
 CLAIM = Message(
     Claim,
-    {"anchor": ("anchor", TEXT), "members": ("members", lst(pair(TEXT, TEXT))), "required": ("required", lst(TEXT))},
+    {"anchor": ("anchor", TEXT), "members": ("members", lst(pair(TEXT, TEXT))), "required": ("required", lst(TEXT)), "parts": ("parts", PARTS), "tree": ("tree", TEXT)},
+    optional=("parts", "tree"),
 )
 CONTAINER = Message(
     Container,
@@ -1013,6 +1043,17 @@ class _PluginId(Codec):
         TEXT.enc(out, v)
 
 
+class _Several(Codec):
+    def dec(self, r):
+        n = r.uint()
+        if n < 2:
+            raise MessageError("one input is what is meant without a number")
+        return n
+
+    def enc(self, out, v):
+        U64.enc(out, v)
+
+
 class _AbiVersion(Codec):
     def dec(self, r):
         if r.uint() != 1:
@@ -1037,7 +1078,10 @@ MANIFEST = Message(
         "unipath-drivers": ("unipath_drivers", lst(TEXT)),
         "value-layout-cddl": ("value_layout_cddl", opt(TEXT)),
         "runtime-requirements": ("runtime_requirements", lst(TEXT)),
+        "inputs": ("inputs", _Several()),
+        "takes": ("takes", lst(TEXT, nonempty=True)),
     },
+    optional=("inputs", "takes"),
 )
 
 
